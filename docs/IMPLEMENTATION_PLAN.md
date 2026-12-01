@@ -129,6 +129,12 @@ that applies unless you say otherwise.
 | P-31 | Task statuses (T9.1) | `open`, `blocked`, `done`, `cancelled`. The worker: pick, count, can't finish. The admin: create, cancel, reassign, close as picked (T8 default). | Add a stored `in_progress`. |
 | P-32 | Deleted worker (T9.1) | `assigned_to` is set to NULL (open tasks show as unassigned for reassignment); `assigned_name` keeps the name as text, so done tasks keep their history. | Block deleting a worker with open tasks. |
 | P-27 | `last_seen_at` from the state poll (T8.4a) | Written at most once per 60 s (as P-16); the console shows "logged out, reachable" when the device polled within 30 s without a live socket. | Leave the console's status as it is. |
+| P-33 | Outbound in Indonesian (T10.2) | *Pengiriman*: *Keluar* already means Log out | *Keluar* |
+| P-34 | Location vs bin (T10.2) | Location = *Lokasi*, bin = *Rak* | *Lokasi* for both |
+| P-35 | Worker (T10.2) | *Pekerja* | *Operator* |
+| P-36 | Statuses without a maintainer label (T10.2, LQ10) | UNPAID *Belum bayar*, RETRY_SHIP *Kirim ulang*, TO_CONFIRM_RECEIVE *Menunggu diterima*, IN_CANCEL *Dalam pembatalan*, TO_RETURN *Pengembalian* | Shopee Seller Centre's own wording |
+| P-37 | Where the language is stored (T10.1, T10.5) | Android: plain `SharedPreferences` (read synchronously in `attachBaseContext`; DataStore is async), not a secret; console: `localStorage`, like the theme | DataStore read with `runBlocking` at start |
+| P-38 | Error code form (T10.3) | `code` is snake_case, stable, documented in API.md; optional, so an error without one is still valid; codes never reused for another meaning | Numeric codes |
 
 ---
 
@@ -1275,6 +1281,87 @@ once PR #8 is merged.
 - Accept: emulator end to end with the console, in `single` mode (your production mode) and
   `multi` mode.
 
+### Step 10: localization, Indonesian default (V2_LOCALIZATION_SPEC, V2_LOCALIZATION_DELTA)
+
+Every user-visible string of the Android client and the Vue console in Indonesian (default) and
+English, chosen in the app. Precedence: V2_LOCALIZATION_DELTA > this plan >
+V2_LOCALIZATION_SPEC. Order: T10.1 → T10.2 → T10.3 → T10.4 (Android first, Q86); T10.5 after
+T10.2, T10.6 after T10.3 and T10.5. `client_v1.json` stays byte-identical; no new runtime
+dependency. Each Android task ships as a normal OTA build (LQ9). The maintainer reviews the
+Indonesian text as each task's UX acceptance (LQ8).
+
+**T10.1 Android: language foundation**
+- Goal: the app can show either language, chosen in hidden settings, Indonesian by default.
+- Refs: SPEC §4.1, L2, L3; LQ2, LQ3; P-37.
+- Change: `res/values/strings.xml` (Indonesian, the fallback) and `res/values-en/strings.xml`;
+  a `UiText` type (resource id + args, plurals) for messages built outside Compose
+  (`OpsController.say`/`failed`, `AppViewModel` login errors), resolved in the UI; hidden
+  settings → Language (Indonesia / English); the choice applied in
+  `MainActivity.attachBaseContext` (`createConfigurationContext`) and on change by recreating the
+  activity. Move a first slice of strings (shell, home, device info, settings) to prove the path.
+- Tests: key parity between `values/` and `values-en/` (same names, same format arguments);
+  `UiText` resolution; the setting survives a restart; default is Indonesian with an English
+  system language.
+- Docs: client-android README (adding a string), V2_UX §2.2 note.
+- Accept: emulator in both languages; the scanner test in hidden settings still works.
+
+**T10.2 Android: every string, the glossary and status labels**
+- Goal: no English literal left in the UI; Indonesian per the delta glossary.
+- Refs: DELTA glossary, LQ10, LQ11; L4, L7.
+- Change: every `Text("…")`, `say("…")`, fallback and dialog moved to resources (Picking,
+  Outbound, Stockkeeping, Finder, Tasks, login, update screens); English plurals as
+  `<plurals>`; a status label table keyed by the raw Shopee status (raw value as the fallback);
+  the login-request countdown formatted per language; Android lint `HardcodedText` (or a
+  unit test over the sources) to stop new literals in `Text(…)`.
+- Tests: parity test from T10.1; status table covers every `ShopeeOrderStatus`; the literal
+  check fails on a planted literal.
+- Docs: V2_UX briefs where screen text is quoted.
+- Accept: the maintainer reads every screen in Indonesian on the emulator (LQ8); OTA build.
+
+**T10.3 Backend: error codes on v2**
+- Goal: operator- and admin-facing errors carry a stable `code` (LQ4).
+- Refs: SPEC §4.3, L1, L8; P-38.
+- Change: `DomainException(status, detail, code=None)`; the handler adds `code` when set; a
+  small helper for the `HTTPException` sites that v2 routes reach; codes first for claim, pick,
+  unassign, outbound, stock (receive, count, move), tasks, login and login requests, device
+  state; an `ErrorBody` model with optional `code` in the v2 OpenAPI; a code list in API.md.
+  `detail` text unchanged.
+- Tests: each coded error returns its code on `/v2` and the unchanged body on v1 routes
+  (`client_v1.json` byte-identical); `client_v2.json` grows only by the optional field.
+- Docs: API.md (error codes), SYSTEM_REFERENCE §15 checklist line ("a new user-facing error
+  gets a code").
+- Accept: Ruff, full pytest with PostgreSQL; OpenAPI exports and the console `schema.d.ts`
+  regenerated.
+
+**T10.4 Android: translate error codes**
+- Goal: server errors shown in the chosen language.
+- Refs: LQ4; P-38.
+- Change: `ActionResult.Failed` keeps `code`; `failureText` maps known codes to resources,
+  else shows `detail` (an older server or a new error).
+- Tests: known code → resource; unknown code and no code → `detail`.
+- Accept: emulator: a claimed order, an over-pick and a wrong-shelf count in Indonesian; OTA build.
+
+**T10.5 Console: language foundation and every string**
+- Goal: the console in Indonesian by default, English in the account menu.
+- Refs: SPEC §4.2, L5–L7; LQ5, LQ7; P-37.
+- Change: `src/i18n/` with `t()`, `id.ts` (default) and `en.ts` typed so a missing key fails
+  `vue-tsc`; a plural helper (English forms; Indonesian one form); account menu → Language next
+  to Theme, remembered per browser like the theme (`lib/theme.ts` pattern); Naive UI `locale` /
+  `date-locale` (`idID`, `dateIdID`) on `NConfigProvider`; `<html lang>` follows; `lib/time.ts`
+  (`timeAgo`, `formatShort`, `formatDay`) and `formatLeft` per language with month tables;
+  `statusLabel()` becomes the status table (same as T10.2); every view, component, dialog and
+  `message.*` call moved to `t()`. CSV headers stay English (LQ7).
+- Tests: `time.test.ts` in both languages; dictionary key parity; `statusLabel` table; the
+  language choice persists; existing component tests updated.
+- Docs: admin-web README (adding a string), V2_UX §2.3 note.
+- Accept: desktop and phone width in both languages (D7); the maintainer's text review (LQ8).
+
+**T10.6 Console: translate error codes**
+- Goal: as T10.4, for the console's error messages.
+- Change: the API client keeps `code`; one `errorText(err)` mapping known codes, else `detail`.
+- Tests: mapping and fallback.
+- Accept: a refused action in both languages.
+
 ### Housekeeping (any time; D2.1)
 
 - **TH.1**
@@ -1303,7 +1390,8 @@ worker-list deletion and the theme toggle, then the worker-switch spec (with ste
 tasks spec. Stockkeeping, Stock & finder and localization (Android first) come close together.
 Later: barcode rules (after localization), then marketplaces and UOM at the same priority.
 **2026-12-01 (Delta 16):** localization is next, Indonesian by default; spec
-[V2_LOCALIZATION_SPEC.md](V2_LOCALIZATION_SPEC.md), waiting for answers (LQ2–LQ9). The marketplace
+[V2_LOCALIZATION_SPEC.md](V2_LOCALIZATION_SPEC.md), planned as step 10
+([V2_LOCALIZATION_DELTA.md](V2_LOCALIZATION_DELTA.md)). The marketplace
 sandbox runs in parallel ([MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md)).
 
 
@@ -1324,7 +1412,8 @@ sandbox runs in parallel ([MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC
   Theme, *System*, *Light* and *Dark*, remembered per browser. Front end only.
 - **Localization, Indonesian (default) and English** (V2_ORDERS_SPEC §12): every string, dates,
   Shopee status names and plurals. Both apps, Android first (Q86). **Specced 2026-12-01:**
-  [V2_LOCALIZATION_SPEC.md](V2_LOCALIZATION_SPEC.md); plan once LQ2–LQ9 are answered.
+  [V2_LOCALIZATION_SPEC.md](V2_LOCALIZATION_SPEC.md). **Planned 2026-12-01:** step 10
+  (T10.1–T10.6); decisions in [V2_LOCALIZATION_DELTA.md](V2_LOCALIZATION_DELTA.md).
 - **Finder** (client and console): proposal in V2_UX §3.1 (Q84). Not now.
 - **Admin BOM view deprecation** (Q85): goes with the Flutter admin (T7.11); the BOM backend stays.
 
@@ -1528,3 +1617,9 @@ same change as the task.
 | T9.3 | done (UX accepted 2026-12-01, Delta 16; operations feedback to come) | `views/TasksView.vue`, `components/tasks/` (create count and pick, detail with the cancel choice, reassign, close as picked), `stores/tasks.ts`, `lib/tasks.ts`; nav Operations → Tasks (moved 2026-11-28, Delta 14); Dashboard "Blocked tasks" banner (UX-T2). Tests: `lib/tasks.test.ts`, `stores/tasks.test.ts`. Checked against a local backend over the API; no screenshots yet (headless browser not available) |
 | T9.4 | done (UX accepted 2026-12-01, Delta 16; operations feedback to come) | Home "Tasks (n)" first; `ops/TaskLogic.kt`, `ui/ops/TasksScreen.kt`, task calls in `OpsRepository` / `OpsController`, `tasks_update` in `WsEventType`. The count reuses T6.15e's `GuidedStockFlow` + `StockLock` (merged from `feat/v2-stockkeeping`, so that branch must merge first or with this one). Tests: `TaskLogicTest`, task cases in `OpsControllerTest`. **Emulator (2026-11-27), local backend:** `multi`: list live, count (wrong shelf and item refused, lowercase location accepted, blind confirm, done → leaves the list), pick task with a bundle (over-pick warning, Remove, done on exact), order-task → Picking with the order, Can't finish; `single`: count without location ("Scan A-01 to confirm", no merge) |
 | T8.5 | todo | |
+| T10.1 | todo | planned 2026-12-01 (Android language foundation) |
+| T10.2 | todo | planned 2026-12-01 (Android strings, glossary, status labels; LQ10, LQ11 first) |
+| T10.3 | todo | planned 2026-12-01 (v2 error codes) |
+| T10.4 | todo | planned 2026-12-01 (Android error codes) |
+| T10.5 | todo | planned 2026-12-01 (console language and strings) |
+| T10.6 | todo | planned 2026-12-01 (console error codes) |

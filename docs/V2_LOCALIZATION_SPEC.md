@@ -1,6 +1,7 @@
 # Localization spec: Indonesian (default) and English
 
-> **Status: spec, waiting for the maintainer's answers (2026-12-01).** Checked against `dev` @
+> **Status: answered (2026-12-01); decisions in [V2_LOCALIZATION_DELTA.md](V2_LOCALIZATION_DELTA.md)
+> round 1, plan in IMPLEMENTATION_PLAN step 10. The delta wins where they differ.** Checked against `dev` @
 > `b8a6f3c`. No code changes. Scope from V2_DELTA Delta 13 (Q86: both apps, Android first) and
 > Delta 16 (**Indonesian is the default**). Origin: V2_ORDERS_SPEC §12 ("every string, dates,
 > Shopee status names and plurals"). Next per the planning flow: V2_LOCALIZATION_DELTA → a plan
