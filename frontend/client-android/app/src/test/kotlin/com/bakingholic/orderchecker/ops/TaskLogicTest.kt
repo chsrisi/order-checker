@@ -1,5 +1,6 @@
 package com.bakingholic.orderchecker.ops
 
+import com.bakingholic.orderchecker.core.en
 import com.bakingholic.orderchecker.api.model.ShopeeOrderItemBOMResponse
 import com.bakingholic.orderchecker.api.model.ShopeeOrderResponse
 import com.bakingholic.orderchecker.api.model.TaskLineResponse
@@ -56,10 +57,10 @@ class TaskLogicTest {
     fun pickTaskProgressAndTheOverPickWarning() {
         val t = task(1, "t", lines = listOf(leaf("A", 2, 2), leaf("B", 3, 1)), reference = "Toko Sinar")
         assertEquals(1, t.pickedExactly())
-        assertEquals("Pick · Toko Sinar · 1/2 done", describeTask(t))
+        assertEquals("Pick · Toko Sinar · 1/2 done", describeTask(t).en)
         assertEquals(LineState.PARTIAL, lineState(t.leaves()[1]))
-        assertNull(taskPickWarning(t, "B", 3))
-        assertEquals("Scan quantity (4) exceeds requirement (3) for SKU: B", taskPickWarning(t, "B", 4))
+        assertNull(taskPickWarning(t, "B", 3).en)
+        assertEquals("Scan quantity (4) exceeds requirement (3) for SKU: B", taskPickWarning(t, "B", 4).en)
     }
 
     @Test
@@ -68,6 +69,6 @@ class TaskLogicTest {
             1, "t", type = TaskResponse.Type.COUNT,
             lines = listOf(TaskLineResponse(id = 1, kind = TaskLineResponse.Kind.COUNT, sku = "A01_001", itemName = "Flour", location = "201")),
         )
-        assertEquals("Count Flour · at 201", describeTask(count))
+        assertEquals("Count Flour · at 201", describeTask(count).en)
     }
 }

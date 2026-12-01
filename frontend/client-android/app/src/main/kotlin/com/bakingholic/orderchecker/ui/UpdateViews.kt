@@ -1,5 +1,8 @@
 package com.bakingholic.orderchecker.ui
 
+import androidx.compose.ui.res.stringResource
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.asString
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,8 +38,8 @@ fun UpdateBlockingScreen(state: UpdateState, currentVersion: String, onUpdate: (
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Update required", style = MaterialTheme.typography.headlineSmall)
-        Text("Installed: $currentVersion")
+        Text(stringResource(R.string.update_required), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.update_installed, currentVersion))
         UpdateProgress(state, onUpdate, onCheck)
     }
 }
@@ -60,26 +63,26 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit) 
 private fun UpdateProgress(state: UpdateState, onUpdate: () -> Unit, onCheck: () -> Unit, onLater: (() -> Unit)? = null) {
     when (state) {
         is UpdateState.Available -> {
-            Text("Version ${state.release.versionName} is available." + (state.release.notes?.let { "\n$it" } ?: ""))
+            Text(stringResource(R.string.update_available, state.release.versionName) + (state.release.notes?.let { "\n$it" } ?: ""))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onUpdate, modifier = Modifier.testTag("update_now")) { Text("Update") }
-                if (onLater != null && !state.required) OutlinedButton(onClick = onLater) { Text("Later") }
+                Button(onClick = onUpdate, modifier = Modifier.testTag("update_now")) { Text(stringResource(R.string.action_update)) }
+                if (onLater != null && !state.required) OutlinedButton(onClick = onLater) { Text(stringResource(R.string.action_later)) }
             }
         }
         is UpdateState.Downloading -> {
-            Text("Downloading ${state.release.versionName}…")
+            Text(stringResource(R.string.update_downloading, state.release.versionName))
             LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
         }
-        is UpdateState.Installing -> Text("Installing ${state.release.versionName}: confirm on the Android prompt.")
+        is UpdateState.Installing -> Text(stringResource(R.string.update_installing, state.release.versionName))
         is UpdateState.Failed -> {
-            Text(state.reason, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("update_error"))
-            Button(onClick = onUpdate) { Text("Try again") }
+            Text(state.reason.asString(), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("update_error"))
+            Button(onClick = onUpdate) { Text(stringResource(R.string.action_try_again)) }
         }
         is UpdateState.Unreachable -> {
-            Text("Server unreachable; retrying automatically.")
-            OutlinedButton(onClick = onCheck) { Text("Check again") }
+            Text(stringResource(R.string.update_unreachable))
+            OutlinedButton(onClick = onCheck) { Text(stringResource(R.string.action_check_again)) }
         }
-        UpdateState.Checking -> Text("Checking for updates…")
-        UpdateState.Idle, UpdateState.UpToDate -> OutlinedButton(onClick = onCheck) { Text("Check again") }
+        UpdateState.Checking -> Text(stringResource(R.string.update_checking))
+        UpdateState.Idle, UpdateState.UpToDate -> OutlinedButton(onClick = onCheck) { Text(stringResource(R.string.action_check_again)) }
     }
 }

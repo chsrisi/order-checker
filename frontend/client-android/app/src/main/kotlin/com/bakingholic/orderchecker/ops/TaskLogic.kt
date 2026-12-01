@@ -1,5 +1,8 @@
 package com.bakingholic.orderchecker.ops
 
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.UiText
+
 import com.bakingholic.orderchecker.api.model.ShopeeOrderResponse
 import com.bakingholic.orderchecker.api.model.TaskLineResponse
 import com.bakingholic.orderchecker.api.model.TaskResponse
@@ -60,20 +63,36 @@ fun lineState(line: TaskLineResponse): LineState {
 }
 
 /** One line saying what a task is, for the list. */
-fun describeTask(task: TaskResponse): String = when (task.type) {
+fun describeTask(task: TaskResponse): UiText = when (task.type) {
     TaskResponse.Type.COUNT -> {
         val line = task.countLine()
         val where = line?.location ?: task.currentLocation
-        listOfNotNull("Count ${line?.itemName ?: line?.sku ?: ""}".trim(), where?.let { "at $it" }).joinToString(" · ")
+        val what = line?.itemName ?: line?.sku
+        UiText.join(
+            what?.let { UiText.res(R.string.task_count_of, it) } ?: UiText.res(R.string.stock_count),
+            where?.let { UiText.res(R.string.task_at, it) },
+            separator = " · ",
+        )
     }
-    TaskResponse.Type.PICK -> listOfNotNull("Pick", task.reference, "${task.pickedExactly()}/${task.leaves().size} done").joinToString(" · ")
+    TaskResponse.Type.PICK -> UiText.join(
+        pickTitle(task),
+        UiText.res(R.string.done_of, task.pickedExactly(), task.leaves().size),
+        separator = " · ",
+    )
 }
+
+/** "Pick · Toko Sinar": a pick task's name without its progress. */
+fun pickTitle(task: TaskResponse): UiText =
+    UiText.join(UiText.res(R.string.task_pick), task.reference?.let { UiText.Raw(it) }, separator = " · ")
 
 /** The over-quantity warning after a task pick (same rule and words as for an order, Q63). */
-fun taskPickWarning(task: TaskResponse, resolvedSku: String, total: Int): String? {
+fun taskPickWarning(task: TaskResponse, resolvedSku: String, total: Int): UiText? {
     val required = task.leaves().firstOrNull { it.sku == resolvedSku }?.qty ?: return null
-    return if (total > required) "Scan quantity ($total) exceeds requirement ($required) for SKU: $resolvedSku" else null
+    return overWarning(resolvedSku, total, required)
 }
 
-/** Quick reasons for *Can't finish* (UX-T7); the worker may also type one. */
-val CANT_FINISH_REASONS = listOf("Not enough stock", "Item not found", "Damaged")
+/**
+ * Quick reasons for *Can't finish* (UX-T7); the worker may also type one. The admin receives the
+ * text in the worker's language.
+ */
+val CANT_FINISH_REASONS = listOf(R.string.reason_no_stock, R.string.reason_not_found, R.string.reason_damaged)

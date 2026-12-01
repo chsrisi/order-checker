@@ -1,5 +1,9 @@
 package com.bakingholic.orderchecker.ui.scan
 
+import androidx.compose.ui.res.stringResource
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.UiText
+import com.bakingholic.orderchecker.core.asString
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Column
@@ -112,7 +116,7 @@ fun ScanField(
         val accepted = state.gate.accept(raw, busy = !enabled)?.also { onScan(Scan(it, ending)) }
         if (accepted == null && !enabled && raw.isNotBlank()) {
             state.text = TextFieldValue("")
-            state.feedback = ScanFeedback.Warning("Still saving. Scan ${raw.trim()} again.")
+            state.feedback = ScanFeedback.Warning(UiText.res(R.string.scan_still_saving, raw.trim()))
         }
         // A screen may move on to another field after a scan (v1: SKU → quantity).
         if (accepted == null || refocusAfterScan()) state.refocus()
@@ -155,7 +159,7 @@ fun ScanField(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, showKeyboardOnFocus = false),
             keyboardActions = KeyboardActions(onDone = { submit(state.text.text, ScanEnding.IME) }),
             trailingIcon = {
-                TextButton(onClick = { state.typing = true }, enabled = enabled) { Text("Type") }
+                TextButton(onClick = { state.typing = true }, enabled = enabled) { Text(stringResource(R.string.scan_type)) }
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -184,9 +188,9 @@ fun ScanField(
 private fun FeedbackLine(feedback: ScanFeedback) {
     val (text, color) = when (feedback) {
         ScanFeedback.None -> return
-        is ScanFeedback.Ok -> "✓ ${feedback.message}" to Color(0xFF2E7D32)
-        is ScanFeedback.Warning -> "! ${feedback.message}" to Color(0xFFB26A00)
-        is ScanFeedback.Error -> "✕ ${feedback.message}" to MaterialTheme.colorScheme.error
+        is ScanFeedback.Ok -> "✓ ${feedback.message.asString()}" to Color(0xFF2E7D32)
+        is ScanFeedback.Warning -> "! ${feedback.message.asString()}" to Color(0xFFB26A00)
+        is ScanFeedback.Error -> "✕ ${feedback.message.asString()}" to MaterialTheme.colorScheme.error
     }
     Text(text, color = color, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("scan_feedback"))
 }

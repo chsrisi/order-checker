@@ -1,5 +1,7 @@
 package com.bakingholic.orderchecker.ui.ops
 
+import androidx.compose.ui.res.stringResource
+import com.bakingholic.orderchecker.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,13 +30,13 @@ fun FinderScreen(ops: OpsController, suffix: ScanSuffix) {
     val scan = rememberScanFieldState()
     RefocusOn(ops, scan)
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ScanField(state = scan, suffix = suffix, label = "Scan or type SKU / name", enabled = !saving, onScan = { ops.find(it.value) })
+        ScanField(state = scan, suffix = suffix, label = stringResource(R.string.finder_field), enabled = !saving, onScan = { ops.find(it.value) })
         LazyColumn {
             items(found.orEmpty(), key = { it.sku + it.location }) { item ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Text(item.sku, fontWeight = FontWeight.SemiBold)
-                    Text(item.itemName ?: "Unknown item")
-                    Text("📍 ${item.location ?: "No location"}", style = MaterialTheme.typography.titleMedium)
+                    Text(item.itemName ?: stringResource(R.string.unknown_item))
+                    Text("📍 ${item.location ?: stringResource(R.string.no_location)}", style = MaterialTheme.typography.titleMedium)
                 }
                 HorizontalDivider()
             }

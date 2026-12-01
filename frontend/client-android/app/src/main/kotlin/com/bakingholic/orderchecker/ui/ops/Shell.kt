@@ -1,5 +1,6 @@
 package com.bakingholic.orderchecker.ui.ops
 
+import com.bakingholic.orderchecker.core.UiText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,8 +47,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalResources
-import com.bakingholic.orderchecker.ui.ResourceStrings
-import com.bakingholic.orderchecker.ui.asString
+import com.bakingholic.orderchecker.core.ResourceStrings
+import com.bakingholic.orderchecker.core.asString
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -86,7 +87,7 @@ fun MainShell(
     onFallback: Boolean,
     onLogout: () -> Unit,
     footer: @Composable () -> Unit,
-    notice: String? = null,
+    notice: UiText? = null,
     onNoticeShown: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
@@ -104,7 +105,8 @@ fun MainShell(
     LaunchedEffect(notice) {
         if (notice != null) {
             onNoticeShown() // changes the key, so show it outside this effect
-            noticeScope.launch { snackbar.showSnackbar(notice) }
+            val text = notice.resolve(strings)
+            noticeScope.launch { snackbar.showSnackbar(text) }
         }
     }
     BackHandler(enabled = destination != Destination.HOME) { destination = Destination.HOME }
@@ -167,7 +169,7 @@ fun MainShell(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator()
                     Spacer(Modifier.width(16.dp))
-                    Text(text)
+                    Text(text.asString())
                 }
             },
             confirmButton = { },

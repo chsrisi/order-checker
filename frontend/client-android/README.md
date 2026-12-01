@@ -84,12 +84,17 @@ per device in plain `SharedPreferences` (`ui_prefs`, P-37) and applied in
 - **Adding a string:** add the key to **both** files, with the same numbered arguments
   (`%1$s`, `%2$d`). `StringResourcesTest` fails on a missing key or a different argument.
 - In Compose, use `stringResource(R.string.…)`. Text built outside Compose (controllers, view
-  models) is a `UiText` (`UiText.res(R.string.…, args)`), resolved in the UI with `asString()`;
-  `UiText.Raw` is for a server `detail` or a name.
+  models, `StockFlow`, the updater) is a `UiText` (`UiText.res(R.string.…, args)`,
+  `UiText.join(…)`), resolved in the UI with `asString()`; `UiText.Raw` is for a server `detail`
+  or a name. Unit tests read it in English with `.en` (`core/English.kt`).
+- `HardcodedTextTest` fails on a literal with letters passed to `Text(…)`, a `label`/`title`/
+  `contentDescription`, `say(…)` or `ScanFeedback`; interpolations and symbols are fine.
 - Words: the glossary in `docs/V2_LOCALIZATION_DELTA.md` (rounds 1-2). A **"Close" button** is
   `R.string.action_close`, "Close" in both languages.
-- Status (T10.1): shell, home, Device info and the hidden settings are translated; the other
-  screens follow in T10.2.
+- Not translated on purpose: server `detail` texts (until T10.3/T10.4 add error codes), SKUs,
+  order SNs, the scan suffix key names (*Enter*, *Tab*), the stock mode value, an installer
+  message from Android itself. A *Can't finish* quick reason is sent to the admin in the
+  worker's language.
 
 ## Sessions and live updates
 

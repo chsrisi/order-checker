@@ -1,5 +1,6 @@
 package com.bakingholic.orderchecker.ops
 
+import com.bakingholic.orderchecker.core.en
 import com.bakingholic.orderchecker.api.model.StockCreate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,7 +30,7 @@ class StockFlowTest {
         assertEquals("201", plan.location)
         assertEquals(listOf(LocationChange("201", 40, 36)), plan.changes)
         assertFalse(plan.large)
-        assertEquals("Count 36", plan.label)
+        assertEquals("Count 36", plan.label.en)
     }
 
     @Test
@@ -43,7 +44,7 @@ class StockFlowTest {
         val used = flow.useRecorded(single).enterQty("12", single).plan(single)!!
         assertEquals("201", used.location)
         assertEquals(listOf(LocationChange("201", 40, 52)), used.changes)
-        assertEquals("Receive 12 into 201", used.label)
+        assertEquals("Receive 12 into 201", used.label.en)
     }
 
     @Test
@@ -56,7 +57,7 @@ class StockFlowTest {
         assertEquals("201", plan.location)
         assertEquals("203", plan.moveTo)
         assertEquals(40, plan.qty)
-        assertEquals("Move all 40 from 201 to 203", plan.label)
+        assertEquals("Move all 40 from 201 to 203", plan.label.en)
 
         val back = move.next()
         assertEquals(StockAction.COUNT, back.action)
@@ -105,18 +106,18 @@ class StockFlowTest {
     fun multiMoveChecksTheSourceBin() {
         val flow = at(StockAction.MOVE, false, multi, "B-02").chooseItem(mug, multi)
         assertEquals(StockStep.QUANTITY, flow.step)
-        assertEquals("Only 5 at B-02.", flow.enterQty("6", multi).error)
+        assertEquals("Only 5 at B-02.", flow.enterQty("6", multi).error.en)
         val dest = flow.enterQty("3", multi)
         assertEquals(StockStep.DESTINATION, dest.step)
-        assertEquals("That is the same shelf.", dest.scanDestination("b-02", multi).error)
+        assertEquals("That is the same shelf.", dest.scanDestination("b-02", multi).error.en)
         val plan = dest.scanDestination("A-01", multi).plan(multi)!!
         assertEquals(listOf(LocationChange("B-02", 5, 2), LocationChange("A-01", 40, 43)), plan.changes)
-        assertEquals("Move 3 from B-02 to A-01", plan.label)
+        assertEquals("Move 3 from B-02 to A-01", plan.label.en)
     }
 
     @Test
     fun moveFromAnEmptyBinIsRefused() {
-        assertEquals("Nothing of SKU-0012 at C-03.", at(StockAction.MOVE, false, multi, "C-03").chooseItem(mug, multi).error)
+        assertEquals("Nothing of SKU-0012 at C-03.", at(StockAction.MOVE, false, multi, "C-03").chooseItem(mug, multi).error.en)
     }
 
     // ------------------------------------------------------------------ shared rules
@@ -125,9 +126,9 @@ class StockFlowTest {
     fun quantitiesAreValidatedPerAction() {
         val count = at(StockAction.COUNT, true, single, "201").chooseItem(mug, single)
         assertEquals(StockStep.CONFIRM, count.enterQty("0", single).step) // a count of 0 is allowed
-        assertEquals("Enter a number.", count.enterQty("x", single).error)
+        assertEquals("Enter a number.", count.enterQty("x", single).error.en)
         val receive = at(StockAction.RECEIVE, true, single, "201").chooseItem(mug, single)
-        assertEquals("Enter how many arrived.", receive.enterQty("0", single).error)
+        assertEquals("Enter how many arrived.", receive.enterQty("0", single).error.en)
     }
 
     @Test
@@ -171,7 +172,7 @@ class StockFlowTest {
 
     @Test
     fun anEmptyScanIsAnError() {
-        assertNotNull(StockFlow(StockAction.COUNT, true).scanLocation("  ", single).error)
+        assertNotNull(StockFlow(StockAction.COUNT, true).scanLocation("  ", single).error.en)
     }
 
     // ------------------------------------------------------------------ task mode (T9.4)
@@ -180,9 +181,9 @@ class StockFlowTest {
     fun taskModeLocksTheScansAndHidesTheQuantity() {
         val lock = StockLock(sku = "SKU-0012", location = "201")
         val start = StockFlow(StockAction.COUNT, true, lock = lock)
-        assertEquals("This task is for 201, not 203.", start.scanLocation("203", single).error)
+        assertEquals("This task is for 201, not 203.", start.scanLocation("203", single).error.en)
         val atShelf = start.scanLocation("201", single)
-        assertEquals("This task is for SKU-0012, not SKU-0031.", atShelf.chooseItem(StockItem("SKU-0031", null), single).error)
+        assertEquals("This task is for SKU-0012, not SKU-0031.", atShelf.chooseItem(StockItem("SKU-0031", null), single).error.en)
         val counting = atShelf.chooseItem(mug, single)
         assertTrue(counting.blind)
         assertNull(counting.recorded(single))
@@ -191,7 +192,7 @@ class StockFlowTest {
     @Test
     fun singleModeTaskWithoutALocationUsesTheRecordedOne() {
         val start = StockFlow(StockAction.COUNT, true, lock = StockLock(sku = "SKU-0012", location = null))
-        assertEquals("This task is for 201, not 203.", start.scanLocation("203", single).error)
+        assertEquals("This task is for 201, not 203.", start.scanLocation("203", single).error.en)
         assertEquals(StockStep.ITEM, start.scanLocation("201", single).step)
     }
 }

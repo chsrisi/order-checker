@@ -1,4 +1,4 @@
-package com.bakingholic.orderchecker.ui
+package com.bakingholic.orderchecker.core
 
 import android.content.res.Resources
 import androidx.annotation.PluralsRes
@@ -9,9 +9,10 @@ import androidx.compose.ui.platform.LocalResources
 /**
  * Text built outside Compose (controllers, view models), resolved in the UI in the app's
  * language (V2_LOCALIZATION_SPEC L2). [Raw] carries text that is already final: a server
- * `detail`, a name, or a message not moved to resources yet (T10.2).
+ * `detail`, a name, a code.
  */
 sealed interface UiText {
+    /** Text that needs no translation: a server `detail`, a name, a code. */
     data class Raw(val value: String) : UiText
 
     /** Arguments may be [UiText] themselves; they are resolved first. */
@@ -19,14 +20,20 @@ sealed interface UiText {
 
     data class Plural(@param:PluralsRes val id: Int, val count: Int, val args: List<Any> = listOf(count)) : UiText
 
+    /** Parts shown one after the other ("Pick · Toko Sinar · 1/2 done"). */
+    data class Concat(val parts: List<UiText>, val separator: String = " ") : UiText
+
     fun resolve(strings: Strings): String = when (this) {
         is Raw -> value
         is Res -> strings.get(id, args.map { it.resolved(strings) })
         is Plural -> strings.quantity(id, count, args.map { it.resolved(strings) })
+        is Concat -> parts.map { it.resolve(strings) }.filter { it.isNotEmpty() }.joinToString(separator)
     }
 
     companion object {
         fun res(@StringRes id: Int, vararg args: Any): UiText = Res(id, args.toList())
+
+        fun join(vararg parts: UiText?, separator: String = " "): UiText = Concat(parts.filterNotNull(), separator)
     }
 }
 

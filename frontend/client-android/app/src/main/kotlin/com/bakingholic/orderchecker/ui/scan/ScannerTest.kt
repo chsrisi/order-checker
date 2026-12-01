@@ -14,6 +14,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.UiText
+import com.bakingholic.orderchecker.core.asString
 import com.bakingholic.orderchecker.scan.ScanEnding
 import com.bakingholic.orderchecker.scan.ScanFeedback
 import com.bakingholic.orderchecker.scan.ScanSuffix
@@ -25,7 +27,7 @@ import com.bakingholic.orderchecker.scan.ScanSuffix
 @Composable
 fun ScannerTest(suffix: ScanSuffix, onSuffixChange: (ScanSuffix) -> Unit) {
     val state = rememberScanFieldState()
-    val log = remember { mutableStateListOf<String>() }
+    val log = remember { mutableStateListOf<UiText>() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.scanner_title), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -45,14 +47,14 @@ fun ScannerTest(suffix: ScanSuffix, onSuffixChange: (ScanSuffix) -> Unit) {
                 ScanEnding.TAB, ScanEnding.INLINE_TAB -> suffix == ScanSuffix.TAB
                 ScanEnding.IME -> true
             }
-            log.add(0, "${scan.value} · ${scan.value.length} chars · ended by ${scan.ending.label}")
+            log.add(0, UiText.res(R.string.scan_log, scan.value, scan.value.length, UiText.res(scan.ending.label)))
             if (log.size > 5) log.removeAt(log.lastIndex)
             state.feedback = if (matches) {
-                ScanFeedback.Ok("Read ${scan.value}")
+                ScanFeedback.Ok(UiText.res(R.string.scan_read, scan.value))
             } else {
-                ScanFeedback.Warning("Scanner sends ${scan.ending.label}; the setting is ${suffix.label}")
+                ScanFeedback.Warning(UiText.res(R.string.scan_mismatch, UiText.res(scan.ending.label), suffix.label))
             }
         })
-        log.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+        log.forEach { Text(it.asString(), style = MaterialTheme.typography.bodySmall) }
     }
 }

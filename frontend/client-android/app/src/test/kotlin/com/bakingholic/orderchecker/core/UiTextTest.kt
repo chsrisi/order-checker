@@ -1,4 +1,4 @@
-package com.bakingholic.orderchecker.ui
+package com.bakingholic.orderchecker.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

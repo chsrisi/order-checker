@@ -1,5 +1,7 @@
 package com.bakingholic.orderchecker.ui.ops
 
+import com.bakingholic.orderchecker.core.UiText
+import com.bakingholic.orderchecker.core.en
 import com.bakingholic.orderchecker.auth.InMemoryTokenStore
 import com.bakingholic.orderchecker.auth.SessionManager
 import com.bakingholic.orderchecker.auth.Tokens
@@ -74,8 +76,11 @@ class OpsControllerTest {
 
     private fun message(): UiMessage = messages.poll(5, TimeUnit.SECONDS) ?: error("no message")
 
-    /** The text of a message that is still raw (not a resource yet, or a server detail). */
-    private val UiMessage.plain: String get() = (text as com.bakingholic.orderchecker.ui.UiText.Raw).value
+    /** The English text of a message, as the operator would read it in English. */
+    private val UiMessage.plain: String get() = text.en!!
+
+    /** Compares messages by what they say, not by how they are built. */
+    private fun UiMessage.english() = Triple(text.en, isError, alert)
 
     private fun answer(code: Int, body: String) = server.enqueue(MockResponse().setResponseCode(code).setBody(body))
 
@@ -100,7 +105,7 @@ class OpsControllerTest {
         line("A", 2)
         ops.scanSku("BARCODE")
         ops.pick(2)
-        assertEquals(UiMessage("Scan entry posted."), message())
+        assertEquals(UiMessage("Scan entry posted.").english(), message().english())
         val request = server.takeRequest()
         assertEquals("/v2/shopee/orders/261125A/picks", request.path)
         assertEquals("""{"qty":2,"sku":"BARCODE"}""", request.body.readUtf8())
@@ -133,7 +138,7 @@ class OpsControllerTest {
         assertEquals("/v2/shopee/orders/261125A/picks/unassign", server.takeRequest().path)
         answer(409, """{"detail":"Order already completed"}""")
         ops.unassign("261125A", "A", 1)
-        assertEquals(UiMessage("Order already completed", isError = true, alert = true), message())
+        assertEquals(UiMessage("Order already completed", isError = true, alert = true).english(), message().english())
     }
 
     @Test
@@ -226,7 +231,7 @@ class OpsControllerTest {
         answer(404, """{"detail":"Task not found or not assigned to you"}""")
         answer(200, """{"tasks":[],"order_tasks":[]}""")
         ops.pickTask(7, "A", 1)
-        assertEquals(UiMessage("Task not found or not assigned to you", isError = true, alert = true), message())
+        assertEquals(UiMessage("Task not found or not assigned to you", isError = true, alert = true).english(), message().english())
         server.takeRequest()
         assertEquals("/v2/tasks", server.takeRequest(5, TimeUnit.SECONDS)!!.path)
         eventually { repo.tasks.value.isEmpty() }
@@ -247,12 +252,12 @@ class OpsControllerTest {
     @Test
     fun aCountTaskSendsTheScannedLocationAndShowsARefusalInline() {
         val plan = com.bakingholic.orderchecker.ops.StockPlan(
-            "A01_001", 17, com.bakingholic.orderchecker.api.model.StockCreate.Mode.SET, "201", null, emptyList(), false, "Count 17",
+            "A01_001", 17, com.bakingholic.orderchecker.api.model.StockCreate.Mode.SET, "201", null, emptyList(), false, UiText.Raw("Count 17"),
         )
         var error: String? = "unset"
         answer(409, """{"detail":"Wrong location: A01_001 is at 203"}""")
         answer(200, """{"tasks":[],"order_tasks":[]}""")
-        ops.countTask(7, plan) { error = it }
+        ops.countTask(7, plan) { error = it.en }
         val request = server.takeRequest()
         assertEquals("/v2/tasks/7/count", request.path)
         assertEquals("""{"qty":17,"sku":"A01_001","location":"201"}""", request.body.readUtf8())

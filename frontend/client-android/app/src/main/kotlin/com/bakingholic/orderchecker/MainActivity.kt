@@ -173,7 +173,16 @@ private fun deviceLine(device: DeviceStatus): String = when (device) {
     DeviceStatus.Unregistered -> stringResource(R.string.device_unregistered)
     DeviceStatus.Registering -> stringResource(R.string.device_registering)
     is DeviceStatus.Retrying -> stringResource(R.string.device_retrying, device.reason)
-    is DeviceStatus.Registered -> stringResource(R.string.device_registered, device.deviceId.take(8), device.status)
+    is DeviceStatus.Registered -> stringResource(R.string.device_registered, device.deviceId.take(8), deviceStatusName(device.status))
     DeviceStatus.Revoked -> stringResource(R.string.device_revoked)
     is DeviceStatus.Rejected -> stringResource(R.string.device_rejected, device.reason)
+}
+
+/** The server's device status in words; an unknown value is shown as it came. */
+@Composable
+private fun deviceStatusName(status: String): String = when (status) {
+    "pending" -> stringResource(R.string.device_status_pending)
+    "active" -> stringResource(R.string.device_status_active)
+    "revoked" -> stringResource(R.string.device_status_revoked)
+    else -> status
 }

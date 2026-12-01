@@ -1,5 +1,6 @@
 package com.bakingholic.orderchecker.device
 
+import com.bakingholic.orderchecker.core.en
 import com.bakingholic.orderchecker.api.model.DeviceLogoutReason
 import com.bakingholic.orderchecker.auth.InMemoryTokenStore
 import com.bakingholic.orderchecker.auth.SessionManager
@@ -73,7 +74,8 @@ class DeviceStatePollerTest {
     fun aDirectSwitchStoresTheSession() = runBlocking {
         server.enqueue(state(direct, """{"kind":"switch","username":"eko"}"""))
         val result = poller().pollOnce()
-        assertEquals(DeviceState.LoggedIn("eko", "Switched by the admin to eko."), result)
+        assertEquals("eko", (result as DeviceState.LoggedIn).username)
+        assertEquals("Switched by the admin to eko.", result.logoutReason.en)
         assertEquals(newAccess, tokens.load()!!.access)
         val sent = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
         assertEquals("dev-1", sent["device_id"]!!.jsonPrimitive.content)
@@ -92,7 +94,9 @@ class DeviceStatePollerTest {
         server.enqueue(state(reason = """{"kind":"logout"}"""))
         val p = poller()
         assertEquals(DeviceState.Idle(), p.pollOnce())
-        assertEquals(DeviceState.Idle("Logged out by the admin."), p.pollOnce())
+        val idle = p.pollOnce()
+        assertTrue(idle is DeviceState.Idle)
+        assertEquals("Logged out by the admin.", (idle as DeviceState.Idle).logoutReason.en)
     }
 
     @Test
@@ -165,10 +169,10 @@ class DeviceStatePollerTest {
     @Test
     fun reasonTexts() {
         assertNull(logoutReasonText(null))
-        assertEquals("Logged out by the admin.", logoutReasonText(DeviceLogoutReason(DeviceLogoutReason.Kind.LOGOUT)))
+        assertEquals("Logged out by the admin.", logoutReasonText(DeviceLogoutReason(DeviceLogoutReason.Kind.LOGOUT)).en)
         assertEquals(
             "Switched by the admin to eko.",
-            logoutReasonText(DeviceLogoutReason(DeviceLogoutReason.Kind.SWITCH, "eko")),
+            logoutReasonText(DeviceLogoutReason(DeviceLogoutReason.Kind.SWITCH, "eko")).en,
         )
     }
 }
