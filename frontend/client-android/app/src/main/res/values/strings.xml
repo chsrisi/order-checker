@@ -1,4 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<!--
+  Indonesian: the default language (V2_LOCALIZATION_DELTA LQ1). Every key here has an English
+  twin in values-en/strings.xml with the same format arguments (StringResourcesTest).
+  Glossary: V2_LOCALIZATION_DELTA rounds 1-2. "Close" buttons stay English in both files.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="id">
     <string name="app_name">Order Checker</string>
+
+    <!-- Shared -->
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_ok">OK</string>
+    <string name="action_back">Kembali</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_remove">Hapus</string>
+    <string name="count_suffix">%1$s (%2$d)</string>
+
+    <!-- Shell and home (V2_UX §2.2) -->
+    <string name="dest_home">Order Checker</string>
+    <string name="dest_device_info">Info perangkat</string>
+    <string name="dest_tasks">Tugas</string>
+    <string name="dest_picking">Ambil barang</string>
+    <string name="dest_outbound">Pengiriman keluar</string>
+    <string name="dest_stock">Stok</string>
+    <string name="dest_finder">Cari barang</string>
+    <string name="chip_lan">LAN</string>
+    <string name="alert_title_error">Kesalahan / Duplikat</string>
+    <string name="alert_title_notice">Pemberitahuan</string>
+
+    <!-- Device info -->
+    <string name="info_logged_in_as">Masuk sebagai</string>
+    <string name="info_device">Perangkat</string>
+    <string name="info_app">Aplikasi</string>
+    <string name="info_server">Server</string>
+    <string name="info_stock_mode">Mode stok</string>
+    <string name="info_contract">Kontrak</string>
+    <string name="info_live_updates">Pembaruan langsung</string>
+    <string name="info_network">Jaringan</string>
+    <string name="ws_connected">terhubung</string>
+    <string name="ws_connecting">menghubungkan…</string>
+    <string name="ws_offline">terputus</string>
+    <string name="network_fallback">cadangan LAN</string>
+    <string name="network_primary">utama</string>
+    <string name="device_unregistered">belum terdaftar (masuk dulu)</string>
+    <string name="device_registering">mendaftar…</string>
+    <string name="device_retrying">pendaftaran tertunda (%1$s); mencoba lagi</string>
+    <string name="device_registered">%1$s · %2$s</string>
+    <string name="device_revoked">DICABUT oleh admin</string>
+    <string name="device_rejected">pendaftaran ditolak (%1$s)</string>
+    <string name="action_log_out">Keluar</string>
+
+    <!-- Hidden settings -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_disabled">Pengaturan dinonaktifkan di build ini.</string>
+    <string name="settings_pin">PIN</string>
+    <string name="settings_wrong_pin">PIN salah</string>
+    <string name="settings_unlock">Buka</string>
+    <string name="settings_app_version">Aplikasi %1$s</string>
+    <string name="settings_device">Perangkat: %1$s</string>
+    <string name="settings_primary">Alamat utama</string>
+    <string name="settings_fallback">Alamat cadangan (opsional)</string>
+    <string name="settings_client_id">ID klien akses (opsional)</string>
+    <string name="settings_client_secret">Rahasia klien akses (opsional)</string>
+    <string name="settings_saved">Tersimpan</string>
+    <string name="settings_check_update">Periksa pembaruan sekarang</string>
+    <string name="settings_language">Bahasa</string>
+    <string name="language_id">Indonesia</string>
+    <string name="language_en">English</string>
+    <string name="scanner_title">Scanner</string>
+    <string name="scanner_suffix">Akhiran:</string>
+    <string name="scanner_test_field">Scan barcode uji</string>
+    <string name="workers_title">Pekerja di daftar login</string>
+    <string name="workers_empty">Belum ada pekerja yang masuk di perangkat ini.</string>
+    <string name="workers_hint">Nama yang dihapus muncul lagi saat pekerja itu masuk lagi.</string>
+    <string name="workers_remove_all">Hapus semua</string>
+    <string name="workers_remove_all_title">Hapus semua pekerja?</string>
+    <string name="workers_remove_all_text">Daftar login mulai kosong. Setiap pekerja mengetik namanya sekali saat masuk berikutnya.</string>
 </resources>

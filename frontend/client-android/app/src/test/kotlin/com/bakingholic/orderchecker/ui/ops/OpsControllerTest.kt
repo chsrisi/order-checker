@@ -74,6 +74,9 @@ class OpsControllerTest {
 
     private fun message(): UiMessage = messages.poll(5, TimeUnit.SECONDS) ?: error("no message")
 
+    /** The text of a message that is still raw (not a resource yet, or a server detail). */
+    private val UiMessage.plain: String get() = (text as com.bakingholic.orderchecker.ui.UiText.Raw).value
+
     private fun answer(code: Int, body: String) = server.enqueue(MockResponse().setResponseCode(code).setBody(body))
 
     private fun line(sku: String, qty: Int) = answer(200, """{"order_sn":"261125A","sku":"$sku","qty":$qty,"item_name":null}""")
@@ -84,7 +87,7 @@ class OpsControllerTest {
         assertFalse(ops.itemMode.value)
         ops.scanSku("A")
         ops.pick(1)
-        assertEquals("No order selected.", message().text)
+        assertEquals("No order selected.", message().plain)
         assertEquals(0, server.requestCount)
         ops.selectOrder("261125A")
         assertTrue(ops.itemMode.value)
@@ -106,11 +109,11 @@ class OpsControllerTest {
         line("A", 3)
         ops.scanSku("A")
         ops.pick(1)
-        assertTrue(message().let { it.alert && it.text.contains("exceeds requirement (2)") })
+        assertTrue(message().let { it.alert && it.plain.contains("exceeds requirement (2)") })
         line("OTHER", 1)
         ops.scanSku("OTHER")
         ops.pick(1)
-        assertTrue(message().let { it.alert && it.text.contains("not part of this order") })
+        assertTrue(message().let { it.alert && it.plain.contains("not part of this order") })
     }
 
     @Test
@@ -126,7 +129,7 @@ class OpsControllerTest {
     fun unassignReturnsToStockAndShowsConflicts() {
         line("A", 0)
         ops.unassign("261125A", "A", 2)
-        assertEquals("Returned 2 × A to stock.", message().text)
+        assertEquals("Returned 2 × A to stock.", message().plain)
         assertEquals("/v2/shopee/orders/261125A/picks/unassign", server.takeRequest().path)
         answer(409, """{"detail":"Order already completed"}""")
         ops.unassign("261125A", "A", 1)
@@ -146,7 +149,7 @@ class OpsControllerTest {
         assertNull(ops.selectedOrder.value)
         assertFalse(ops.itemMode.value)
         assertNull(ops.pendingSku.value)
-        assertTrue(message().let { it.alert && it.text.contains("261125B") })
+        assertTrue(message().let { it.alert && it.plain.contains("261125B") })
     }
 
     @Test
@@ -207,14 +210,14 @@ class OpsControllerTest {
         taskFrame(pickTask(7, 0))
         answer(200, """{"task_id":7,"sku":"A","qty":2,"required":2,"item_name":null,"status":"done"}""")
         ops.pickTask(7, "BARCODE", 2)
-        assertEquals("Task done.", message().text)
+        assertEquals("Task done.", message().plain)
         val request = server.takeRequest()
         assertEquals("/v2/tasks/7/picks", request.path)
         assertEquals("""{"qty":2,"sku":"BARCODE"}""", request.body.readUtf8())
 
         answer(200, """{"task_id":7,"sku":"A","qty":3,"required":2,"item_name":null,"status":"open"}""")
         ops.pickTask(7, "A", 1)
-        assertTrue(message().let { it.alert && it.text.contains("exceeds requirement (2)") })
+        assertTrue(message().let { it.alert && it.plain.contains("exceeds requirement (2)") })
     }
 
     @Test
@@ -234,7 +237,7 @@ class OpsControllerTest {
         var closed = false
         answer(200, pickTask(7, 1).replace("\"open\"", "\"blocked\""))
         ops.blockTask(7, "Not enough stock") { closed = true }
-        assertEquals("Sent to the admin: Not enough stock", message().text)
+        assertEquals("Sent to the admin: Not enough stock", message().plain)
         val request = server.takeRequest()
         assertEquals("/v2/tasks/7/block", request.path)
         assertEquals("""{"reason":"Not enough stock"}""", request.body.readUtf8())

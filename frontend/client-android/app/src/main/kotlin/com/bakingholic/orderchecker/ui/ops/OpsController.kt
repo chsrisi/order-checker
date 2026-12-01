@@ -5,6 +5,7 @@ import com.bakingholic.orderchecker.api.model.StockUpdateResponse
 import com.bakingholic.orderchecker.api.model.WarehouseItemResponse
 import com.bakingholic.orderchecker.ops.ActionResult
 import com.bakingholic.orderchecker.ops.ORDER_SN_PATTERN
+import com.bakingholic.orderchecker.ui.UiText
 import com.bakingholic.orderchecker.ops.OpsRepository
 import com.bakingholic.orderchecker.ops.StockItem
 import com.bakingholic.orderchecker.ops.StockPlan
@@ -23,7 +24,10 @@ import kotlinx.coroutines.launch
  * A message for the operator, shown like v1 (kept on purpose, V2_DELTA D8 / Q31): [alert] as a
  * dialog that must be dismissed, otherwise a snackbar.
  */
-data class UiMessage(val text: String, val isError: Boolean = false, val alert: Boolean = false)
+data class UiMessage(val text: UiText, val isError: Boolean = false, val alert: Boolean = false) {
+    /** Text not moved to resources yet, or a server `detail` (T10.2 moves the rest). */
+    constructor(text: String, isError: Boolean = false, alert: Boolean = false) : this(UiText.Raw(text), isError, alert)
+}
 
 /**
  * The operator actions of the scaffold screens (V2_UX §2.2), with v1's messages. Lives in the

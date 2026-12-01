@@ -120,6 +120,10 @@ settings (Scanner: suffix setting and a live log of what the scanner sends).
   Stockkeeping = v1 Stocks; Finder = v1 Item finder. See Q31.
 - **Later (not near):** the Finder gets an optional interactive warehouse map (D7).
 - **Backend change:** none.
+- **Language (2026-12-01, T10.1):** every label of the shell, home and Device info comes from
+  resources, Indonesian by default (V2_LOCALIZATION_DELTA); the hidden settings have a
+  **Language** choice (Indonesia / English). Device info rows keep stable test tags
+  (`info_user`, `info_device`, …) in both languages.
 
 ```text
 ┌──────────────────────────────┐      ┌──────────────────────────────┐

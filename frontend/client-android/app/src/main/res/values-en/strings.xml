@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English, the second language (V2_LOCALIZATION_DELTA LQ1). Same keys as values/strings.xml. -->
+<resources>
+    <string name="app_name">Order Checker</string>
+
+    <!-- Shared -->
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_ok">OK</string>
+    <string name="action_back">Back</string>
+    <string name="action_save">Save</string>
+    <string name="action_remove">Remove</string>
+    <string name="count_suffix">%1$s (%2$d)</string>
+
+    <!-- Shell and home -->
+    <string name="dest_home">Order Checker</string>
+    <string name="dest_device_info">Device info</string>
+    <string name="dest_tasks">Tasks</string>
+    <string name="dest_picking">Picking</string>
+    <string name="dest_outbound">Outbound</string>
+    <string name="dest_stock">Stockkeeping</string>
+    <string name="dest_finder">Finder</string>
+    <string name="chip_lan">LAN</string>
+    <string name="alert_title_error">Error / Duplicate</string>
+    <string name="alert_title_notice">Notification</string>
+
+    <!-- Device info -->
+    <string name="info_logged_in_as">Logged in as</string>
+    <string name="info_device">Device</string>
+    <string name="info_app">App</string>
+    <string name="info_server">Server</string>
+    <string name="info_stock_mode">Stock mode</string>
+    <string name="info_contract">Contract</string>
+    <string name="info_live_updates">Live updates</string>
+    <string name="info_network">Network</string>
+    <string name="ws_connected">connected</string>
+    <string name="ws_connecting">connecting…</string>
+    <string name="ws_offline">offline</string>
+    <string name="network_fallback">LAN fallback</string>
+    <string name="network_primary">primary</string>
+    <string name="device_unregistered">not registered (log in first)</string>
+    <string name="device_registering">registering…</string>
+    <string name="device_retrying">registration pending (%1$s); retrying</string>
+    <string name="device_registered">%1$s · %2$s</string>
+    <string name="device_revoked">REVOKED by the admin</string>
+    <string name="device_rejected">registration refused (%1$s)</string>
+    <string name="action_log_out">Log out</string>
+
+    <!-- Hidden settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_disabled">Settings are disabled in this build.</string>
+    <string name="settings_pin">PIN</string>
+    <string name="settings_wrong_pin">Wrong PIN</string>
+    <string name="settings_unlock">Unlock</string>
+    <string name="settings_app_version">App %1$s</string>
+    <string name="settings_device">Device: %1$s</string>
+    <string name="settings_primary">Primary address</string>
+    <string name="settings_fallback">Fallback address (optional)</string>
+    <string name="settings_client_id">Access client id (optional)</string>
+    <string name="settings_client_secret">Access client secret (optional)</string>
+    <string name="settings_saved">Saved</string>
+    <string name="settings_check_update">Check for update now</string>
+    <string name="settings_language">Language</string>
+    <string name="language_id">Indonesia</string>
+    <string name="language_en">English</string>
+    <string name="scanner_title">Scanner</string>
+    <string name="scanner_suffix">Suffix:</string>
+    <string name="scanner_test_field">Scan a test barcode</string>
+    <string name="workers_title">Login picker workers</string>
+    <string name="workers_empty">No workers have logged in on this device yet.</string>
+    <string name="workers_hint">Removed names come back when that worker logs in again.</string>
+    <string name="workers_remove_all">Remove all</string>
+    <string name="workers_remove_all_title">Remove all workers?</string>
+    <string name="workers_remove_all_text">The login picker starts empty. Each worker types their name once on the next login.</string>
+</resources>

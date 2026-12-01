@@ -11,7 +11,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.scan.ScanEnding
 import com.bakingholic.orderchecker.scan.ScanFeedback
 import com.bakingholic.orderchecker.scan.ScanSuffix
@@ -25,9 +27,9 @@ fun ScannerTest(suffix: ScanSuffix, onSuffixChange: (ScanSuffix) -> Unit) {
     val state = rememberScanFieldState()
     val log = remember { mutableStateListOf<String>() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Scanner", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.scanner_title), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Suffix:")
+            Text(stringResource(R.string.scanner_suffix))
             ScanSuffix.entries.forEach { option ->
                 FilterChip(
                     selected = option == suffix,
@@ -37,7 +39,7 @@ fun ScannerTest(suffix: ScanSuffix, onSuffixChange: (ScanSuffix) -> Unit) {
                 )
             }
         }
-        ScanField(state, suffix, label = "Scan a test barcode", acceptAnySuffix = true, onScan = { scan ->
+        ScanField(state, suffix, label = stringResource(R.string.scanner_test_field), acceptAnySuffix = true, onScan = { scan ->
             val matches = when (scan.ending) {
                 ScanEnding.ENTER, ScanEnding.INLINE_NEWLINE -> suffix == ScanSuffix.ENTER
                 ScanEnding.TAB, ScanEnding.INLINE_TAB -> suffix == ScanSuffix.TAB

@@ -43,6 +43,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalResources
+import com.bakingholic.orderchecker.ui.ResourceStrings
+import com.bakingholic.orderchecker.ui.asString
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,18 +60,18 @@ import com.bakingholic.orderchecker.ops.taskEntries
 import com.bakingholic.orderchecker.scan.ScanSuffix
 
 /** Where the logged-in app is (V2_UX §2.2). Kept as a name so it survives rotation. */
-enum class Destination(val title: String) {
-    HOME("Order Checker"),
-    DEVICE_INFO("Device info"),
-    TASKS("Tasks"),
-    PICKING("Picking"),
-    OUTBOUND("Outbound"),
-    STOCK("Stockkeeping"),
-    FINDER("Finder"),
+enum class Destination(@param:StringRes val title: Int) {
+    HOME(R.string.dest_home),
+    DEVICE_INFO(R.string.dest_device_info),
+    TASKS(R.string.dest_tasks),
+    PICKING(R.string.dest_picking),
+    OUTBOUND(R.string.dest_outbound),
+    STOCK(R.string.dest_stock),
+    FINDER(R.string.dest_finder),
 }
 
-/** One row of the Device info screen. */
-data class InfoRow(val label: String, val value: String)
+/** One row of the Device info screen; [key] names its test tag in every language. */
+data class InfoRow(val key: String, val label: String, val value: String)
 
 /**
  * The logged-in app: a top bar with the title and the username (opens Device info), the home
@@ -88,10 +93,11 @@ fun MainShell(
     val snackbar = remember { SnackbarHostState() }
     var alert by remember { mutableStateOf<UiMessage?>(null) }
     val blocking by ops.blocking.collectAsStateWithLifecycle()
+    val strings = ResourceStrings(LocalResources.current)
 
     LaunchedEffect(ops) {
         ops.messages.collect { message ->
-            if (message.alert) alert = message else snackbar.showSnackbar(message.text)
+            if (message.alert) alert = message else snackbar.showSnackbar(message.text.resolve(strings))
         }
     }
     val noticeScope = rememberCoroutineScope()
@@ -112,15 +118,15 @@ fun MainShell(
                 // The top bar never takes key focus: a scanner's Enter must not press it.
                 if (destination != Destination.HOME) {
                     IconButton(onClick = { destination = Destination.HOME }, modifier = Modifier.noKeyFocus().testTag("back")) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back", modifier = Modifier.size(28.dp))
+                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back), modifier = Modifier.size(28.dp))
                     }
                 }
                 Text(
-                    destination.title,
+                    stringResource(destination.title),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f).padding(start = 8.dp),
                 )
-                if (onFallback) AssistChip(onClick = {}, label = { Text("LAN") }, modifier = Modifier.noKeyFocus())
+                if (onFallback) AssistChip(onClick = {}, label = { Text(stringResource(R.string.chip_lan)) }, modifier = Modifier.noKeyFocus())
                 TextButton(
                     onClick = { destination = Destination.DEVICE_INFO },
                     modifier = Modifier.noKeyFocus().testTag("username"),
@@ -149,9 +155,9 @@ fun MainShell(
         val close = { alert = null; ops.requestRefocus() }
         AlertDialog(
             onDismissRequest = close,
-            title = { Text(if (message.isError) "Error / Duplicate" else "Notification") },
-            text = { Text(message.text) },
-            confirmButton = { TextButton(onClick = close, modifier = Modifier.testTag("alert_ok")) { Text("OK") } },
+            title = { Text(stringResource(if (message.isError) R.string.alert_title_error else R.string.alert_title_notice)) },
+            text = { Text(message.text.asString()) },
+            confirmButton = { TextButton(onClick = close, modifier = Modifier.testTag("alert_ok")) { Text(stringResource(R.string.action_ok)) } },
         )
     }
     blocking?.let { text ->
@@ -185,7 +191,8 @@ private fun HomeMenu(ops: OpsController, onOpen: (Destination) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(MENU_GAP.dp, Alignment.CenterVertically),
         ) {
             entries.forEach { d ->
-                val label = if (d == Destination.TASKS && open > 0) "${d.title} ($open)" else d.title
+                val title = stringResource(d.title)
+                val label = if (d == Destination.TASKS && open > 0) stringResource(R.string.count_suffix, title, open) else title
                 Button(
                     onClick = { onOpen(d) },
                     modifier = Modifier.fillMaxWidth().height(buttonHeight).testTag("home_${d.name.lowercase()}"),
@@ -201,11 +208,11 @@ private fun DeviceInfoScreen(rows: List<InfoRow>, onLogout: () -> Unit) {
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 Text(row.label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.4f))
-                Text(row.value, modifier = Modifier.weight(0.6f).testTag("info_${row.label}"))
+                Text(row.value, modifier = Modifier.weight(0.6f).testTag("info_${row.key}"))
             }
         }
         Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().testTag("logout")) { Text("Log out") }
+        OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().testTag("logout")) { Text(stringResource(R.string.action_log_out)) }
     }
 }
 

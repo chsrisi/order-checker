@@ -72,6 +72,25 @@ see the app version and the device registration, and remove names from the login
 list of the 20 most recent workers (one by one, or all after a confirmation). The list is
 device-local; a removed name comes back on that worker's next login.
 
+## Language (Indonesian default)
+
+The app is in **Indonesian** unless the hidden settings say **English** (Settings → Language;
+`docs/V2_LOCALIZATION_DELTA.md`). The device's system language is ignored. The choice is stored
+per device in plain `SharedPreferences` (`ui_prefs`, P-37) and applied in
+`MainActivity.attachBaseContext`; changing it recreates the screen (settings stay unlocked).
+
+- `res/values/strings.xml` is Indonesian (the default, `tools:locale="id"`);
+  `res/values-en/strings.xml` is English. Never add `values-in/` or `values-id/`.
+- **Adding a string:** add the key to **both** files, with the same numbered arguments
+  (`%1$s`, `%2$d`). `StringResourcesTest` fails on a missing key or a different argument.
+- In Compose, use `stringResource(R.string.…)`. Text built outside Compose (controllers, view
+  models) is a `UiText` (`UiText.res(R.string.…, args)`), resolved in the UI with `asString()`;
+  `UiText.Raw` is for a server `detail` or a name.
+- Words: the glossary in `docs/V2_LOCALIZATION_DELTA.md` (rounds 1-2). A **"Close" button** is
+  `R.string.action_close`, "Close" in both languages.
+- Status (T10.1): shell, home, Device info and the hidden settings are translated; the other
+  screens follow in T10.2.
+
 ## Sessions and live updates
 
 - Every request carries `X-Client-Version: <versionCode>`. A 426 (or WS close 4426) shows the
