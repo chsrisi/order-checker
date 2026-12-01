@@ -129,10 +129,10 @@ that applies unless you say otherwise.
 | P-31 | Task statuses (T9.1) | `open`, `blocked`, `done`, `cancelled`. The worker: pick, count, can't finish. The admin: create, cancel, reassign, close as picked (T8 default). | Add a stored `in_progress`. |
 | P-32 | Deleted worker (T9.1) | `assigned_to` is set to NULL (open tasks show as unassigned for reassignment); `assigned_name` keeps the name as text, so done tasks keep their history. | Block deleting a worker with open tasks. |
 | P-27 | `last_seen_at` from the state poll (T8.4a) | Written at most once per 60 s (as P-16); the console shows "logged out, reachable" when the device polled within 30 s without a live socket. | Leave the console's status as it is. |
-| P-33 | Outbound in Indonesian (T10.2) | *Pengiriman*: *Keluar* already means Log out | *Keluar* |
-| P-34 | Location vs bin (T10.2) | Location = *Lokasi*, bin = *Rak* | *Lokasi* for both |
-| P-35 | Worker (T10.2) | *Pekerja* | *Operator* |
-| P-36 | Statuses without a maintainer label (T10.2, LQ10) | UNPAID *Belum bayar*, RETRY_SHIP *Kirim ulang*, TO_CONFIRM_RECEIVE *Menunggu diterima*, IN_CANCEL *Dalam pembatalan*, TO_RETURN *Pengembalian* | Shopee Seller Centre's own wording |
+| P-33 | Outbound in Indonesian (T10.2) | ~~*Pengiriman*~~ **decided: "Pengiriman keluar"** (LOC DELTA R2, LQ11); fit checked at acceptance (LQ13) | – |
+| P-34 | Location vs bin (T10.2) | **Decided (LQ11):** *Lokasi* for where something is, *Rak* for the shelf scanned or walked to, by context | – |
+| P-35 | Worker (T10.2) | **Decided (LQ11):** *Pekerja* | – |
+| P-36 | Statuses without a maintainer label (T10.2, LQ10, **accepted**) | UNPAID *Belum bayar*, RETRY_SHIP *Kirim ulang*, TO_CONFIRM_RECEIVE *Menunggu diterima*, IN_CANCEL *Dalam pembatalan*, TO_RETURN *Pengembalian* | Shopee Seller Centre's own wording |
 | P-37 | Where the language is stored (T10.1, T10.5) | Android: plain `SharedPreferences` (read synchronously in `attachBaseContext`; DataStore is async), not a secret; console: `localStorage`, like the theme | DataStore read with `runBlocking` at start |
 | P-38 | Error code form (T10.3) | `code` is snake_case, stable, documented in API.md; optional, so an error without one is still valid; codes never reused for another meaning | Numeric codes |
 
@@ -1316,7 +1316,9 @@ Indonesian text as each task's UX acceptance (LQ8).
 - Tests: parity test from T10.1; status table covers every `ShopeeOrderStatus`; the literal
   check fails on a planted literal.
 - Docs: V2_UX briefs where screen text is quoted.
-- Accept: the maintainer reads every screen in Indonesian on the emulator (LQ8); OTA build.
+- Accept: the maintainer reads every screen in Indonesian on the emulator (LQ8), including the
+  "Pengiriman keluar" tab at MT67 width (LQ13) and "Close" buttons kept in English (LOC DELTA R2);
+  OTA build.
 
 **T10.3 Backend: error codes on v2**
 - Goal: operator- and admin-facing errors carry a stable `code` (LQ4).
@@ -1354,7 +1356,8 @@ Indonesian text as each task's UX acceptance (LQ8).
 - Tests: `time.test.ts` in both languages; dictionary key parity; `statusLabel` table; the
   language choice persists; existing component tests updated.
 - Docs: admin-web README (adding a string), V2_UX §2.3 note.
-- Accept: desktop and phone width in both languages (D7); the maintainer's text review (LQ8).
+- Accept: desktop and phone width in both languages (D7), "Pengiriman keluar" in nav and
+  headings at phone width (LQ13); the maintainer's text review (LQ8).
 
 **T10.6 Console: translate error codes**
 - Goal: as T10.4, for the console's error messages.
@@ -1618,7 +1621,7 @@ same change as the task.
 | T9.4 | done (UX accepted 2026-12-01, Delta 16; operations feedback to come) | Home "Tasks (n)" first; `ops/TaskLogic.kt`, `ui/ops/TasksScreen.kt`, task calls in `OpsRepository` / `OpsController`, `tasks_update` in `WsEventType`. The count reuses T6.15e's `GuidedStockFlow` + `StockLock` (merged from `feat/v2-stockkeeping`, so that branch must merge first or with this one). Tests: `TaskLogicTest`, task cases in `OpsControllerTest`. **Emulator (2026-11-27), local backend:** `multi`: list live, count (wrong shelf and item refused, lowercase location accepted, blind confirm, done → leaves the list), pick task with a bundle (over-pick warning, Remove, done on exact), order-task → Picking with the order, Can't finish; `single`: count without location ("Scan A-01 to confirm", no merge) |
 | T8.5 | todo | |
 | T10.1 | todo | planned 2026-12-01 (Android language foundation) |
-| T10.2 | todo | planned 2026-12-01 (Android strings, glossary, status labels; LQ10, LQ11 first) |
+| T10.2 | todo | planned 2026-12-01 (Android strings, glossary, status labels; LQ10, LQ11 decided) |
 | T10.3 | todo | planned 2026-12-01 (v2 error codes) |
 | T10.4 | todo | planned 2026-12-01 (Android error codes) |
 | T10.5 | todo | planned 2026-12-01 (console language and strings) |

@@ -60,3 +60,29 @@ proposal, except the terms kept below. UI text is sentence case ("Perlu diproses
 | LQ10 | Labels for the statuses not in the list: UNPAID, RETRY_SHIP, TO_CONFIRM_RECEIVE, IN_CANCEL, TO_RETURN | *Belum bayar*, *Kirim ulang*, *Menunggu diterima*, *Dalam pembatalan*, *Pengembalian* (P-36) | before T10.2 | ❓ |
 | LQ11 | Outbound = *Pengiriman*, Worker = *Pekerja*, Bin = *Rak* (P-33–P-35)? | As in the table | before T10.2 | ❓ |
 | LQ12 | Operator floor test: do the operators read the new words without trouble? | Watch the first operating day after the Android build | after T10.2 ships | 📌 |
+
+## Round 2 (2026-12-01)
+
+| Ref | Decision | Status |
+|---|---|---|
+| LQ6 | ⚠️ Revised: **Close**. A **button** labelled Close stays **"Close"** (English, in both languages): the dialog button and the period-close button. Everywhere else (sentences, confirmation dialogs, titles, history text) it is **"tutup"** (sentence case where it starts the text: "Tutup periode ini?"). Replaces round 1's "Tutup everywhere". | ✅ |
+| LQ10 | Accepted: UNPAID *Belum bayar*, RETRY_SHIP *Kirim ulang*, TO_CONFIRM_RECEIVE *Menunggu diterima*, IN_CANCEL *Dalam pembatalan*, TO_RETURN *Pengembalian* (P-36). | ✅ |
+| LQ11 | Outbound = **"Pengiriman keluar"** (replaces P-33's *Pengiriman*). Worker = *Pekerja* (P-35). Location / bin: **split by meaning, chosen by context**: *Lokasi* for where something is (a room, a location code, "No location"), *Rak* for the physical shelf the operator scans or walks to (P-34). | ✅ |
+
+### Consequences
+
+- "Pengiriman keluar" (17 characters) is the longest navigation label. It appears in the
+  Android Orders tabs (next to *Ambil barang*), the Android Picking/Outbound headings and status
+  lines, and the console's Operations views. T10.2 and T10.5 check it in acceptance (LQ13).
+- Strings for "Close" buttons are one shared resource / key with the same value in both
+  languages, so a later change is one edit.
+- Where the code says "location" for a shelf (e.g. the Finder's "📍 location", Stockkeeping's
+  "scan the shelf"), the string author picks *Lokasi* or *Rak* by what the operator sees; the
+  code names stay unchanged.
+
+### Open questions
+
+| Ref | Question | Working default | When | Status |
+|---|---|---|---|---|
+| LQ12 | Operator floor test: do the operators read the new words without trouble? | Watch the first operating day after the Android build | after T10.2 ships | 📌 |
+| LQ13 | Does "Pengiriman keluar" fit? Android tab at MT67 width (two tabs share the row: ~180 dp each; at the tab text size it is ~130 dp, so it should fit on one line, else it wraps to two); console nav and headings at phone width. | Keep the full label; if it wraps or truncates on the device, the maintainer chooses at acceptance between a two-line tab and a short tab label (e.g. *Keluar* is not possible: Log out) with the full word in the screen heading. | T10.2 / T10.5 acceptance | ❓ |
