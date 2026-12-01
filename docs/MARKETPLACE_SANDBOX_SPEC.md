@@ -131,7 +131,9 @@ blocker for **parallel tables** (F1b), a **generalised key** (F1a), or neither.
 
 ## 6. Findings
 
-Fill in during the session. Quote shapes, never buyer data.
+Fill in during the session. Quote shapes, never buyer data. The maintainer's raw notes go in a
+copy of [MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md](MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md);
+the rows below and the §4 ticks are drawn from it.
 
 | Ref | Area | Finding | Consequence for the design |
 |---|---|---|---|

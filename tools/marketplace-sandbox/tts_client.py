@@ -76,11 +76,8 @@ class Config:
     shop_cipher: str = ""
 
     @classmethod
-    def from_env(cls, env_file: Path) -> "Config":
-        values = {
-            **load_env(env_file),
-            **{k: v for k, v in os.environ.items() if k.startswith("TTS_")},
-        }
+    def from_env(cls, env_file: Path) -> Config:
+        values = {**load_env(env_file), **{k: v for k, v in os.environ.items() if k.startswith("TTS_")}}
         missing = [k for k in ("TTS_APP_KEY", "TTS_APP_SECRET") if not values.get(k)]
         if missing:
             raise SystemExit(
