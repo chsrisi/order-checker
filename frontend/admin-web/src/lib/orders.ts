@@ -20,7 +20,15 @@ export interface PickEntry {
 }
 
 export const UNKNOWN_SKU = 'unknown'
-const bomSku = (sku: string) => sku || UNKNOWN_SKU
+/**
+ * The line key of a BOM line. A no-SKU line (a custom item) is keyed by its name, so two
+ * different custom items stay two lines (BOM_RESOLUTION_TEST_REVIEW Q5). Picks never carry such
+ * a key: a pick always resolves to a catalog SKU.
+ */
+const bomSku = (sku: string, name?: string | null) => sku || `${UNKNOWN_SKU}:${name ?? ''}`
+const isNoSku = (key: string) => key === UNKNOWN_SKU || key.startsWith(`${UNKNOWN_SKU}:`)
+/** What the UI shows for a line key: "No SKU" for a custom item, else the SKU. */
+export const skuLabel = (key: string) => (isNoSku(key) ? 'No SKU' : key)
 
 export type LineState = 'none' | 'partial' | 'done' | 'over'
 export type OrderState = 'not_started' | 'partial' | 'done' | 'extra'
@@ -54,12 +62,13 @@ function lineState(picked: number, required: number): LineState {
  * Picking progress (V2_ORDERS_DELTA R4.3): *Not started* = no pick entry for the order;
  * *Picked* = every required SKU exact; *Extra items* = a SKU picked that the order lacks
  * (wins); otherwise *Picking*. BOM lines that share a SKU are one requirement (F2): the server
- * sums per (sku, name, location), so one SKU can arrive on several lines.
+ * sums per (sku, name, location), so one SKU can arrive on several lines. No-SKU lines are the
+ * exception: one requirement per name (review Q5).
  */
 export function progress(order: Order, picks: PickEntry[]): Progress {
   const bom = new Map<string, { quantity: number; name: string | null; location: string | null }>()
   for (const b of order.item_list ?? []) {
-    const sku = bomSku(b.component_sku)
+    const sku = bomSku(b.component_sku, b.component_name)
     const prev = bom.get(sku)
     if (prev) prev.quantity += b.quantity
     else bom.set(sku, { quantity: b.quantity, name: b.component_name || null, location: b.location || null })

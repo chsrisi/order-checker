@@ -66,6 +66,7 @@ import com.bakingholic.orderchecker.ops.displayCode
 import com.bakingholic.orderchecker.ops.matchesOrder
 import com.bakingholic.orderchecker.ops.progress
 import com.bakingholic.orderchecker.ops.progressLabel
+import com.bakingholic.orderchecker.ops.skuLabel
 import com.bakingholic.orderchecker.ops.splitPicked
 import com.bakingholic.orderchecker.ops.validQty
 import com.bakingholic.orderchecker.scan.ScanSuffix
@@ -377,7 +378,7 @@ private fun OrderCard(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(line.name)
-                    Text(line.location?.let { "${line.sku} ($it)" } ?: line.sku, style = MaterialTheme.typography.bodySmall)
+                    Text(line.location?.let { "${skuLabel(line.sku)} ($it)" } ?: skuLabel(line.sku), style = MaterialTheme.typography.bodySmall)
                 }
                 Text("${line.picked} / ${line.required}", color = color, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
             }

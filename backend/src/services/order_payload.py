@@ -11,6 +11,9 @@ The expansion matches the previous per-order implementation exactly:
 * BOM trees are flattened to leaves; a cycle or an empty BOM makes the node a leaf
 * components are summed per ``(sku, name, location)`` in first-seen order
 
+One deliberate change since: a line that resolves to no catalog item is named after the listing
+*and its variant* (``_listing_name``), so variants of one listing no longer merge.
+
 ``_Catalog.expand_line`` is the one standard-BOM expansion of a line, shared by orders and
 tasks (``expand_lines``, V2_TASKS_DELTA R1.4, P-28). A BOM generalization plugs in there.
 """
@@ -158,6 +161,14 @@ class _Catalog:
         return leaves
 
 
+def _listing_name(raw) -> Optional[str]:
+    """The Shopee name of a line that resolves to no catalog item: the listing name plus the
+    variant, so two variants of one listing stay two lines (BOM_RESOLUTION_TEST_REVIEW Q6)."""
+    if raw.item_name and raw.model_name:
+        return f"{raw.item_name} · {raw.model_name}"
+    return raw.item_name or raw.model_name
+
+
 def _components(order: ShopeeOrder, catalog: _Catalog) -> list[ShopeeOrderItemBOMResponse]:
     totals: dict[tuple[str, str, Optional[str]], int] = {}
     for raw in order.item_list or []:
@@ -166,7 +177,7 @@ def _components(order: ShopeeOrder, catalog: _Catalog) -> list[ShopeeOrderItemBO
         qty = raw.model_quantity_purchased or 1
         leaves = catalog.marketplace_leaves(shopee_id, qty) if shopee_id else None
         if leaves is None:
-            leaves = catalog.expand_line(sku, qty, raw.item_name)
+            leaves = catalog.expand_line(sku, qty, _listing_name(raw))
         for leaf_sku, name, quantity, location in leaves:
             key = (leaf_sku, name, location)
             totals[key] = totals.get(key, 0) + quantity

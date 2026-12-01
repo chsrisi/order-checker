@@ -281,8 +281,9 @@ class ShopeeOrder(Base):
     done_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     owner: Mapped[Optional["User"]] = relationship("User", back_populates="orders")
+    # Sorted, so "the first line" is the same on every read (BOM_RESOLUTION_TEST_REVIEW Q7).
     item_list: Mapped[List["ShopeeOrderItemList"]] = relationship(
-        "ShopeeOrderItemList", back_populates="order"
+        "ShopeeOrderItemList", back_populates="order", order_by="ShopeeOrderItemList.id"
     )
     recipient_address: Mapped["ShopeeOrderRecipientAddress"] = relationship(
         "ShopeeOrderRecipientAddress", back_populates="order"

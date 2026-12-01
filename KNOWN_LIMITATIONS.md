@@ -192,13 +192,15 @@ This document tracks known architectural, library, and system limitations within
   ongoing until the sync sees it leave READY_TO_SHIP / PROCESSED / RETRY_SHIP, or a close
   completes it. An order whose detail Shopee stops returning, or a synthetic order from
   `scripts.seed_dev` under `MOCK_ORDER_BYPASS`, stays ongoing for good.
-- **Impact**: Visible, not hidden: (a) the line is labelled "No SKU"; (b) the card is tagged
-  *Late*. The admin can hand-tick either one.
+- **Impact**: Visible, not hidden: (a) each no-SKU item is its own line labelled "No SKU"
+  (before 2026-12-01, all of an order's no-SKU items merged into the first one's line:
+  BOM_RESOLUTION_TEST_REVIEW §6); (b) the card is tagged *Late*. The admin can hand-tick either one.
 - **Countermeasure (not applied)**: (a) let the BOM name a catalog SKU for custom items;
   (b) if stuck orders show up in practice, a console action to mark one done, or a long safety
   cutoff (for example 30 days past ship-by).
 - **Code References**: `frontend/admin-web/src/lib/orders.ts` (`progress`),
   `frontend/client-android/.../ops/OrderLogic.kt` (`progress`),
+  `backend/src/services/task_service.py` (`order_tasks`),
   `backend/src/services/queries/orders.py` (`active_orders_query`, `local_active_order_sns`)
 
 ### 13. An Order Shipped on Shopee Locks Its Picks Without an Admin

@@ -176,6 +176,7 @@ order at most (relationship is scalar). Deleted by retention.
 **`shopee.order_item_list`**: `id` PK; `order_sn` FK; `item_id`, `model_id` (bigint; `model_id`
 is stored `NULL` when Shopee sends `0`); `item_name`, `item_sku`, `model_name`, `model_sku`;
 `model_quantity_purchased`; `image_url`. Replaced wholesale on every sync of the order.
+`ShopeeOrder.item_list` loads in `id` order (Shopee's line order).
 
 **`orders.outbound_items`**: `id` PK; `content` (indexed, stripped scan text); `created_at`;
 `owner_user` FK; `closed` default false; `closed_at`.
@@ -512,7 +513,8 @@ sync is not marked complete.
    each detail contributes `standard_leaves(component, detail.quantity_standard × total)`.
    A marketplace BOM with no details yields one leaf `MP:<shopee_id>`.
 3. Else if a standard BOM exists for `sku`: `standard_leaves(sku, qty)`.
-4. Else the item itself is the leaf (name from warehouse item, else Shopee item name).
+4. Else the item itself is the leaf (name from warehouse item, else the Shopee listing name
+   plus its variant, `item_name · model_name`, so two variants stay two lines).
 5. `standard_leaves` recurses through `bom_details` multiplying quantities; a cycle or empty
    BOM makes the node a leaf. Each leaf carries the warehouse item's name (else the SKU) and
    `location` (the derived bin list).

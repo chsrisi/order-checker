@@ -15,6 +15,7 @@ import {
   packedOrders,
   pickupCode,
   progress,
+  skuLabel,
   type Order,
   type Outbound,
   type PickEntry,
@@ -61,11 +62,30 @@ describe('orders', () => {
     expect(progress(cake, []).state).toBe('not_started')
     const one = progress(cake, [pick('CAKE-1', 2)])
     expect([one.state, one.doneSkus, one.touchedSkus, one.requiredSkus]).toEqual(['partial', 1, 1, 2])
-    expect(progress(cake, [pick('CAKE-1', 2), pick('unknown', 1)]).state).toBe('done')
+    // A pick always resolves to a catalog SKU, so a no-SKU line is never picked (KNOWN_LIMITATIONS #12).
+    expect(progress(cake, [pick('CAKE-1', 2), pick('unknown', 1)]).state).toBe('extra')
     const extra = progress(cake, [pick('CANDLE', 1, 'A', 'Candle'), pick('CAKE-1', 9, 'B')])
     expect(extra.state).toBe('extra')
     expect(extra.lines.find((l) => l.sku === 'CANDLE')).toMatchObject({ name: 'Candle', required: 0, state: 'over' })
     expect(extra.lines.find((l) => l.sku === 'CAKE-1')).toMatchObject({ picked: 0, state: 'none', location: 'A1' })
+  })
+
+  it('keeps each no-SKU item on its own line (review Q5)', () => {
+    const custom = order('C', {
+      item_list: [
+        { component_sku: '', quantity: 1, component_name: 'Custom cake A' },
+        { component_sku: '', quantity: 2, component_name: 'Custom cake B' },
+        { component_sku: 'CAKE-1', quantity: 1, component_name: 'Choco cake' },
+      ],
+    })
+    const p = progress(custom, [])
+    expect(p.lines.map((l) => [skuLabel(l.sku), l.name, l.required])).toEqual([
+      ['No SKU', 'Custom cake A', 1],
+      ['No SKU', 'Custom cake B', 2],
+      ['CAKE-1', 'Choco cake', 1],
+    ])
+    expect(p.requiredSkus).toBe(3)
+    expect(new Set(p.lines.map((l) => l.sku)).size).toBe(3) // distinct keys for v-for
   })
 
   it('counts an order as packed when its SN or tracking number was scanned', () => {
