@@ -386,6 +386,16 @@ Consequences:
 | – | Device-day fixes ship as **build 4 (2.1.1)**; build 3 (2.1.0) is what the scanners run. | ✅ |
 | – | No-SKU order lines stay separate (BOM_RESOLUTION_TEST_REVIEW Q5) ship as **build 5 (2.1.2)**. | ✅ |
 
+## Delta 16 (2026-12-01)
+
+| Ref | Decision | Status |
+|---|---|---|
+| – | **UX accepted:** console Stock & finder (T7.13), Android guided stockkeeping (T6.15e), console Tasks (T9.3), Android Tasks (T9.4). Feedback from operations is still to come; it arrives as follow-up rounds, not as open acceptance. | ✅ |
+| – | **Device day 2 postponed again** (T6.14 MT67 part, T6.16). | 📌 |
+| – | **Marketplace sandbox runs in parallel**, before barcode rules: the maintainer tests the TikTok Shop Partner API (Tokopedia) endpoints, mirroring our Shopee calls, and checks the orders against today's schema, lightly. Spec and harness: [MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md), `tools/marketplace-sandbox/`. No backend change. Its label findings feed the barcode rules spec. Order of building is unchanged (Delta 13): localization, barcode rules, then marketplaces and UOM. | ✅ |
+| – | **Stock sync with marketplaces** (pushing our stock levels to Shopee and Tokopedia) is a future item: it needs the marketplaces' stock endpoints and the stock system used in full. Out of scope for the near future (backlog). | 📌 |
+| Q86 | ⚠️ Extended: localization is next, with **Indonesian as the default** language and English as the second. Spec: [V2_LOCALIZATION_SPEC.md](V2_LOCALIZATION_SPEC.md) (questions LQ2–LQ9). | ✅ |
+
 ---
 
 ## Open questions and things to revisit

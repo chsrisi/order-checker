@@ -1,0 +1,3 @@
+# Raw API responses hold buyer names and addresses: never commit them.
+out/
+.env

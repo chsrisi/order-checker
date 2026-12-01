@@ -60,9 +60,10 @@ one-line pointer here.
 
 ### Current focus (temporary, remove when the device day happens)
 
-The v2 device day (T6.14 MT67 part, T6.16) is **postponed**. Current work is feature parity for
-the Android client (T6.15) and the Vue admin (step 7), **rebuilt for better UX, not ported**
-from Flutter (`docs/V2_DELTA.md` Delta 5). The maintainer's device checklist:
+Device day 2 (T6.14 MT67 part, T6.16) is **postponed** (`docs/V2_DELTA.md` Delta 16). Next is
+localization, Indonesian by default (`docs/V2_LOCALIZATION_SPEC.md`), with the marketplace
+sandbox in parallel (`docs/MARKETPLACE_SANDBOX_SPEC.md`). Screens stay **rebuilt for better UX,
+not ported** from Flutter (Delta 5). The maintainer's device checklist:
 `docs/V2_DEVICE_DAY_TODO.md`.
 
 ### Working agreement

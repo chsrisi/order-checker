@@ -1,0 +1,36 @@
+{
+  "_comment": "SYNTHETIC. Hand-written from the assumed 202309 shape for the unit tests; not a real or sandbox response. Replace the assumptions it encodes with real ones in spec §5.",
+  "code": 0,
+  "message": "Success",
+  "request_id": "synthetic",
+  "data": {
+    "orders": [
+      {
+        "id": "576461413038785752",
+        "status": "AWAITING_COLLECTION",
+        "create_time": 1764547200,
+        "rts_sla_time": 1764633600,
+        "shipping_provider": "J&T Express",
+        "tracking_number": "JX1234567890",
+        "buyer_message": "",
+        "user_id": "7494560109732006521",
+        "packages": [{"id": "1154528977690660930"}],
+        "recipient_address": {
+          "name": "Synthetic Buyer",
+          "district_info": [
+            {"address_level_name": "Country", "address_name": "Indonesia"},
+            {"address_level_name": "Province", "address_name": "DKI Jakarta"},
+            {"address_level_name": "City", "address_name": "Jakarta Barat"}
+          ]
+        },
+        "line_items": [
+          {"id": "L1", "product_id": "1729582718312380000", "product_name": "Kue A", "sku_id": "1729582718312380001", "sku_name": "Original", "seller_sku": "SKU-0001", "sku_image": "https://example.invalid/a.jpg", "package_id": "1154528977690660930", "tracking_number": "JX1234567890", "package_status": "TO_FULFILL"},
+          {"id": "L2", "product_id": "1729582718312380000", "product_name": "Kue A", "sku_id": "1729582718312380001", "sku_name": "Original", "seller_sku": "SKU-0001", "sku_image": "https://example.invalid/a.jpg", "package_id": "1154528977690660930", "tracking_number": "JX1234567890", "package_status": "TO_FULFILL"},
+          {"id": "L3", "product_id": "9999999999999999999", "product_name": "Custom hamper", "sku_id": "1729582718312380099", "sku_name": "", "seller_sku": "", "sku_image": null, "package_id": "1154528977690660930", "tracking_number": "JX1234567890", "package_status": "TO_FULFILL"}
+        ]
+      }
+    ],
+    "next_page_token": "",
+    "total_count": 1
+  }
+}

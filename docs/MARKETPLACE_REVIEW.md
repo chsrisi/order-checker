@@ -4,6 +4,11 @@
 > maintainer's review. Not planned, no code changes. Checked against commit `30381c5`
 > (branch `feat/v2-orders-auto-close`). Background: V2_ORDERS_SPEC §2.1 and §12, V2_ORDERS_DELTA
 > R1.4 (📌 future milestone).
+>
+> **2026-12-01 (V2_DELTA Delta 16):** the maintainer tests the API in a sandbox now, in parallel:
+> [MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md) (harness `tools/marketplace-sandbox/`).
+> Its findings answer §2's "to re-check" facts and feed MQ1–MQ5. Stock sync with marketplaces
+> is a separate future item (IMPLEMENTATION_PLAN §5).
 
 ## 1. Summary
 
