@@ -110,5 +110,8 @@ How v0.4/v0.5 were planned (see `docs/archive/`) and how v2 is planned
 
 - The Docker socket may be unavailable; rootless Podman works for the PostgreSQL test
   database (`postgres:18.4-alpine`, any `*_test` database via `TEST_DATABASE_URL`).
+- Backend tests that fail only in the main checkout (for example `test_stock_queries.py`'s
+  single-location cases) are usually the maintainer's local `.env` leaking in. Re-run them from
+  a clean `git worktree` before treating them as real (`docs/TESTING.md`).
 - The admin web image is built from `frontend/admin/Dockerfile`; check nginx changes with
   `nginx -t` in an `nginx:alpine` container after the template's envsubst step.
