@@ -120,6 +120,17 @@ class DeviceStatePollerTest {
     }
 
     @Test
+    fun revokedAndClockOffAreReadFromTheCode() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(403).setBody("""{"detail":"reworded","code":"device_revoked"}"""))
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"detail":"reworded","code":"clock_off"}"""))
+        server.enqueue(MockResponse().setResponseCode(403).setBody("""{"detail":"reworded","code":"device_not_registered"}"""))
+        val p = poller()
+        assertEquals(DeviceState.Revoked, p.pollOnce())
+        assertEquals(DeviceState.ClockOff, p.pollOnce())
+        assertNull(p.pollOnce())
+    }
+
+    @Test
     fun anUnregisteredDeviceDoesNotPoll() = runBlocking {
         registrations.record = null
         assertNull(poller().pollOnce())

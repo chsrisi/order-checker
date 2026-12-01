@@ -272,17 +272,17 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
     }
 
     private fun requestError(e: ApiException): UiText = when {
-        e.code == 403 && e.detail == "Device revoked" -> DEVICE_REVOKED
+        e.code == 403 && (e.error.code == "device_revoked" || e.detail == "Device revoked") -> DEVICE_REVOKED
         e.code == 403 -> UiText.res(R.string.request_not_registered)
         e.code == 429 -> UiText.res(R.string.request_too_many)
         e.code == 503 -> UiText.res(R.string.request_unavailable)
-        else -> e.detail?.let { UiText.Raw(it) } ?: UiText.res(R.string.request_failed_code, e.code)
+        else -> e.error.text() ?: e.detail?.let { UiText.Raw(it) } ?: UiText.res(R.string.request_failed_code, e.code)
     }
 
     private fun loginError(e: ApiException): UiText = when (e.code) {
         401 -> UiText.res(R.string.login_wrong_password)
         429 -> UiText.res(R.string.login_too_many)
         403 -> UiText.res(R.string.login_not_allowed)
-        else -> e.detail?.let { UiText.Raw(it) } ?: UiText.res(R.string.login_failed_code, e.code)
+        else -> e.error.text() ?: e.detail?.let { UiText.Raw(it) } ?: UiText.res(R.string.login_failed_code, e.code)
     }
 }

@@ -14,7 +14,10 @@ import com.bakingholic.orderchecker.api.model.V2TaskListResponse
 import com.bakingholic.orderchecker.api.model.StockUpdateResponse
 import com.bakingholic.orderchecker.api.model.WarehouseItemResponse
 import com.bakingholic.orderchecker.auth.SessionManager
+import com.bakingholic.orderchecker.core.UiText
 import com.bakingholic.orderchecker.net.ApiRequest
+import com.bakingholic.orderchecker.net.ServerError
+import com.bakingholic.orderchecker.net.errorText
 import com.bakingholic.orderchecker.net.ApiResponse
 import com.bakingholic.orderchecker.ws.WsClient
 import com.bakingholic.orderchecker.ws.WsEventType
@@ -29,9 +32,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.net.URLEncoder
 
 /** A row of the `stocks_update` frame (WS payloads are not in the OpenAPI export). */
@@ -53,11 +53,22 @@ private data class PickRow(
     @SerialName("item_name") val itemName: String? = null,
 )
 
-/** Outcome of an operator action: the decoded body, or the HTTP status and the API's detail. */
+/**
+ * Outcome of an operator action: the decoded body, or the HTTP status, the API's detail and,
+ * since T10.3, its error code and params ([ServerError]).
+ */
 sealed interface ActionResult<out T> {
     data class Ok<T>(val value: T) : ActionResult<T>
 
-    data class Failed(val code: Int, val detail: String) : ActionResult<Nothing>
+    data class Failed(
+        val code: Int,
+        val detail: String,
+        val errorCode: String? = null,
+        val params: Map<String, String> = emptyMap(),
+    ) : ActionResult<Nothing> {
+        /** The server's error in the chosen language when the app knows its code, else `detail`. */
+        val message: UiText get() = errorText(errorCode, params) ?: UiText.Raw(detail)
+    }
 }
 
 /**
@@ -137,16 +148,16 @@ class OpsRepository(
         _tasks.value = emptyList()
     }
 
-    private fun detail(response: ApiResponse): String = runCatching {
-        val element = json.parseToJsonElement(response.body).jsonObject["detail"]
-        element?.jsonPrimitive?.contentOrNull ?: element.toString()
-    }.getOrNull() ?: "Status ${response.code}"
+    private fun failure(response: ApiResponse): ActionResult.Failed {
+        val error = ServerError.parse(response.body)
+        return ActionResult.Failed(response.code, error.detail ?: "Status ${response.code}", error.code, error.params)
+    }
 
     private suspend fun <T> call(request: ApiRequest, parse: (String) -> T): ActionResult<T> {
         val response = runCatching { session.authorized(request) }.getOrElse {
             return ActionResult.Failed(0, it.message ?: "Cannot reach the server")
         }
-        return if (response.isSuccessful) ActionResult.Ok(parse(response.body)) else ActionResult.Failed(response.code, detail(response))
+        return if (response.isSuccessful) ActionResult.Ok(parse(response.body)) else failure(response)
     }
 
     private inline fun <reified T> body(value: T, serializer: KSerializer<T>) = json.encodeToString(serializer, value)

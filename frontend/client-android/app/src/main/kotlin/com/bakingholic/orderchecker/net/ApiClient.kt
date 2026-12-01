@@ -118,8 +118,9 @@ class ApiClient(
         runCatching { json.parseToJsonElement(body).jsonObject["min_supported_version_code"]?.jsonPrimitive?.intOrNull }
             .getOrNull()
 
-    fun detail(body: String): String? =
-        runCatching { json.parseToJsonElement(body).jsonObject["detail"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+    fun detail(body: String): String? = error(body).detail
+
+    fun error(body: String): ServerError = ServerError.parse(body)
 
     companion object {
         val JSON = "application/json".toMediaType()

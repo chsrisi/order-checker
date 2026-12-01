@@ -100,7 +100,7 @@ class LoginRequester(
 
     private suspend fun post(path: String, body: String): ApiResponse {
         val response = api.send(ApiRequest("POST", "/v2/auth/login-requests$path", jsonBody = body))
-        if (!response.isSuccessful) throw ApiException(response.code, api.detail(response.body))
+        if (!response.isSuccessful) throw ApiException(response.code, api.error(response.body))
         return response
     }
 

@@ -91,8 +91,13 @@ per device in plain `SharedPreferences` (`ui_prefs`, P-37) and applied in
   `contentDescription`, `say(…)` or `ScanFeedback`; interpolations and symbols are fine.
 - Words: the glossary in `docs/V2_LOCALIZATION_DELTA.md` (rounds 1-2). A **"Close" button** is
   `R.string.action_close`, "Close" in both languages.
-- Not translated on purpose: server `detail` texts (until T10.3/T10.4 add error codes), SKUs,
-  order SNs, the scan suffix key names (*Enter*, *Tab*), the stock mode value, an installer
+- Server errors (T10.4): `net/ServerError.kt` maps the error `code` the backend sends on /v2
+  (docs/API.md "Error codes") to a `code_*` resource, filling `params` in order;
+  `ActionResult.Failed.message` and `ApiException.error.text()` use it. An unknown code, no code
+  (an older server) or a missing param shows the English `detail`. A new code the worker can
+  meet: add it to `MESSAGES` and both strings files; `ServerErrorTest` checks the arguments and
+  that API.md lists it.
+- Not translated on purpose: the `detail` of a code the app does not know, SKUs, order SNs, the scan suffix key names (*Enter*, *Tab*), the stock mode value, an installer
   message from Android itself. A *Can't finish* quick reason is sent to the admin in the
   worker's language.
 

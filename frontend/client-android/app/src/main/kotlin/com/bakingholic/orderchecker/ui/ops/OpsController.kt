@@ -81,7 +81,7 @@ class OpsController(
 
     /** v1's failure handling: 409 (duplicate) as an alert with the server's detail. */
     private fun failed(result: ActionResult.Failed, @StringRes fallback: Int) = when {
-        result.code == 409 -> say(UiText.Raw(result.detail), isError = true, alert = true)
+        result.code == 409 -> say(result.message, isError = true, alert = true)
         else -> say(failureText(result, fallback), isError = true)
     }
 
@@ -89,7 +89,7 @@ class OpsController(
     fun failureText(result: ActionResult.Failed, @StringRes fallback: Int): UiText = when {
         result.code == 0 -> UiText.res(R.string.err_offline)
         result.code >= 500 -> UiText.res(R.string.err_server)
-        else -> UiText.join(UiText.res(fallback), UiText.Raw(result.detail))
+        else -> UiText.join(UiText.res(fallback), result.message)
     }
 
     /** 409: this screen is stale (a push may have been missed), so reload it. */
@@ -258,7 +258,7 @@ class OpsController(
             }
             is ActionResult.Failed -> {
                 if (r.code == 404 || r.code == 409) repo.refreshTasks() // reassigned or cancelled meanwhile
-                onResult(if (r.code == 409 || r.code == 404) UiText.Raw(r.detail) else failureText(r, R.string.fail_count))
+                onResult(if (r.code == 409 || r.code == 404) r.message else failureText(r, R.string.fail_count))
             }
         }
     }
@@ -300,7 +300,7 @@ class OpsController(
 
     /** 404/409: the task changed elsewhere (reassigned, cancelled, done), so reload the list. */
     private suspend fun taskFailed(result: ActionResult.Failed, @StringRes fallback: Int) {
-        if (result.code == 404) say(UiText.Raw(result.detail), isError = true, alert = true) else failed(result, fallback)
+        if (result.code == 404) say(result.message, isError = true, alert = true) else failed(result, fallback)
         if (result.code == 404 || result.code == 409) repo.refreshTasks()
     }
 

@@ -279,4 +279,34 @@
     <string name="reject_package">The download is a different app.</string>
     <string name="reject_signer">The download is not signed with this app\'s key.</string>
     <string name="reject_not_newer">The download is not newer than the installed app.</string>
+
+    <!-- Server error codes (T10.4, docs/API.md "Error codes") -->
+    <string name="code_order_not_found">Order not found on the server yet.</string>
+    <string name="code_order_not_claimed">Order not found or claimed by another worker.</string>
+    <string name="code_order_claimed_by_other">Order already taken by another worker.</string>
+    <string name="code_order_completed">Order already completed.</string>
+    <string name="code_order_picking_closed">Order is %1$s on the marketplace: picking is closed.</string>
+    <string name="code_admin_cannot_work_orders">Admin accounts cannot work on orders.</string>
+    <string name="code_item_not_found">No item with SKU or barcode %1$s.</string>
+    <string name="code_nothing_picked">Nothing of %1$s is picked here.</string>
+    <string name="code_pick_quantity_exceeded">Only %2$s of %1$s picked, %3$s requested.</string>
+    <string name="code_pick_entry_not_found">Pick entry not found.</string>
+    <string name="code_invalid_quantity">Invalid quantity.</string>
+    <string name="code_not_enough_stock">Not enough stock for %1$s: %2$s available, %3$s requested.</string>
+    <string name="code_duplicate_scan">This label was already scanned.</string>
+    <string name="code_negative_stock">Stock cannot be negative.</string>
+    <string name="code_invalid_mode">Unknown stock update mode.</string>
+    <string name="code_source_location_empty">No stock at the source location.</string>
+    <string name="code_insufficient_stock_at_source">Not enough stock at the source location.</string>
+    <string name="code_task_not_found">Task not found or not assigned to you.</string>
+    <string name="code_task_wrong_type">This action does not fit this task.</string>
+    <string name="code_task_not_open">This task is no longer open.</string>
+    <string name="code_task_wrong_item">Wrong item: this task counts %1$s.</string>
+    <string name="code_task_wrong_location">Wrong location: %1$s is at %2$s.</string>
+    <string name="code_task_wrong_bin">Wrong shelf: this task counts shelf %1$s.</string>
+    <string name="code_sku_not_on_task">%1$s is not on this task.</string>
+    <string name="code_reason_required">A reason is required.</string>
+    <string name="code_login_request_not_found">The login request has expired.</string>
+    <string name="code_login_request_decided">The admin already decided this login request.</string>
+    <string name="code_nonce_used">Request rejected as already used. Try again.</string>
 </resources>

@@ -106,9 +106,15 @@ class DeviceStatePoller(
             }
             when {
                 response.isSuccessful -> handle(json.decodeFromString(DeviceStateResponse.serializer(), response.body), caller.isActive)
-                response.code == 403 && api.detail(response.body) == "Device revoked" -> DeviceState.Revoked
-                response.code == 400 && api.detail(response.body) == "Nonce out of time" -> DeviceState.ClockOff
-                else -> null
+                else -> {
+                    // The code since T10.3; the English detail for an older server.
+                    val error = api.error(response.body)
+                    when {
+                        response.code == 403 && (error.code == "device_revoked" || error.detail == "Device revoked") -> DeviceState.Revoked
+                        response.code == 400 && (error.code == "clock_off" || error.detail == "Nonce out of time") -> DeviceState.ClockOff
+                        else -> null
+                    }
+                }
             }
         }
     }

@@ -283,4 +283,34 @@
     <string name="reject_package">Unduhan adalah aplikasi lain.</string>
     <string name="reject_signer">Unduhan tidak ditandatangani dengan kunci aplikasi ini.</string>
     <string name="reject_not_newer">Unduhan tidak lebih baru dari aplikasi yang terpasang.</string>
+
+    <!-- Server error codes (T10.4, docs/API.md "Error codes") -->
+    <string name="code_order_not_found">Pesanan belum ada di server.</string>
+    <string name="code_order_not_claimed">Pesanan tidak ada atau sedang dikerjakan pekerja lain.</string>
+    <string name="code_order_claimed_by_other">Pesanan sudah diambil pekerja lain.</string>
+    <string name="code_order_completed">Pesanan sudah selesai.</string>
+    <string name="code_order_picking_closed">Pesanan berstatus %1$s di marketplace: tidak bisa diambil lagi.</string>
+    <string name="code_admin_cannot_work_orders">Akun admin tidak bisa mengerjakan pesanan.</string>
+    <string name="code_item_not_found">Barang dengan SKU atau barcode %1$s tidak ditemukan.</string>
+    <string name="code_nothing_picked">Belum ada %1$s yang diambil di sini.</string>
+    <string name="code_pick_quantity_exceeded">Baru %2$s %1$s yang diambil, diminta %3$s.</string>
+    <string name="code_pick_entry_not_found">Data ambil barang tidak ditemukan.</string>
+    <string name="code_invalid_quantity">Jumlah tidak valid.</string>
+    <string name="code_not_enough_stock">Stok %1$s tidak cukup: ada %2$s, diminta %3$s.</string>
+    <string name="code_duplicate_scan">Label ini sudah di-scan.</string>
+    <string name="code_negative_stock">Stok tidak boleh negatif.</string>
+    <string name="code_invalid_mode">Jenis perubahan stok tidak dikenal.</string>
+    <string name="code_source_location_empty">Tidak ada stok di lokasi asal.</string>
+    <string name="code_insufficient_stock_at_source">Stok di lokasi asal tidak cukup.</string>
+    <string name="code_task_not_found">Tugas tidak ditemukan atau bukan untuk Anda.</string>
+    <string name="code_task_wrong_type">Tindakan ini tidak cocok untuk tugas ini.</string>
+    <string name="code_task_not_open">Tugas ini sudah tidak terbuka.</string>
+    <string name="code_task_wrong_item">Barang salah: tugas ini menghitung %1$s.</string>
+    <string name="code_task_wrong_location">Lokasi salah: %1$s ada di %2$s.</string>
+    <string name="code_task_wrong_bin">Rak salah: tugas ini menghitung rak %1$s.</string>
+    <string name="code_sku_not_on_task">%1$s tidak ada di tugas ini.</string>
+    <string name="code_reason_required">Alasan wajib diisi.</string>
+    <string name="code_login_request_not_found">Permintaan masuk sudah tidak berlaku.</string>
+    <string name="code_login_request_decided">Permintaan masuk sudah diputuskan admin.</string>
+    <string name="code_nonce_used">Permintaan ditolak karena sudah dipakai. Coba lagi.</string>
 </resources>

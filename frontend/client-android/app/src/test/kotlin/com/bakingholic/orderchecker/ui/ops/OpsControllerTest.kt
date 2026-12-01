@@ -2,6 +2,7 @@ package com.bakingholic.orderchecker.ui.ops
 
 import com.bakingholic.orderchecker.core.UiText
 import com.bakingholic.orderchecker.core.en
+import com.bakingholic.orderchecker.core.id
 import com.bakingholic.orderchecker.auth.InMemoryTokenStore
 import com.bakingholic.orderchecker.auth.SessionManager
 import com.bakingholic.orderchecker.auth.Tokens
@@ -263,6 +264,31 @@ class OpsControllerTest {
         assertEquals("""{"qty":17,"sku":"A01_001","location":"201"}""", request.body.readUtf8())
         eventually { error != "unset" }
         assertEquals("Wrong location: A01_001 is at 203", error)
+    }
+
+    @Test
+    fun aCodedRefusalIsShownInTheAppsWordsNotTheServers() {
+        val plan = com.bakingholic.orderchecker.ops.StockPlan(
+            "A01_001", 17, com.bakingholic.orderchecker.api.model.StockCreate.Mode.SET, "201", null, emptyList(), false, UiText.Raw("Count 17"),
+        )
+        var error: UiText? = null
+        answer(409, """{"detail":"server words","code":"task_wrong_location","params":{"sku":"A01_001","location":"203"}}""")
+        answer(200, """{"tasks":[],"order_tasks":[]}""")
+        ops.countTask(7, plan) { error = it }
+        eventually { error != null }
+        assertEquals("Wrong location: A01_001 is at 203.", error.en)
+        assertEquals("Lokasi salah: A01_001 ada di 203.", error.id)
+    }
+
+    @Test
+    fun aCodedConflictAlertsInTheAppsWords() {
+        line("A", 0)
+        ops.unassign("261125A", "A", 2)
+        message()
+        server.takeRequest()
+        answer(409, """{"detail":"server words","code":"order_completed"}""")
+        ops.unassign("261125A", "A", 1)
+        assertEquals(UiMessage("Order already completed.", isError = true, alert = true).english(), message().english())
     }
 
     @Test

@@ -43,7 +43,7 @@ class SessionManager(
     suspend fun login(username: String, password: String) {
         val body = json.encodeToString(UserAuth.serializer(), UserAuth(password = password, username = username))
         val response = api.send(ApiRequest("POST", "/v2/auth/login", jsonBody = body))
-        if (!response.isSuccessful) throw ApiException(response.code, api.detail(response.body))
+        if (!response.isSuccessful) throw ApiException(response.code, api.error(response.body))
         saveTokens(response)
     }
 
@@ -123,7 +123,7 @@ class SessionManager(
                 clearLocal(report = true)
                 throw NotLoggedInException()
             }
-            if (!response.isSuccessful) throw ApiException(response.code, api.detail(response.body))
+            if (!response.isSuccessful) throw ApiException(response.code, api.error(response.body))
             saveTokens(response).access
         }
 
