@@ -5,11 +5,17 @@ cd tools/marketplace-sandbox && uv run --with pytest python -m pytest -q
 
 import hashlib
 import hmac
+import io
 import json
+import urllib.error
+import urllib.parse
 from pathlib import Path
 
 import compat
-from tts_client import redact, sign
+import pytest
+import sandbox
+import tts_client
+from tts_client import Client, Config, Result, redact, sign
 
 FIXTURE = Path(__file__).parent / "fixtures" / "order_synthetic.json"
 
@@ -96,3 +102,104 @@ def test_report_lists_unread_keys():
     rep = compat.report(compat.orders_from(json.loads(FIXTURE.read_text())))
     assert rep["orders"] == 1
     assert "user_id" in rep["unread_order_keys"]
+
+
+# --- error saving, deliberately broken requests, auth flow -----------------------------------
+
+
+class _Resp(io.BytesIO):
+    status = 200
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _client(**kw) -> Client:
+    cfg = Config(app_key="k", app_secret="s", access_token="t", shop_cipher="c", service_id="svc")
+    return Client(cfg, **kw)
+
+
+def _capture(monkeypatch, body: dict, status: int = 200) -> list:
+    """Stub urlopen; return the list the sent requests land in."""
+    sent = []
+
+    def fake_urlopen(req, timeout):
+        sent.append(req)
+        raw = json.dumps(body).encode()
+        if status != 200:
+            raise urllib.error.HTTPError(req.full_url, status, "err", {}, io.BytesIO(raw))
+        return _Resp(raw)
+
+    monkeypatch.setattr(tts_client.urllib.request, "urlopen", fake_urlopen)
+    return sent
+
+
+def _query(req) -> dict:
+    return dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(req.full_url).query))
+
+
+def test_api_error_keeps_the_envelope(monkeypatch):
+    envelope = {"code": 106001, "message": "invalid sign", "request_id": "R1"}
+    _capture(monkeypatch, envelope)
+    with pytest.raises(tts_client.ApiError) as exc:
+        _client().call("GET", "/p")
+    assert exc.value.result.envelope == envelope
+    assert exc.value.code == 106001
+
+
+def test_error_response_is_saved(monkeypatch, tmp_path):
+    envelope = {"code": 105002, "message": "expired", "request_id": "R2"}
+    _capture(monkeypatch, envelope, status=401)
+    monkeypatch.setattr(sandbox, "OUT", tmp_path)
+    monkeypatch.setattr(sandbox, "HERE", tmp_path)
+    monkeypatch.setattr(Config, "from_env", classmethod(lambda cls, _: _client().config))
+
+    assert sandbox.main(["shops"]) == 1
+    [saved] = tmp_path.glob("*-shops-error.json")
+    assert json.loads(saved.read_text()) == envelope
+    line = json.loads((tmp_path / "calls.jsonl").read_text())
+    assert (line["status"], line["code"], line["request_id"]) == (401, 105002, "R2")
+
+
+def test_bad_sign_and_ts_offset(monkeypatch):
+    sent = _capture(monkeypatch, {"code": 0, "data": {}})
+    monkeypatch.setattr(tts_client.time, "time", lambda: 1_700_000_000)
+    _client().call("GET", "/p")
+    _client(bad_sign=True, ts_offset=-600).call("GET", "/p")
+    good, bad = (_query(r) for r in sent)
+
+    assert good["timestamp"] == "1700000000" and bad["timestamp"] == "1699999400"
+    expected_bad = sign("/p", {k: v for k, v in bad.items() if k != "sign"}, "", "s")
+    assert bad["sign"] == expected_bad[::-1] != expected_bad
+    assert good["sign"] == sign("/p", {k: v for k, v in good.items() if k != "sign"}, "", "s")
+
+
+def test_token_get_matches_the_documented_request(monkeypatch):
+    sent = _capture(monkeypatch, {"code": 0, "data": {}})
+    _client().token_get("TTP_code")
+    [req] = sent
+    assert req.get_method() == "GET"
+    assert req.full_url.startswith("https://auth.tiktok-shops.com/api/v2/token/get?")
+    assert _query(req) == {"app_key": "k", "app_secret": "s", "auth_code": "TTP_code",
+                           "grant_type": "authorized_code"}
+
+
+def test_token_summary_reads_timestamps_and_hides_tokens(capsys):
+    now = 1_700_000_000
+    data = {"access_token": "TTP_SECRET_A", "refresh_token": "TTP_SECRET_R",
+            "access_token_expire_in": now + 7 * 86400, "refresh_token_expire_in": now + 365 * 86400,
+            "user_type": 0, "seller_base_region": "ID", "granted_scopes": ["seller.order.read"]}
+    sandbox.token_summary(Result("GET", "/x", "u", 200, 1, {"code": 0, "data": data}), write=False, now=now)
+    out = capsys.readouterr().out
+    assert "7.0 days left" in out and "365.0 days left" in out
+    assert "TTP_SECRET" not in out
+    assert "seller.order.read" in out
+    assert "not 0" not in out
+
+
+def test_authorize_link():
+    url = tts_client.authorize_link("svc", "st8")
+    assert url == "https://services.tiktokshop.com/open/authorize?service_id=svc&state=st8"

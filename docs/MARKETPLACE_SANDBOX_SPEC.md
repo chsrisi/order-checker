@@ -63,11 +63,11 @@ then details in chunks of 50, then tracking for packages past `READY_TO_SHIP`; a
 
 | # | Assumption (from community SDKs and memory, not official docs) | Where | Result |
 |---|---|---|---|
-| V1 | API host `open-api.tiktokglobalshop.com`; auth host `auth.tiktok-shops.com`; the sandbox may use others | `tts_client.py` | ❓ |
+| V1 | API host `open-api.tiktokglobalshop.com`; auth host `auth.tiktok-shops.com`; the sandbox may use others | `tts_client.py` | Auth host ✅ (doc); API host ❓ |
 | V2 | Signature: drop `sign`, `access_token`; sort keys; `key+value` joined; path first, body last; wrapped in the secret; HMAC-SHA256 hex | `sign()` | ❓ |
-| V3 | Token in header `x-tts-access-token`; `app_key`, `timestamp`, `shop_cipher` in the query | `Client.call` | ❓ |
-| V4 | Envelope `{code, message, request_id, data}`; success = HTTP 200 and `code` 0 | `_send` | ❓ |
-| V5 | Token calls take `app_key` + `app_secret` in the query, no signature; response has `access_token_expire_in`, `refresh_token_expire_in` | `token_*` | ❓ |
+| V3 | Token in header `x-tts-access-token`; `app_key`, `timestamp`, `shop_cipher` in the query | `Client.call` | Header ✅ (doc); query ❓ |
+| V4 | Envelope `{code, message, request_id, data}`; success = HTTP 200 and `code` 0 | `_send` | Envelope and `code` 0 ✅ (doc); HTTP status ❓ |
+| V5 | Token calls take `app_key` + `app_secret` in the query, no signature; response has `access_token_expire_in`, `refresh_token_expire_in` | `token_*` | ✏️ (doc): as assumed, but `*_expire_in` are Unix timestamps; `token_summary` fixed |
 | V6 | Search: body `order_status`, `create_time_ge/lt`; query `page_size` (max?), `page_token`; returns full orders, `next_page_token`, `total_count` | `cmd_orders_search` | ❓ |
 | V7 | Detail: `ids` comma-separated, max 50 | `DETAIL_CHUNK` | ❓ |
 | V8 | Order fields: `id`, `status`, `rts_sla_time`/`shipping_due_time`, `shipping_provider`, `tracking_number`, `buyer_message`, `packages[].id`, `recipient_address.name`, `district_info[]` | `compat.py` | ❓ |
@@ -81,13 +81,17 @@ Record results in §6. Each item: the command, what to look at.
 
 ### 5.1 Auth
 
-- [ ] `token-get` with the auth code: token lifetimes; is `expire_in` a duration or a timestamp?
+- [ ] Create a test account under **Development Shops** (live sellers can't authorize an app in
+      development), then `auth-link` → approve → `token-get` within 30 min (the code is single use).
+- [ ] `token-get`: lifetimes (doc: access 7 days, `expire_in` is a timestamp), `granted_scopes`,
+      `user_type` 0.
 - [ ] `shops`: shop id vs cipher; region `ID`?
 - [ ] `token-refresh`: does the refresh token rotate (Shopee's does)? Is the old access token
       still valid for a while? What does an expired or reused refresh token return? (Our circuit
       breaker opens on Shopee's dead-token errors: which TikTok codes are the equivalent?)
 - [ ] A call with a wrong signature and one with an old `timestamp`: the error codes, and the
-      allowed clock skew.
+      allowed clock skew (`sandbox.py --bad-sign shops`, `sandbox.py --ts-offset -600 shops`;
+      error responses are saved as `<cmd>-error`).
 
 ### 5.2 Orders (mirror of our sync)
 
@@ -131,13 +135,16 @@ blocker for **parallel tables** (F1b), a **generalised key** (F1a), or neither.
 
 ## 6. Findings
 
-Fill in during the session. Quote shapes, never buyer data. The maintainer's raw notes go in a
-copy of [MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md](MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md);
-the rows below and the §4 ticks are drawn from it.
+Fill in during the session. Quote shapes, never buyer data. The maintainer's raw notes go in
+[MARKETPLACE_SANDBOX_FINDINGS.md](MARKETPLACE_SANDBOX_FINDINGS.md) (from the
+[template](MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md)); the rows below and the §4 ticks are drawn
+from it. Official pages used as sources are saved in `docs/external/tiktok-shop/`.
 
 | Ref | Area | Finding | Consequence for the design |
 |---|---|---|---|
-| SF1 | | | |
+| SF1 | Auth | Same flow as Shopee: a one-off code (30 min, single use) → access + refresh pair. | The first exchange stays a manual detached script, as `shopee_get_token.py` was (SQ5). |
+| SF2 | Auth | Access 7 days; refresh lasts as long as the seller's authorization; expiry and deauthorization each have a webhook. | Polling can't see them: subscribe, or alarm on `refresh_token_expire_in`. |
+| SF3 | Auth | Apps in development can only be authorized by Development Shops test accounts. | The session needs a test shop; real-label facts wait for app approval. |
 
 ## 7. Questions (with recommendations)
 
@@ -147,3 +154,4 @@ the rows below and the §4 ticks are drawn from it.
 | SQ2 | If search returns full orders, drop the detail step in the future adapter? | Yes, if V6 holds and the 50-id limit doesn't apply to search pages. |
 | SQ3 | Polling or webhooks (MARKETPLACE_REVIEW MQ5)? | Polling first; note here whether the sandbox can deliver webhooks at all. |
 | SQ4 | Where do the findings go when done? | Answers into MARKETPLACE_REVIEW §5 (as a delta round when the maintainer replies); label facts into the barcode rules spec. This file then moves to `docs/archive/`. |
+| SQ5 | How is the first token pair obtained in the future adapter? | As for Shopee: a detached CLI run by hand (like the old `shopee_get_token.py`) that exchanges the code and stores the pair in Redis, the way the admin console's token form does today; the server only refreshes. |
