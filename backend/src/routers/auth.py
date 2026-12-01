@@ -2,6 +2,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from ..exceptions import CodedHTTPException
 from ..models import (
     MessageResponse,
     RefreshTokenRequest,
@@ -110,7 +111,7 @@ async def create_ws_token(
             principal.user.username, ttl_seconds=ttl, sid=principal.sid
         )
     except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail="WebSocket ticket service unavailable") from exc
+        raise CodedHTTPException(status_code=503, detail="WebSocket ticket service unavailable", code="ws_ticket_unavailable") from exc
     return {"token": ticket, "expires_in": ttl}
 
 

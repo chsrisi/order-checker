@@ -55,7 +55,8 @@ backend/
                               stock_location_mode()
   src/settings_guard.py       startup rules per APP_ENV (refuses unsafe production settings)
   src/logging_config.py       JSON/text logging, request_id context, rotating file handler
-  src/exceptions.py           DomainException(status, detail) → {"detail": ...}
+  src/exceptions.py           DomainException(status, detail, code) → {"detail", "code"?, "params"?};
+                              with_code() tags a lower-layer error; code only on /v2, /admin (T10.3)
   src/dependencies.py         re-exports get_current_user / require_admin
   src/models.py               SQLAlchemy entities, Pydantic request/response models, Shopee API models,
                               UTCDateTime type, request size limits
@@ -968,3 +969,4 @@ plan says so.
 | a config key | `.env.example`, OPERATIONS, and `settings_guard` if it is unsafe in production |
 | token identity (`JWT_*`, `APP_ENV`, `data/keys`) | forced relogin; RELEASE.md window |
 | an admin endpoint | admin app + API.md; nginx proxy list if it is a new top-level path |
+| a user-facing error (v2, admin) | give it a `code` (`with_code` or `code=`), list it in API.md "Error codes", add it to the apps' translations (T10.4, T10.6); never reuse a code; `test_error_codes.py` checks the query layer and the list |

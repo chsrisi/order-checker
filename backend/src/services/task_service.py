@@ -113,7 +113,7 @@ def admin_tasks(
 def task_detail(task_id: int) -> AdminTaskDetailResponse:
     task = task_queries.get_task(task_id)
     if task is None:
-        raise DomainException(status_code=404, detail="Task not found")
+        raise DomainException(status_code=404, detail="Task not found", code="task_not_found")
     (base,) = build_task_responses([task])
     log = task_queries.task_stock_log(task_id)
     recorded = difference = None
@@ -188,16 +188,16 @@ async def _run(query, *args, **kwargs):
     try:
         return await asyncio.to_thread(query, *args, **kwargs)
     except LookupError as e:
-        raise DomainException(status_code=404, detail=str(e))
+        raise DomainException.from_error(404, e)
     except (
         task_queries.TaskStateError,
         task_queries.TaskScanError,
         queries.InsufficientStockError,
         queries.PickQuantityError,
     ) as e:
-        raise DomainException(status_code=409, detail=str(e))
+        raise DomainException.from_error(409, e)
     except ValueError as e:
-        raise DomainException(status_code=400, detail=str(e))
+        raise DomainException.from_error(400, e)
 
 
 async def _one(task: Task) -> TaskResponse:

@@ -1,3 +1,4 @@
+from ...exceptions import with_code
 import logging
 from typing import Iterable, List, Optional
 from datetime import datetime, timedelta, UTC
@@ -140,8 +141,8 @@ def acquire_order(order_sn: str, username: str) -> bool:
         if current is None:
             return False
         if current.done:
-            raise ValueError("Order already completed")
-        raise ValueError("Order is already assigned to another operator")
+            raise with_code(ValueError("Order already completed"), "order_completed")
+        raise with_code(ValueError("Order is already assigned to another operator"), "order_claimed_by_other")
 
 
 def _item_rows(order_detail) -> list[ShopeeOrderItemList]:

@@ -1,3 +1,4 @@
+from ...exceptions import with_code
 import logging
 from typing import List, Optional
 from datetime import datetime, UTC
@@ -76,7 +77,7 @@ def create_outbound_item(content: str, owner_username: str, tags_in: List[str]) 
                 "duplicate_outbound_scan",
                 extra={"event": "outbound.scan.duplicate", "username": owner_username},
             )
-            raise ValueError("Duplicate scan detected")
+            raise with_code(ValueError("Duplicate scan detected"), "duplicate_scan")
 
         matched_order = (
             db.execute(

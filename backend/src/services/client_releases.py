@@ -70,9 +70,9 @@ def check_client_version(raw: str | None) -> int:
     try:
         version = int(raw or "")
     except ValueError:
-        raise DomainException(status_code=400, detail="X-Client-Version header required")
+        raise DomainException(status_code=400, detail="X-Client-Version header required", code="client_version_required")
     if version < 0:
-        raise DomainException(status_code=400, detail="X-Client-Version header required")
+        raise DomainException(status_code=400, detail="X-Client-Version header required", code="client_version_required")
     minimum = min_supported_version_code()
     if minimum is not None and version < minimum:
         raise ClientUpgradeRequired(minimum)

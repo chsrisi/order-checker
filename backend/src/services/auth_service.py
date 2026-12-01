@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 
 from . import queries
 from .. import config
-from ..exceptions import DomainException
+from ..exceptions import CodedHTTPException, DomainException
 from ..models import User, WSMessageType
 from ..timezone import as_utc
 from ..config import (
@@ -125,14 +125,14 @@ def get_current_user(principal: Principal = Depends(get_current_principal)) -> U
 
 def require_admin(current_user: User = Depends(get_current_user)) -> User:
     if current_user.scope != "admin":
-        raise HTTPException(status_code=403, detail="Not authorized")
+        raise CodedHTTPException(status_code=403, detail="Not authorized", code="account_not_allowed")
     return current_user
 
 
 def require_operator(current_user: User = Depends(get_current_user)) -> User:
     """Contract v2: admins administer, they do not work on orders (V2_PICKING_DELTA Q69, Q75)."""
     if current_user.scope == "admin":
-        raise HTTPException(status_code=403, detail="Admin accounts cannot work on orders")
+        raise CodedHTTPException(status_code=403, detail="Admin accounts cannot work on orders", code="admin_cannot_work_orders")
     return current_user
 
 
@@ -326,9 +326,10 @@ async def login_throttled(
 ) -> dict:
     """Login with per-username failure throttling; Argon2 runs off the event loop."""
     if await login_throttle.is_locked(username):
-        raise HTTPException(
+        raise CodedHTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many failed login attempts. Try again later.",
+            code="too_many_attempts",
             headers={"Retry-After": str(login_throttle.window)},
         )
     try:
@@ -357,9 +358,10 @@ def login_user(
         # Same Argon2 cost as a real check, so response time does not reveal which
         # usernames exist (F-M17).
         verify_password(password, _dummy_hash())
-        raise HTTPException(
+        raise CodedHTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
+            code="invalid_credentials",
             headers={"WWW-Authenticate": "Bearer"} if required_scope else None,
         )
 
@@ -367,17 +369,19 @@ def login_user(
         logger.warning(
             f"Login failed: User {username} scope '{user.scope}' does not match required '{required_scope}'"
         )
-        raise HTTPException(
+        raise CodedHTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
+            code="invalid_credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
     if not verify_password(password, user.password_hash or ""):
         logger.warning(f"Login failed: Incorrect password for user {username}")
-        raise HTTPException(
+        raise CodedHTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
+            code="invalid_credentials",
             headers={"WWW-Authenticate": "Bearer"} if required_scope else None,
         )
 

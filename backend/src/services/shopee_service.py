@@ -8,7 +8,7 @@ from typing import Any, Optional, cast
 import aiohttp
 from fastapi import HTTPException
 
-from ..exceptions import DomainException
+from ..exceptions import CodedHTTPException, DomainException
 
 from .redis_service import redis_mgr
 from .managers import token_mgr, cache_mgr, conn_mgr
@@ -402,7 +402,7 @@ async def fetch_chunk_details(
         )
         # F-M3: a failed chunk must not count as synced; sync_shopee_orders stores the other
         # chunks, skips mark_synced and reports 502.
-        raise HTTPException(status_code=502, detail="Failed to fetch order details from Shopee")
+        raise CodedHTTPException(status_code=502, detail="Failed to fetch order details from Shopee")
 
     order_details_list = detail_resp.response.order_list
 
@@ -619,11 +619,12 @@ async def acquire_order(order_sn: str, username: str) -> None:
     try:
         success = await asyncio.to_thread(queries.acquire_order, order_sn, username)
     except ValueError as exc:
-        raise DomainException(status_code=409, detail=str(exc)) from exc
+        raise DomainException.from_error(409, exc) from exc
     if not success:
         raise DomainException(
             status_code=404,
             detail="Order not found in database. Please fetch orders first.",
+            code="order_not_found",
         )
 
     cache_mgr.invalidate()
