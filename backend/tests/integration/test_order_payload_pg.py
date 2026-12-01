@@ -34,7 +34,9 @@ def _reference_components(order):
             leaves = flatten(tree)
         else:
             name, loc = item_info(sku)
-            leaves = [(sku, name or raw.item_name or sku, qty, loc)]
+            # Deliberate change since v0.4.0: the variant joins the listing name (review Q6).
+            listing = " · ".join(n for n in (raw.item_name, raw.model_name) if n) or None
+            leaves = [(sku, name or listing or sku, qty, loc)]
         for leaf_sku, name, q, loc in leaves:
             totals[(leaf_sku, name, loc)] = totals.get((leaf_sku, name, loc), 0) + q
     return [

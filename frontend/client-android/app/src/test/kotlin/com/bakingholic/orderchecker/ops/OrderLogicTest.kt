@@ -35,9 +35,8 @@ class OrderLogicTest {
         val one = progress(order, listOf(pick("CAKE-1", 2)))
         assertEquals(OrderState.PARTIAL, one.state)
         assertEquals(1, one.doneSkus)
-        // An empty component SKU is "unknown", as in v1.
-        val done = progress(order, listOf(pick("CAKE-1", 2), pick(UNKNOWN_SKU, 1)))
-        assertEquals(OrderState.DONE, done.state)
+        // A pick always resolves to a catalog SKU, so a no-SKU line is never picked (KNOWN_LIMITATIONS #12).
+        assertEquals(OrderState.EXTRA, progress(order, listOf(pick("CAKE-1", 2), pick(UNKNOWN_SKU, 1))).state)
         // A SKU outside the BOM marks the order as having extras; picks of other orders don't count.
         val extra = progress(order, listOf(pick("OTHER", 1, name = "Candle"), pick("CAKE-1", 5, orderSn = "X")))
         assertEquals(OrderState.EXTRA, extra.state)
@@ -64,6 +63,25 @@ class OrderLogicTest {
     }
 
     @Test
+    fun eachNoSkuItemIsItsOwnLine() {
+        // BOM_RESOLUTION_TEST_REVIEW Q5: two different custom items no longer merge into one.
+        val custom = order.copy(
+            itemList = listOf(
+                ShopeeOrderItemBOMResponse(componentSku = "", quantity = 1, componentName = "Custom cake A"),
+                ShopeeOrderItemBOMResponse(componentSku = "", quantity = 2, componentName = "Custom cake B"),
+                ShopeeOrderItemBOMResponse(componentSku = "CAKE-1", quantity = 1, componentName = "Choco cake"),
+            ),
+        )
+        val p = progress(custom, emptyList())
+        assertEquals(
+            listOf(Triple("No SKU", "Custom cake A", 1), Triple("No SKU", "Custom cake B", 2), Triple("CAKE-1", "Choco cake", 1)),
+            p.lines.map { Triple(skuLabel(it.sku), it.name, it.required) },
+        )
+        assertEquals(3, p.requiredSkus)
+        assertEquals(3, p.lines.map { it.sku }.toSet().size)
+    }
+
+    @Test
     fun pickWarnsAboutTooManyAndAboutExtraSkus() {
         assertNull(pickWarning(order, "CAKE-1", 2))
         assertEquals("Scan quantity (3) exceeds requirement (2) for SKU: CAKE-1", pickWarning(order, "CAKE-1", 3))
@@ -72,12 +90,14 @@ class OrderLogicTest {
 
     @Test
     fun pickedOrdersGoLastAndComeBack() {
-        val other = order.copy(orderSn = "251120XYZ")
-        val all = listOf(pick("CAKE-1", 2), pick(UNKNOWN_SKU, 1))
-        assertEquals(listOf(other) to listOf(order), splitPicked(listOf(order, other), all))
-        assertEquals(listOf(order, other), splitPicked(listOf(order, other), all.dropLast(1)).first)
+        // Only catalog SKUs: a no-SKU line can never be picked.
+        val cakes = order.copy(itemList = order.itemList.orEmpty().filter { it.componentSku.isNotEmpty() })
+        val other = cakes.copy(orderSn = "251120XYZ")
+        val all = listOf(pick("CAKE-1", 1), pick("CAKE-1", 1))
+        assertEquals(listOf(other) to listOf(cakes), splitPicked(listOf(cakes, other), all))
+        assertEquals(listOf(cakes, other), splitPicked(listOf(cakes, other), all.dropLast(1)).first)
         // Extra items still need work: not sunk.
-        assertEquals(listOf(order, other), splitPicked(listOf(order, other), all + pick("OTHER", 1)).first)
+        assertEquals(listOf(cakes, other), splitPicked(listOf(cakes, other), all + pick("OTHER", 1)).first)
     }
 
     @Test

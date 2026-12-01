@@ -279,7 +279,8 @@ unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md]
 - Cards start **open**; packed and hand-ticked cards start collapsed (a manual choice holds
   until that changes). Packed orders sink to the bottom of their group under *Packed · n*.
 - **Picking states** (R4.3): *Not started* only without any pick; *Picking n/m* counts SKUs
-  touched; *Picked* = every SKU exact. BOM lines sharing a SKU are one requirement (F2).
+  touched; *Picked* = every SKU exact. BOM lines sharing a SKU are one requirement (F2). No-SKU lines are the exception:
+  one line per item name, each labelled "No SKU" (BOM_RESOLUTION_TEST_REVIEW Q5).
 - **Split orders** (R4.1) are *partly packed · 1/2 packages* until every package's tracking
   number is scanned; the close review warns that they still get marked done.
 - **Late** tag once ship-by passes; late orders stay listed (F4).

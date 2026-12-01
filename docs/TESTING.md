@@ -61,6 +61,11 @@ cd backend && TEST_DATABASE_URL=postgresql+psycopg://postgres:test@127.0.0.1:554
 podman stop oc-test-pg
 ```
 
+A local `backend/.env` is read by the app config during tests and can override what a test
+sets (seen: the single-location cases in `tests/test_stock_queries.py` fail). If tests fail only
+in your checkout, run them from a clean worktree (`git worktree add <dir> <branch>`, then the
+same command from `<dir>/backend`); a fresh worktree has no `.env`.
+
 The release migration smoke test must start with an empty PostgreSQL volume and
 run `alembic upgrade head`; testing only an already-upgraded developer database
 can hide schema qualification and migration ordering defects.

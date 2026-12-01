@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { NCheckbox, NTag, NText, NTooltip } from 'naive-ui'
-import { isLate, orderStateLabel, packageCoverage, pickupCode, progress, scansFor, type Order, type Outbound, type PickEntry } from '../../lib/orders'
+import { isLate, orderStateLabel, packageCoverage, pickupCode, progress, scansFor, skuLabel, type Order, type Outbound, type PickEntry } from '../../lib/orders'
 import { formatShort } from '../../lib/time'
 import { useOrdersBoard } from '../../stores/ordersBoard'
 
@@ -74,7 +74,7 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
       <div v-for="line in p.lines" :key="line.sku" class="sku">
         <div>
           <div>{{ line.name }}</div>
-          <NText depth="3">{{ line.sku === 'unknown' ? 'No SKU' : line.sku }}<template v-if="line.location"> · {{ line.location }}</template></NText>
+          <NText depth="3">{{ skuLabel(line.sku) }}<template v-if="line.location"> · {{ line.location }}</template></NText>
         </div>
         <NTag size="small" :type="lineType[line.state]" :bordered="false">{{ line.picked }} / {{ line.required }}</NTag>
       </div>

@@ -22,10 +22,18 @@ enum class OrderState { NOT_STARTED, PARTIAL, DONE, EXTRA }
 
 data class OrderProgress(val lines: List<SkuLine>, val doneSkus: Int, val requiredSkus: Int, val state: OrderState)
 
-/** v1 shows an empty component SKU as "unknown" and matches picks against that. */
-private fun bomSku(sku: String) = sku.ifEmpty { UNKNOWN_SKU }
+/**
+ * The line key of a BOM line. A no-SKU line (a custom item) is keyed by its name, so two different
+ * custom items stay two lines (BOM_RESOLUTION_TEST_REVIEW Q5). Picks never carry such a key: a pick
+ * always resolves to a catalog SKU.
+ */
+private fun bomSku(sku: String, name: String?) = sku.ifEmpty { "$UNKNOWN_SKU:${name.orEmpty()}" }
 
 const val UNKNOWN_SKU = "unknown"
+
+/** What the UI shows for a line key: "No SKU" for a custom item, else the SKU. */
+fun skuLabel(key: String): String =
+    if (key == UNKNOWN_SKU || key.startsWith("$UNKNOWN_SKU:")) "No SKU" else key
 
 /** v1 rule: an order matches an order scan when the scan starts with YYMMDD. */
 val ORDER_SN_PATTERN = Regex("""^\d{6}.*""")
@@ -35,11 +43,11 @@ fun displayCode(order: ShopeeOrderResponse): String =
 
 private data class Requirement(val quantity: Int, val name: String?, val location: String?)
 
-/** BOM lines sharing a SKU are one requirement (V2_ORDERS_DELTA F2). */
+/** BOM lines sharing a SKU are one requirement (V2_ORDERS_DELTA F2); no-SKU lines, one per name. */
 private fun requirements(order: ShopeeOrderResponse): Map<String, Requirement> {
     val out = LinkedHashMap<String, Requirement>()
     order.itemList.orEmpty().forEach { b ->
-        val sku = bomSku(b.componentSku)
+        val sku = bomSku(b.componentSku, b.componentName)
         val prev = out[sku]
         out[sku] = prev?.copy(quantity = prev.quantity + b.quantity)
             ?: Requirement(b.quantity, b.componentName?.takeIf { it.isNotEmpty() }, b.location?.takeIf { it.isNotEmpty() })

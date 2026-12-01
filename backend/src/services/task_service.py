@@ -147,7 +147,8 @@ def order_tasks(username: Optional[str] = None) -> list[OrderTaskResponse]:
     for order, payload in zip(orders, build_shopee_order_responses(orders)):
         required: dict[str, int] = {}
         for component in payload.item_list:
-            sku = component.component_sku or "unknown"
+            # One requirement per no-SKU item, as the apps key it (review Q5).
+            sku = component.component_sku or f"unknown:{component.component_name or ''}"
             required[sku] = required.get(sku, 0) + component.quantity
         picked = picks.get(order.order_sn, {})
         done = sum(1 for sku, qty in required.items() if picked.get(sku, 0) == qty)
