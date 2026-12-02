@@ -93,6 +93,7 @@ proposal, except the terms kept below. UI text is sentence case ("Perlu diproses
 |---|---|---|
 | LQ6 | "Close" refined: a button whose whole label is **Close** stays "Close"; when Close is part of a longer label it is *Tutup* ("Tutup semua 12 scan…", "Tutup 2 scan", "Tutup sebagai sudah diambil"). | ✅ |
 | LQ14 | Kept in English in the console: **Dashboard**, **Approve**, **Revoke** (device approval and revocation are maintainer work, not the operations admin's). Sentences use the loanword (*di-approve*, *di-revoke*, *menunggu approve*); the login-request button is "Approve" too. The operator app's "dicabut oleh admin" messages stay Indonesian. | ✅ |
+| – | The localized Android app (T10.1–T10.4, Indonesian by default, translated server errors, the Shopee sync error codes) ships as **build 6 (2.2.0)**. | ✅ |
 | LQ13 | Console: *Pengiriman keluar (n)* fits the phone Orders tabs at 390 px and the desktop heading (T10.5). Android fit was checked on the emulator in T10.2; confirm on the MT67 on the device day. | 📌 |
 
 ### Open questions
