@@ -5,6 +5,7 @@ import { ApiError } from '../api/http'
 import { openRequests } from '../lib/loginRequests'
 import { useLive } from './live'
 import { t } from '../i18n'
+import { errorText } from '../lib/errors'
 
 export type LoginRequest = Schemas['AdminLoginRequest']
 
@@ -25,7 +26,7 @@ export const useLoginRequests = defineStore('loginRequests', () => {
       list.value = await api().get<LoginRequest[]>('/admin/login-requests')
       error.value = null
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e)
+      error.value = errorText(e)
     }
     now.value = new Date()
   }
@@ -40,7 +41,7 @@ export const useLoginRequests = defineStore('loginRequests', () => {
       await api().post(`/admin/login-requests/${id}/${what}`)
     } catch (e) {
       if (!(e instanceof ApiError) || (e.status !== 404 && e.status !== 409)) {
-        return e instanceof Error ? e.message : String(e)
+        return errorText(e)
       }
       list.value = list.value.filter((r) => r.id !== id)
       return t(e.status === 404 ? 'loginRequest.expired' : 'loginRequest.decided')

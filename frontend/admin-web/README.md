@@ -89,7 +89,13 @@ UI's own texts and date pickers follow it (`idID` / `enUS` on `NConfigProvider`)
   stays "Close" in both languages (`common.close`); a longer label or a sentence says *Tutup*
   ("Tutup semua 12 scan…"). Dashboard, Approve and Revoke stay English (round 3, LQ14). Shopee statuses come from
   `statusLabel()` (the agreed table; an unknown status is title-cased as it came).
-- Not translated on purpose: CSV export headers (LQ7), server `detail` texts (until T10.6),
+- Server errors (T10.6): `ApiError` keeps the body's `code` and `params`; show any caught error
+  with `errorText(e)` from `lib/errors.ts`. Each code in docs/API.md "Error codes" has an
+  `error.<code>` entry; status and task-type params are shown with the console's labels. An
+  unknown code, no code (an older server) or a missing param shows `status: detail` as before.
+  A new code: add `error.<code>` to both files; `lib/errors.test.ts` fails until every API.md
+  code has words and each placeholder is a param the table lists.
+- Not translated on purpose: CSV export headers (LQ7), the `detail` of an unknown code,
   SKUs, SNs, couriers, tags and names from the data, "Order Checker Console".
 - `lib/time.ts` (`timeAgo`, `formatShort`, `formatDay`) takes the language (default: the current
   one) and has Indonesian month names. Tests run in English (`src/test-setup.ts`);

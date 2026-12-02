@@ -308,5 +308,7 @@
     <string name="code_reason_required">A reason is required.</string>
     <string name="code_login_request_not_found">The login request has expired.</string>
     <string name="code_login_request_decided">The admin already decided this login request.</string>
+    <string name="code_shopee_fetch_failed">Shopee did not answer. Try again shortly.</string>
+    <string name="code_shopee_reauth_required">The Shopee connection needs the admin to renew it.</string>
     <string name="code_nonce_used">Request rejected as already used. Try again.</string>
 </resources>

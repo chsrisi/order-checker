@@ -7,6 +7,7 @@ import { formatDay, formatShort } from '../../lib/time'
 import { dayPairs, matchingPairs } from '../../lib/history'
 import { pickupCode } from '../../lib/orders'
 import { t } from '../../i18n'
+import { errorText } from '../../lib/errors'
 
 /**
  * One business day in History (V2_ORDERS_DELTA C2): each completed order next to the scans of
@@ -39,7 +40,7 @@ async function load() {
     const found = await api().get<Schemas['AdminDayDetailResponse']>(`/admin/history/days/${props.day.day}`)
     if (mine === generation) detail.value = found
   } catch (e) {
-    if (mine === generation) error.value = e instanceof Error ? e.message : String(e)
+    if (mine === generation) error.value = errorText(e)
   } finally {
     if (mine === generation) loading.value = false
   }

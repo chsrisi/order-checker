@@ -6,6 +6,7 @@ import WorkerSelect from './WorkerSelect.vue'
 import { binsOf, countBody, countProblem, type CountForm } from '../../lib/tasks'
 import type { Schemas } from '../../api'
 import { t } from '../../i18n'
+import { errorText } from '../../lib/errors'
 
 /** New count task (V2_UX §2.12): item, the bin in `multi` mode, the worker. Blind for the worker. */
 const props = defineProps<{ show: boolean; mode: 'single' | 'multi'; submit: (body: unknown) => Promise<void> }>()
@@ -46,7 +47,7 @@ async function onSubmit() {
     await props.submit(countBody(form.value, props.mode))
     emit('update:show', false)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }

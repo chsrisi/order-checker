@@ -4,6 +4,7 @@ import { NAlert, NButton, NInput, NModal, NSpace, NText } from 'naive-ui'
 import type { Device } from '../stores/devices'
 import { deviceName } from '../lib/devices'
 import { t } from '../i18n'
+import { errorText } from '../lib/errors'
 
 /** Rename… (T8.6, V2_UX §2.8 open point 2): the name the console shows, e.g. "MT67-2". */
 const props = defineProps<{ device: Device | null; submit: (label: string) => Promise<void> }>()
@@ -27,7 +28,7 @@ async function onSubmit() {
     await props.submit(label.value)
     emit('close')
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }

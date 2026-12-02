@@ -4,6 +4,7 @@ import { NAlert, NButton, NModal, NSpace, NTable, NText } from 'naive-ui'
 import { countByTag, ordersClosedBy, packageCoverage, scansFor, strayScans, type Order, type Outbound } from '../../lib/orders'
 import type { CloseResult } from '../../stores/orders'
 import { t } from '../../i18n'
+import { errorText } from '../../lib/errors'
 
 /**
  * Review before a period close (Delta 9, Q41): what is closed, per tag, and its effect, with
@@ -54,7 +55,7 @@ async function confirm() {
     emit('closed', result)
     emit('update:show', false)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }

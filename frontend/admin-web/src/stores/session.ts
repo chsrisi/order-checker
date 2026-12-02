@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { ApiError, errorDetail, type FetchFn, type TokenSource } from '../api/http'
+import { apiError, type FetchFn, type TokenSource } from '../api/http'
 import type { components } from '../api/schema'
 import { t } from '../i18n'
 
@@ -58,7 +58,7 @@ export const useSession = defineStore('session', () => {
 
   async function login(user: string, password: string) {
     const response = await post('/auth/admin', { username: user.trim(), password })
-    if (!response.ok) throw new ApiError(response.status, await errorDetail(response))
+    if (!response.ok) throw await apiError(response)
     store((await response.json()) as Token)
   }
 

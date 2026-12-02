@@ -22,6 +22,7 @@ import { countResult, entered, leaves, statusOf, type TaskDetail } from '../../l
 import { formatShort } from '../../lib/time'
 import { useTasks } from '../../stores/tasks'
 import { t } from '../../i18n'
+import { errorText } from '../../lib/errors'
 
 /** A task's lines, picks, stock log and the admin actions its state allows (V2_UX §2.12). */
 const props = defineProps<{ task: TaskDetail }>()
@@ -47,7 +48,7 @@ async function run(action: () => Promise<unknown>, done: string) {
     await action()
     message.success(done)
   } catch (e) {
-    message.error(e instanceof Error ? e.message : String(e))
+    message.error(errorText(e))
   }
 }
 

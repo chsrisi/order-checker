@@ -4,6 +4,7 @@ import { NAlert, NCard, NDescriptions, NDescriptionsItem, NSpace } from 'naive-u
 import { api, type Schemas } from '../api'
 import { useLive } from '../stores/live'
 import { t } from '../i18n'
+import { errorText } from '../lib/errors'
 
 const live = useLive()
 const meta = ref<Schemas['MetaResponse'] | null>(null)
@@ -13,7 +14,7 @@ onMounted(async () => {
   try {
     meta.value = await api().get<Schemas['MetaResponse']>('/meta')
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = errorText(e)
   }
 })
 </script>

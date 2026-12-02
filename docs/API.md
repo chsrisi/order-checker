@@ -285,6 +285,8 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `device_not_approved` | 409 | | Admin: device not approved yet |
 | `device_status_conflict` | 409 | `status` | Admin: device is in another state |
 | `device_assignments_unavailable` | 503 | | Device assignments service down |
+| `shopee_fetch_failed` | 502 | | Shopee did not answer an order list or detail request (sync not marked done) |
+| `shopee_reauth_required` | 503 | | Shopee tokens are invalid: update them in Settings |
 
 The statuses are the usual ones; a few codes appear under more than one (for example
 `task_not_open` is `409` on the operator routes). Check the code, not the status.

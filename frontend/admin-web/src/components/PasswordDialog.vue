@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { NAlert, NButton, NForm, NFormItem, NInput, NModal, NSpace, NText } from 'naive-ui'
 import { passwordProblem, usernameProblem } from '../lib/workers'
 import { t } from '../i18n'
+import { errorText } from '../lib/errors'
 
 /** New worker (username + password) or password reset (password only). */
 const props = defineProps<{
@@ -44,7 +45,7 @@ async function onSubmit() {
     await props.submit(username.value.trim(), password.value)
     emit('update:show', false)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }

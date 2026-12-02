@@ -22,6 +22,7 @@ import { usePolling } from '../lib/usePolling'
 import { useIsMobile } from '../lib/useIsMobile'
 import { deviceName, devicesOf } from '../lib/workers'
 import { t } from '../i18n'
+import { errorText } from '../lib/errors'
 
 const workers = useWorkers()
 const devices = useDevices()
@@ -65,7 +66,7 @@ function confirmLogout(name: string) {
         await workers.logoutEverywhere(name)
         message.success(t('worker.logout.done', { name }))
       } catch (e) {
-        message.error(e instanceof Error ? e.message : String(e))
+        message.error(errorText(e))
       }
     },
   })
@@ -92,7 +93,7 @@ function confirmDelete(name: string) {
         await workers.remove(name)
         message.success(t('worker.deleted', { name }))
       } catch (e) {
-        message.error(e instanceof Error ? e.message : String(e))
+        message.error(errorText(e))
       }
     },
   })

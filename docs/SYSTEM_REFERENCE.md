@@ -446,7 +446,7 @@ only reads the database.
 2. Otherwise take `cache_mgr.lock` (re-check validity inside).
 3. For each status in `READY_TO_SHIP, PROCESSED, SHIPPED, COMPLETED, CANCELLED`, page through
    `/api/v2/order/get_order_list` (`time_range_field=create_time`, window
-   `SHOPEE_SYNC_WINDOW_DAYS` (2) days, `SHOPEE_PAGE_SIZE` 100). Any failed page → 502.
+   `SHOPEE_SYNC_WINDOW_DAYS` (2) days, `SHOPEE_PAGE_SIZE` 100). Any failed page → 502 `shopee_fetch_failed`.
 4. Add every locally open order (`done = false`, status active) not in that list, whatever its
    age, so cancellations/shipments of old orders reach the database.
 5. Fetch details in chunks of `SHOPEE_ORDER_CHUNK_SIZE` (50) via `get_order_detail`
@@ -468,7 +468,7 @@ only reads the database.
    alone. If it closed any, admins get `outbound_update`, and the
    claimers of the orders it completed get `shopee_orders_update` (Q81), as do
    the claimers of orders this sync took off the active list (cancelled, shipped; Q83). Logged as `outbound.auto_closed`.
-7. If any detail chunk failed: the rest is stored, the cache is **not** marked synced, 502.
+7. If any detail chunk failed: the rest is stored, the cache is **not** marked synced, 502 `shopee_fetch_failed`. Invalid Shopee tokens (refresh failed, circuit open) are 503 `shopee_reauth_required`.
    Otherwise `mark_synced()` (also clears the circuit flag).
 8. Broadcast `shopee_orders_update` to admins and to the caller, then return the caller's view.
 

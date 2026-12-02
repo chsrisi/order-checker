@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NAlert, NButton, NCard, NForm, NFormItem, NInput } from 'naive-ui'
 import { ApiError } from '../api/http'
+import { errorText } from '../lib/errors'
 import { useSession } from '../stores/session'
 import { t } from '../i18n'
 
@@ -29,7 +30,7 @@ async function submit() {
           ? t('login.wrong')
           : e.status === 429
             ? t('login.tooMany')
-            : e.detail
+            : errorText(e)
         : t('login.unreachable')
   } finally {
     busy.value = false

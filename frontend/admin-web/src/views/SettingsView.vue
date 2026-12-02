@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { NAlert, NButton, NCard, NForm, NFormItem, NInput, NSpace, NTag, NText, useMessage } from 'naive-ui'
 import { secondsLeft, useShopeeConfig } from '../stores/shopeeConfig'
 import { t } from '../i18n'
+import { errorText } from '../lib/errors'
 
 /**
  * Settings (V2_UX §2.6): the Shopee connection. Tokens are shown and changed only inside a
@@ -55,7 +56,7 @@ async function unlock() {
     await config.unlock(password.value)
     password.value = ''
   } catch (e) {
-    unlockError.value = e instanceof Error && e.message.startsWith('401') ? t('settings.wrongPassword') : e instanceof Error ? e.message : String(e)
+    unlockError.value = e instanceof Error && e.message.startsWith('401') ? t('settings.wrongPassword') : errorText(e)
   } finally {
     unlocking.value = false
   }
@@ -67,7 +68,7 @@ async function save() {
     await config.save(accessToken.value.trim(), refreshToken.value.trim())
     message.success(t('settings.saved'))
   } catch (e) {
-    if (!config.expired) message.error(e instanceof Error ? e.message : String(e))
+    if (!config.expired) message.error(errorText(e))
   } finally {
     saving.value = false
   }

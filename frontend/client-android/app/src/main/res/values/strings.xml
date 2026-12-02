@@ -312,5 +312,7 @@
     <string name="code_reason_required">Alasan wajib diisi.</string>
     <string name="code_login_request_not_found">Permintaan masuk sudah tidak berlaku.</string>
     <string name="code_login_request_decided">Permintaan masuk sudah diputuskan admin.</string>
+    <string name="code_shopee_fetch_failed">Shopee tidak menjawab. Coba lagi sebentar lagi.</string>
+    <string name="code_shopee_reauth_required">Koneksi Shopee perlu diperbarui oleh admin.</string>
     <string name="code_nonce_used">Permintaan ditolak karena sudah dipakai. Coba lagi.</string>
 </resources>

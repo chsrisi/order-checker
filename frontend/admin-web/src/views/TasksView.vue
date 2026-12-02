@@ -41,6 +41,7 @@ import {
   type TaskStatus,
   type TaskType,
 } from '../lib/tasks'
+import { errorText } from '../lib/errors'
 
 const tasks = useTasks()
 const mobile = useIsMobile()
@@ -58,7 +59,7 @@ watch(
   () => route.query.task,
   (value) => {
     const id = typeof value === 'string' ? Number(value) : NaN
-    if (Number.isInteger(id) && id > 0) void tasks.openDetail(id).catch((e) => message.error(e instanceof Error ? e.message : String(e)))
+    if (Number.isInteger(id) && id > 0) void tasks.openDetail(id).catch((e) => message.error(errorText(e)))
   },
   { immediate: true },
 )
@@ -87,7 +88,7 @@ async function createWith(kind: 'count' | 'pick', body: unknown) {
 }
 
 function open(task: Task) {
-  void tasks.openDetail(task.id).catch((e) => message.error(e instanceof Error ? e.message : String(e)))
+  void tasks.openDetail(task.id).catch((e) => message.error(errorText(e)))
 }
 
 const statusTag = (task: Task) => {

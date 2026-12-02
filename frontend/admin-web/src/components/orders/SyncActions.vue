@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { NButton, NDropdown, useDialog, useMessage } from 'naive-ui'
 import { useOrders } from '../../stores/orders'
 import { t } from '../../i18n'
+import { errorText } from '../../lib/errors'
 
 /** *Sync Shopee*, and *Reset sync state…* behind ⋯ with an explanation (A2). */
 const store = useOrders()
@@ -14,7 +15,7 @@ async function sync() {
     await store.sync()
     message.success(t('orders.sync.done'))
   } catch (e) {
-    message.error(t('orders.sync.failed', { error: e instanceof Error ? e.message : String(e) }))
+    message.error(t('orders.sync.failed', { error: errorText(e) }))
   }
 }
 
@@ -31,7 +32,7 @@ function confirmReset() {
         await store.resetSync()
         message.success(t('orders.sync.resetDone'))
       } catch (e) {
-        message.error(e instanceof Error ? e.message : String(e))
+        message.error(errorText(e))
       }
     },
   })

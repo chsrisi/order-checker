@@ -5,6 +5,7 @@ import type { Device } from '../stores/devices'
 import type { Worker } from '../stores/workers'
 import { deviceName, directAllowed, pickerRows, switchSummary, type SwitchMode } from '../lib/devices'
 import { t } from '../i18n'
+import { errorText } from '../lib/errors'
 
 /** Switch worker… (T8.6, V2_UX §2.8): search, mark who is where, choose the mode, say what happens. */
 const props = defineProps<{
@@ -46,7 +47,7 @@ async function onSubmit() {
     await props.submit(picked.value, mode.value)
     emit('close')
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }

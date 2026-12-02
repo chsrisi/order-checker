@@ -6,6 +6,7 @@ import { useOrdersBoard } from '../../stores/ordersBoard'
 import { api } from '../../api'
 import { saveBlob } from '../../lib/download'
 import { t } from '../../i18n'
+import { errorText } from '../../lib/errors'
 
 /** Outbound header: Export CSV, tag chips (Q45: courier borrowed from the order), last close, select all shown. */
 const data = useOrders()
@@ -19,7 +20,7 @@ async function exportCsv() {
     const { blob, name } = await api().file('/admin/export/scans')
     saveBlob(blob, name ?? 'outbound_scans.csv')
   } catch (e) {
-    message.error(t('outbound.exportFailed', { error: e instanceof Error ? e.message : String(e) }))
+    message.error(t('outbound.exportFailed', { error: errorText(e) }))
   } finally {
     exporting.value = false
   }

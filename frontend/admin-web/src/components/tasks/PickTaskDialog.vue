@@ -6,6 +6,7 @@ import WorkerSelect from './WorkerSelect.vue'
 import { api, type Schemas } from '../../api'
 import { bomLeaves, pickBody, pickProblem, type PickForm } from '../../lib/tasks'
 import { t } from '../../i18n'
+import { errorText } from '../../lib/errors'
 
 /** New manual picking task (V2_UX §2.12): lines (bundles shown as they will be picked), worker. */
 const props = defineProps<{ show: boolean; submit: (body: unknown) => Promise<void> }>()
@@ -64,7 +65,7 @@ async function onSubmit() {
     await props.submit(pickBody(form.value))
     emit('update:show', false)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }

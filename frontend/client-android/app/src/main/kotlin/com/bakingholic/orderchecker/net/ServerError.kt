@@ -61,6 +61,8 @@ private val MESSAGES: Map<String, Message> = mapOf(
     "invalid_quantity" to Message(R.string.code_invalid_quantity),
     "not_enough_stock" to Message(R.string.code_not_enough_stock, "sku", "available", "requested"),
     "duplicate_scan" to Message(R.string.code_duplicate_scan),
+    "shopee_fetch_failed" to Message(R.string.code_shopee_fetch_failed),
+    "shopee_reauth_required" to Message(R.string.code_shopee_reauth_required),
     // stock
     "negative_stock" to Message(R.string.code_negative_stock),
     "invalid_mode" to Message(R.string.code_invalid_mode),

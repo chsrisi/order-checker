@@ -4,8 +4,7 @@ import { useDevices, type Device } from '../stores/devices'
 import { useWorkers } from '../stores/workers'
 import { deviceName, type DeviceAction, type SwitchMode } from './devices'
 import { t } from '../i18n'
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+import { errorText } from './errors'
 
 /**
  * Runs a device action from a card or a table row (T8.6, V2_UX §2.8). Approve and Log out act at

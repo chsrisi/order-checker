@@ -26,6 +26,7 @@ import { useIsMobile } from '../lib/useIsMobile'
 import { useOrders } from '../stores/orders'
 import { useStock } from '../stores/stock'
 import { t } from '../i18n'
+import { errorText } from '../lib/errors'
 
 /**
  * Stock & finder (T7.13, V2_UX §2.11): the live stock table and every stock change, with one
@@ -92,7 +93,7 @@ async function exportCsv() {
     const { blob, name } = await api().file('/admin/export/stocks')
     saveBlob(blob, name ?? 'stocks.csv')
   } catch (e) {
-    message.error(t('outbound.exportFailed', { error: e instanceof Error ? e.message : String(e) }))
+    message.error(t('outbound.exportFailed', { error: errorText(e) }))
   }
 }
 
