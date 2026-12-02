@@ -37,6 +37,8 @@
     <string name="info_contract">Kontrak</string>
     <string name="info_live_updates">Pembaruan langsung</string>
     <string name="info_network">Jaringan</string>
+    <string name="info_language">Bahasa</string>
+    <string name="language_not_saved">Bahasa tidak tersimpan.</string>
     <string name="ws_connected">terhubung</string>
     <string name="ws_connecting">menghubungkan…</string>
     <string name="ws_offline">terputus</string>
@@ -67,7 +69,6 @@
     <string name="settings_client_secret">Rahasia klien akses (opsional)</string>
     <string name="settings_saved">Tersimpan</string>
     <string name="settings_check_update">Periksa pembaruan sekarang</string>
-    <string name="settings_language">Bahasa</string>
     <string name="language_id">Indonesia</string>
     <string name="language_en">English</string>
     <string name="scanner_title">Scanner</string>

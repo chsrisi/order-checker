@@ -6,6 +6,7 @@ import com.bakingholic.orderchecker.auth.InMemoryTokenStore
 import com.bakingholic.orderchecker.auth.SessionManager
 import com.bakingholic.orderchecker.auth.SessionManagerTest
 import com.bakingholic.orderchecker.core.AppInfo
+import com.bakingholic.orderchecker.core.Language
 import com.bakingholic.orderchecker.net.AddressSelector
 import com.bakingholic.orderchecker.net.ApiClient
 import com.bakingholic.orderchecker.net.ServerProfile
@@ -48,10 +49,25 @@ class DeviceStatePollerTest {
     @After
     fun tearDown() = server.shutdown()
 
+    private lateinit var session: SessionManager
+
     private fun poller(pollMillis: Long = 5_000, now: Long = 1_764_000_000_000): DeviceStatePoller {
         val profile = ServerProfile(server.url("/").toString().trimEnd('/'))
         val api = ApiClient(OkHttpClient(), AppInfo(5, "2.0.4"), { profile }, AddressSelector())
-        return DeviceStatePoller(api, SessionManager(api, tokens), keys, registrations, pollMillis) { now }
+        session = SessionManager(api, tokens)
+        return DeviceStatePoller(api, session, keys, registrations, pollMillis) { now }
+    }
+
+    @Test
+    fun aDirectSwitchShowsTheNewWorkersLanguage() = runBlocking {
+        val english = SessionManagerTest.jwt("eko", "sid-new", SessionManagerTest.far(), lang = "\"en\"")
+        server.enqueue(
+            state("""{"username":"eko","mode":"direct","tokens":{"access_token":"$english","refresh_token":"r2","token_type":"bearer"}}"""),
+        )
+        val p = poller()
+        assertEquals(Language.ID, session.language.value)
+        assertTrue(p.pollOnce() is DeviceState.LoggedIn)
+        assertEquals(Language.EN, session.language.value) // set before the view model shows Home
     }
 
     private fun state(assignment: String = "null", reason: String = "null") =

@@ -17,6 +17,7 @@ import com.bakingholic.orderchecker.auth.KnownWorkers
 import com.bakingholic.orderchecker.auth.LoginRequester
 import com.bakingholic.orderchecker.auth.SessionManager
 import com.bakingholic.orderchecker.core.AppInfo
+import com.bakingholic.orderchecker.core.LanguageStore
 import com.bakingholic.orderchecker.meta.MetaRepository
 import com.bakingholic.orderchecker.net.AddressSelector
 import com.bakingholic.orderchecker.net.ApiClient
@@ -77,6 +78,8 @@ class AppGraph(context: Context) {
         EncryptedTokenStore(context.secureStore, AesGcmBox(AesGcmBox.keystoreKey("oc_tokens"))),
         onEvent = emit,
         onLocalLogout = { clearCaches() },
+        // The same SharedPreferences MainActivity reads in attachBaseContext (P-37, P-41).
+        languages = LanguageStore.from(context),
     )
     val knownWorkers = KnownWorkers(context.settingsStore)
     val meta = MetaRepository(api)

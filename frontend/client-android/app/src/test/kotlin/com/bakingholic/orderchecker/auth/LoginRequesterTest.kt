@@ -1,6 +1,7 @@
 package com.bakingholic.orderchecker.auth
 
 import com.bakingholic.orderchecker.core.AppInfo
+import com.bakingholic.orderchecker.core.Language
 import com.bakingholic.orderchecker.device.SoftwareDeviceKeys
 import com.bakingholic.orderchecker.net.AddressSelector
 import com.bakingholic.orderchecker.net.ApiClient
@@ -94,6 +95,18 @@ class LoginRequesterTest {
             assertTrue(subject, ok)
         }
         assertEquals(3, seen.map { it.second["nonce"] }.toSet().size)
+    }
+
+    @Test
+    fun anApprovalShowsTheWorkersLanguage() = runBlocking {
+        val english = SessionManagerTest.jwt("alice", "sid-1", SessionManagerTest.far(), lang = "\"en\"")
+        polls += MockResponse().setBody(
+            """{"status":"approved","tokens":{"access_token":"$english","refresh_token":"r","token_type":"bearer"}}""",
+        )
+        val requester = requester()
+        assertEquals(Language.ID, session.language.value)
+        assertEquals(LoginRequestResult.APPROVED, requester.request("alice") {})
+        assertEquals(Language.EN, session.language.value) // set before the view model shows Home
     }
 
     @Test

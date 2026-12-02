@@ -13,6 +13,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,22 +46,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private lateinit var languages: LanguageStore
+    /** The language this activity's resources use. */
+    private lateinit var shown: Language
 
-    /** The chosen language, not the system's (V2_LOCALIZATION_DELTA LQ2). */
+    /** The worker's language as stored, not the system's (V2_LOCALIZATION_DELTA LQ2, P-37). */
     override fun attachBaseContext(newBase: Context) {
-        languages = LanguageStore.from(newBase)
-        super.attachBaseContext(newBase.withLanguage(languages.language))
+        shown = LanguageStore.from(newBase).language
+        super.attachBaseContext(newBase.withLanguage(shown))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                App(viewModel, languages.language) { language ->
-                    if (language != languages.language) {
-                        languages.language = language
-                        recreate() // the view model keeps the open settings
+                val language by viewModel.language.collectAsStateWithLifecycle()
+                Box(Modifier.fillMaxSize()) {
+                    // Stays composed, so its saved state (the open screen) survives the recreate.
+                    App(viewModel, shown)
+                    if (language != shown) {
+                        // The session already stored it (P-41): cover the old language, Home
+                        // included, and recreate. The view model survives the recreate.
+                        LaunchedEffect(language) { recreate() }
+                        Surface(Modifier.fillMaxSize()) {
+                            Box(Modifier.fillMaxSize()) { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
+                        }
                     }
                 }
             }
@@ -80,7 +89,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(vm: AppViewModel, language: Language, onLanguageChange: (Language) -> Unit) {
+private fun App(vm: AppViewModel, language: Language) {
     val screen by vm.screen.collectAsStateWithLifecycle()
     val settingsOpen by vm.settingsOpen.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
@@ -92,6 +101,7 @@ private fun App(vm: AppViewModel, language: Language, onLanguageChange: (Languag
     val scanSuffix by vm.scanSuffix.collectAsStateWithLifecycle()
     val knownWorkers by vm.knownWorkers.collectAsStateWithLifecycle()
     val homeNotice by vm.homeNotice.collectAsStateWithLifecycle()
+    val languageChoice by vm.languageChoice.collectAsStateWithLifecycle()
     val graph = vm.graph
     Surface(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
         Column {
@@ -103,8 +113,6 @@ private fun App(vm: AppViewModel, language: Language, onLanguageChange: (Languag
                         profile = graph.profile,
                         appVersion = graph.appInfo.label,
                         deviceInfo = stringResource(R.string.settings_device, deviceLine(device)),
-                        language = language,
-                        onLanguageChange = onLanguageChange,
                         onSave = vm::saveProfile,
                         onCheckUpdate = { vm.checkForUpdate() },
                         onClose = vm::closeSettings,
@@ -156,6 +164,10 @@ private fun App(vm: AppViewModel, language: Language, onLanguageChange: (Languag
                         onLogout = vm::logout,
                         notice = homeNotice,
                         onNoticeShown = vm::homeNoticeShown,
+                        language = language,
+                        languageChoice = languageChoice,
+                        onSaveLanguage = vm::saveLanguage,
+                        onDeviceInfoOpen = vm::deviceInfoOpened,
                         footer = { },
                     )
                     screen is Screen.UpdateRequired -> UpdateBlockingScreen(update, graph.appInfo.label, vm::installUpdate, vm::checkForUpdate)

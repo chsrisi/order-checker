@@ -1,8 +1,13 @@
 package com.bakingholic.orderchecker.auth
 
+import com.bakingholic.orderchecker.api.model.LanguageUpdate
 import com.bakingholic.orderchecker.api.model.RefreshTokenRequest
 import com.bakingholic.orderchecker.api.model.Token
 import com.bakingholic.orderchecker.api.model.UserAuth
+import com.bakingholic.orderchecker.core.Language
+import com.bakingholic.orderchecker.core.LanguageStore
+import com.bakingholic.orderchecker.core.SessionChange
+import com.bakingholic.orderchecker.core.languageAfter
 import com.bakingholic.orderchecker.net.ApiClient
 import com.bakingholic.orderchecker.net.ApiException
 import com.bakingholic.orderchecker.net.ApiRequest
@@ -19,6 +24,10 @@ import kotlinx.serialization.json.Json
  * Login, refresh and logout, plus authorized calls with the T6.11 rules: refresh early when the
  * access token is about to expire; on 401 one refresh (shared by every caller in flight) and one
  * retry; when that fails, log out locally and report [AppEvent.LoggedOut].
+ *
+ * It also keeps the language on screen (P-41): every session start ([login], [accept]) shows
+ * the new token's `lang` claim, a refresh or [restore] keeps it, and every end goes back to
+ * Indonesian (LQ16). The view model exposes [language]; the activity recreates when it differs.
  */
 class SessionManager(
     private val api: ApiClient,
@@ -26,17 +35,27 @@ class SessionManager(
     private val onEvent: (AppEvent) -> Unit = {},
     private val onLocalLogout: suspend () -> Unit = {},
     private val nowEpochSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
+    private val languages: LanguageStore = LanguageStore.inMemory(),
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val refreshLock = Mutex()
     private val _user = MutableStateFlow<String?>(null)
+    private val _language = MutableStateFlow(languages.language)
 
     /** Username of the current session, or null when logged out. */
     val user: StateFlow<String?> = _user
 
+    /** The language to show (P-41); stored before it changes, so a recreate reads the new one. */
+    val language: StateFlow<Language> = _language
+
     suspend fun restore(): Boolean {
-        val tokens = store.load() ?: return false
+        val tokens = store.load()
+        if (tokens == null) {
+            show(SessionChange.Ended) // "no session" at start: nobody's language (LQ16)
+            return false
+        }
         _user.value = AccessClaims.parse(tokens.access).subject
+        show(SessionChange.Restored)
         return true
     }
 
@@ -44,7 +63,27 @@ class SessionManager(
         val body = json.encodeToString(UserAuth.serializer(), UserAuth(password = password, username = username))
         val response = api.send(ApiRequest("POST", "/v2/auth/login", jsonBody = body))
         if (!response.isSuccessful) throw ApiException(response.code, api.error(response.body))
-        saveTokens(response)
+        accept(json.decodeFromString(Token.serializer(), response.body))
+    }
+
+    /**
+     * Saves the worker's own language on the server (`PUT /v2/me/language`) and shows it once
+     * that succeeded. A failure throws and leaves the language as it was (P-42).
+     */
+    suspend fun saveLanguage(language: Language) {
+        val body = json.encodeToString(
+            LanguageUpdate.serializer(),
+            LanguageUpdate(if (language == Language.EN) LanguageUpdate.Language.EN else LanguageUpdate.Language.ID),
+        )
+        val response = authorized(ApiRequest("PUT", "/v2/me/language", jsonBody = body))
+        if (!response.isSuccessful) throw ApiException(response.code, api.error(response.body))
+        show(SessionChange.Saved(language))
+    }
+
+    private fun show(change: SessionChange) {
+        val next = languageAfter(change, _language.value)
+        if (next != languages.language) languages.language = next
+        _language.value = next
     }
 
     /** Ends the session on the server (best effort) and always locally. */
@@ -124,14 +163,22 @@ class SessionManager(
                 throw NotLoggedInException()
             }
             if (!response.isSuccessful) throw ApiException(response.code, api.error(response.body))
-            saveTokens(response).access
+            val tokens = keep(json.decodeFromString(Token.serializer(), response.body))
+            show(SessionChange.Refreshed) // never changes the language (LQ19)
+            tokens.access
         }
 
-    private suspend fun saveTokens(response: ApiResponse): Tokens =
-        accept(json.decodeFromString(Token.serializer(), response.body))
-
-    /** Starts (or continues) the local session with this token pair. */
+    /**
+     * Starts the local session with this token pair: a password login, an approved login request
+     * or the admin's direct switch. The worker's language is shown before Home (P-41).
+     */
     suspend fun accept(token: Token): Tokens {
+        val tokens = keep(token)
+        show(SessionChange.Started(AccessClaims.parse(tokens.access).language))
+        return tokens
+    }
+
+    private suspend fun keep(token: Token): Tokens {
         val tokens = Tokens(token.accessToken, token.refreshToken)
         store.save(tokens)
         _user.value = AccessClaims.parse(tokens.access).subject
@@ -141,6 +188,7 @@ class SessionManager(
     private suspend fun clearLocal(report: Boolean) {
         store.clear()
         _user.value = null
+        show(SessionChange.Ended)
         onLocalLogout()
         if (report) onEvent(AppEvent.LoggedOut)
     }

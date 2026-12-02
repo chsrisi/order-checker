@@ -2,6 +2,8 @@ package com.bakingholic.orderchecker.ui
 
 import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.core.UiText
+import com.bakingholic.orderchecker.core.Language
+import com.bakingholic.orderchecker.api.model.MetaResponse
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bakingholic.orderchecker.AppGraph
@@ -67,6 +69,23 @@ fun loginAfter(login: Screen.Login, state: DeviceState): Screen.Login = when (st
     is DeviceState.LoggedIn -> login
 }
 
+/**
+ * Device info offers the language only when the server stores it per worker (P-43); an older
+ * server, or no `/v2/meta` yet, hides it and the app stays as it is.
+ */
+fun offersLanguageChoice(meta: MetaResponse?): Boolean = meta?.features?.get("worker_language") == true
+
+/** Why the worker's language was not saved (P-42: the language on screen stays). */
+fun languageSaveError(e: Throwable): UiText = UiText.join(
+    UiText.res(R.string.language_not_saved),
+    when (e) {
+        is ServerUnreachableException -> UiText.res(R.string.err_offline)
+        is UpgradeRequiredException -> null // the update screen takes over (AppEvent.UpgradeRequired)
+        is ApiException -> e.error.text() ?: e.detail?.let { UiText.Raw(it) } ?: UiText.res(R.string.request_failed_code, e.code)
+        else -> e.message?.let { UiText.Raw(it) }
+    },
+)
+
 class AppViewModel(val graph: AppGraph) : ViewModel() {
     private val _screen = MutableStateFlow<Screen>(Screen.Starting)
     val screen: StateFlow<Screen> = _screen
@@ -76,8 +95,13 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
     val onFallback: StateFlow<Boolean> = _onFallback
 
     val user = graph.session.user
+
+    /** The language to show (P-41); MainActivity recreates when it differs from its own. */
+    val language: StateFlow<Language> = graph.session.language
     val wsState = graph.ws.state
     val meta = graph.meta.meta
+    val languageChoice: StateFlow<Boolean> =
+        meta.map(::offersLanguageChoice).stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val updateState = graph.updates.state
     val deviceStatus = graph.device.status
     val scanSuffix: StateFlow<ScanSuffix> =
@@ -225,6 +249,30 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             graph.session.logout()
             _screen.value = Screen.Login()
+        }
+    }
+
+    /**
+     * `/v2/meta` is fetched when Home opens; after an offline start it is missing, and with it
+     * the server rows and the language choice (P-43). Device info asks again.
+     */
+    fun deviceInfoOpened() {
+        if (meta.value == null) viewModelScope.launch { runCatching { graph.meta.refresh() } }
+    }
+
+    /** The worker's own language from Device info; [onResult] gets the error, or null once saved. */
+    fun saveLanguage(language: Language, onResult: (UiText?) -> Unit) {
+        viewModelScope.launch {
+            onResult(
+                try {
+                    graph.session.saveLanguage(language)
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    languageSaveError(e)
+                },
+            )
         }
     }
 
