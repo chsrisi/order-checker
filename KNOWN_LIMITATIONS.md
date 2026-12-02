@@ -248,3 +248,37 @@ This document tracks known architectural, library, and system limitations within
   when unassigning (`docs/V2_PICKING_DELTA.md` Round 2, Q68).
 - **Code References**: `backend/src/services/queries/stocks.py` (`deduction_order`,
   `deduct_for_pick`, `restore_target`)
+
+### 17. A Network Error During a Shopee Token Refresh Stops Sync Until an Admin Acts
+- **Issue**: `refresh_shopee_token` returns no tokens for every failure: Shopee rejecting the
+  refresh token, but also a network error, a 5xx or a reply that is not JSON. Each one trips the
+  token circuit, so every Shopee call fails fast with 503 `shopee_reauth_required` and the
+  auto-sync skips its runs.
+- **Impact**: One transient failure while the access token expires (every few hours) stops
+  syncing until an admin saves new tokens or uses *Reset sync state*. New orders, shipments and
+  cancellations stop arriving meanwhile.
+- **Countermeasure (not applied)**: trip the circuit only when Shopee rejects the refresh token,
+  and retry other failures later. Care needed: Shopee issues a new refresh token on every
+  refresh, so if the refresh succeeded but its reply was lost, the stored refresh token is
+  already dead and only re-authorization helps.
+- **Code References**: `backend/src/services/shopee_service.py` (`refresh_shopee_token`,
+  `shopee_request`), `backend/src/services/managers/shopee_cache_manager.py`
+
+### 18. The Order List Step Can Miss Some Orders
+- **Issue**: A sync lists orders with `create_time` in the last `SHOPEE_SYNC_WINDOW_DAYS` (2)
+  days in `READY_TO_SHIP`, `PROCESSED`, `SHIPPED`, `COMPLETED` and `CANCELLED`, plus every order
+  still open locally. That misses:
+  (a) an order that goes to `RETRY_SHIP` after the database stopped treating it as open (for
+  example closed as shipped): `RETRY_SHIP` counts as active but is never listed;
+  (b) an order whose cancellation request is rejected (`READY_TO_SHIP` → `IN_CANCEL` →
+  `READY_TO_SHIP`) when it was created more than 2 days ago: at `IN_CANCEL` it left the active
+  list, and `IN_CANCEL` is not listed;
+  (c) orders that became ready to ship while no sync ran for more than 2 days.
+  Late payment is not a cause: Shopee cancels an order unpaid after 1 day.
+- **Impact**: Such an order is not on the operators' lists, and its later statuses never reach
+  the database. Rare in practice.
+- **Countermeasure (not applied)**: also list `RETRY_SHIP` and `IN_CANCEL`, keep `IN_CANCEL`
+  orders in the local refresh set, or widen the window after a long outage (Shopee allows up
+  to 15 days per list call).
+- **Code References**: `backend/src/services/shopee_service.py` (`sync_shopee_orders`,
+  `fetch_sns_for_status`), `backend/src/services/queries/orders.py` (`local_active_order_sns`)
