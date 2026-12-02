@@ -86,7 +86,7 @@ describe('switch state', () => {
 })
 
 describe('switch dialog', () => {
-  const workers = ['eko', 'ana', 'dina', 'boss'].map((username) => ({ username, scope: username === 'boss' ? 'admin' : 'client' }))
+  const workers = ['eko', 'ana', 'dina', 'boss'].map((username) => ({ username, scope: username === 'boss' ? 'admin' : 'client', language: 'id' as const }))
   const other = device({ id: 'dev2bbbbbbbb', label: 'MT67-1', current_username: 'eko' })
 
   it('lists client workers by name, marked here and elsewhere, filtered by the search', () => {

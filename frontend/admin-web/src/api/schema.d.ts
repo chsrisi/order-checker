@@ -408,6 +408,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/me/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set your own language
+         * @description The console account menu (V2_LOCALIZATION_DELTA LQ17). Returned in the `lang` claim from the next token pair on.
+         */
+        put: operations["set_own_language_admin_me_language_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/order-tasks": {
         parameters: {
             query?: never;
@@ -675,6 +695,26 @@ export interface paths {
          * @description Deletes a client account and its refresh tokens and outbound scans. Its pick entries are deleted with their stock restored, and its claimed orders are released.
          */
         delete: operations["delete_user_admin_users_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{username}/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an operator's language
+         * @description Sets a client account's language (`id` or `en`). It applies at that worker's next session start: the apps read the `lang` claim of the next token pair (V2_LOCALIZATION_DELTA LQ18, LQ19).
+         */
+        put: operations["set_user_language_admin_users__username__language_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1283,6 +1323,15 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** LanguageUpdate */
+        LanguageUpdate: {
+            /**
+             * Language
+             * @description `id` (Indonesian) or `en` (English).
+             * @enum {string}
+             */
+            language: "id" | "en";
+        };
         /** MessageResponse */
         MessageResponse: {
             /** Message */
@@ -1745,6 +1794,13 @@ export interface components {
         };
         /** UserResponse */
         UserResponse: {
+            /**
+             * Language
+             * @description The account's language; `id` when it never chose one.
+             * @default id
+             * @enum {string}
+             */
+            language: "id" | "en";
             /** Scope */
             scope: string;
             /** Username */
@@ -2785,6 +2841,48 @@ export interface operations {
             };
         };
     };
+    set_own_language_admin_me_language_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_order_tasks_admin_order_tasks_get: {
         parameters: {
             query?: {
@@ -3536,6 +3634,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_user_language_admin_users__username__language_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
                 };
             };
             /** @description Admin scope required */

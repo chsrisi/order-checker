@@ -95,12 +95,27 @@ class ShopeeLogisticsStatus(str, PyEnum):
 
 # SQLAlchemy Models ----
 # auth
+# The worker's language (V2_LOCALIZATION_DELTA rounds 4-5). NULL in the column means the default.
+LANGUAGES = ("id", "en")
+DEFAULT_LANGUAGE = "id"
+Language = Literal["id", "en"]
+
+
+def resolved_language(value: Optional[str]) -> str:
+    """The language an account uses: its own, or the default when unset or unknown."""
+    return value if value in LANGUAGES else DEFAULT_LANGUAGE
+
+
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = {"schema": "auth"}
+    __table_args__ = (
+        CheckConstraint("language IS NULL OR language IN ('id', 'en')", name="ck_users_language"),
+        {"schema": "auth"},
+    )
     username: Mapped[str] = mapped_column(String, primary_key=True, index=True)
     password_hash: Mapped[str] = mapped_column(String)
     scope: Mapped[str] = mapped_column(String)  # TODO: refactor to use scope based permissions
+    language: Mapped[Optional[str]] = mapped_column(String, nullable=True)
 
     orders: Mapped[List["ShopeeOrder"]] = relationship("ShopeeOrder", back_populates="owner")
     pies: Mapped[List["PickItemEntry"]] = relationship("PickItemEntry", back_populates="owner")
@@ -886,8 +901,20 @@ class AdminPasswordReset(BaseModel):
 class UserResponse(BaseModel):
     username: str
     scope: str
+    language: Language = Field(
+        DEFAULT_LANGUAGE, description="The account's language; `id` when it never chose one."
+    )
+
+    @field_validator("language", mode="before")
+    @classmethod
+    def resolve_language(cls, v: Optional[str]) -> str:
+        return resolved_language(v)
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class LanguageUpdate(BaseModel):
+    language: Language = Field(description="`id` (Indonesian) or `en` (English).")
 
 
 class RefreshTokenRequest(BaseModel):

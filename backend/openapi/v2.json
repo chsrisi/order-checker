@@ -405,6 +405,24 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "LanguageUpdate": {
+        "properties": {
+          "language": {
+            "description": "`id` (Indonesian) or `en` (English).",
+            "enum": [
+              "id",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "LanguageUpdate",
+        "type": "object"
+      },
       "LoginRequestCreate": {
         "properties": {
           "nonce": {
@@ -1541,6 +1559,34 @@
           "password"
         ],
         "title": "UserAuth",
+        "type": "object"
+      },
+      "UserResponse": {
+        "properties": {
+          "language": {
+            "default": "id",
+            "description": "The account's language; `id` when it never chose one.",
+            "enum": [
+              "id",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "scope"
+        ],
+        "title": "UserResponse",
         "type": "object"
       },
       "V2TaskListResponse": {
@@ -2744,6 +2790,103 @@
         "summary": "Find warehouse items",
         "tags": [
           "v2 \u00b7 items"
+        ]
+      }
+    },
+    "/v2/me/language": {
+      "put": {
+        "description": "`id` or `en`, from Device info (V2_LOCALIZATION_DELTA LQ17). The app applies it once this succeeds; it is in the `lang` claim from the next token pair on.",
+        "operationId": "set_own_language_v2_me_language_put",
+        "parameters": [
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LanguageUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing or malformed X-Client-Version header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid bearer token"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set your own language",
+        "tags": [
+          "v2 \u00b7 authentication"
         ]
       }
     },

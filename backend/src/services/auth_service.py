@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from . import queries
 from .. import config
 from ..exceptions import CodedHTTPException, DomainException
-from ..models import User, WSMessageType
+from ..models import DEFAULT_LANGUAGE, User, WSMessageType, resolved_language
 from ..timezone import as_utc
 from ..config import (
     JWT_ALGORITHM,
@@ -154,11 +154,14 @@ def new_session_id() -> str:
     return secrets.token_hex(16)
 
 
-def create_access_token(username: str, sid: str) -> str:
+def create_access_token(username: str, sid: str, language: str = DEFAULT_LANGUAGE) -> str:
+    """``lang`` is the account's resolved language (P-40): the apps read it at session start
+    (V2_LOCALIZATION_DELTA LQ15), the server never does."""
     expire = datetime.now(UTC) + timedelta(seconds=ACCESS_TTL_SECONDS)
     to_encode = {
         "sub": username,
         "sid": sid,
+        "lang": language,
         "exp": expire,
         "type": "access",
         "jti": secrets.token_hex(16),
@@ -216,7 +219,8 @@ def get_tokens(
     logger.info(f"Generating tokens for user: {user.username} (scope: {user.scope})")
     new_session = sid is None
     session_id = (new_sid or new_session_id()) if new_session else sid
-    access_token = create_access_token(user.username, session_id)
+    language = resolved_language(getattr(user, "language", None))
+    access_token = create_access_token(user.username, session_id, language=language)
     refresh_token, jti, expire = create_refresh_token(user.username, session_id)
 
     if new_session:
@@ -283,6 +287,24 @@ async def admin_logout_user(username: str) -> int:
     logger.info(f"All sessions of {username} revoked by an administrator ({len(sids)})")
     await conn_mgr.disconnect_user(username)
     return len(sids)
+
+
+async def set_language(username: str, language: str, *, client_only: bool) -> User:
+    """Store an account's language (T10.7, P-39). It reaches the apps in the ``lang`` claim of
+    the next token pair; admins' Workers lists refresh."""
+    user = await asyncio.to_thread(
+        queries.set_user_language, username, language, client_only=client_only
+    )
+    if user is None:
+        raise DomainException(
+            status_code=404,
+            detail="Client account not found",
+            code="worker_not_found",
+            params={"username": username},
+        )
+    logger.info(f"Language of {username} set to {language}")
+    await conn_mgr.broadcast(WSMessageType.USERS, scope="admin")
+    return user
 
 
 async def admin_reset_password(username: str, password: str) -> None:

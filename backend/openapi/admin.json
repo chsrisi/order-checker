@@ -899,6 +899,24 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "LanguageUpdate": {
+        "properties": {
+          "language": {
+            "description": "`id` (Indonesian) or `en` (English).",
+            "enum": [
+              "id",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "LanguageUpdate",
+        "type": "object"
+      },
       "MessageResponse": {
         "properties": {
           "message": {
@@ -2124,6 +2142,16 @@
       },
       "UserResponse": {
         "properties": {
+          "language": {
+            "default": "id",
+            "description": "The account's language; `id` when it never chose one.",
+            "enum": [
+              "id",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
           "scope": {
             "title": "Scope",
             "type": "string"
@@ -3915,6 +3943,63 @@
         ]
       }
     },
+    "/admin/me/language": {
+      "put": {
+        "description": "The console account menu (V2_LOCALIZATION_DELTA LQ17). Returned in the `lang` claim from the next token pair on.",
+        "operationId": "set_own_language_admin_me_language_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LanguageUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin scope required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set your own language",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/order-tasks": {
       "get": {
         "description": "Read-only: each worker's claimed active orders that are not *Picked* yet, with progress (SKUs picked exactly of required). Derived, never stored.",
@@ -5184,6 +5269,87 @@
           }
         ],
         "summary": "Create an operator account",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/users/{username}/language": {
+      "put": {
+        "description": "Sets a client account's language (`id` or `en`). It applies at that worker's next session start: the apps read the `lang` claim of the next token pair (V2_LOCALIZATION_DELTA LQ18, LQ19).",
+        "operationId": "set_user_language_admin_users__username__language_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9_]+$",
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LanguageUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin scope required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client account not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set an operator's language",
         "tags": [
           "admin"
         ]

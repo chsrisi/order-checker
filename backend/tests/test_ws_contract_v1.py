@@ -130,7 +130,7 @@ def test_users_payload_never_contains_password_hash(monkeypatch):
         lambda: [SimpleNamespace(username="operator", scope="client", password_hash="SECRET")],
     )
     data = ConnectionManager()._get_data(WSMessageType.USERS, "operator")
-    assert data == [{"username": "operator", "scope": "client"}]
+    assert data == [{"username": "operator", "scope": "client", "language": "id"}]
 
 
 @pytest.mark.parametrize(

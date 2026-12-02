@@ -54,5 +54,7 @@ def get_meta() -> MetaResponse:
             "pick_stock_restore": True,
             "utc_datetimes": True,
             "strict_stock": config.strict_stock(),
+            # T10.7: the `lang` claim and PUT /v2/me/language (P-43).
+            "worker_language": True,
         },
     )

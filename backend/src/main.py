@@ -46,7 +46,7 @@ from .routers import (
     client_release,
     device,
 )
-from .routers.v2 import include_v2, login_requests, order_picks
+from .routers.v2 import include_v2, login_requests, me as v2_me, order_picks
 from .routers.v2 import tasks as v2_tasks
 
 load_dotenv(find_dotenv())
@@ -259,6 +259,7 @@ app.include_router(meta.router)
 app.include_router(order_picks.router)
 app.include_router(login_requests.router)
 app.include_router(v2_tasks.router)
+app.include_router(v2_me.router)
 # Contract v2 mirrors the client operations registered above (T6.3).
 include_v2(
     app,
