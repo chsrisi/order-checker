@@ -19,9 +19,8 @@ function open() {
 
 const label = computed(() => {
   const n = board.toClose.length
-  const close = t('common.close')
-  if (board.selected.size) return t('close.selected', { close, n })
-  return board.tag ? t('close.allTag', { close, n, tag: board.tag }) : t('close.all', { close, n })
+  if (board.selected.size) return t('close.selected', { n })
+  return board.tag ? t('close.allTag', { n, tag: board.tag }) : t('close.all', { n })
 })
 
 function onClosed(result: CloseResult) {

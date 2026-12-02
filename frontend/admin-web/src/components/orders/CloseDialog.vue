@@ -96,7 +96,7 @@ async function confirm() {
     <NAlert v-if="error" type="error" style="margin-bottom: 12px">{{ error }}</NAlert>
     <NSpace justify="end">
       <NButton @click="emit('update:show', false)">{{ t('common.cancel') }}</NButton>
-      <NButton type="error" :loading="busy" :disabled="scans.length === 0" @click="confirm">{{ t('close.confirm', { close: t('common.close'), n: scans.length, count: scans.length }) }}</NButton>
+      <NButton type="error" :loading="busy" :disabled="scans.length === 0" @click="confirm">{{ t('close.confirm', { n: scans.length, count: scans.length }) }}</NButton>
     </NSpace>
   </NModal>
 </template>

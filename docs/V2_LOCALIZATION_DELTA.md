@@ -86,3 +86,18 @@ proposal, except the terms kept below. UI text is sentence case ("Perlu diproses
 |---|---|---|---|---|
 | LQ12 | Operator floor test: do the operators read the new words without trouble? | Watch the first operating day after the Android build | after T10.2 ships | 📌 |
 | LQ13 | Does "Pengiriman keluar" fit? Android tab at MT67 width (two tabs share the row: ~180 dp each; at the tab text size it is ~130 dp, so it should fit on one line, else it wraps to two); console nav and headings at phone width. | Keep the full label; if it wraps or truncates on the device, the maintainer chooses at acceptance between a two-line tab and a shorter tab label (*Kirim*, for example; *Keluar* is taken by Log out) with the full term in the screen heading. | T10.2 / T10.5 acceptance | ❓ |
+
+## Round 3 (2026-12-02, after the T10.5 console review)
+
+| Ref | Decision | Status |
+|---|---|---|
+| LQ6 | "Close" refined: a button whose whole label is **Close** stays "Close"; when Close is part of a longer label it is *Tutup* ("Tutup semua 12 scan…", "Tutup 2 scan", "Tutup sebagai sudah diambil"). | ✅ |
+| LQ14 | Kept in English in the console: **Dashboard**, **Approve**, **Revoke** (device approval and revocation are maintainer work, not the operations admin's). Sentences use the loanword (*di-approve*, *di-revoke*, *menunggu approve*); the login-request button is "Approve" too. The operator app's "dicabut oleh admin" messages stay Indonesian. | ✅ |
+| LQ13 | Console: *Pengiriman keluar (n)* fits the phone Orders tabs at 390 px and the desktop heading (T10.5). Android fit was checked on the emulator in T10.2; confirm on the MT67 on the device day. | 📌 |
+
+### Open questions
+
+| Ref | Question | Working default | When | Status |
+|---|---|---|---|---|
+| LQ12 | Operator floor test: do the operators read the new words without trouble? | Watch the first operating day after the Android build | after T10.2 ships | 📌 |
+| LQ13 | "Pengiriman keluar" on the MT67 screen | Keep the full label | device day | 📌 |

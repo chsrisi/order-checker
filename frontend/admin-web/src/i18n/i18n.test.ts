@@ -3,7 +3,7 @@ import { id } from './id'
 import { en } from './en'
 import { DEFAULT_LANG, LANG_KEY, readLanguage, saveLanguage, setLanguage, t, translate, useLanguage, type Key } from '.'
 import { KNOWN_STATUSES, statusLabel } from '../lib/orders'
-import { dashboard, groups } from '../nav'
+import { groups } from '../nav'
 
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 const forms = (entry: string | { one: string; other: string }) => (typeof entry === 'string' ? [entry] : [entry.one, entry.other])
@@ -31,6 +31,19 @@ describe('dictionaries', () => {
     expect(id['common.close']).toBe('Close')
     expect(en['common.close']).toBe('Close')
   })
+
+  it('say "Tutup" when Close is part of a longer label (round 3)', () => {
+    expect(translate('id', 'close.all', { n: 12 })).toBe('Tutup semua 12 scan…')
+    expect(translate('en', 'close.all', { n: 12 })).toBe('Close all 12 scans…')
+    expect(translate('id', 'close.confirm', { n: 2, count: 2 })).toBe('Tutup 2 scan')
+  })
+
+  it('keep the maintainer-only words in English (round 3)', () => {
+    for (const key of ['nav.dashboard', 'device.action.approve', 'loginRequest.approve'] as const) {
+      expect(id[key], key).toBe(en[key])
+    }
+    expect(id['device.action.revoke']).toBe('Revoke…')
+  })
 })
 
 describe('t', () => {
@@ -46,7 +59,7 @@ describe('t', () => {
   it('follows the chosen language', () => {
     setLanguage('id')
     expect(t('nav.orders')).toBe('Pesanan')
-    expect(dashboard.label).toBe('Dasbor')
+    expect(groups[0]?.pages[0]?.label).toBe('Pekerja')
     setLanguage('en')
     expect(t('nav.orders')).toBe('Orders')
   })

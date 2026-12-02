@@ -85,8 +85,9 @@ UI's own texts and date pickers follow it (`idID` / `enUS` on `NConfigProvider`)
   In a template, `t` must not be shadowed: name loop and callback variables `task`, `tag`, not
   `t`. Text built in a store or a lib function is translated when it is built; table columns and
   dropdown options are `computed` (or functions), so they follow a language change.
-- Words: the glossary in `docs/V2_LOCALIZATION_DELTA.md`. A **button labelled "Close"** stays
-  "Close" in both languages (`common.close`); elsewhere it is *tutup*. Shopee statuses come from
+- Words: the glossary in `docs/V2_LOCALIZATION_DELTA.md`. A **button labelled just "Close"**
+  stays "Close" in both languages (`common.close`); a longer label or a sentence says *Tutup*
+  ("Tutup semua 12 scan…"). Dashboard, Approve and Revoke stay English (round 3, LQ14). Shopee statuses come from
   `statusLabel()` (the agreed table; an unknown status is title-cased as it came).
 - Not translated on purpose: CSV export headers (LQ7), server `detail` texts (until T10.6),
   SKUs, SNs, couriers, tags and names from the data, "Order Checker Console".
