@@ -68,12 +68,12 @@ then details in chunks of 50, then tracking for packages past `READY_TO_SHIP`; a
 | V3 | Token in header `x-tts-access-token`; `app_key`, `timestamp`, `shop_cipher` in the query | `Client.call` | ✅ (doc); `shop_cipher` only where the endpoint asks |
 | V4 | Envelope `{code, message, request_id, data}`; success = HTTP 200 and `code` 0 | `_send` | ✅ (doc): `code` 0; errors also carry HTTP 4xx/5xx |
 | V5 | Token calls take `app_key` + `app_secret` in the query, no signature; response has `access_token_expire_in`, `refresh_token_expire_in` | `token_*` | ✏️ (doc): as assumed, but `*_expire_in` are Unix timestamps; `token_summary` fixed |
-| V6 | Search: body `order_status`, `create_time_ge/lt`; query `page_size` (max?), `page_token`; returns full orders, `next_page_token`, `total_count` | `cmd_orders_search` | ❓ |
-| V7 | Detail: `ids` comma-separated, max 50 | `DETAIL_CHUNK` | ❓ |
-| V8 | Order fields: `id`, `status`, `rts_sla_time`/`shipping_due_time`, `shipping_provider`, `tracking_number`, `buyer_message`, `packages[].id`, `recipient_address.name`, `district_info[]` | `compat.py` | ❓ |
-| V9 | `line_items` are **one per unit** (no quantity), with `product_id`, `sku_id`, `seller_sku`, `sku_name`, `sku_image`, `package_id`, `tracking_number`, `package_status` | `compat.py` | ❓ |
-| V10 | Status set: `UNPAID, ON_HOLD, AWAITING_SHIPMENT, PARTIALLY_SHIPPING, AWAITING_COLLECTION, IN_TRANSIT, DELIVERED, COMPLETED, CANCELLED` | `STATUS_MAP` | ❓ |
-| V11 | Package and shipping-document paths as in §3 | `sandbox.py` | ❓ |
+| V6 | Search: body `order_status`, `create_time_ge/lt`; query `page_size` (max?), `page_token`; returns full orders, `next_page_token`, `total_count` | `cmd_orders_search` | ✅ (doc): page_size 1–100; `update_time_ge/lt` also possible |
+| V7 | Detail: `ids` comma-separated, max 50 | `DETAIL_CHUNK` | ✅ (doc): 1–50; one bad id fails the call |
+| V8 | Order fields: `id`, `status`, `rts_sla_time`/`shipping_due_time`, `shipping_provider`, `tracking_number`, `buyer_message`, `packages[].id`, `recipient_address.name`, `district_info[]` | `compat.py` | ✅ (doc) |
+| V9 | `line_items` are **one per unit** (no quantity), with `product_id`, `sku_id`, `seller_sku`, `sku_name`, `sku_image`, `package_id`, `tracking_number`, `package_status` | `compat.py` | ✅ (doc): no quantity; virtual bundles carry components |
+| V10 | Status set: `UNPAID, ON_HOLD, AWAITING_SHIPMENT, PARTIALLY_SHIPPING, AWAITING_COLLECTION, IN_TRANSIT, DELIVERED, COMPLETED, CANCELLED` | `STATUS_MAP` | ✅ (doc); the webhook says `CANCEL` |
+| V11 | Package and shipping-document paths as in §3 | `sandbox.py` | Package ✅ (doc); label ❓ (page not saved) |
 
 ## 5. Test checklist
 
@@ -147,6 +147,8 @@ from it. Official pages used as sources are saved in `docs/external/tiktok-shop/
 | SF1 | Auth | Same flow as Shopee: a one-off code (30 min, single use) → access + refresh pair. | The first exchange stays a manual detached script, as `shopee_get_token.py` was (SQ5). |
 | SF2 | Auth | Access 7 days; refresh lasts as long as the seller's authorization; expiry and deauthorization each have a webhook. | Polling can't see them: subscribe, or alarm on `refresh_token_expire_in`. |
 | SF4 | Errors | Expiry, rate-limit and IP-allow-list errors map onto what `shopee_request` already handles; `36009004` covers about ten failures. | Same pipeline shape; branch on code **and** message. Table in the findings file §2.0. |
+| SF5 | Orders | Search returns full orders with tracking per line, and can filter by `update_time`. | One call per 100 orders instead of three; incremental sync possible (SQ2 → yes). |
+| SF6 | Orders | Virtual bundles, split and combined packages all exist on TikTok's side. | BOM and outbound must handle them; see the findings file F10, F11. |
 | SF3 | Auth | Apps in development can only be authorized by Development Shops test accounts. | The session needs a test shop; real-label facts wait for app approval. |
 
 ## 7. Questions (with recommendations)

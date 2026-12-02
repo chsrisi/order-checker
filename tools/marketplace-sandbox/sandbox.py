@@ -8,7 +8,7 @@ under ``out/`` (git-ignored: it holds buyer data) and appends one redacted line 
     python sandbox.py token-get --auth-code CODE [--write-env]
     python sandbox.py token-refresh [--write-env]
     python sandbox.py shops
-    python sandbox.py orders-search [--status AWAITING_SHIPMENT] [--days 2] [--page-size 50]
+    python sandbox.py orders-search [--status AWAITING_SHIPMENT] [--days 2] [--page-size 50] [--by update]
     python sandbox.py order-detail (--ids A,B | --from-file out/....json)
     python sandbox.py package PACKAGE_ID
     python sandbox.py label PACKAGE_ID [--type SHIPPING_LABEL]
@@ -37,13 +37,13 @@ HERE = Path(__file__).resolve().parent
 ENV_FILE = HERE / ".env"
 OUT = HERE / "out"
 
-# VERIFY (spec §4): paths of the 202309 API.
+# Paths from the endpoint reference pages (docs/external/tiktok-shop/).
 PATH_SHOPS = "/authorization/202309/shops"
-PATH_SEARCH = "/order/202309/orders/search"
-PATH_DETAIL = "/order/202309/orders"
+PATH_SEARCH = "/order/202309/orders/search"  # POST; page_size 1-100
+PATH_DETAIL = "/order/202309/orders"  # GET; ids 1-50, one bad id fails the whole call
 PATH_PACKAGE = "/fulfillment/202309/packages/{package_id}"
-PATH_LABEL = "/fulfillment/202309/packages/{package_id}/shipping_documents"
-DETAIL_CHUNK = 50  # VERIFY: max ids per detail call (Shopee: 50)
+PATH_LABEL = "/fulfillment/202309/packages/{package_id}/shipping_documents"  # VERIFY: page not saved yet
+DETAIL_CHUNK = 50
 
 
 def save(name: str, result: Result) -> Path:
@@ -104,12 +104,13 @@ def token_summary(result: Result, write: bool, now: float | None = None) -> None
 def cmd_orders_search(client: Client, args: argparse.Namespace) -> None:
     """Mirrors fetch_sns_for_status: one status, a create-time window, paged."""
     now = int(time.time())
-    body: dict[str, Any] = {"create_time_ge": now - args.days * 86400, "create_time_lt": now}
+    field = f"{args.by}_time"  # create (our Shopee sync) or update (incremental sync, a TikTok option)
+    body: dict[str, Any] = {f"{field}_ge": now - args.days * 86400, f"{field}_lt": now}
     if args.status:
         body["order_status"] = args.status
     token, page, ids = "", 0, []
     while True:
-        params: dict[str, Any] = {"page_size": args.page_size}
+        params: dict[str, Any] = {"page_size": args.page_size, "sort_field": field}
         if token:
             params["page_token"] = token
         result = client.call("POST", PATH_SEARCH, params=params, body=body)
@@ -173,28 +174,16 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("token-refresh"); s.add_argument("--write-env", action="store_true")
     sub.add_parser("shops")
     s = sub.add_parser("orders-search")
-    s.add_argument("--status")
-    s.add_argument("--days", type=int, default=2)
-    s.add_argument("--page-size", type=int, default=50)
-    s.add_argument("--max-pages", type=int, default=20)
-    s = sub.add_parser("order-detail")
-    g = s.add_mutually_exclusive_group(required=True)
-    g.add_argument("--ids")
-    g.add_argument("--from-file")
-    s = sub.add_parser("package")
-    s.add_argument("package_id")
-    s = sub.add_parser("label")
-    s.add_argument("package_id")
-    s.add_argument("--type", default="SHIPPING_LABEL")
-    s = sub.add_parser("raw")
-    s.add_argument("method")
-    s.add_argument("path")
-    s.add_argument("--query", nargs="*", default=[])
-    s.add_argument("--body")
-    s.add_argument("--no-shop", action="store_true")
-    s = sub.add_parser("compat")
-    s.add_argument("file")
-    s.add_argument("--json", action="store_true")
+    s.add_argument("--status"); s.add_argument("--days", type=int, default=2)
+    s.add_argument("--page-size", type=int, default=50); s.add_argument("--max-pages", type=int, default=20)
+    s.add_argument("--by", choices=("create", "update"), default="create", help="time window field")
+    s = sub.add_parser("order-detail"); g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--ids"); g.add_argument("--from-file")
+    s = sub.add_parser("package"); s.add_argument("package_id")
+    s = sub.add_parser("label"); s.add_argument("package_id"); s.add_argument("--type", default="SHIPPING_LABEL")
+    s = sub.add_parser("raw"); s.add_argument("method"); s.add_argument("path")
+    s.add_argument("--query", nargs="*", default=[]); s.add_argument("--body"); s.add_argument("--no-shop", action="store_true")
+    s = sub.add_parser("compat"); s.add_argument("file"); s.add_argument("--json", action="store_true")
     args = p.parse_args(argv)
 
     if args.cmd == "compat":

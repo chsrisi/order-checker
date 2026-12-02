@@ -226,3 +226,40 @@ def test_token_summary_reads_timestamps_and_hides_tokens(capsys):
 def test_authorize_link():
     url = tts_client.authorize_link("svc", "st8")
     assert url == "https://services.tiktokshop.com/open/authorize?service_id=svc&state=st8"
+
+
+# --- shapes from the Get Order List / Get Order Detail pages -----------------------------------
+
+
+def _line(**kw):
+    return {"id": "L", "product_id": "1", "sku_id": "2", "seller_sku": "S", **kw}
+
+
+def test_virtual_bundle_and_gift_lines_are_reported():
+    order = {"id": "A3", "status": "AWAITING_SHIPMENT", "rts_sla_time": 1, "line_items": [
+        _line(seller_sku="HAMPER", combined_listing_skus=[{"seller_sku": "KUE-A", "sku_count": 2},
+                                                          {"seller_sku": "KUE-B", "sku_count": 1}]),
+        _line(id="G", sku_id="3", seller_sku="FREE", is_gift=True),
+    ]}
+    findings = {f.code: f.text for f in compat.map_order(order).findings}
+    assert "KUE-A x2, KUE-B x1" in findings["virtual_bundle"]
+    assert "FREE" in findings["gift_line"]
+
+
+def test_missing_city_is_expected_before_payment_and_after_cancel():
+    address = {"name": "x", "district_info": []}
+    for status, code in (("ON_HOLD", "no_city_expected"), ("CANCELLED", "no_city_expected"),
+                         ("AWAITING_SHIPMENT", "no_city")):
+        order = {"id": "A4", "status": status, "rts_sla_time": 1, "recipient_address": address, "line_items": []}
+        assert code in {f.code for f in compat.map_order(order).findings}, status
+
+
+def test_orders_search_window_by_update_time(monkeypatch):
+    sent = _capture(monkeypatch, {"code": 0, "data": {"orders": [], "next_page_token": ""}})
+    monkeypatch.setattr(sandbox, "save", lambda *a: None)
+    monkeypatch.setattr(sandbox.time, "time", lambda: 1_700_000_000)
+    args = sandbox.argparse.Namespace(by="update", days=1, status=None, page_size=100, max_pages=1)
+    sandbox.cmd_orders_search(_client(), args)
+    [req] = sent
+    assert json.loads(req.data) == {"update_time_ge": 1_700_000_000 - 86400, "update_time_lt": 1_700_000_000}
+    assert _query(req)["sort_field"] == "update_time"

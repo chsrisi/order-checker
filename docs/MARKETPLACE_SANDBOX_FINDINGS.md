@@ -11,7 +11,8 @@
 - **Sources:** docs only so far
 - **Partner Center docs viewed:** 2026-12-01 and 12-02, saved as Markdown in `docs/external/tiktok-shop/`
   ([Authorization overview](external/tiktok-shop/authorization-overview.md), [Seller authorization guide](external/tiktok-shop/seller-authorization-guide.md),
-  [Methods and endpoints](external/tiktok-shop/methods-and-endpoints.md), [Common parameters](external/tiktok-shop/common-parameters.md), [Sign your API request](external/tiktok-shop/sign-your-api-request.md), [Common errors](external/tiktok-shop/common-errors.md))
+  [Methods and endpoints](external/tiktok-shop/methods-and-endpoints.md), [Common parameters](external/tiktok-shop/common-parameters.md), [Sign your API request](external/tiktok-shop/sign-your-api-request.md), [Common errors](external/tiktok-shop/common-errors.md),
+  [Get Authorized Shops](external/tiktok-shop/get-authorized-shops.md), [Get Order List](external/tiktok-shop/get-order-list.md), [Get Order Detail](external/tiktok-shop/get-order-detail.md), [Get Package Detail](external/tiktok-shop/get-package-detail.md), [Get Logistics Tracking](external/tiktok-shop/get-logistics-tracking.md), [Rate limits](external/tiktok-shop/rate-limits.md), [API versioning](external/tiktok-shop/api-versioning.md), webhooks 1/4/6/7)
 - **Sandbox app / shop:** <region, sandbox or test shop; no keys>
 - **Harness commit:** <git short hash of tools/marketplace-sandbox/>
 
@@ -28,12 +29,12 @@ file stem or `request_id`), or `both`.
 | V3 token header, query params | ✅ | `x-tts-access-token` header (not signed); `app_key`, `timestamp` (10-digit seconds), `sign` in the query. `shop_cipher` only where the endpoint asks for it: sending it to an endpoint that doesn't want it is an error | doc | [Common parameters](external/tiktok-shop/common-parameters.md); [Common errors](external/tiktok-shop/common-errors.md) "Parameter errors" |
 | V4 envelope, success rule | ✅ | `code` 0 = success. Errors also come with HTTP 401/403/404/408/429/5xx | doc | [Common errors](external/tiktok-shop/common-errors.md) |
 | V5 token calls, expiry fields | ✏️ | GET, `app_key` + `app_secret` in the query, no signature, `grant_type=authorized_code` (get) / `refresh_token` (refresh), as assumed. **Correction:** `*_expire_in` are Unix timestamps, not durations. Access token 7 days by default; refresh token lasts as long as the seller's authorization. Response also has `user_type` (0 = seller) and `granted_scopes` | doc | [Authorization overview](external/tiktok-shop/authorization-overview.md) "Get Access Token API", "Get Refresh Token API" |
-| V6 search body, paging, page_size max | | | | |
-| V7 detail ids, max per call | | | | |
-| V8 order fields | | | | |
-| V9 line_items per unit | | | | |
-| V10 status set | | | | |
-| V11 package + shipping-document paths | | | | |
+| V6 search body, paging, page_size max | ✅ | `POST`; body `order_status`, `create_time_ge/lt` **or** `update_time_ge/lt`; query `page_size` **1–100** (required), `page_token`, `sort_field` (`create_time`/`update_time`), `sort_order`. Returns `orders`, `next_page_token`, `total_count` | doc | [Get Order List](external/tiktok-shop/get-order-list.md) |
+| V7 detail ids, max per call | ✅ | `ids` 1–50, comma-separated. **One bad or foreign id fails the whole call** (no partial list) | doc | [Get Order Detail](external/tiktok-shop/get-order-detail.md) |
+| V8 order fields | ✅ | All assumed fields exist. `packages[]` holds only `id`. `recipient_address.name` is masked for platform logistics | doc | [Get Order Detail](external/tiktok-shop/get-order-detail.md) |
+| V9 line_items per unit | ✅ | No quantity field on `line_items`. Virtual bundles: `combined_listing_skus[]` (`seller_sku`, `sku_count`) and `sub_item_info[]` (one per unit) | doc | [Get Order Detail](external/tiktok-shop/get-order-detail.md) |
+| V10 status set | ✅ | As assumed (9 values). The order-status webhook lists `CANCEL` instead of `CANCELLED` and no `PARTIALLY_SHIPPING` | doc | [Get Order List](external/tiktok-shop/get-order-list.md); [Order status change](external/tiktok-shop/webhook-1-order-status-change.md) |
+| V11 package + shipping-document paths | ✅ package / ❓ label | `GET /fulfillment/202309/packages/{package_id}`. Shipping-document page not saved yet | doc | [Get Package Detail](external/tiktok-shop/get-package-detail.md) |
 
 ## 2. Endpoints
 
@@ -63,19 +64,65 @@ file stem or `request_id`), or `both`.
 
 To gather (spec §3), each saved to `docs/external/tiktok-shop/` with its **Errorcode** section:
 
-- [ ] Get Authorized Shops (`shops`)
-- [ ] Search Orders (`orders-search`): mirrors `get_order_list`
-- [ ] Get Order Detail (`order-detail`): mirrors `get_order_detail`
-- [ ] Get Package Detail (`package`): tracking, mirrors `get_mass_tracking_number`
-- [ ] Get Package Shipping Document (`label`)
-- [ ] Rate limits page, and API versioning page
-- [ ] Webhooks: order status change, package update, authorization expiring, deauthorization
-      (only to decide polling vs webhooks, SQ3)
+- [x] Get Authorized Shops (`shops`)
+- [x] Search Orders (`orders-search`): mirrors `get_order_list`
+- [x] Get Order Detail (`order-detail`): mirrors `get_order_detail`
+- [x] Get Package Detail (`package`): tracking, mirrors `get_mass_tracking_number`
+- [ ] **Get Package Shipping Document (`label`)**: still missing
+- [x] Rate limits page, and API versioning page
+- [x] Webhooks: order status change, package update, authorization expiring, deauthorization
+- [x] Extra: Get Logistics Tracking (not needed for our flow)
 
 One block per endpoint you checked. Copy the block as often as needed. Leave a line empty
 rather than guessing; write "doc says X, call shows Y" when they disagree.
 
-### <METHOD> <path> — mirrors <Shopee call / sandbox.py command>
+### GET /authorization/202309/shops — `shops`
+
+- **Doc page:** [Get Authorized Shops](external/tiktok-shop/get-authorized-shops.md)
+- **Scopes:** `seller.authorization.info`, `seller.fs.order&fufillment.management`
+- **Request:** no `shop_cipher` (the call that hands it out)
+- **Response:** `shops[]`: `id`, `name`, `region`, `seller_type` (`LOCAL`/`CROSS_BORDER`), `cipher`, `code`
+- **Errors:** `36009003` internal → retry
+
+### POST /order/202309/orders/search — `orders-search`, mirrors `get_order_list`
+
+- **Doc page:** [Get Order List](external/tiktok-shop/get-order-list.md)
+- **Scopes:** `seller.order.info`, `seller.fs.order&fufillment.management`
+- **Request:** query `page_size` (1–100, required), `page_token`, `sort_field`, `sort_order`,
+  `shop_cipher`. Body (all optional): `order_status` (one), `create_time_ge/lt`,
+  `update_time_ge/lt`, `shipping_type`, `buyer_user_id`, `is_buyer_request_cancel`, `warehouse_ids`
+- **Response:** `orders[]` (full orders), `next_page_token`, `total_count`
+- **Errors:** `36009003` internal → retry
+- **Differs from Shopee:** returns full orders, not just SNs (see F8); can filter by
+  `update_time` (F9); 100 per page instead of Shopee's 100 SNs then 50 details
+
+### GET /order/202309/orders — `order-detail`, mirrors `get_order_detail`
+
+- **Doc page:** [Get Order Detail](external/tiktok-shop/get-order-detail.md)
+- **Scopes:** as search
+- **Request:** `ids` 1–50, comma-separated; `shop_cipher`
+- **Response:** same order object as search, plus four payment fields we don't use
+- **Errors:** `21008111` order not in this shop; `10002014/10002015/10037002-4/10006402/36009003`
+  → retry, then give up. One bad id fails all 50
+
+### GET /fulfillment/202309/packages/{package_id} — `package`, mirrors `get_mass_tracking_number`
+
+- **Doc page:** [Get Package Detail](external/tiktok-shop/get-package-detail.md)
+- **Scopes:** `seller.fulfillment.basic`, `seller.fs.order&fufillment.management`
+- **Response:** `package_status`, `package_sub_status`, `tracking_number`, `orders[]` (several when
+  combined), `split_and_combine_tag` (`DEFAULT`/`COMBINE`/`SPLIT`), `order_line_item_ids`,
+  `shipping_provider_name`, `handover_method` (`PICKUP`/`DROP_OFF`), `pickup_slot`, addresses, weight
+- **Errors:** `10006402`, `36009003` internal → retry
+- **Differs from Shopee:** one package per call, no batch. Usually not needed: the order already
+  carries `tracking_number` per line (F8)
+
+### GET /logistics/202604/orders/{order_id}/tracking — not mirrored
+
+- **Doc page:** [Get Logistics Tracking](external/tiktok-shop/get-logistics-tracking.md); scope `seller.logistics`; version **202604**
+- Carrier events per parcel (`newest_tracking_no`, `track_list[]`). Not needed: we don't show
+  carrier progress. Errors `11007009` (unsupported order), `11007010` (busy, retry)
+
+### Template for further endpoints
 
 - **Doc page:** <URL or Partner Center menu path + section>
 - **Version:** <202309 / later; deprecated?>
@@ -91,31 +138,33 @@ rather than guessing; write "doc says X, call shows Y" when they disagree.
 
 | TikTok status | Doc meaning | Our working map (`STATUS_MAP`) | Correct map | Pickable? | Auto-close? |
 |---|---|---|---|---|---|
-| UNPAID | | UNPAID | | | |
-| ON_HOLD | | — | | | |
-| AWAITING_SHIPMENT | | READY_TO_SHIP | | | |
-| PARTIALLY_SHIPPING | | — | | | |
-| AWAITING_COLLECTION | | PROCESSED | | | |
-| IN_TRANSIT | | SHIPPED | | | |
-| DELIVERED | | TO_CONFIRM_RECEIVE | | | |
-| COMPLETED | | COMPLETED | | | |
-| CANCELLED | | CANCELLED | | | |
-| <any extra> | | | | | |
+| UNPAID | Placed, not paid | UNPAID | | suggest no | |
+| ON_HOLD | Paid, buyer can still cancel freely | — | | suggest no | |
+| AWAITING_SHIPMENT | Ready to ship, nothing shipped | READY_TO_SHIP | | suggest yes | |
+| PARTIALLY_SHIPPING | Some items shipped, not all | — | | suggest yes (the rest) | |
+| AWAITING_COLLECTION | Shipping arranged, waiting for the carrier | PROCESSED | | suggest yes | |
+| IN_TRANSIT | Collected, on the way | SHIPPED | | | suggest yes |
+| DELIVERED | Delivered | TO_CONFIRM_RECEIVE | | | suggest yes |
+| COMPLETED | Done, no returns | COMPLETED | | | suggest yes |
+| CANCELLED | Cancelled (webhook spells it `CANCEL`) | CANCELLED | | | |
+
+Your call: "Correct map", and whether the suggestions hold. Per line there is also
+`package_status` (`TO_FULFILL`, `PROCESSING`, `FULFILLING`, `COMPLETED`, `CANCELLED`).
 
 ## 4. Order shape (spec §5.3)
 
 | Question | Answer | How |
 |---|---|---|
-| Real ship-by deadline field | | |
-| Order id: type, length, starts with digits? | | |
-| `product_id` / `sku_id`: type, max length (BIGINT?) | | |
-| Line items one per unit, or with quantity? | | |
-| Bundles and variants: how they arrive | | |
+| Real ship-by deadline field | `rts_sla_time` = latest ship time. `shipping_due_time` = auto-cancel if not `AWAITING_COLLECTION` by then; `collection_due_time` = auto-cancel if not `IN_TRANSIT`. `fast_rts_sla_time` (SEA) for fast fulfilment | doc |
+| Order id: type, length, starts with digits? | String of digits, 18 in the samples (`5764••••••••••5752`) | doc (samples) |
+| `product_id` / `sku_id`: type, max length (BIGINT?) | Strings; samples are 19 digits starting with `17`/`27`, which fit BIGINT (max 9223372036854775807) but not with much room. ❓ real values | doc (samples) |
+| Line items one per unit, or with quantity? | One per unit: no quantity field | doc |
+| Bundles and variants: how they arrive | Variant = `sku_id` + `sku_name`. Virtual bundle = one line with `combined_listing_skus[]` (`seller_sku`, `sku_count`) and `sub_item_info[]` (each component unit, own `package_id`, `tracking_number`, `warehouse_id`) | doc |
 | `seller_sku` = our catalog SKU? | | |
-| Packages: one per order, split, combined? | | |
-| Tracking number appears at status | | |
-| City in Indonesian `district_info` (which level name) | | |
-| Unread keys worth keeping | | |
+| Packages: one per order, split, combined? | All three: `split_or_combine_tag` on the order, `split_and_combine_tag` on the package, a package lists several `orders[]`; webhook 4 reports combine/split changes | doc |
+| Tracking number appears at status | "After the package has been shipped" (`rts_time`, Ship Package). ❓ exact status | doc |
+| City in Indonesian `district_info` (which level name) | Levels L0–L4 with `address_level_name`. Not provided for `UNPAID`, `ON_HOLD`, `CANCELLED`. ❓ which level is the city in Indonesia | doc |
+| Unread keys worth keeping | `update_time` (incremental sync), `split_or_combine_tag`, `is_on_hold_order`, `shipping_type`, `delivery_type`, `fulfillment_type`, `warehouse_id`, `is_gift` (line), `cancel_reason`, `seller_note` | doc |
 | Buyer-data retention rule | | |
 | `compat` finding codes seen (code × count) | | |
 
@@ -144,12 +193,19 @@ Anything with a design consequence. These become spec §6 rows (SF numbers).
 | F5 | errors | The error model maps one-to-one onto what `shopee_request` already handles (§2.0 table): expiry → refresh → circuit, rate limit → backoff, IP allow list → record the IP | The adapter can reuse the request pipeline's shape; only the code → reaction table differs per marketplace | doc ([Common errors](external/tiktok-shop/common-errors.md)) |
 | F6 | errors | `36009004` covers about ten different failures (signature missing, bad token, bad app key, timestamp, unwanted cipher…) | Error handling must look at the message too, unlike Shopee's distinct `error` strings | doc ([Common errors](external/tiktok-shop/common-errors.md)) |
 | F7 | limits | Timestamp window is 5 min back, 30 s ahead | Server clock must be NTP-synced; a fast clock fails sooner than a slow one | doc ([Common parameters](external/tiktok-shop/common-parameters.md)) |
+| F8 | orders | Search returns full orders (the same fields as Get Order Detail minus four payment fields), and each line carries `package_id` and `tracking_number` | The future adapter needs **one** call per page of ≤100 orders, against three for Shopee (list, details per 50, tracking). Answers SQ2: drop the detail step; Get Order Detail stays for single re-fetches | doc ([Get Order List](external/tiktok-shop/get-order-list.md), [Get Order Detail](external/tiktok-shop/get-order-detail.md)) |
+| F9 | orders | Search can filter and sort by `update_time` | Incremental sync ("changed since last run") instead of our per-status `create_time` windows: fewer calls, and late status changes on old orders aren't missed | doc ([Get Order List](external/tiktok-shop/get-order-list.md)) |
+| F10 | orders | Virtual bundles are TikTok-side: one line with its components and counts | BOM question: resolve by the bundle's `seller_sku` (our BOM) or trust TikTok's components? Clash if both define the bundle | doc ([Get Order Detail](external/tiktok-shop/get-order-detail.md)) |
+| F11 | orders | One package can hold several orders (combine) and one order several packages (split); webhook 4 announces changes | Outbound matching per package, not per order; `split_up` alone doesn't cover combine | doc ([Get Package Detail](external/tiktok-shop/get-package-detail.md), [Package update](external/tiktok-shop/webhook-4-package-update.md)) |
+| F12 | limits | No fixed quota: dynamic per app × shop; baseline 3–10 req/s for read/sync APIs; 429 or `36009002`, `Retry-After` in seconds **or an HTTP date**; 503 is not a rate limit | Our Shopee backoff fits; parse both `Retry-After` forms; treat 503 separately | doc ([Rate limits](external/tiktok-shop/rate-limits.md)) |
+| F13 | versions | Versions are per endpoint (Get Logistics Tracking is 202604); an old version stays at least 2 months after a new one, retirement announced 2 months ahead | Pin each path's version in the adapter; watch the changelog | doc ([API versioning](external/tiktok-shop/api-versioning.md)) |
+| F14 | webhooks | Webhooks: 1 order status, 4 package update, 6 deauthorization, 7 expiring authorization (daily from 30 days before) | Webhooks would need a public HTTPS endpoint (we have the tunnel). Polling covers 1 and 4; 6 and 7 are the only way to learn about auth ending early | doc (webhooks 1/4/6/7) |
 
 ## 7. Spec questions (§7) and new questions
 
 | Ref | Answer or new question | My preference |
 |---|---|---|
-| SQ3 webhooks in sandbox? | | |
+| SQ3 webhooks in sandbox? | Docs list them (F14); sandbox delivery not tested | Poll orders; consider webhooks 6/7 only |
 | SQ5 first token exchange | Detached CLI, as for Shopee (F1) | Keep it manual |
 
 ## 8. Harness fixes needed
@@ -158,4 +214,6 @@ Code that the findings prove wrong (the agent fixes these and ticks §4 in the s
 
 | File | What | Correct value |
 |---|---|---|
-| | | |
+| `compat.py` | Bundles, gifts, missing city before payment | Done: `virtual_bundle`, `gift_line`, `no_city_expected` findings |
+| `sandbox.py` | Search only by `create_time` | Done: `--by update` |
+| `sandbox.py` | Label path | ❓ until the Shipping Document page is saved |

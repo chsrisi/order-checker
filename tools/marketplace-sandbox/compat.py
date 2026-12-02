@@ -4,7 +4,8 @@ Maps one 202309 order (as saved by ``sandbox.py``) onto the columns of ``shopee.
 ``shopee.order_info``, ``shopee.order_recipient_address`` and ``shopee.order_item_list``
 (``backend/src/models.py``), and lists what doesn't fit. It is a probe for
 MARKETPLACE_REVIEW F1 (generalise the key or add parallel tables), not a converter the
-backend will use. Field names on the TikTok side are VERIFY (spec §4).
+backend will use. Field names follow the 202309 Get Order List / Get Order Detail pages
+(docs/external/tiktok-shop/); the sandbox confirms them on real responses.
 """
 
 from __future__ import annotations
@@ -24,7 +25,8 @@ BIGINT_MAX = 2**63 - 1
 SHOPEE_ACTIVE = ("READY_TO_SHIP", "PROCESSED", "RETRY_SHIP")
 SHOPEE_SHIPPED = ("SHIPPED", "TO_CONFIRM_RECEIVE", "COMPLETED")
 
-# Working guess, TikTok → Shopee. The sandbox session confirms or corrects every row (spec §5.3).
+# The status set is the documented one (Get Order List). The Shopee twins are a working guess
+# the maintainer confirms (spec §5.3). The order-status webhook says CANCEL, not CANCELLED.
 STATUS_MAP: dict[str, str | None] = {
     "UNPAID": "UNPAID",
     "ON_HOLD": None,  # no Shopee twin: buyer can still cancel; not pickable yet?
@@ -36,6 +38,10 @@ STATUS_MAP: dict[str, str | None] = {
     "COMPLETED": "COMPLETED",
     "CANCELLED": "CANCELLED",
 }
+
+
+# Statuses for which Get Order Detail documents no district_info.
+NO_DISTRICT_INFO = ("UNPAID", "ON_HOLD", "CANCELLED")
 
 
 @dataclass
@@ -97,7 +103,10 @@ def _bigint(m: Mapped, label: str, value: Any) -> int | None:
 
 
 def _city(address: dict[str, Any]) -> str | None:
-    """VERIFY: Indonesian addresses list levels in ``district_info``; pick the city level."""
+    """Pick the city level from ``district_info`` (levels L0-L4 with a level name).
+
+    VERIFY: which level and name an Indonesian address uses for the city.
+    """
     for level in address.get("district_info") or []:
         name = str(level.get("address_level_name", "")).lower()
         if any(k in name for k in ("city", "kota", "kabupaten", "regency")):
@@ -182,9 +191,12 @@ def map_order(order: dict[str, Any]) -> Mapped:
     if address:
         m.recipient = {"name": address.get("name"), "city": _city(address)}
         if m.recipient["city"] is None:
-            m.add("gap", "no_city", "no city level found in recipient_address.district_info")
+            if status in NO_DISTRICT_INFO:
+                m.add("note", "no_city_expected", f"status {status}: district_info is not provided")
+            else:
+                m.add("gap", "no_city", "no city level found in recipient_address.district_info")
 
-    # Line items → order_item_list. VERIFY: one line per unit, so count per SKU.
+    # Line items → order_item_list. One line per unit (the docs list no quantity), so count per SKU.
     if any("quantity" in line for line in lines):
         m.add(
             "note", "has_quantity", "line_items carry a quantity: use it instead of counting lines"
@@ -201,6 +213,13 @@ def map_order(order: dict[str, Any]) -> Mapped:
             continue
         seen.add(sku_id)
         seller_sku = (line.get("seller_sku") or "").strip() or None
+        parts = line.get("combined_listing_skus") or []
+        if parts or line.get("sub_item_info"):
+            shape = ", ".join(f"{p.get('seller_sku') or p.get('sku_id')} x{p.get('sku_count', 1)}" for p in parts)
+            m.add("note", "virtual_bundle",
+                  f"line {line.get('id')} ({seller_sku}) is a TikTok virtual bundle: {shape or 'see sub_item_info'}")
+        if line.get("is_gift"):
+            m.add("note", "gift_line", f"line {line.get('id')} ({seller_sku}) is a gift")
         if seller_sku is None:
             m.add(
                 "gap",

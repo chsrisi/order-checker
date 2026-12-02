@@ -35,6 +35,7 @@ python sandbox.py auth-link                                # needs TTS_SERVICE_I
 python sandbox.py token-get --auth-code CODE --write-env   # `code` from the redirect, within 30 min
 python sandbox.py shops                                    # copy the cipher into TTS_SHOP_CIPHER
 python sandbox.py orders-search --status AWAITING_SHIPMENT --days 7
+python sandbox.py orders-search --by update --days 1            # incremental: changed orders
 python sandbox.py order-detail --from-file out/<stamp>-orders-search-p0.json
 python sandbox.py compat out/<stamp>-order-detail-0.json
 python sandbox.py label PACKAGE_ID                         # the label PDF, for barcode rules
