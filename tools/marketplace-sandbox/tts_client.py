@@ -20,14 +20,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-# Both can be overridden in the tool's .env.
-DEFAULT_API_BASE = "https://open-api.tiktokglobalshop.com"  # VERIFY
+# Both can be overridden in the tool's .env. The sandbox app uses the same API host
+# (Methods and endpoints: "Domains and environments").
+DEFAULT_API_BASE = "https://open-api.tiktokglobalshop.com"
 # Confirmed by the Authorization overview (all markets).
 DEFAULT_AUTH_BASE = "https://auth.tiktok-shops.com"
 # Seller authorization link, Rest of World (Indonesia); the US uses services.us.tiktokshop.com.
 AUTHORIZE_URL = "https://services.tiktokshop.com/open/authorize"
 
-# Never part of the signature (VERIFY).
+# Never part of the signature (Sign your API request, step 2).
 _UNSIGNED = {"sign", "access_token"}
 
 _SECRET_KEYS = re.compile(
@@ -41,11 +42,11 @@ def redact(text: str) -> str:
 
 
 def sign(path: str, params: dict[str, Any], body: str, app_secret: str) -> str:
-    """The 202309 request signature (VERIFY against the Partner Center sign guide).
+    """The 202309 request signature (Sign your API request; the doc's worked example is a test).
 
     1. Drop ``sign`` and ``access_token`` from the query parameters.
     2. Sort the rest by key and join them as ``key + value`` with no separators.
-    3. Prepend the path; append the raw JSON body if there is one (not for multipart).
+    3. Prepend the path; append the body exactly as sent, if there is one (not for multipart).
     4. Wrap the string in the app secret on both sides.
     5. HMAC-SHA256 with the app secret as the key, lowercase hex.
     """
@@ -109,6 +110,8 @@ class Result:
     status: int
     elapsed_ms: int
     envelope: dict[str, Any]
+    # Rate limiting: HTTP 429 / code 36009002 may carry Retry-After (Common errors).
+    retry_after: str | None = None
 
     @property
     def data(self) -> Any:
@@ -202,16 +205,18 @@ class Client:
         started = time.monotonic()
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                status, raw = resp.status, resp.read()
+                status, raw, headers = resp.status, resp.read(), resp.headers
         except urllib.error.HTTPError as e:
-            status, raw = e.code, e.read()
+            status, raw, headers = e.code, e.read(), e.headers
         elapsed = int((time.monotonic() - started) * 1000)
         try:
             envelope = json.loads(raw or b"{}")
         except json.JSONDecodeError:
             envelope = {"code": None, "message": raw[:500].decode(errors="replace")}
-        result = Result(method, path, redact(url), status, elapsed, envelope)
-        # code 0 = success (Authorization overview); HTTP 200 as well: VERIFY on the API host.
+        retry_after = headers.get("Retry-After") if headers else None
+        result = Result(method, path, redact(url), status, elapsed, envelope, retry_after)
+        # code 0 = success; errors also come with HTTP 401/403/404/408/429/5xx (Common errors).
+        # 36009004 covers several failures: branch on the message, never on the code alone.
         if status != 200 or envelope.get("code") not in (0, None):
             raise ApiError(result)
         return result

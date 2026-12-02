@@ -39,6 +39,15 @@ def test_sign_excludes_sign_and_token_and_sorts_keys():
     assert sign("/order/202309/orders", params, '{"a":1}', "secret") == expected
 
 
+def test_sign_matches_the_official_worked_example():
+    # docs/external/tiktok-shop/sign-your-api-request.md, "Step-by-step breakdown".
+    params = {"app_key": "29a39d", "timestamp": 1623812664, "sign": "ignored"}
+    assert (
+        sign("/authorization/202309/shops", params, "", "e59af819cc")
+        == "b596b73e0cc6de07ac26f036364178ab16b0a907af13d43f0a0cd2345f582dc8"
+    )
+
+
 def test_sign_changes_with_body():
     params = {"app_key": "k", "timestamp": 1}
     assert sign("/p", params, "", "s") != sign("/p", params, "{}", "s")
@@ -109,6 +118,7 @@ def test_report_lists_unread_keys():
 
 class _Resp(io.BytesIO):
     status = 200
+    headers = None
 
     def __enter__(self):
         return self
@@ -122,7 +132,7 @@ def _client(**kw) -> Client:
     return Client(cfg, **kw)
 
 
-def _capture(monkeypatch, body: dict, status: int = 200) -> list:
+def _capture(monkeypatch, body: dict, status: int = 200, headers: dict | None = None) -> list:
     """Stub urlopen; return the list the sent requests land in."""
     sent = []
 
@@ -130,7 +140,7 @@ def _capture(monkeypatch, body: dict, status: int = 200) -> list:
         sent.append(req)
         raw = json.dumps(body).encode()
         if status != 200:
-            raise urllib.error.HTTPError(req.full_url, status, "err", {}, io.BytesIO(raw))
+            raise urllib.error.HTTPError(req.full_url, status, "err", headers or {}, io.BytesIO(raw))
         return _Resp(raw)
 
     monkeypatch.setattr(tts_client.urllib.request, "urlopen", fake_urlopen)
@@ -162,6 +172,19 @@ def test_error_response_is_saved(monkeypatch, tmp_path):
     assert json.loads(saved.read_text()) == envelope
     line = json.loads((tmp_path / "calls.jsonl").read_text())
     assert (line["status"], line["code"], line["request_id"]) == (401, 105002, "R2")
+
+
+def test_rate_limit_retry_after_is_logged(monkeypatch, tmp_path):
+    envelope = {"code": 36009002, "message": "Too many requests", "request_id": "R3"}
+    _capture(monkeypatch, envelope, status=429, headers={"Retry-After": "2"})
+    monkeypatch.setattr(sandbox, "OUT", tmp_path)
+    monkeypatch.setattr(sandbox, "HERE", tmp_path)
+    monkeypatch.setattr(Config, "from_env", classmethod(lambda cls, _: _client().config))
+
+    assert sandbox.main(["shops"]) == 1
+    line = json.loads((tmp_path / "calls.jsonl").read_text())
+    assert (line["status"], line["code"], line["retry_after"]) == (429, 36009002, "2")
+    assert line["message"] == "Too many requests"
 
 
 def test_bad_sign_and_ts_offset(monkeypatch):

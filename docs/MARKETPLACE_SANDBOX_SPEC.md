@@ -63,10 +63,10 @@ then details in chunks of 50, then tracking for packages past `READY_TO_SHIP`; a
 
 | # | Assumption (from community SDKs and memory, not official docs) | Where | Result |
 |---|---|---|---|
-| V1 | API host `open-api.tiktokglobalshop.com`; auth host `auth.tiktok-shops.com`; the sandbox may use others | `tts_client.py` | Auth host ✅ (doc); API host ❓ |
-| V2 | Signature: drop `sign`, `access_token`; sort keys; `key+value` joined; path first, body last; wrapped in the secret; HMAC-SHA256 hex | `sign()` | ❓ |
-| V3 | Token in header `x-tts-access-token`; `app_key`, `timestamp`, `shop_cipher` in the query | `Client.call` | Header ✅ (doc); query ❓ |
-| V4 | Envelope `{code, message, request_id, data}`; success = HTTP 200 and `code` 0 | `_send` | Envelope and `code` 0 ✅ (doc); HTTP status ❓ |
+| V1 | API host `open-api.tiktokglobalshop.com`; auth host `auth.tiktok-shops.com`; the sandbox may use others | `tts_client.py` | ✅ (doc): same API host for the sandbox app |
+| V2 | Signature: drop `sign`, `access_token`; sort keys; `key+value` joined; path first, body last; wrapped in the secret; HMAC-SHA256 hex | `sign()` | ✅ (doc): the worked example is a test |
+| V3 | Token in header `x-tts-access-token`; `app_key`, `timestamp`, `shop_cipher` in the query | `Client.call` | ✅ (doc); `shop_cipher` only where the endpoint asks |
+| V4 | Envelope `{code, message, request_id, data}`; success = HTTP 200 and `code` 0 | `_send` | ✅ (doc): `code` 0; errors also carry HTTP 4xx/5xx |
 | V5 | Token calls take `app_key` + `app_secret` in the query, no signature; response has `access_token_expire_in`, `refresh_token_expire_in` | `token_*` | ✏️ (doc): as assumed, but `*_expire_in` are Unix timestamps; `token_summary` fixed |
 | V6 | Search: body `order_status`, `create_time_ge/lt`; query `page_size` (max?), `page_token`; returns full orders, `next_page_token`, `total_count` | `cmd_orders_search` | ❓ |
 | V7 | Detail: `ids` comma-separated, max 50 | `DETAIL_CHUNK` | ❓ |
@@ -88,10 +88,12 @@ Record results in §6. Each item: the command, what to look at.
 - [ ] `shops`: shop id vs cipher; region `ID`?
 - [ ] `token-refresh`: does the refresh token rotate (Shopee's does)? Is the old access token
       still valid for a while? What does an expired or reused refresh token return? (Our circuit
-      breaker opens on Shopee's dead-token errors: which TikTok codes are the equivalent?)
+      breaker opens on Shopee's dead-token errors: which TikTok codes are the equivalent? The
+      doc mapping is in the findings file §2.0; the dead-refresh-token code is still open.)
 - [ ] A call with a wrong signature and one with an old `timestamp`: the error codes, and the
-      allowed clock skew (`sandbox.py --bad-sign shops`, `sandbox.py --ts-offset -600 shops`;
-      error responses are saved as `<cmd>-error`).
+      allowed clock skew (`sandbox.py --bad-sign shops`, `sandbox.py --ts-offset -600 shops`,
+      `--ts-offset 60`; error responses are saved as `<cmd>-error`). Doc: `106001` and
+      `36009004` with the timestamp messages; window −5 min / +30 s. Confirm the codes.
 
 ### 5.2 Orders (mirror of our sync)
 
@@ -144,6 +146,7 @@ from it. Official pages used as sources are saved in `docs/external/tiktok-shop/
 |---|---|---|---|
 | SF1 | Auth | Same flow as Shopee: a one-off code (30 min, single use) → access + refresh pair. | The first exchange stays a manual detached script, as `shopee_get_token.py` was (SQ5). |
 | SF2 | Auth | Access 7 days; refresh lasts as long as the seller's authorization; expiry and deauthorization each have a webhook. | Polling can't see them: subscribe, or alarm on `refresh_token_expire_in`. |
+| SF4 | Errors | Expiry, rate-limit and IP-allow-list errors map onto what `shopee_request` already handles; `36009004` covers about ten failures. | Same pipeline shape; branch on code **and** message. Table in the findings file §2.0. |
 | SF3 | Auth | Apps in development can only be authorized by Development Shops test accounts. | The session needs a test shop; real-label facts wait for app approval. |
 
 ## 7. Questions (with recommendations)

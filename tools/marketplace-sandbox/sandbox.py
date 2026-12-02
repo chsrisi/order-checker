@@ -52,24 +52,13 @@ def save(name: str, result: Result) -> Path:
     path = OUT / f"{stamp}-{name}.json"
     path.write_text(json.dumps(result.envelope, indent=2, ensure_ascii=False))
     with (OUT / "calls.jsonl").open("a") as log:
-        log.write(
-            json.dumps(
-                {
-                    "at": stamp,
-                    "cmd": name,
-                    "method": result.method,
-                    "path": result.path,
-                    "status": result.status,
-                    "ms": result.elapsed_ms,
-                    "code": result.envelope.get("code"),
-                    "request_id": result.envelope.get("request_id"),
-                }
-            )
-            + "\n"
-        )
-    print(
-        f"{result.method} {result.path} → {result.status} in {result.elapsed_ms} ms, saved {path.relative_to(HERE)}"
-    )
+        log.write(json.dumps({
+            "at": stamp, "cmd": name, "method": result.method, "path": result.path,
+            "status": result.status, "ms": result.elapsed_ms,
+            "code": result.envelope.get("code"), "message": result.envelope.get("message"),
+            "request_id": result.envelope.get("request_id"), "retry_after": result.retry_after,
+        }) + "\n")
+    print(f"{result.method} {result.path} → {result.status} in {result.elapsed_ms} ms, saved {path.relative_to(HERE)}")
     return path
 
 
