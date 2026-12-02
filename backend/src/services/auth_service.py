@@ -125,14 +125,20 @@ def get_current_user(principal: Principal = Depends(get_current_principal)) -> U
 
 def require_admin(current_user: User = Depends(get_current_user)) -> User:
     if current_user.scope != "admin":
-        raise CodedHTTPException(status_code=403, detail="Not authorized", code="account_not_allowed")
+        raise CodedHTTPException(
+            status_code=403, detail="Not authorized", code="account_not_allowed"
+        )
     return current_user
 
 
 def require_operator(current_user: User = Depends(get_current_user)) -> User:
     """Contract v2: admins administer, they do not work on orders (V2_PICKING_DELTA Q69, Q75)."""
     if current_user.scope == "admin":
-        raise CodedHTTPException(status_code=403, detail="Admin accounts cannot work on orders", code="admin_cannot_work_orders")
+        raise CodedHTTPException(
+            status_code=403,
+            detail="Admin accounts cannot work on orders",
+            code="admin_cannot_work_orders",
+        )
     return current_user
 
 
@@ -226,7 +232,9 @@ def get_tokens(
         jti=jti, username=user.username, expires_at=expire, session_id=session_id
     ):
         # The session was revoked between consuming the old token and storing the new one.
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
+        )
     logger.debug(f"Refresh token stored in DB for user {user.username}, expires at {expire}")
 
     return {
@@ -280,7 +288,9 @@ async def admin_logout_user(username: str) -> int:
 async def admin_reset_password(username: str, password: str) -> None:
     """Set a new password, revoke every refresh token and close the user's sockets."""
     password_hash = await asyncio.to_thread(get_password_hash, password)
-    if not await asyncio.to_thread(queries.set_password_and_revoke_sessions, username, password_hash):
+    if not await asyncio.to_thread(
+        queries.set_password_and_revoke_sessions, username, password_hash
+    ):
         raise DomainException(status_code=404, detail="User not found")
     logger.info(f"Password reset for {username}; sessions revoked")
     await conn_mgr.disconnect_user(username)

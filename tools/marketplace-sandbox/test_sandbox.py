@@ -1,6 +1,6 @@
 """Offline tests for the sandbox probe. No network.
 
-    cd tools/marketplace-sandbox && uv run --with pytest python -m pytest -q
+cd tools/marketplace-sandbox && uv run --with pytest python -m pytest -q
 """
 
 import hashlib
@@ -15,8 +15,20 @@ FIXTURE = Path(__file__).parent / "fixtures" / "order_synthetic.json"
 
 
 def test_sign_excludes_sign_and_token_and_sorts_keys():
-    params = {"timestamp": 1700000000, "app_key": "k", "shop_cipher": "c", "sign": "x", "access_token": "t"}
-    base = "secret" + "/order/202309/orders" + "app_keykshop_cipherctimestamp1700000000" + '{"a":1}' + "secret"
+    params = {
+        "timestamp": 1700000000,
+        "app_key": "k",
+        "shop_cipher": "c",
+        "sign": "x",
+        "access_token": "t",
+    }
+    base = (
+        "secret"
+        + "/order/202309/orders"
+        + "app_keykshop_cipherctimestamp1700000000"
+        + '{"a":1}'
+        + "secret"
+    )
     expected = hmac.new(b"secret", base.encode(), hashlib.sha256).hexdigest()
     assert sign("/order/202309/orders", params, '{"a":1}', "secret") == expected
 
@@ -48,11 +60,21 @@ def test_map_order_on_the_synthetic_fixture():
 
     assert m.order["status"] == "PROCESSED"
     assert m.order["ship_by"].startswith("2025-12-02")
-    assert m.info == [{"package_number": "1154528977690660930", "logistics_status": "TO_FULFILL",
-                       "tracking_number": "JX1234567890", "pickup_code": None, "note": None}]
+    assert m.info == [
+        {
+            "package_number": "1154528977690660930",
+            "logistics_status": "TO_FULFILL",
+            "tracking_number": "JX1234567890",
+            "pickup_code": None,
+            "note": None,
+        }
+    ]
     assert m.recipient == {"name": "Synthetic Buyer", "city": "Jakarta Barat"}
     # One line per unit, folded per SKU.
-    assert [(i["item_sku"], i["model_quantity_purchased"]) for i in m.items] == [("SKU-0001", 2), (None, 1)]
+    assert [(i["item_sku"], i["model_quantity_purchased"]) for i in m.items] == [
+        ("SKU-0001", 2),
+        (None, 1),
+    ]
     # A numeric order id would be read as a Shopee SN by the client.
     assert "id_matches_sn_pattern" in codes
     assert "product_id_overflow" in codes

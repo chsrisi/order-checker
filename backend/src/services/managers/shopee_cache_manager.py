@@ -6,7 +6,6 @@ from ...config import get_config_int
 SHOPEE_CACHE_TTL_SECONDS = get_config_int("SHOPEE_CACHE_TTL_SECONDS", 120)
 
 
-
 class ShopeeOrderCacheManager:
     def __init__(self, cache_ttl: int = SHOPEE_CACHE_TTL_SECONDS):
         self._cache_ttl = cache_ttl

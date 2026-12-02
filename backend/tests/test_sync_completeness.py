@@ -158,7 +158,13 @@ async def test_a_sync_sends_admins_the_scans_only_when_it_closed_some(monkeypatc
 @pytest.mark.asyncio
 async def test_a_partial_sync_still_closes_what_it_stored(monkeypatch):
     failure = HTTPException(status_code=502, detail="x")
-    _wire_sync(monkeypatch, [([], {}, set()), failure], auto_closed=1, owners=["alice"], stale=["alice", "bob"])
+    _wire_sync(
+        monkeypatch,
+        [([], {}, set()), failure],
+        auto_closed=1,
+        owners=["alice"],
+        stale=["alice", "bob"],
+    )
     with pytest.raises(HTTPException):
         await shopee_service.sync_shopee_orders(refresh=True, username=None, scope="admin")
     sent = [c.args[0].value for c in shopee_service.conn_mgr.broadcast.await_args_list]

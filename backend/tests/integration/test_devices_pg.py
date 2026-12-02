@@ -309,9 +309,7 @@ def test_a_device_revoked_by_the_admin_cannot_log_in_again(client, operator, pg_
         assert db.get(AuthSession, sid2).revoked_at is not None
 
 
-def test_a_device_revoked_by_the_admin_cannot_ask_for_a_login(
-    client, operator, monkeypatch
-):
+def test_a_device_revoked_by_the_admin_cannot_ask_for_a_login(client, operator, monkeypatch):
     from fake_redis import FakeRedis
     from src.services.managers import login_request_manager
 

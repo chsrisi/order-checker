@@ -206,9 +206,7 @@ def get_device(device_id: str) -> Optional[Device]:
 
 def get_device_by_public_key(public_key: str) -> Optional[Device]:
     with get_db() as db:
-        device = (
-            db.execute(select(Device).where(Device.public_key == public_key)).scalars().first()
-        )
+        device = db.execute(select(Device).where(Device.public_key == public_key)).scalars().first()
         if device is not None:
             db.expunge(device)
         return device
@@ -226,8 +224,6 @@ def bind_session_to_device(sid: str, device_id: str, username: str) -> bool:
             return False
         device.current_username = username
         device.last_seen_at = datetime.now(UTC)
-        db.execute(
-            update(AuthSession).where(AuthSession.id == sid).values(device_id=device_id)
-        )
+        db.execute(update(AuthSession).where(AuthSession.id == sid).values(device_id=device_id))
         db.commit()
         return True

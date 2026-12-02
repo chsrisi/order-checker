@@ -97,7 +97,12 @@ async def set_status(device_id: str, status: str, admin: str) -> Device:
     except queries.DeviceNotFound:
         raise DomainException(status_code=404, detail="Device not found", code="device_not_found")
     except queries.DeviceStatusConflict as exc:
-        raise DomainException(status_code=409, detail=f"Device is {exc.status}", code="device_status_conflict", params={"status": exc.status})
+        raise DomainException(
+            status_code=409,
+            detail=f"Device is {exc.status}",
+            code="device_status_conflict",
+            params={"status": exc.status},
+        )
     for sid in sids:
         await conn_mgr.disconnect_session(sid)
     action = "approved" if status == "active" else "revoked"
@@ -115,7 +120,9 @@ async def set_status(device_id: str, status: str, admin: str) -> Device:
     return device
 
 
-def start_bound_session(user: User, device_id: str, ip_address: str | None, agent: str) -> dict | None:
+def start_bound_session(
+    user: User, device_id: str, ip_address: str | None, agent: str
+) -> dict | None:
     """Issue a session for ``user`` without a password, bound to the device (an approved login
     request, a direct worker switch). None, with the session revoked again, when the device was
     revoked meanwhile."""

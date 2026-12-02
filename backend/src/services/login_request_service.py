@@ -48,7 +48,11 @@ def _redis_required():
             "login_request_store_unavailable",
             extra={"event": "auth.login_request.unavailable"},
         )
-        raise DomainException(status_code=503, detail="Login requests are unavailable", code="login_requests_unavailable") from exc
+        raise DomainException(
+            status_code=503,
+            detail="Login requests are unavailable",
+            code="login_requests_unavailable",
+        ) from exc
 
 
 def _log(event: str, request: LoginRequest, **extra: Any) -> None:
@@ -89,7 +93,9 @@ async def create(body: LoginRequestCreate, ip_address: str | None) -> LoginReque
         await _verify(body.public_key, "create", body.username, body, CREATE_NONCE_SECONDS)
         device = await asyncio.to_thread(queries.get_device_by_public_key, body.public_key)
         if device is None:
-            raise DomainException(status_code=403, detail="Device not registered", code="device_not_registered")
+            raise DomainException(
+                status_code=403, detail="Device not registered", code="device_not_registered"
+            )
         if device.status == "revoked":
             raise DomainException(status_code=403, detail="Device revoked", code="device_revoked")
         user = await asyncio.to_thread(queries.get_user_data, body.username)
@@ -104,7 +110,11 @@ async def create(body: LoginRequestCreate, ip_address: str | None) -> LoginReque
                 ip_address=ip_address,
             )
         except TooManyRequests:
-            raise DomainException(status_code=429, detail="Too many login requests. Try later.", code="too_many_login_requests")
+            raise DomainException(
+                status_code=429,
+                detail="Too many login requests. Try later.",
+                code="too_many_login_requests",
+            )
         _log("created", request, visible=request.real)
         await _announce()
     return LoginRequestCreated(
@@ -162,13 +172,21 @@ async def decide(request_id: str, decision: str, admin: str) -> None:
     with _redis_required():
         request = await login_request_mgr.get(request_id)
         if request is None or not request.real:
-            raise DomainException(status_code=404, detail="Login request not found", code="login_request_not_found")
+            raise DomainException(
+                status_code=404, detail="Login request not found", code="login_request_not_found"
+            )
         try:
             won = await login_request_mgr.decide(request_id, decision, admin)
         except LookupError:
-            raise DomainException(status_code=404, detail="Login request not found", code="login_request_not_found")
+            raise DomainException(
+                status_code=404, detail="Login request not found", code="login_request_not_found"
+            )
         if not won:
-            raise DomainException(status_code=409, detail="Login request already decided", code="login_request_decided")
+            raise DomainException(
+                status_code=409,
+                detail="Login request already decided",
+                code="login_request_decided",
+            )
         _log(decision, request, admin=admin)
         await _announce()
 

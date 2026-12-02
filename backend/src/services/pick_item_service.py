@@ -71,7 +71,9 @@ async def delete_pie(pie_id: int, username: str, is_admin: bool = False) -> bool
         queries.delete_pie, pie_id=pie_id, username=username, is_admin=is_admin
     )
     if not res:
-        raise DomainException(status_code=404, detail="Entry not found or unauthorized", code="pick_entry_not_found")
+        raise DomainException(
+            status_code=404, detail="Entry not found or unauthorized", code="pick_entry_not_found"
+        )
 
     await conn_mgr.send_to_user(WSMessageType.PICK_ITEM_ENTRIES, username=username)
     await conn_mgr.broadcast(WSMessageType.PICK_ITEM_ENTRIES, scope="admin")

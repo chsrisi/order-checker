@@ -74,7 +74,7 @@ def orders_from(payload: Any) -> list[dict[str, Any]]:
 def _ts(value: Any) -> datetime | None:
     try:
         return datetime.fromtimestamp(int(value), UTC) if value not in (None, "", 0) else None
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -83,8 +83,12 @@ def _bigint(m: Mapped, label: str, value: Any) -> int | None:
         return None
     try:
         number = int(value)
-    except (TypeError, ValueError):
-        m.add("blocker", f"{label}_not_numeric", f"{label} {value!r} is not numeric; the column is BIGINT")
+    except TypeError, ValueError:
+        m.add(
+            "blocker",
+            f"{label}_not_numeric",
+            f"{label} {value!r} is not numeric; the column is BIGINT",
+        )
         return None
     if number > BIGINT_MAX:
         m.add("blocker", f"{label}_overflow", f"{label} {value} does not fit BIGINT")
@@ -111,9 +115,12 @@ def map_order(order: dict[str, Any]) -> Mapped:
     packages = order.get("packages") or []
 
     if ORDER_SN_PATTERN.match(order_id):
-        m.add("blocker", "id_matches_sn_pattern",
-              f"order id {order_id} matches the client's ^\\d{{6}} rule: a scanned label would be "
-              "treated as a Shopee SN (barcode rules must tell them apart)")
+        m.add(
+            "blocker",
+            "id_matches_sn_pattern",
+            f"order id {order_id} matches the client's ^\\d{{6}} rule: a scanned label would be "
+            "treated as a Shopee SN (barcode rules must tell them apart)",
+        )
     if status not in STATUS_MAP:
         m.add("gap", "status_unknown", f"status {status!r} is not in STATUS_MAP")
     elif mapped_status is None:
@@ -142,19 +149,32 @@ def map_order(order: dict[str, Any]) -> Mapped:
     if not package_ids and order.get("tracking_number"):
         package_ids = [""]
     for pkg in package_ids:
-        tracking = tracking_by_pkg.get(pkg) or (order.get("tracking_number") if len(package_ids) == 1 else None)
-        m.info.append({
-            "package_number": pkg or None,
-            "logistics_status": status_by_pkg.get(pkg),
-            "tracking_number": tracking,
-            "pickup_code": None,
-            "note": order.get("buyer_message") or None,
-        })
+        tracking = tracking_by_pkg.get(pkg) or (
+            order.get("tracking_number") if len(package_ids) == 1 else None
+        )
+        m.info.append(
+            {
+                "package_number": pkg or None,
+                "logistics_status": status_by_pkg.get(pkg),
+                "tracking_number": tracking,
+                "pickup_code": None,
+                "note": order.get("buyer_message") or None,
+            }
+        )
         if tracking and ORDER_SN_PATTERN.match(tracking):
-            m.add("note", "tracking_matches_sn_pattern",
-                  f"tracking number {tracking} also starts with 6 digits")
-    if mapped_status in SHOPEE_SHIPPED + ("PROCESSED",) and not any(i["tracking_number"] for i in m.info):
-        m.add("gap", "no_tracking", f"status {status} but no tracking number: outbound can't match the label")
+            m.add(
+                "note",
+                "tracking_matches_sn_pattern",
+                f"tracking number {tracking} also starts with 6 digits",
+            )
+    if mapped_status in SHOPEE_SHIPPED + ("PROCESSED",) and not any(
+        i["tracking_number"] for i in m.info
+    ):
+        m.add(
+            "gap",
+            "no_tracking",
+            f"status {status} but no tracking number: outbound can't match the label",
+        )
     if not packages and lines:
         m.add("note", "no_packages", "order has no packages[]; package ids taken from line_items")
 
@@ -166,7 +186,9 @@ def map_order(order: dict[str, Any]) -> Mapped:
 
     # Line items → order_item_list. VERIFY: one line per unit, so count per SKU.
     if any("quantity" in line for line in lines):
-        m.add("note", "has_quantity", "line_items carry a quantity: use it instead of counting lines")
+        m.add(
+            "note", "has_quantity", "line_items carry a quantity: use it instead of counting lines"
+        )
         counts: Counter[str] = Counter()
         for line in lines:
             counts[str(line.get("sku_id"))] += int(line.get("quantity") or 1)
@@ -180,26 +202,46 @@ def map_order(order: dict[str, Any]) -> Mapped:
         seen.add(sku_id)
         seller_sku = (line.get("seller_sku") or "").strip() or None
         if seller_sku is None:
-            m.add("gap", "no_seller_sku", f"line {line.get('id')} ({line.get('product_name')}) has no seller_sku")
-        m.items.append({
-            "item_id": _bigint(m, "product_id", line.get("product_id")),
-            "item_name": line.get("product_name"),
-            "item_sku": seller_sku,
-            "model_id": _bigint(m, "sku_id", line.get("sku_id")),
-            "model_name": line.get("sku_name"),
-            "model_sku": seller_sku,
-            "model_quantity_purchased": counts[sku_id],
-            "image_url": line.get("sku_image"),
-        })
+            m.add(
+                "gap",
+                "no_seller_sku",
+                f"line {line.get('id')} ({line.get('product_name')}) has no seller_sku",
+            )
+        m.items.append(
+            {
+                "item_id": _bigint(m, "product_id", line.get("product_id")),
+                "item_name": line.get("product_name"),
+                "item_sku": seller_sku,
+                "model_id": _bigint(m, "sku_id", line.get("sku_id")),
+                "model_name": line.get("sku_name"),
+                "model_sku": seller_sku,
+                "model_quantity_purchased": counts[sku_id],
+                "image_url": line.get("sku_image"),
+            }
+        )
     if len(lines) > len(m.items):
-        m.add("note", "lines_per_unit", f"{len(lines)} line_items folded into {len(m.items)} item rows")
+        m.add(
+            "note",
+            "lines_per_unit",
+            f"{len(lines)} line_items folded into {len(m.items)} item rows",
+        )
     return m
 
 
 def report(orders: list[dict[str, Any]]) -> dict[str, Any]:
     """Every order mapped, plus a tally of findings and the TikTok keys we never read."""
-    used = {"id", "status", "rts_sla_time", "shipping_due_time", "line_items", "packages",
-            "shipping_provider", "tracking_number", "buyer_message", "recipient_address"}
+    used = {
+        "id",
+        "status",
+        "rts_sla_time",
+        "shipping_due_time",
+        "line_items",
+        "packages",
+        "shipping_provider",
+        "tracking_number",
+        "buyer_message",
+        "recipient_address",
+    }
     mapped = [map_order(o) for o in orders]
     tally = Counter((f.level, f.code) for m in mapped for f in m.findings)
     unread = sorted({k for o in orders for k in o} - used)
@@ -208,8 +250,13 @@ def report(orders: list[dict[str, Any]]) -> dict[str, Any]:
         "findings": [{"level": lv, "code": c, "count": n} for (lv, c), n in sorted(tally.items())],
         "unread_order_keys": unread,
         "mapped": [
-            {"order": m.order, "info": m.info, "recipient": m.recipient, "items": m.items,
-             "findings": [f.__dict__ for f in m.findings]}
+            {
+                "order": m.order,
+                "info": m.info,
+                "recipient": m.recipient,
+                "items": m.items,
+                "findings": [f.__dict__ for f in m.findings],
+            }
             for m in mapped
         ],
     }

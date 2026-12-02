@@ -88,6 +88,7 @@ async def test_cancel_mid_rotation_completes_pair_and_keeps_old_keys(tmp_path):
     mgr.cache_ttl = 3600  # park the task in the step-1 sleep
     old_kid = _age_initial_pair(mgr, tmp_path)  # older than a day: the task rotates
     task = asyncio.create_task(mgr.rotate_keys_task())
+
     def pending_pub():
         kid = mgr._new_kid
         return kid if kid and mgr._rkey and os.path.exists(tmp_path / f"{kid}.pub") else None

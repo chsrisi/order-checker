@@ -43,7 +43,7 @@ class ErrorBody(BaseModel):
 
     detail: str = Field(description="English text; shown as it is when the app has no translation")
     code: Optional[str] = Field(
-        None, description="Stable snake_case error code (docs/API.md, \"Error codes\")"
+        None, description='Stable snake_case error code (docs/API.md, "Error codes")'
     )
     params: Optional[dict[str, str]] = Field(
         None, description="Values the message names, as text (for example `sku`, `requested`)"
@@ -69,7 +69,9 @@ def add_error_body(spec: dict[str, Any]) -> dict[str, Any]:
     return spec
 
 
-def error_body(request: Request, detail: Any, code: Optional[str], params: Optional[dict[str, Any]]) -> dict:
+def error_body(
+    request: Request, detail: Any, code: Optional[str], params: Optional[dict[str, Any]]
+) -> dict:
     body: dict[str, Any] = {"detail": detail}
     if code and coded_paths(request.url.path):
         body["code"] = code

@@ -77,10 +77,15 @@ class Config:
 
     @classmethod
     def from_env(cls, env_file: Path) -> "Config":
-        values = {**load_env(env_file), **{k: v for k, v in os.environ.items() if k.startswith("TTS_")}}
+        values = {
+            **load_env(env_file),
+            **{k: v for k, v in os.environ.items() if k.startswith("TTS_")},
+        }
         missing = [k for k in ("TTS_APP_KEY", "TTS_APP_SECRET") if not values.get(k)]
         if missing:
-            raise SystemExit(f"Missing in {env_file.name}: {', '.join(missing)} (copy .env.example)")
+            raise SystemExit(
+                f"Missing in {env_file.name}: {', '.join(missing)} (copy .env.example)"
+            )
         return cls(
             app_key=values["TTS_APP_KEY"],
             app_secret=values["TTS_APP_SECRET"],
@@ -169,7 +174,9 @@ class Client:
         }
         return self._send(method, path, url, raw_body or None, headers)
 
-    def _send(self, method: str, path: str, url: str, body: str | None, headers: dict[str, str]) -> Result:
+    def _send(
+        self, method: str, path: str, url: str, body: str | None, headers: dict[str, str]
+    ) -> Result:
         req = urllib.request.Request(
             url, data=body.encode() if body else None, method=method, headers=headers
         )
@@ -187,5 +194,10 @@ class Client:
         result = Result(method, path, redact(url), status, elapsed, envelope)
         # VERIFY: success is HTTP 200 with code 0.
         if status != 200 or envelope.get("code") not in (0, None):
-            raise ApiError(status, envelope.get("code"), str(envelope.get("message")), envelope.get("request_id"))
+            raise ApiError(
+                status,
+                envelope.get("code"),
+                str(envelope.get("message")),
+                envelope.get("request_id"),
+            )
         return result
