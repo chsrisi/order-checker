@@ -102,3 +102,39 @@ proposal, except the terms kept below. UI text is sentence case ("Perlu diproses
 |---|---|---|---|---|
 | LQ12 | Operator floor test: do the operators read the new words without trouble? | Watch the first operating day after the Android build | after T10.2 ships | 📌 |
 | LQ13 | "Pengiriman keluar" on the MT67 screen | Keep the full label | device day | 📌 |
+
+## Round 4 (2026-12-02, per-worker language)
+
+Analysis: [V2_LOCALIZATION_SPEC.md §7](V2_LOCALIZATION_SPEC.md#7-revisit-per-worker-language-2026-12-02-dev--bf357d7).
+
+| Ref | Decision | Status |
+|---|---|---|
+| LQ3 | ⚠️ Revised: the language is **per worker** (per account, `auth.users`), **instead of** per device (Android) and per browser (console). This covers both operators and admins. Replaces round 1's LQ3 ("not per worker") and LQ2's storage; LQ2's "the system language is ignored" and the Indonesian default stay. | ✅ |
+
+### Consequences
+
+- Schema: `auth.users.language`, nullable (`'id'` / `'en'`), NULL = Indonesian. An additive
+  migration, so the migration gate runs; no backfill.
+- The server stores the choice and hands it out, nothing more: `detail` stays English, the apps
+  keep translating `code` (LQ4).
+- P-37 changes meaning: `SharedPreferences` (Android) and `localStorage` (console) become a
+  local copy of the worker's choice, not the place it's decided.
+- The Android hidden-settings Language switch goes (or keeps a narrower job, LQ16), and a
+  worker-reachable switch is needed (LQ17).
+- `client_v1.json` stays byte-identical with the recommended delivery (LQ15 = A);
+  `client_v2.json` grows by the write endpoint only.
+- New tasks in IMPLEMENTATION_PLAN step 10 (T10.7 onwards: backend, Android, console), written
+  once the "before planning" questions below are answered.
+
+### Open questions
+
+| Ref | Question | Working default | When | Status |
+|---|---|---|---|---|
+| LQ15 | How does the app learn the worker's language? (spec §7.3: claim, `Token` field, `GET /v2/me`, or `/v2/meta`) | **A `lang` claim on the access token.** No extra request, present on every session start including an offline restart, no response schema change. Not `/v2/meta`: it's public and server-wide, and it arrives after Home is shown | before planning | ❓ |
+| LQ16 | Language with no worker: the Android login, update and hidden-settings screens, the console login page, and after logout | **Always the default (Indonesian)**; the hidden-settings switch is removed. Alternatives: keep a per-device setting for those screens only, or keep the last worker's language (the next worker on a shared scanner would see it) | before planning | ❓ |
+| LQ17 | Where a worker changes it | Android: on Home, next to Log out (not PIN-gated). Console: the account menu as today, now saved to the account | before planning | ❓ |
+| LQ18 | Can an admin set a worker's language (console Workers)? | Yes, for operators who won't look for the switch; it applies at that worker's next session start | before planning | ❓ |
+| LQ19 | When does a change made elsewhere (the console, another device) apply? | **At session start only** (login, approved request, admin switch, app restart), never mid-session: Android has to recreate the activity, which would interrupt a scan or close a dialog. The worker's own change applies at once | before planning | ❓ |
+| LQ20 | What happens to a device or browser already set to English? | Dropped: every account starts at NULL = Indonesian, and the worker picks English once | before T10.7 ships | ❓ |
+| LQ12 | Operator floor test | Watch the first operating day after the Android build | after T10.2 ships | 📌 |
+| LQ13 | "Pengiriman keluar" on the MT67 screen | Keep the full label | device day | 📌 |

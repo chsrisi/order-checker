@@ -6,6 +6,9 @@
 > Delta 16 (**Indonesian is the default**). Origin: V2_ORDERS_SPEC §12 ("every string, dates,
 > Shopee status names and plurals"). Next per the planning flow: V2_LOCALIZATION_DELTA → a plan
 > step.
+>
+> **Revisited 2026-12-02 (§7):** the language becomes **per worker** (delta round 4, LQ3
+> revised). §7 was checked against `dev` @ `bf357d7`.
 
 ## 1. Summary
 
@@ -141,3 +144,69 @@ Terms the floor uses. Each needs a decision: translate, or keep the English/loan
 | LQ7 | CSV headers translated? | No, keep English for now. | later |
 | LQ8 | Who reviews the Indonesian text? | You, on the emulator and the dev console, as the UX acceptance of each step. | before planning |
 | LQ9 | OTA: does a language-only build need a version bump and release like any other? | Yes, normal OTA build. | later |
+
+## 7. Revisit: per-worker language (2026-12-02, `dev` @ `bf357d7`)
+
+The maintainer reversed LQ3: the language belongs to the **worker** (the account), not to the
+device or the browser. This section covers what that changes and the round trip that LQ3's
+recommendation was worried about. Decisions: delta round 4.
+
+### 7.1 What exists today (verified)
+
+| Area | Today |
+|---|---|
+| Android storage | `core/Language.kt`: `LanguageStore` over `SharedPreferences` `ui_prefs`/`language`, read synchronously in `MainActivity.attachBaseContext` (P-37); a change calls `recreate()`. |
+| Android switch | Hidden settings (PIN-gated) → Language. A worker can't reach it. |
+| Android session start | Four ways tokens arrive: `POST /v2/auth/login`, an approved login request (`tokens` on the poll answer, `models.py` "Only with `approved`"), an admin direct switch on `POST /v2/device/state` (`tokens`, "Only with `direct`"), and `restore()` from stored tokens at app start (no request). `enterHome()` then fetches `/v2/meta`, **after** Home is shown. |
+| Console storage | `i18n/index.ts`: `localStorage` `oc.console.language`, account menu. `main.ts` awaits `session.restore()` (a `/auth/refresh`) **before** mounting. |
+| Accounts | `auth.users` (`username`, `password_hash`, `scope`); operators and admins are both rows. No preference columns. |
+| Token minting | Every pair (login, admin login, refresh, login-request approval, direct switch) goes through `auth_service.get_tokens(user, …)` with the `User` row loaded. |
+| Claims read by the apps | Android `AccessClaims.parse` (`sub`, `sid`, `exp`); console `tokenSubject` (`sub`). Neither verifies; the server does. |
+| Contracts | v2 `/auth/login` and `/auth/refresh` **reuse the v1 handlers and the `Token` model** (`routers/v2/__init__.py`), so a new `Token` field also grows `client_v1.json`. |
+
+### 7.2 What per worker means
+
+- **Storage:** `auth.users.language`, nullable, `CHECK (language IN ('id','en'))`. NULL = the
+  default, Indonesian (LQ1). Additive migration; nothing is backfilled.
+- **The server still localizes nothing.** `detail` stays English and the apps translate `code`
+  (LQ4). The server only stores the choice and hands it out.
+- **Before anyone logs in** (Android login screen, update screens, hidden settings; console
+  login page) there is no worker, so some other rule applies (LQ16).
+- **Writing it:** a worker-reachable switch on Android (today's is in the PIN-gated hidden
+  settings) and the console account menu, both saving to the account (LQ17); optionally an admin
+  sets it for a worker (LQ18).
+- **Android applies a language by recreating the activity** (L3, no per-app language API on
+  Android 11). So a change mid-session would interrupt a scan or close a dialog: the server value
+  should apply only at session start (LQ19).
+
+### 7.3 The round trip: how the app learns the language
+
+LQ3's "login round trip" is avoidable. The options:
+
+| Option | Extra requests | Known when | Contract | Failure modes |
+|---|---|---|---|---|
+| **A. `lang` claim in the access token** (recommended) | **None** | With the tokens, on every path (all go through `get_tokens`) and on `restore()` from the stored token, offline too | No response schema changes; JWT claims aren't in the snapshots. v1 apps ignore an unknown claim | None new. A claim is stale until the next refresh (~minutes), which doesn't matter if it applies at session start only (LQ19) |
+| B. `language` field on `Token` | None | With the tokens | Grows `client_v1.json` (`/auth/login`, `/auth/refresh`) because v2 reuses the v1 model. Additive, so allowed (KNOWN_LIMITATIONS #8), but touches the frozen v1 contract for a v2-only feature | Restore needs a local copy (the stored tokens don't keep the body) |
+| C. `GET /v2/me` after the tokens arrive | +1 on each of the 4 session starts | After a second request | `client_v2.json` grows (additive) | A new state between "logged in" and Home: tokens OK, `/me` failed (fall back to what?). On the fallback address (V2_SERVER_ADDRESS) each round trip costs more |
+| D. Carry it in **`/v2/meta`** | None today (`enterHome` already fetches it) | **After Home is shown** | `/meta` is public, server-wide, documented as containing nothing per caller; it would become optionally authenticated and vary by caller. The console calls `/meta` from three places (Home, tasks, the page title) | The language arrives after the first Home frame, so Android recreates under the worker's eyes. Android also calls `/v2/meta` without a worker: the unauthenticated primary-address probe every few seconds (`ApiClient.probePrimaryIfDue`), and as the session check after a WebSocket close (`WsClient`) |
+
+**Why not meta (D):** it's the wrong place and the wrong time. `/meta` describes the
+**server** (version, contract range, stock mode, flags) to anyone, logged in or not. A
+per-worker value makes it a per-caller response and mixes server and account data. And it
+arrives too late: Android would show Home in one language, then recreate into the other.
+
+**With A, nothing extra happens at runtime:**
+- Android: when tokens are accepted (login, approved request, direct switch), read `lang` from
+  the access token. If it differs from the language on screen, store it and recreate **before
+  Home shows** (the view model survives the recreate, as the language switch does today).
+  `restore()` reads the stored token, so the app starts straight in the worker's language,
+  offline included.
+- Console: `session.restore()` runs before mount, so the refreshed token's `lang` is known before
+  the first paint, with no flash. After a password login the login page is already showing, so
+  it switches to the worker's language as it navigates away.
+- A change the worker makes is saved (`PUT`), applied locally at once, and in the claim from the
+  next refresh on.
+
+**What the round trip still costs with A:** only the write (one request when the worker changes
+it). If that fails (offline, server down), the app shows the error and keeps the old language,
+rather than applying it locally only and drifting from the account.
