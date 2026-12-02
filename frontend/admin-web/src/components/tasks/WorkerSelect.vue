@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { NSelect } from 'naive-ui'
 import { useWorkers } from '../../stores/workers'
+import { t } from '../../i18n'
 
 /** A worker (client account) from the Workers list. */
 defineProps<{ value: string | null; placeholder?: string; clearable?: boolean }>()
@@ -20,7 +21,7 @@ const options = computed(() =>
     :options="options"
     filterable
     :clearable="clearable"
-    :placeholder="placeholder ?? 'Choose a worker'"
+    :placeholder="placeholder ?? t('task.form.chooseWorker')"
     @update:value="(v: string | null) => emit('update:value', v)"
   />
 </template>

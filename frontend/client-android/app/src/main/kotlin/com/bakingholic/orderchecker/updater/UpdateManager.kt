@@ -1,5 +1,7 @@
 package com.bakingholic.orderchecker.updater
 
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.UiText
 import com.bakingholic.orderchecker.api.model.ClientReleaseResponse
 import com.bakingholic.orderchecker.core.AppInfo
 import java.io.File
@@ -24,7 +26,8 @@ sealed interface UpdateState {
 
     data class Installing(val release: ClientReleaseResponse, val required: Boolean) : UpdateState
 
-    data class Failed(val release: ClientReleaseResponse?, val required: Boolean, val reason: String) : UpdateState
+    /** [reason]: our own words, or the installer's message as it came (Android's language). */
+    data class Failed(val release: ClientReleaseResponse?, val required: Boolean, val reason: UiText) : UpdateState
 }
 
 /** Hands a verified APK to the system installer (Android: PackageInstaller session). */
@@ -128,7 +131,7 @@ class UpdateManager(
             installer.install(target)
         } catch (e: Exception) {
             target.delete()
-            _state.value = UpdateState.Failed(release, available.required, "Download failed: ${e.message}")
+            _state.value = UpdateState.Failed(release, available.required, UiText.res(R.string.update_download_failed, e.message.orEmpty()))
         }
     }
 
@@ -141,11 +144,11 @@ class UpdateManager(
         _state.value = if (success) {
             UpdateState.UpToDate
         } else {
-            UpdateState.Failed(release, required, message ?: "Installation cancelled or failed.")
+            UpdateState.Failed(release, required, message?.let { UiText.Raw(it) } ?: UiText.res(R.string.update_install_failed))
         }
     }
 
     companion object {
-        const val PERMISSION_MESSAGE = "Allow \"Install unknown apps\" for Order Checker, then tap Update again."
+        val PERMISSION_MESSAGE: UiText = UiText.res(R.string.update_permission)
     }
 }

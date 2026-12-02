@@ -1,12 +1,15 @@
 package com.bakingholic.orderchecker.ops
 
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.UiText
+
 import com.bakingholic.orderchecker.api.model.ShopeeOrderResponse
 
 /** What an order has of one SKU. The server's pick entry IDs stay inside [OpsRepository]. */
 data class OrderPick(val orderSn: String, val sku: String, val name: String?, val qty: Int)
 
-/** One SKU line of an order: what the BOM requires and what was picked (v1 orders_view). */
-data class SkuLine(val sku: String, val name: String, val location: String?, val required: Int, val picked: Int) {
+/** One SKU line of an order: what the BOM requires and what was picked; [name] null = unknown item. */
+data class SkuLine(val sku: String, val name: String?, val location: String?, val required: Int, val picked: Int) {
     val state: LineState
         get() = when {
             picked == 0 -> LineState.NONE
@@ -32,8 +35,8 @@ private fun bomSku(sku: String, name: String?) = sku.ifEmpty { "$UNKNOWN_SKU:${n
 const val UNKNOWN_SKU = "unknown"
 
 /** What the UI shows for a line key: "No SKU" for a custom item, else the SKU. */
-fun skuLabel(key: String): String =
-    if (key == UNKNOWN_SKU || key.startsWith("$UNKNOWN_SKU:")) "No SKU" else key
+fun skuLabel(key: String): UiText =
+    if (key == UNKNOWN_SKU || key.startsWith("$UNKNOWN_SKU:")) UiText.res(R.string.no_sku) else UiText.Raw(key)
 
 /** v1 rule: an order matches an order scan when the scan starts with YYMMDD. */
 val ORDER_SN_PATTERN = Regex("""^\d{6}.*""")
@@ -72,7 +75,6 @@ fun progress(order: ShopeeOrderResponse, picks: List<OrderPick>): OrderProgress 
         val picked = mine.filter { it.sku == sku }.sumOf { it.qty }
         val name = req?.name
             ?: mine.firstOrNull { it.sku == sku && !it.name.isNullOrEmpty() }?.name
-            ?: "Unknown item"
         SkuLine(sku, name, req?.location, req?.quantity ?: 0, picked)
     }
     val required = lines.filter { it.required > 0 }
@@ -87,25 +89,29 @@ fun progress(order: ShopeeOrderResponse, picks: List<OrderPick>): OrderProgress 
 }
 
 /** "Picking · 1/3 done": the state in words (C9) and the SKUs picked exactly (Q46). */
-fun progressLabel(p: OrderProgress): String {
+fun progressLabel(p: OrderProgress): UiText {
     val word = when (p.state) {
-        OrderState.NOT_STARTED -> "Not started"
-        OrderState.PARTIAL -> "Picking"
-        OrderState.DONE -> "Picked"
-        OrderState.EXTRA -> "Extra items"
+        OrderState.NOT_STARTED -> R.string.state_not_started
+        OrderState.PARTIAL -> R.string.state_picking
+        OrderState.DONE -> R.string.state_picked
+        OrderState.EXTRA -> R.string.state_extra
     }
-    return "$word · ${p.doneSkus}/${p.requiredSkus} done"
+    return UiText.join(UiText.res(word), UiText.res(R.string.done_of, p.doneSkus, p.requiredSkus), separator = " · ")
 }
 
 /**
  * The warning after a pick (V2_PICKING_DELTA Q63: warn, never block), on the **resolved** SKU and
  * the line's total the server answered with. Null when the order needs that many.
  */
-fun pickWarning(order: ShopeeOrderResponse, resolvedSku: String, total: Int): String? {
+fun pickWarning(order: ShopeeOrderResponse, resolvedSku: String, total: Int): UiText? {
     val required = requirements(order)[resolvedSku]?.quantity
-        ?: return "$resolvedSku is not part of this order. Tap it and Remove if this was a mistake."
-    return if (total > required) "Scan quantity ($total) exceeds requirement ($required) for SKU: $resolvedSku" else null
+        ?: return UiText.res(R.string.warn_not_in_order, resolvedSku)
+    return overWarning(resolvedSku, total, required)
 }
+
+/** Same words for an order and a task (Q63). */
+internal fun overWarning(sku: String, total: Int, required: Int): UiText? =
+    if (total > required) UiText.res(R.string.warn_over, total, required, sku) else null
 
 /** Order search: SN, pickup code, tracking number, BOM or picked SKU or name (case-insensitive). */
 fun matchesOrder(order: ShopeeOrderResponse, picks: List<OrderPick>, query: String): Boolean {

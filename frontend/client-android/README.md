@@ -72,6 +72,35 @@ see the app version and the device registration, and remove names from the login
 list of the 20 most recent workers (one by one, or all after a confirmation). The list is
 device-local; a removed name comes back on that worker's next login.
 
+## Language (Indonesian default)
+
+The app is in **Indonesian** unless the hidden settings say **English** (Settings → Language;
+`docs/V2_LOCALIZATION_DELTA.md`). The device's system language is ignored. The choice is stored
+per device in plain `SharedPreferences` (`ui_prefs`, P-37) and applied in
+`MainActivity.attachBaseContext`; changing it recreates the screen (settings stay unlocked).
+
+- `res/values/strings.xml` is Indonesian (the default, `tools:locale="id"`);
+  `res/values-en/strings.xml` is English. Never add `values-in/` or `values-id/`.
+- **Adding a string:** add the key to **both** files, with the same numbered arguments
+  (`%1$s`, `%2$d`). `StringResourcesTest` fails on a missing key or a different argument.
+- In Compose, use `stringResource(R.string.…)`. Text built outside Compose (controllers, view
+  models, `StockFlow`, the updater) is a `UiText` (`UiText.res(R.string.…, args)`,
+  `UiText.join(…)`), resolved in the UI with `asString()`; `UiText.Raw` is for a server `detail`
+  or a name. Unit tests read it in English with `.en` (`core/English.kt`).
+- `HardcodedTextTest` fails on a literal with letters passed to `Text(…)`, a `label`/`title`/
+  `contentDescription`, `say(…)` or `ScanFeedback`; interpolations and symbols are fine.
+- Words: the glossary in `docs/V2_LOCALIZATION_DELTA.md` (rounds 1-2). A **"Close" button** is
+  `R.string.action_close`, "Close" in both languages.
+- Server errors (T10.4): `net/ServerError.kt` maps the error `code` the backend sends on /v2
+  (docs/API.md "Error codes") to a `code_*` resource, filling `params` in order;
+  `ActionResult.Failed.message` and `ApiException.error.text()` use it. An unknown code, no code
+  (an older server) or a missing param shows the English `detail`. A new code the worker can
+  meet: add it to `MESSAGES` and both strings files; `ServerErrorTest` checks the arguments and
+  that API.md lists it.
+- Not translated on purpose: the `detail` of a code the app does not know, SKUs, order SNs, the scan suffix key names (*Enter*, *Tab*), the stock mode value, an installer
+  message from Android itself. A *Can't finish* quick reason is sent to the admin in the
+  worker's language.
+
 ## Sessions and live updates
 
 - Every request carries `X-Client-Version: <versionCode>`. A 426 (or WS close 4426) shows the

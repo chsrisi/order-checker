@@ -102,7 +102,10 @@ def test_the_version_gate_covers_picks(client):
 def test_admins_cannot_work_on_orders_in_v2(client, path, kwargs):
     response = client("admin").post(path, headers=HEADERS, **kwargs)
     assert response.status_code == 403
-    assert response.json() == {"detail": "Admin accounts cannot work on orders"}
+    assert response.json() == {
+        "detail": "Admin accounts cannot work on orders",
+        "code": "admin_cannot_work_orders",
+    }
 
 
 def test_v1_order_work_stays_open_to_admins(client, monkeypatch):

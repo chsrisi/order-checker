@@ -1,0 +1,189 @@
+"""TikTok Shop / Tokopedia sandbox probe (docs/MARKETPLACE_SANDBOX_SPEC.md).
+
+Each command mirrors one Shopee call the backend makes (spec §3), saves the full response
+under ``out/`` (git-ignored: it holds buyer data) and appends one redacted line per call to
+``out/calls.jsonl`` (status, time, request id) for the findings.
+
+    python sandbox.py token-get --auth-code CODE [--write-env]
+    python sandbox.py token-refresh [--write-env]
+    python sandbox.py shops
+    python sandbox.py orders-search [--status AWAITING_SHIPMENT] [--days 2] [--page-size 50]
+    python sandbox.py order-detail (--ids A,B | --from-file out/....json)
+    python sandbox.py package PACKAGE_ID
+    python sandbox.py label PACKAGE_ID [--type SHIPPING_LABEL]
+    python sandbox.py raw METHOD PATH [--query k=v ...] [--body JSON] [--no-shop]
+    python sandbox.py compat FILE [--json]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import compat
+from tts_client import ApiError, Client, Config, Result, redact
+
+HERE = Path(__file__).resolve().parent
+ENV_FILE = HERE / ".env"
+OUT = HERE / "out"
+
+# VERIFY (spec §4): paths of the 202309 API.
+PATH_SHOPS = "/authorization/202309/shops"
+PATH_SEARCH = "/order/202309/orders/search"
+PATH_DETAIL = "/order/202309/orders"
+PATH_PACKAGE = "/fulfillment/202309/packages/{package_id}"
+PATH_LABEL = "/fulfillment/202309/packages/{package_id}/shipping_documents"
+DETAIL_CHUNK = 50  # VERIFY: max ids per detail call (Shopee: 50)
+
+
+def save(name: str, result: Result) -> Path:
+    OUT.mkdir(exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    path = OUT / f"{stamp}-{name}.json"
+    path.write_text(json.dumps(result.envelope, indent=2, ensure_ascii=False))
+    with (OUT / "calls.jsonl").open("a") as log:
+        log.write(json.dumps({
+            "at": stamp, "cmd": name, "method": result.method, "path": result.path,
+            "status": result.status, "ms": result.elapsed_ms,
+            "code": result.envelope.get("code"), "request_id": result.envelope.get("request_id"),
+        }) + "\n")
+    print(f"{result.method} {result.path} → {result.status} in {result.elapsed_ms} ms, saved {path.relative_to(HERE)}")
+    return path
+
+
+def write_env(updates: dict[str, str]) -> None:
+    """Replace or append keys in the tool's own .env. Values are never printed."""
+    lines = ENV_FILE.read_text().splitlines() if ENV_FILE.exists() else []
+    done = set()
+    for i, line in enumerate(lines):
+        key = line.split("=", 1)[0].strip()
+        if key in updates:
+            lines[i] = f"{key}={updates[key]}"
+            done.add(key)
+    lines += [f"{k}={v}" for k, v in updates.items() if k not in done]
+    ENV_FILE.write_text("\n".join(lines) + "\n")
+    print(f"Wrote {', '.join(updates)} to {ENV_FILE.name}")
+
+
+def token_summary(result: Result, write: bool) -> None:
+    data = result.data or {}
+    for key in ("access_token_expire_in", "refresh_token_expire_in", "seller_name", "seller_base_region", "open_id"):
+        if key in data:
+            value = data[key]
+            if key.endswith("expire_in") and isinstance(value, int):
+                value = f"{value} ({datetime.fromtimestamp(value, UTC).isoformat()} if a timestamp)"
+            print(f"  {key}: {value}")
+    if write and data.get("access_token"):
+        write_env({"TTS_ACCESS_TOKEN": data["access_token"], "TTS_REFRESH_TOKEN": data.get("refresh_token", "")})
+    elif data.get("access_token"):
+        print("  Tokens are in the saved response; pass --write-env to store them in .env")
+
+
+def cmd_orders_search(client: Client, args: argparse.Namespace) -> None:
+    """Mirrors fetch_sns_for_status: one status, a create-time window, paged."""
+    now = int(time.time())
+    body: dict[str, Any] = {"create_time_ge": now - args.days * 86400, "create_time_lt": now}
+    if args.status:
+        body["order_status"] = args.status
+    token, page, ids = "", 0, []
+    while True:
+        params: dict[str, Any] = {"page_size": args.page_size}
+        if token:
+            params["page_token"] = token
+        result = client.call("POST", PATH_SEARCH, params=params, body=body)
+        save(f"orders-search-p{page}", result)
+        data = result.data or {}
+        orders = data.get("orders") or []
+        ids += [str(o.get("id")) for o in orders]
+        token = data.get("next_page_token") or ""
+        page += 1
+        if not token or not orders or page >= args.max_pages:
+            break
+    print(f"{len(ids)} orders over {page} page(s); total_count={data.get('total_count')}")
+    if ids:
+        print("ids: " + ",".join(ids[:20]) + (" …" if len(ids) > 20 else ""))
+
+
+def cmd_order_detail(client: Client, args: argparse.Namespace) -> None:
+    """Mirrors fetch_chunk_details: ids in chunks."""
+    if args.from_file:
+        ids = [str(o["id"]) for o in compat.orders_from(json.loads(Path(args.from_file).read_text()))]
+    else:
+        ids = [i.strip() for i in (args.ids or "").split(",") if i.strip()]
+    if not ids:
+        raise SystemExit("No order ids")
+    for n in range(0, len(ids), DETAIL_CHUNK):
+        chunk = ids[n : n + DETAIL_CHUNK]
+        save(f"order-detail-{n // DETAIL_CHUNK}", client.call("GET", PATH_DETAIL, params={"ids": ",".join(chunk)}))
+
+
+def cmd_compat(args: argparse.Namespace) -> None:
+    rep = compat.report(compat.orders_from(json.loads(Path(args.file).read_text())))
+    if args.json:
+        print(json.dumps(rep, indent=2, ensure_ascii=False))
+        return
+    print(f"{rep['orders']} order(s)")
+    for f in rep["findings"]:
+        print(f"  [{f['level']}] {f['code']} × {f['count']}")
+    print("TikTok order keys we don't read: " + ", ".join(rep["unread_order_keys"]))
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("token-get"); s.add_argument("--auth-code", required=True); s.add_argument("--write-env", action="store_true")
+    s = sub.add_parser("token-refresh"); s.add_argument("--write-env", action="store_true")
+    sub.add_parser("shops")
+    s = sub.add_parser("orders-search")
+    s.add_argument("--status"); s.add_argument("--days", type=int, default=2)
+    s.add_argument("--page-size", type=int, default=50); s.add_argument("--max-pages", type=int, default=20)
+    s = sub.add_parser("order-detail"); g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--ids"); g.add_argument("--from-file")
+    s = sub.add_parser("package"); s.add_argument("package_id")
+    s = sub.add_parser("label"); s.add_argument("package_id"); s.add_argument("--type", default="SHIPPING_LABEL")
+    s = sub.add_parser("raw"); s.add_argument("method"); s.add_argument("path")
+    s.add_argument("--query", nargs="*", default=[]); s.add_argument("--body"); s.add_argument("--no-shop", action="store_true")
+    s = sub.add_parser("compat"); s.add_argument("file"); s.add_argument("--json", action="store_true")
+    args = p.parse_args(argv)
+
+    if args.cmd == "compat":
+        cmd_compat(args)
+        return 0
+
+    client = Client(Config.from_env(ENV_FILE))
+    try:
+        if args.cmd == "token-get":
+            r = client.token_get(args.auth_code); save("token-get", r); token_summary(r, args.write_env)
+        elif args.cmd == "token-refresh":
+            r = client.token_refresh(); save("token-refresh", r); token_summary(r, args.write_env)
+        elif args.cmd == "shops":
+            r = client.call("GET", PATH_SHOPS, shop_scoped=False); save("shops", r)
+            for shop in (r.data or {}).get("shops", []):
+                print(f"  {shop.get('name')} · region {shop.get('region')} · id {shop.get('id')} · cipher {shop.get('cipher')}")
+        elif args.cmd == "orders-search":
+            cmd_orders_search(client, args)
+        elif args.cmd == "order-detail":
+            cmd_order_detail(client, args)
+        elif args.cmd == "package":
+            save("package", client.call("GET", PATH_PACKAGE.format(package_id=args.package_id)))
+        elif args.cmd == "label":
+            r = client.call("GET", PATH_LABEL.format(package_id=args.package_id), params={"document_type": args.type})
+            save("label", r)
+            print("  doc_url (download it and record what the barcodes encode, spec §5.4): see the saved file")
+        elif args.cmd == "raw":
+            query = dict(kv.split("=", 1) for kv in args.query)
+            body = json.loads(args.body) if args.body else None
+            save("raw", client.call(args.method.upper(), args.path, params=query, body=body, shop_scoped=not args.no_shop))
+    except ApiError as e:
+        print(redact(str(e)), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

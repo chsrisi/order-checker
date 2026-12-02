@@ -1,5 +1,6 @@
 package com.bakingholic.orderchecker.updater
 
+import com.bakingholic.orderchecker.core.en
 import com.bakingholic.orderchecker.api.model.ClientReleaseResponse
 import com.bakingholic.orderchecker.core.AppInfo
 import com.bakingholic.orderchecker.net.ServerProfile
@@ -181,7 +182,7 @@ class UpdateCheckerAndManagerTest {
         assertEquals("/v2/client/latest", primary.takeRequest().path)
         assertEquals("/v2/client/apk/4", primary.takeRequest().path)
         m.installFinished(false, "User cancelled")
-        assertEquals("User cancelled", (m.state.value as UpdateState.Failed).reason)
+        assertEquals("User cancelled", (m.state.value as UpdateState.Failed).reason.en)
     }
 
     @Test

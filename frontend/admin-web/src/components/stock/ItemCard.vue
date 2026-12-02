@@ -7,6 +7,7 @@ import { usePaged } from '../../lib/usePaged'
 import { formatShort } from '../../lib/time'
 import { changeText, describeChange, ordersNeeding, type ItemStock, type StockChange } from '../../lib/stock'
 import { useOrders } from '../../stores/orders'
+import { t } from '../../i18n'
 
 /**
  * One item (V2_UX §2.11): locations with quantities, the ongoing orders that need it, and its
@@ -27,31 +28,31 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
     <div class="head">
       <div>
         <div class="sku">{{ item.sku }}</div>
-        <NText>{{ item.name ?? 'Unknown item' }}</NText>
-        <div v-if="barcode"><NText depth="3">Barcode {{ barcode }}</NText></div>
+        <NText>{{ item.name ?? t('order.unknownItem') }}</NText>
+        <div v-if="barcode"><NText depth="3">{{ t('item.barcode', { code: barcode }) }}</NText></div>
       </div>
-      <NButton quaternary size="small" aria-label="Close" @click="emit('close')">✕</NButton>
+      <NButton quaternary size="small" :aria-label="t('common.close')" @click="emit('close')">✕</NButton>
     </div>
 
     <section>
-      <h4>Locations</h4>
+      <h4>{{ t('item.locations') }}</h4>
       <div v-for="l in item.locations" :key="l.location ?? ''" class="row">
-        <span>{{ l.location ?? 'No location' }}</span><strong>{{ l.qty }}</strong>
+        <span>{{ l.location ?? t('stock.noLocationLabel') }}</span><strong>{{ l.qty }}</strong>
       </div>
-      <div class="row total"><span>Total</span><strong>{{ item.total }}</strong></div>
+      <div class="row total"><span>{{ t('item.total') }}</span><strong>{{ item.total }}</strong></div>
     </section>
 
     <section>
-      <h4>Needed by {{ needs.length }} ongoing order{{ needs.length === 1 ? '' : 's' }}</h4>
+      <h4>{{ t('item.neededBy', { n: needs.length, count: needs.length }) }}</h4>
       <div v-for="n in needs" :key="n.order_sn" class="row">
         <RouterLink :to="{ name: 'orders', query: { find: n.order_sn } }">{{ n.order_sn }}</RouterLink><span>{{ n.qty }}</span>
       </div>
     </section>
 
     <section>
-      <h4>Last changes</h4>
+      <h4>{{ t('item.lastChanges') }}</h4>
       <NSpin :show="changes.loading.value">
-        <NEmpty v-if="!changes.items.value.length && !changes.loading.value" description="No changes on record" size="small" />
+        <NEmpty v-if="!changes.items.value.length && !changes.loading.value" :description="t('item.noChanges')" size="small" />
         <div v-for="c in changes.items.value" :key="c.id" class="change">
           <NText depth="3">{{ formatShort(c.timestamp) }} · {{ c.actor ?? '—' }}</NText>
           <div>
@@ -60,7 +61,7 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
         </div>
       </NSpin>
       <NButton v-if="changes.total.value > 5" text type="primary" @click="emit('allChanges', item.sku)">
-        See all {{ changes.total.value }}
+        {{ t('item.seeAll', { n: changes.total.value }) }}
       </NButton>
     </section>
   </div>

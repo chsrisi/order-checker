@@ -55,7 +55,8 @@ backend/
                               stock_location_mode()
   src/settings_guard.py       startup rules per APP_ENV (refuses unsafe production settings)
   src/logging_config.py       JSON/text logging, request_id context, rotating file handler
-  src/exceptions.py           DomainException(status, detail) → {"detail": ...}
+  src/exceptions.py           DomainException(status, detail, code) → {"detail", "code"?, "params"?};
+                              with_code() tags a lower-layer error; code only on /v2, /admin (T10.3)
   src/dependencies.py         re-exports get_current_user / require_admin
   src/models.py               SQLAlchemy entities, Pydantic request/response models, Shopee API models,
                               UTCDateTime type, request size limits
@@ -445,7 +446,7 @@ only reads the database.
 2. Otherwise take `cache_mgr.lock` (re-check validity inside).
 3. For each status in `READY_TO_SHIP, PROCESSED, SHIPPED, COMPLETED, CANCELLED`, page through
    `/api/v2/order/get_order_list` (`time_range_field=create_time`, window
-   `SHOPEE_SYNC_WINDOW_DAYS` (2) days, `SHOPEE_PAGE_SIZE` 100). Any failed page → 502.
+   `SHOPEE_SYNC_WINDOW_DAYS` (2) days, `SHOPEE_PAGE_SIZE` 100). Any failed page → 502 `shopee_fetch_failed`.
 4. Add every locally open order (`done = false`, status active) not in that list, whatever its
    age, so cancellations/shipments of old orders reach the database.
 5. Fetch details in chunks of `SHOPEE_ORDER_CHUNK_SIZE` (50) via `get_order_detail`
@@ -467,7 +468,7 @@ only reads the database.
    alone. If it closed any, admins get `outbound_update`, and the
    claimers of the orders it completed get `shopee_orders_update` (Q81), as do
    the claimers of orders this sync took off the active list (cancelled, shipped; Q83). Logged as `outbound.auto_closed`.
-7. If any detail chunk failed: the rest is stored, the cache is **not** marked synced, 502.
+7. If any detail chunk failed: the rest is stored, the cache is **not** marked synced, 502 `shopee_fetch_failed`. Invalid Shopee tokens (refresh failed, circuit open) are 503 `shopee_reauth_required`.
    Otherwise `mark_synced()` (also clears the circuit flag).
 8. Broadcast `shopee_orders_update` to admins and to the caller, then return the caller's view.
 
@@ -968,3 +969,4 @@ plan says so.
 | a config key | `.env.example`, OPERATIONS, and `settings_guard` if it is unsafe in production |
 | token identity (`JWT_*`, `APP_ENV`, `data/keys`) | forced relogin; RELEASE.md window |
 | an admin endpoint | admin app + API.md; nginx proxy list if it is a new top-level path |
+| a user-facing error (v2, admin) | give it a `code` (`with_code` or `code=`), list it in API.md "Error codes", add it to the apps' translations (T10.4, T10.6); never reuse a code; `test_error_codes.py` checks the query layer and the list |

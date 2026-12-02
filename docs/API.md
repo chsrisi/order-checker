@@ -213,6 +213,84 @@ Domain errors have one stable envelope:
 {"detail": "Human-readable explanation"}
 ```
 
+### Error codes
+
+On `/v2/…`, `/admin/…` and the console login `POST /auth/admin`, an error the operator or admin
+can see also carries a stable `code`, and `params` for the values its message names
+(T10.3, V2_LOCALIZATION_DELTA LQ4, P-38). The apps show their own text for a code they know
+and fall back to `detail`, which stays English and unchanged. v1 root routes never get these
+fields (contract v1 is frozen). OpenAPI documents the body as `ErrorBody`.
+
+```json
+{"detail": "Only 1 of A01_001 picked, 3 requested", "code": "pick_quantity_exceeded",
+ "params": {"sku": "A01_001", "picked": "1", "requested": "3"}}
+```
+
+Both fields are optional: an error without a code is still valid, and `params` is left out when
+there is nothing to fill in. Param values are always strings, numbers included. Codes are snake_case and are never reused for another meaning; a
+new user-facing error gets a new code here. `422` validation errors keep FastAPI's shape.
+
+| Code | Status | Params | Meaning |
+|------|--------|--------|---------|
+| `client_version_required` | 400 | | `X-Client-Version` missing or malformed |
+| `client_update_required` | 426 | | App too old (body also has `min_supported_version_code`) |
+| `invalid_credentials` | 401 | | Wrong username or password |
+| `too_many_attempts` | 429 | | Too many failed logins (`Retry-After`) |
+| `account_not_allowed` | 403 | | The account may not use this operation |
+| `admin_cannot_work_orders` | 403 | | Admin accounts cannot claim, pick or ship orders |
+| `ws_ticket_unavailable` | 503 | | Live-update ticket service down |
+| `order_not_found` | 404 | | Order not in the database yet |
+| `order_not_claimed` | 404 | | Order missing or claimed by someone else (picks) |
+| `order_claimed_by_other` | 409 | | Order already assigned to another operator |
+| `order_completed` | 409 | | Order already completed |
+| `order_picking_closed` | 409 | `status` | Order is no longer open on the marketplace |
+| `item_not_found` | 404 | `sku` | No item with that SKU or barcode |
+| `nothing_picked` | 404 | `sku` | Nothing of the SKU picked here to unassign |
+| `pick_quantity_exceeded` | 409 | `sku`, `picked`, `requested` | Unassign larger than what was picked |
+| `pick_entry_not_found` | 404 | | Pick entry missing or not yours |
+| `invalid_quantity` | 400 | | Quantity not allowed |
+| `not_enough_stock` | 409 | `sku`, `available`, `requested` | Strict stock: pick larger than the stock |
+| `duplicate_scan` | 409 | | Shipping label already scanned |
+| `negative_stock` | 400 | | Stock quantity cannot be negative |
+| `invalid_mode` | 400 | | Unknown stock update mode |
+| `source_location_empty` | 400 | | Move: nothing at the source location |
+| `insufficient_stock_at_source` | 400 | | Move: less at the source than requested |
+| `task_not_found` | 404 | | Task missing or not assigned to you |
+| `task_wrong_type` | 409 | `type` | Operation does not fit the task type |
+| `task_not_open` | 409 | `status` | Task is no longer open |
+| `task_close_pick_only` | 409 | | Only a pick task can be closed as picked |
+| `task_close_blocked_only` | 409 | `status` | Only a blocked task can be closed |
+| `task_wrong_item` | 409 | `sku` | Count: scanned another item than the task's |
+| `task_wrong_location` | 409 | `sku`, `location` | Count: the item is at another location |
+| `task_wrong_bin` | 409 | `location` | Count: scanned another bin than the task's |
+| `sku_not_on_task` | 409 | `sku` | Pick: the item is not on this task |
+| `reason_required` | 400 | | Blocking a task needs a reason |
+| `worker_not_found` | 404 | `username` (tasks) | No such worker account |
+| `count_location_not_allowed` | 400 | | Admin: single mode counts take no location |
+| `count_location_required` | 400 | | Admin: multi mode counts need a location |
+| `pick_task_empty` | 400 | | Admin: a pick task needs a line |
+| `quantity_not_positive` | 400 | | Admin: quantities must be positive |
+| `pick_task_expands_to_nothing` | 400 | | Admin: the lines expand to nothing to pick |
+| `login_requests_unavailable` | 503 | | Login requests service down |
+| `too_many_login_requests` | 429 | | Too many login requests from this device |
+| `login_request_not_found` | 404 | | Login request missing or expired |
+| `login_request_decided` | 409 | | Login request already approved or denied |
+| `device_not_registered` | 403 | | Device unknown to the server |
+| `device_revoked` | 403 | | Device revoked by the admin |
+| `nonce_used` | 400 | | Signed request replayed |
+| `clock_off` | 400 | | Device clock too far from the server's |
+| `polling_too_fast` | 429 | | Device state polled too often |
+| `device_not_found` | 404 | | Admin: device missing |
+| `device_is_revoked` | 409 | | Admin: device is revoked |
+| `device_not_approved` | 409 | | Admin: device not approved yet |
+| `device_status_conflict` | 409 | `status` | Admin: device is in another state |
+| `device_assignments_unavailable` | 503 | | Device assignments service down |
+| `shopee_fetch_failed` | 502 | | Shopee did not answer an order list or detail request (sync not marked done) |
+| `shopee_reauth_required` | 503 | | Shopee tokens are invalid: update them in Settings |
+
+The statuses are the usual ones; a few codes appear under more than one (for example
+`task_not_open` is `409` on the operator routes). Check the code, not the status.
+
 Every HTTP response includes `X-Request-ID`. Send your own safe opaque value in
 that header to correlate a client failure with server logs.
 

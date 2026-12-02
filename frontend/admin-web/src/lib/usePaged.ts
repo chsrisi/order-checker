@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { api } from '../api'
+import { errorText } from './errors'
 
 /**
  * One server-paged list (T5.2 `limit`/`offset` + `X-Total-Count`). [reload] starts over with
@@ -22,7 +23,7 @@ export function usePaged<T>(path: (offset: number) => string) {
       total.value = page.total
       error.value = null
     } catch (e) {
-      if (mine === generation) error.value = e instanceof Error ? e.message : String(e)
+      if (mine === generation) error.value = errorText(e)
     } finally {
       if (mine === generation) loading.value = false
     }

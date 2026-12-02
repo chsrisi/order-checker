@@ -1,5 +1,7 @@
 package com.bakingholic.orderchecker.device
 
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.UiText
 import com.bakingholic.orderchecker.api.model.DeviceLogoutReason
 import com.bakingholic.orderchecker.api.model.DeviceStateAssignment
 import com.bakingholic.orderchecker.api.model.DeviceStateRequest
@@ -22,34 +24,34 @@ import kotlinx.serialization.json.Json
 /** What one state poll brought (T8.7, backend T8.4a). */
 sealed interface DeviceState {
     /** Why the admin logged this device out, if the server said so (W8). */
-    val logoutReason: String?
+    val logoutReason: UiText?
 
     /** Nothing waiting. */
-    data class Idle(override val logoutReason: String? = null) : DeviceState
+    data class Idle(override val logoutReason: UiText? = null) : DeviceState
 
     /** The admin logged [username] in on this device: the session is already stored. */
-    data class LoggedIn(val username: String, override val logoutReason: String? = null) : DeviceState
+    data class LoggedIn(val username: String, override val logoutReason: UiText? = null) : DeviceState
 
     /** The admin chose [username]: select them and ask for the password. */
-    data class Preselect(val username: String, override val logoutReason: String? = null) : DeviceState
+    data class Preselect(val username: String, override val logoutReason: UiText? = null) : DeviceState
 
     /** The device was revoked: stop polling. */
     data object Revoked : DeviceState {
-        override val logoutReason: String? = null
+        override val logoutReason: UiText? = null
     }
 
     /** The server refuses this device's clock (more than 5 minutes off): switches can't arrive. */
     data object ClockOff : DeviceState {
-        override val logoutReason: String? = null
+        override val logoutReason: UiText? = null
     }
 }
 
 /** The line under "Session ended" (W8). */
-fun logoutReasonText(reason: DeviceLogoutReason?): String? = when (reason?.kind) {
+fun logoutReasonText(reason: DeviceLogoutReason?): UiText? = when (reason?.kind) {
     null -> null
-    DeviceLogoutReason.Kind.LOGOUT -> "Logged out by the admin."
+    DeviceLogoutReason.Kind.LOGOUT -> UiText.res(R.string.logout_by_admin)
     DeviceLogoutReason.Kind.SWITCH ->
-        reason.username?.let { "Switched by the admin to $it." } ?: "Switched by the admin."
+        reason.username?.let { UiText.res(R.string.switched_to, it) } ?: UiText.res(R.string.switched)
 }
 
 /**
@@ -104,9 +106,15 @@ class DeviceStatePoller(
             }
             when {
                 response.isSuccessful -> handle(json.decodeFromString(DeviceStateResponse.serializer(), response.body), caller.isActive)
-                response.code == 403 && api.detail(response.body) == "Device revoked" -> DeviceState.Revoked
-                response.code == 400 && api.detail(response.body) == "Nonce out of time" -> DeviceState.ClockOff
-                else -> null
+                else -> {
+                    // The code since T10.3; the English detail for an older server.
+                    val error = api.error(response.body)
+                    when {
+                        response.code == 403 && (error.code == "device_revoked" || error.detail == "Device revoked") -> DeviceState.Revoked
+                        response.code == 400 && (error.code == "clock_off" || error.detail == "Nonce out of time") -> DeviceState.ClockOff
+                        else -> null
+                    }
+                }
             }
         }
     }

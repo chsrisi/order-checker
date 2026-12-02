@@ -15,6 +15,9 @@ from .exceptions import (
     DomainException,
     client_upgrade_required_handler,
     domain_exception_handler,
+    CodedHTTPException,
+    coded_http_exception_handler,
+    add_error_body,
 )
 from .logging_config import configure_logging, request_id_context
 
@@ -236,6 +239,7 @@ if _cors is not None:
     app.add_middleware(CORSMiddleware, **_cors)
 
 app.add_exception_handler(DomainException, domain_exception_handler)
+app.add_exception_handler(CodedHTTPException, coded_http_exception_handler)
 app.add_exception_handler(ClientUpgradeRequired, client_upgrade_required_handler)
 
 # Include separated sub-routers
@@ -267,3 +271,13 @@ include_v2(
         meta.router,
     ],
 )
+# Error answers on /v2 and the admin API may carry a code (T10.3).
+_generate_openapi = app.openapi
+
+
+def _openapi_with_error_body():
+    return add_error_body(_generate_openapi())
+
+
+app.openapi = _openapi_with_error_body  # type: ignore[method-assign]
+

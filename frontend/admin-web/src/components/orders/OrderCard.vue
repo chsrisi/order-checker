@@ -4,6 +4,7 @@ import { NCheckbox, NTag, NText, NTooltip } from 'naive-ui'
 import { isLate, orderStateLabel, packageCoverage, pickupCode, progress, scansFor, skuLabel, type Order, type Outbound, type PickEntry } from '../../lib/orders'
 import { formatShort } from '../../lib/time'
 import { useOrdersBoard } from '../../stores/ordersBoard'
+import { t } from '../../i18n'
 
 /**
  * One ongoing order (V2_UX §2.5, V2_ORDERS_SPEC §9.1/§13). Open by default; packed and
@@ -42,10 +43,10 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
     <div class="head" role="button" tabindex="0" :aria-expanded="open" @click="board.toggleOpen(order)" @keyup.enter="board.toggleOpen(order)">
       <div class="tick" @click.stop>
         <NTooltip v-if="packed">
-          <template #trigger><NCheckbox :checked="true" disabled aria-label="Packed" /></template>
-          Packed: its label was scanned at outbound.
+          <template #trigger><NCheckbox :checked="true" disabled :aria-label="t('order.packed')" /></template>
+          {{ t('order.packedTip') }}
         </NTooltip>
-        <NCheckbox v-else :checked="ticked" aria-label="Tick by hand" @update:checked="emit('toggleTick')" />
+        <NCheckbox v-else :checked="ticked" :aria-label="t('order.tickByHand')" @update:checked="emit('toggleTick')" />
       </div>
       <div class="main">
         <div class="line1">
@@ -53,15 +54,15 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
           <NText v-if="code" type="error" strong>{{ code }}</NText>
         </div>
         <div class="line2">
-          <NTag size="small" :type="stateType[p.state]" :bordered="false">{{ orderStateLabel[p.state] }} · {{ p.touchedSkus }}/{{ p.requiredSkus }} SKUs</NTag>
-          <NTag v-if="packed" size="small" type="success" round>Packed</NTag>
+          <NTag size="small" :type="stateType[p.state]" :bordered="false">{{ t('order.skuProgress', { state: orderStateLabel(p.state), done: p.touchedSkus, total: p.requiredSkus }) }}</NTag>
+          <NTag v-if="packed" size="small" type="success" round>{{ t('order.packed') }}</NTag>
           <NTag v-else-if="partly" size="small" type="warning" round>
-            Partly packed<template v-if="coverage"> · {{ coverage.scanned }}/{{ coverage.total }} packages</template>
+            {{ t('order.partlyPacked') }}<template v-if="coverage">{{ t('order.packages', { scanned: coverage.scanned, total: coverage.total }) }}</template>
           </NTag>
-          <NTag v-if="ticked && !packed" size="small" round>Ticked</NTag>
-          <NText depth="3">{{ order.owner_user ?? 'Unclaimed' }}</NText>
-          <NText depth="3">· ship by {{ formatShort(order.ship_by) }}</NText>
-          <NTag v-if="late" size="small" type="error" :bordered="false" title="Ship-by passed; Shopee still lists it as not shipped">Late</NTag>
+          <NTag v-if="ticked && !packed" size="small" round>{{ t('order.ticked') }}</NTag>
+          <NText depth="3">{{ order.owner_user ?? t('order.unclaimed') }}</NText>
+          <NText depth="3">{{ t('order.shipBy', { date: formatShort(order.ship_by) }) }}</NText>
+          <NTag v-if="late" size="small" type="error" :bordered="false" :title="t('order.lateTip')">{{ t('order.late') }}</NTag>
           <NText v-if="order.shipping_carrier" depth="3">· {{ order.shipping_carrier }}</NText>
         </div>
         <NText v-if="order.recipient_address" depth="3" class="recipient">
@@ -78,10 +79,10 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
         </div>
         <NTag size="small" :type="lineType[line.state]" :bordered="false">{{ line.picked }} / {{ line.required }}</NTag>
       </div>
-      <NText v-if="order.info && order.info.length > 1" depth="3" class="block">Split into {{ order.info.length }} packages.</NText>
-      <NText v-if="notes.length" depth="3" class="block">Note: {{ notes.join(' · ') }}</NText>
+      <NText v-if="order.info && order.info.length > 1" depth="3" class="block">{{ t('order.split', { n: order.info.length }) }}</NText>
+      <NText v-if="notes.length" depth="3" class="block">{{ t('order.note', { notes: notes.join(' · ') }) }}</NText>
       <NText v-if="mine.length" depth="3" class="block">
-        Outbound:
+        {{ t('order.outboundScans') }}
         <template v-for="(s, i) in mine" :key="s.id"
           ><template v-if="i">, </template><span class="mono">{{ s.content }}</span> ({{ s.owner_user ?? '—' }} · {{ formatShort(s.created_at) }})</template
         >

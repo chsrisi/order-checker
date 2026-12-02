@@ -30,6 +30,8 @@ existing bins), so the "item default first" deduction rule (Q3) reduces to locat
 
 from __future__ import annotations
 
+from ...exceptions import with_code
+
 import logging
 from dataclasses import dataclass
 from typing import Optional
@@ -180,7 +182,7 @@ class _Bins:
         before = self.qty(location)
         after = before + delta
         if after < 0:
-            raise ValueError("Insufficient stock at source location")
+            raise with_code(ValueError("Insufficient stock at source location"), "insufficient_stock_at_source")
         row = self.rows.get(location)
         if delta != 0 or why.reason.startswith("adjust"):
             self.db.add(
@@ -243,9 +245,9 @@ def apply_stock_update(
     """Set, add or transfer stock. ``ref_type``/``ref_id`` name the cause of a set or add in
     the stock log (a task count: ``task``, its id); transfers keep their own reference."""
     if stock_qty < 0:
-        raise ValueError("Stock quantity cannot be negative")
+        raise with_code(ValueError("Stock quantity cannot be negative"), "negative_stock")
     if mode not in ("set", "add"):
-        raise ValueError("Invalid mode")
+        raise with_code(ValueError("Invalid mode"), "invalid_mode")
     policy = location_policy()
     bins = _Bins(db, sku)
     requested, move_to = _clean(location), _clean(move_to)
@@ -257,9 +259,9 @@ def apply_stock_update(
             return row or Stock(id=0, sku=sku, stock=0, location=move_to)
         available = bins.total() if policy.transfer_all else bins.qty(source)
         if available <= 0:
-            raise ValueError("Source location has no stock")
+            raise with_code(ValueError("Source location has no stock"), "source_location_empty")
         if available < stock_qty:
-            raise ValueError("Insufficient stock at source location")
+            raise with_code(ValueError("Insufficient stock at source location"), "insufficient_stock_at_source")
         if policy.transfer_all:
             moves = [(loc, bins.qty(loc)) for loc in list(bins.rows) if loc != move_to]
         else:
@@ -292,9 +294,9 @@ def update_or_move_stock(
 ) -> tuple[Stock, Optional[str]]:
     item = resolve_barcode_to_item(sku_in)
     if not item:
-        raise LookupError(f"Item with SKU or barcode '{sku_in}' not found")
+        raise with_code(LookupError(f"Item with SKU or barcode '{sku_in}' not found"), "item_not_found", sku=sku_in)
     if stock_qty < 0:
-        raise ValueError("Stock quantity cannot be negative")
+        raise with_code(ValueError("Stock quantity cannot be negative"), "negative_stock")
     with get_db() as db:
         try:
             res = apply_stock_update(
@@ -332,8 +334,14 @@ def deduct_for_pick(db: Session, entry: PickItemEntry, qty: int, actor: str) -> 
         db.flush()
     bins = _Bins(db, entry.sku)
     if strict_stock() and bins.total() < qty:  # rows are locked: no race past this check
-        raise InsufficientStockError(
-            f"Not enough stock for {entry.sku}: {bins.total()} available, {qty} requested"
+        raise with_code(
+            InsufficientStockError(
+                f"Not enough stock for {entry.sku}: {bins.total()} available, {qty} requested"
+            ),
+            "not_enough_stock",
+            sku=entry.sku,
+            available=bins.total(),
+            requested=qty,
         )
     remaining = qty
     ref = pick_ref(db, entry)
@@ -423,7 +431,7 @@ def restore_pick_quantity(db: Session, entry: PickItemEntry, qty: int, actor: st
     the newest allocations. Never returns more than was deducted. The caller holds the entry's
     row lock, which every writer of its allocations takes first."""
     if not 0 < qty <= entry.qty:
-        raise ValueError("Invalid quantity")
+        raise with_code(ValueError("Invalid quantity"), "invalid_quantity")
     allocations = sorted(entry.allocations, key=lambda a: a.id, reverse=True)
     shortfall = max(entry.qty - sum(a.qty for a in allocations), 0)
     remaining = restored = max(qty - shortfall, 0)

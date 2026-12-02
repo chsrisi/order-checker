@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { ApiError, errorDetail, type FetchFn, type TokenSource } from '../api/http'
+import { apiError, type FetchFn, type TokenSource } from '../api/http'
 import type { components } from '../api/schema'
+import { t } from '../i18n'
 
 type Token = components['schemas']['Token']
 
@@ -57,7 +58,7 @@ export const useSession = defineStore('session', () => {
 
   async function login(user: string, password: string) {
     const response = await post('/auth/admin', { username: user.trim(), password })
-    if (!response.ok) throw new ApiError(response.status, await errorDetail(response))
+    if (!response.ok) throw await apiError(response)
     store((await response.json()) as Token)
   }
 
@@ -65,7 +66,7 @@ export const useSession = defineStore('session', () => {
     refreshing ??= (async () => {
       const token = sessionStorage.getItem(REFRESH_KEY)
       if (!token) {
-        if (status.value !== 'loggedOut') clear(status.value === 'loggedIn' ? 'Session ended. Please log in again.' : null)
+        if (status.value !== 'loggedOut') clear(status.value === 'loggedIn' ? t('session.ended') : null)
         return false
       }
       try {
@@ -75,7 +76,7 @@ export const useSession = defineStore('session', () => {
           return true
         }
         if (response.status === 401 || response.status === 400) {
-          clear(status.value === 'loggedIn' ? 'Session ended. Please log in again.' : null)
+          clear(status.value === 'loggedIn' ? t('session.ended') : null)
           return false
         }
       } catch {

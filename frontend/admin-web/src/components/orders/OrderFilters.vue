@@ -2,6 +2,7 @@
 import { NButton, NInput, NRadioButton, NRadioGroup, NSelect, NSwitch, NText } from 'naive-ui'
 import { useOrders } from '../../stores/orders'
 import { useOrdersBoard } from '../../stores/ordersBoard'
+import { t } from '../../i18n'
 
 /** The inline order filters (A3) and the count line. */
 const data = useOrders()
@@ -10,28 +11,26 @@ const board = useOrdersBoard()
 
 <template>
   <div class="filters">
-    <NInput v-model:value="board.query" size="small" placeholder="Search SN, code, worker, SKU, item" clearable />
+    <NInput v-model:value="board.query" size="small" :placeholder="t('orders.filter.search')" clearable />
     <NRadioGroup v-model:value="board.category" size="small">
-      <NRadioButton value="all">All</NRadioButton>
-      <NRadioButton value="instant">Instant / same day</NRadioButton>
-      <NRadioButton value="regular">Regular</NRadioButton>
+      <NRadioButton value="all">{{ t('orders.filter.all') }}</NRadioButton>
+      <NRadioButton value="instant">{{ t('orders.filter.instant') }}</NRadioButton>
+      <NRadioButton value="regular">{{ t('orders.filter.regular') }}</NRadioButton>
     </NRadioGroup>
     <NSelect
       v-model:value="board.courier"
       size="small"
       :options="board.couriers.map((c) => ({ label: c, value: c }))"
-      placeholder="All couriers"
+      :placeholder="t('orders.filter.allCouriers')"
       clearable
       style="width: 180px"
     />
-    <label class="switch"><NSwitch v-model:value="board.hideDone" size="small" /> Hide packed &amp; ticked</label>
-    <NButton v-if="board.filtersActive" size="small" text type="primary" @click="board.clearFilters()">Clear filters</NButton>
+    <label class="switch"><NSwitch v-model:value="board.hideDone" size="small" /> {{ t('orders.filter.hideDone') }}</label>
+    <NButton v-if="board.filtersActive" size="small" text type="primary" @click="board.clearFilters()">{{ t('orders.clearFilters') }}</NButton>
   </div>
   <NText depth="3" class="count">
-    {{ board.filtered.length }} of {{ data.orders.length }} orders · {{ data.packed.size }} packed<template v-if="board.partly.size">
-      · {{ board.partly.size }} partly packed</template
-    >
-    · {{ data.ticked.size }} ticked by hand
+    {{ t('orders.count', { shown: board.filtered.length, total: data.orders.length, packed: data.packed.size })
+    }}{{ board.partly.size ? t('orders.count.partly', { n: board.partly.size }) : '' }}{{ t('orders.count.ticked', { n: data.ticked.size }) }}
   </NText>
 </template>
 

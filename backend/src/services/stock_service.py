@@ -31,9 +31,9 @@ async def update_or_move_stock(
             is_location_set=is_location_set,
         )
     except LookupError as e:
-        raise DomainException(status_code=404, detail=str(e))
+        raise DomainException.from_error(404, e)
     except ValueError as e:
-        raise DomainException(status_code=400, detail=str(e))
+        raise DomainException.from_error(400, e)
 
     await conn_mgr.broadcast(WSMessageType.STOCKS)
     return res, item_name

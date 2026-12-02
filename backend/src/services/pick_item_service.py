@@ -20,9 +20,9 @@ async def create_pick_item_entry(
             queries.create_pick_item_entry, sku=sku, qty=qty, username=username, order_sn=order_sn
         )
     except LookupError as e:
-        raise DomainException(status_code=404, detail=str(e))
+        raise DomainException.from_error(404, e)
     except (queries.OrderClosedError, queries.InsufficientStockError) as e:
-        raise DomainException(status_code=409, detail=str(e))
+        raise DomainException.from_error(409, e)
 
     await conn_mgr.send_to_user(WSMessageType.PICK_ITEM_ENTRIES, username=username)
     await conn_mgr.broadcast(WSMessageType.PICK_ITEM_ENTRIES, scope="admin")
@@ -42,11 +42,11 @@ async def assign_pick_item_entry(
             username=username,
         )
     except LookupError as e:
-        raise DomainException(status_code=404, detail=str(e))
+        raise DomainException.from_error(404, e)
     except queries.OrderClosedError as e:
-        raise DomainException(status_code=409, detail=str(e))
+        raise DomainException.from_error(409, e)
     except ValueError as e:
-        raise DomainException(status_code=400, detail=str(e))
+        raise DomainException.from_error(400, e)
 
     await conn_mgr.send_to_user(WSMessageType.PICK_ITEM_ENTRIES, username=username)
     await conn_mgr.broadcast(WSMessageType.PICK_ITEM_ENTRIES, scope="admin")
@@ -59,7 +59,7 @@ async def unassign_pick_item_entry(order_sn: str, sku: str, qty: int, username: 
             queries.unassign_pick_item_entry, order_sn=order_sn, sku=sku, qty=qty, username=username
         )
     except LookupError as e:
-        raise DomainException(status_code=404, detail=str(e))
+        raise DomainException.from_error(404, e)
 
     await conn_mgr.send_to_user(WSMessageType.PICK_ITEM_ENTRIES, username=username)
     await conn_mgr.broadcast(WSMessageType.PICK_ITEM_ENTRIES, scope="admin")
@@ -71,7 +71,7 @@ async def delete_pie(pie_id: int, username: str, is_admin: bool = False) -> bool
         queries.delete_pie, pie_id=pie_id, username=username, is_admin=is_admin
     )
     if not res:
-        raise DomainException(status_code=404, detail="Entry not found or unauthorized")
+        raise DomainException(status_code=404, detail="Entry not found or unauthorized", code="pick_entry_not_found")
 
     await conn_mgr.send_to_user(WSMessageType.PICK_ITEM_ENTRIES, username=username)
     await conn_mgr.broadcast(WSMessageType.PICK_ITEM_ENTRIES, scope="admin")
@@ -84,13 +84,13 @@ async def _change_order(query, order_sn: str, sku: str, qty: int, username: str)
     try:
         line = await asyncio.to_thread(query, order_sn, sku, qty, username)
     except LookupError as e:
-        raise DomainException(status_code=404, detail=str(e))
+        raise DomainException.from_error(404, e)
     except (
         queries.OrderClosedError,
         queries.InsufficientStockError,
         queries.PickQuantityError,
     ) as e:
-        raise DomainException(status_code=409, detail=str(e))
+        raise DomainException.from_error(409, e)
 
     await conn_mgr.send_to_user(WSMessageType.PICK_ITEM_ENTRIES, username=username)
     await conn_mgr.broadcast(WSMessageType.PICK_ITEM_ENTRIES, scope="admin")

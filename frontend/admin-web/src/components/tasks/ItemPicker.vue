@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { NSelect } from 'naive-ui'
 import { api, type Schemas } from '../../api'
+import { t } from '../../i18n'
 
 /** Search an item by SKU, name or barcode (`/items/find`) and pick one. */
 type Item = Schemas['WarehouseItemResponse']
@@ -51,7 +52,7 @@ function onUpdate(sku: string | null) {
     filterable
     remote
     clearable
-    :placeholder="placeholder ?? 'Search SKU, name or barcode'"
+    :placeholder="placeholder ?? t('itemPicker.placeholder')"
     @search="search"
     @update:value="onUpdate"
   />

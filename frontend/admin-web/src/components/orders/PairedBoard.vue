@@ -9,6 +9,7 @@ import SyncActions from './SyncActions.vue'
 import { useOrders } from '../../stores/orders'
 import { STRAY_GROUP, useOrdersBoard } from '../../stores/ordersBoard'
 import { normLabel, packageCoverage, progress, statusLabel, type Order, type Outbound } from '../../lib/orders'
+import { t } from '../../i18n'
 
 /**
  * Desktop paired rows (V2_ORDERS_SPEC §9.2, Q47): each ongoing order beside the open scans
@@ -28,21 +29,21 @@ function slotNotes(order: Order, scans: Outbound[]) {
   if ((order.info ?? []).length > 1) {
     const c = packageCoverage(order, store.scans)
     if (c.scanned < c.total)
-      notes.push({ text: `${c.scanned} of ${c.total} packages scanned${c.bySn ? ' · order SN scanned, package unknown' : ''}`, warn: true })
+      notes.push({ text: t('paired.packagesScanned', { scanned: c.scanned, total: c.total }) + (c.bySn ? t('paired.snScanned') : ''), warn: true })
   }
   const labels = scans.map((s) => normLabel(s.content))
   const unique = new Set(labels)
   const sn = normLabel(order.order_sn)
-  if (unique.has(sn) && [...unique].some((l) => l !== sn)) notes.push({ text: 'Scanned by order SN and tracking number', warn: false })
-  if (labels.length !== unique.size) notes.push({ text: 'Same label scanned more than once', warn: true })
+  if (unique.has(sn) && [...unique].some((l) => l !== sn)) notes.push({ text: t('paired.both'), warn: false })
+  if (labels.length !== unique.size) notes.push({ text: t('paired.duplicate'), warn: true })
   return notes
 }
 
 function emptySlot(order: Order): { text: string; wait: boolean } {
-  if (board.tag) return { text: `No “${board.tag}” scan`, wait: false }
-  if (store.ticked.has(order.order_sn)) return { text: 'Ticked by hand · no outbound scan', wait: false }
-  if (progress(order, store.picks).state === 'done') return { text: 'Picked · waiting for its outbound scan', wait: true }
-  return { text: 'Not scanned yet', wait: false }
+  if (board.tag) return { text: t('paired.noTagScan', { tag: board.tag }), wait: false }
+  if (store.ticked.has(order.order_sn)) return { text: t('paired.tickedNoScan'), wait: false }
+  if (progress(order, store.picks).state === 'done') return { text: t('paired.waiting'), wait: true }
+  return { text: t('paired.notScanned'), wait: false }
 }
 </script>
 
@@ -51,7 +52,7 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
     <div class="phead">
       <div>
         <div class="toolbar">
-          <NText strong style="font-size: 16px">Ongoing orders</NText>
+          <NText strong style="font-size: 16px">{{ t('orders.ongoingTitle') }}</NText>
           <SyncActions />
         </div>
         <OrderFilters />
@@ -64,14 +65,13 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
       <template v-else>
         <template v-if="board.strays.length">
           <button class="group warn" type="button" :aria-expanded="!board.collapsed.has(STRAY_GROUP)" @click="board.toggleGroup(STRAY_GROUP)">
-            <span>{{ board.collapsed.has(STRAY_GROUP) ? '▸' : '▾' }} ⚠ Scans with no ongoing order</span>
+            <span>{{ board.collapsed.has(STRAY_GROUP) ? '▸' : '▾' }} {{ t('paired.strayGroup') }}</span>
             <NText depth="3">{{ board.strays.length }}</NText>
           </button>
           <template v-if="!board.collapsed.has(STRAY_GROUP)">
             <div v-for="s in board.strays" :key="s.id" class="prow">
               <div class="slot empty stray">
-                No ongoing order for this label. Most often a Tokopedia package (no integration yet); also a return, a typo, or an order
-                already done.
+                {{ t('paired.strayNote') }}
               </div>
               <div><ScanRow :scan="s" /></div>
             </div>
@@ -85,7 +85,7 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
           </button>
           <template v-if="!board.collapsed.has(g.status)">
             <template v-for="(x, i) in g.items" :key="x.order.order_sn">
-              <div v-if="firstPacked(g.items, i)" class="divider"><span>Packed · {{ packedCount(g.items) }}</span></div>
+              <div v-if="firstPacked(g.items, i)" class="divider"><span>{{ t('orders.packedDivider', { n: packedCount(g.items) }) }}</span></div>
               <div class="prow">
                 <OrderCard
                   :order="x.order"
@@ -108,20 +108,19 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
           </template>
         </section>
 
-        <NEmpty v-if="!board.strays.length && !board.rows.length" :description="store.orders.length || store.scans.length ? 'Nothing matches the filters.' : 'No ongoing orders and no open scans.'" style="margin: 24px 0">
-          <template v-if="board.filtersActive" #extra><NButton size="small" @click="board.clearFilters()">Clear filters</NButton></template>
+        <NEmpty v-if="!board.strays.length && !board.rows.length" :description="t(store.orders.length || store.scans.length ? 'paired.nothingMatches' : 'paired.empty')" style="margin: 24px 0">
+          <template v-if="board.filtersActive" #extra><NButton size="small" @click="board.clearFilters()">{{ t('orders.clearFilters') }}</NButton></template>
         </NEmpty>
       </template>
     </div>
 
     <div class="pfoot">
       <NText depth="3" class="note">
-        {{ board.strays.length }} scan{{ board.strays.length === 1 ? '' : 's' }} with no ongoing order · {{ board.waiting }} picked, waiting for a scan
+        {{ t('paired.footStrays', { n: board.strays.length, count: board.strays.length }) }}{{ t('paired.footWaiting', { n: board.waiting }) }}
       </NText>
       <div>
         <NText v-if="board.hiddenInClose" depth="3" class="note" tag="div">
-          {{ board.hiddenInClose }} scan{{ board.hiddenInClose === 1 ? '' : 's' }} in this close {{ board.hiddenInClose === 1 ? 'is' : 'are' }} not on
-          screen (order filters or a collapsed group).
+          {{ t('paired.hidden', { n: board.hiddenInClose, count: board.hiddenInClose }) }}
         </NText>
         <CloseAction />
       </div>

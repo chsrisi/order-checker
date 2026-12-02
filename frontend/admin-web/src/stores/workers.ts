@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api, type Schemas } from '../api'
 import { useLive } from './live'
+import { errorText } from '../lib/errors'
 
 export type Worker = Schemas['UserResponse']
 
@@ -26,7 +27,7 @@ export const useWorkers = defineStore('workers', () => {
       loaded.value = true
       error.value = null
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e)
+      error.value = errorText(e)
     }
   }
 

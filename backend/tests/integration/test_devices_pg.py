@@ -250,7 +250,11 @@ def test_device_status_transitions(client, operator, pg_session_factory, start, 
     if code == 200:
         assert response.json()["status"] == end and response.json()["id"] == device_id
     else:
-        assert response.json() == {"detail": f"Device is {start}"}
+        assert response.json() == {
+            "detail": f"Device is {start}",
+            "code": "device_status_conflict",
+            "params": {"status": start},
+        }
     with pg_session_factory() as db:
         assert db.get(Device, device_id).status == end
 

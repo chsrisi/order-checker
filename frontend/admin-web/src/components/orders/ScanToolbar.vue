@@ -5,6 +5,8 @@ import { useOrders } from '../../stores/orders'
 import { useOrdersBoard } from '../../stores/ordersBoard'
 import { api } from '../../api'
 import { saveBlob } from '../../lib/download'
+import { t } from '../../i18n'
+import { errorText } from '../../lib/errors'
 
 /** Outbound header: Export CSV, tag chips (Q45: courier borrowed from the order), last close, select all shown. */
 const data = useOrders()
@@ -18,7 +20,7 @@ async function exportCsv() {
     const { blob, name } = await api().file('/admin/export/scans')
     saveBlob(blob, name ?? 'outbound_scans.csv')
   } catch (e) {
-    message.error(`Export failed: ${e instanceof Error ? e.message : String(e)}`)
+    message.error(t('outbound.exportFailed', { error: errorText(e) }))
   } finally {
     exporting.value = false
   }
@@ -27,17 +29,16 @@ async function exportCsv() {
 
 <template>
   <div class="toolbar">
-    <NText strong style="font-size: 16px">Outbound scans</NText>
-    <NButton size="small" :loading="exporting" @click="exportCsv">Export CSV</NButton>
+    <NText strong style="font-size: 16px">{{ t('outbound.title') }}</NText>
+    <NButton size="small" :loading="exporting" @click="exportCsv">{{ t('outbound.export') }}</NButton>
   </div>
   <div class="tags">
-    <NTag :checked="board.tag === null" checkable @update:checked="board.tag = null">All</NTag>
-    <NTag v-for="t in board.tags" :key="t" checkable :checked="board.tag === t" @update:checked="(on: boolean) => (board.tag = on ? t : null)">{{ t }}</NTag>
+    <NTag :checked="board.tag === null" checkable @update:checked="board.tag = null">{{ t('outbound.allTags') }}</NTag>
+    <NTag v-for="tag in board.tags" :key="tag" checkable :checked="board.tag === tag" @update:checked="(on: boolean) => (board.tag = on ? tag : null)">{{ tag }}</NTag>
   </div>
   <NAlert v-if="data.lastClose" type="success" closable style="margin-bottom: 8px" @close="data.lastClose = null">
-    Last close: {{ data.lastClose.outbound }} scans closed, {{ data.lastClose.orders_done }} orders done<template v-if="data.lastClose.unknown"
-      >, {{ data.lastClose.unknown }} labels without an open scan</template
-    >.
+    {{ t('outbound.lastClose', { scans: data.lastClose.outbound, orders: data.lastClose.orders_done })
+    }}{{ data.lastClose.unknown ? t('outbound.lastCloseUnknown', { n: data.lastClose.unknown }) : '' }}.
   </NAlert>
   <div class="select-row">
     <NCheckbox
@@ -46,9 +47,9 @@ async function exportCsv() {
       :disabled="!board.shown.length"
       @update:checked="board.toggleAllShown()"
     >
-      {{ board.selected.size ? `${board.selected.size} selected` : 'Select all shown' }}
+      {{ board.selected.size ? t('outbound.selected', { n: board.selected.size }) : t('outbound.selectAll') }}
     </NCheckbox>
-    <NText depth="3">{{ board.shown.length }} shown of {{ data.scans.length }}</NText>
+    <NText depth="3">{{ t('outbound.shownOf', { shown: board.shown.length, total: data.scans.length }) }}</NText>
   </div>
 </template>
 

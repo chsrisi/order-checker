@@ -21,7 +21,7 @@ async def create_outbound_item(
             tags_in=tags_in,
         )
     except ValueError as e:
-        raise DomainException(status_code=409, detail=str(e))
+        raise DomainException.from_error(409, e)
 
     # Broadcast updates
     await conn_mgr.broadcast(WSMessageType.OUTBOUNDS, scope="admin")

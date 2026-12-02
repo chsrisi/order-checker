@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { api, type Schemas } from '../api'
 import type { SwitchMode } from '../lib/devices'
 import { useLive } from './live'
+import { errorText } from '../lib/errors'
 
 export type Device = Schemas['AdminDeviceResponse']
 
@@ -37,7 +38,7 @@ export const useDevices = defineStore('devices', () => {
     try {
       apply(await api().get<Device[]>('/admin/devices'))
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e)
+      error.value = errorText(e)
     }
   }
 

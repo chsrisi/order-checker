@@ -21,6 +21,8 @@ import { useDevices } from '../stores/devices'
 import { usePolling } from '../lib/usePolling'
 import { useIsMobile } from '../lib/useIsMobile'
 import { deviceName, devicesOf } from '../lib/workers'
+import { t } from '../i18n'
+import { errorText } from '../lib/errors'
 
 const workers = useWorkers()
 const devices = useDevices()
@@ -44,26 +46,27 @@ const resetting = ref<string | null>(null)
 
 async function create(username: string, password: string) {
   await workers.create(username, password)
-  message.success(`Worker ${username} created`)
+  message.success(t('worker.created', { username }))
 }
 
 async function reset(_: string, password: string) {
   const name = resetting.value!
   await workers.resetPassword(name, password)
-  message.success(`Password changed for ${name}; they are signed out everywhere`)
+  message.success(t('worker.passwordChanged', { name }))
 }
 
 function confirmLogout(name: string) {
   dialog.warning({
-    title: `Log ${name} out everywhere?`,
-    content: 'Every device they are signed in on returns to the login screen within seconds. Their password stays the same.',
-    positiveText: 'Log out everywhere',
-    negativeText: 'Cancel',
+    title: t('worker.logout.title', { name }),
+    content: t('worker.logout.content'),
+    positiveText: t('worker.logout.confirm'),
+    negativeText: t('common.cancel'),
     onPositiveClick: async () => {
       try {
-        message.success(`${name}: ${await workers.logoutEverywhere(name)}`)
+        await workers.logoutEverywhere(name)
+        message.success(t('worker.logout.done', { name }))
       } catch (e) {
-        message.error(e instanceof Error ? e.message : String(e))
+        message.error(errorText(e))
       }
     },
   })
@@ -71,37 +74,37 @@ function confirmLogout(name: string) {
 
 function confirmDelete(name: string) {
   dialog.error({
-    title: `Delete ${name}?`,
+    title: t('worker.delete.title', { name }),
     content: () =>
       h('div', [
-        h('p', { style: 'margin-top:0' }, 'This cannot be undone. It also:'),
+        h('p', { style: 'margin-top:0' }, t('worker.delete.intro')),
         h('ul', { style: 'padding-left:20px;margin:0' }, [
-          h('li', 'deletes their pick entries and puts that stock back;'),
-          h('li', 'deletes all their outbound scans, closed history included;'),
-          h('li', 'releases the orders they claimed, and removes their name from completed ones;'),
-          h('li', 'signs them out on every device.'),
+          h('li', t('worker.delete.picks')),
+          h('li', t('worker.delete.scans')),
+          h('li', t('worker.delete.orders')),
+          h('li', t('worker.delete.sessions')),
         ]),
-        h('p', { style: 'margin-bottom:0' }, 'To stop someone working but keep the history, reset their password instead.'),
+        h('p', { style: 'margin-bottom:0' }, t('worker.delete.instead')),
       ]),
-    positiveText: 'Delete worker',
-    negativeText: 'Cancel',
+    positiveText: t('worker.delete.confirm'),
+    negativeText: t('common.cancel'),
     onPositiveClick: async () => {
       try {
         await workers.remove(name)
-        message.success(`Worker ${name} deleted`)
+        message.success(t('worker.deleted', { name }))
       } catch (e) {
-        message.error(e instanceof Error ? e.message : String(e))
+        message.error(errorText(e))
       }
     },
   })
 }
 
-const menu = [
-  { label: 'Reset password…', key: 'reset' },
-  { label: 'Log out everywhere…', key: 'logout' },
+const menu = computed(() => [
+  { label: t('worker.menu.reset'), key: 'reset' },
+  { label: t('worker.menu.logout'), key: 'logout' },
   { type: 'divider', key: 'd' },
-  { label: 'Delete worker…', key: 'delete' },
-]
+  { label: t('worker.menu.delete'), key: 'delete' },
+])
 
 function onAction(key: string, name: string) {
   if (key === 'reset') resetting.value = name
@@ -111,51 +114,51 @@ function onAction(key: string, name: string) {
 
 function deviceTags(name: string) {
   const list = devicesOf(name, devices.list)
-  if (!list.length) return h(NText, { depth: 3 }, () => 'Not signed in on a v2 device')
+  if (!list.length) return h(NText, { depth: 3 }, () => t('worker.notSignedIn'))
   return h(NSpace, { size: 6 }, () =>
     list.map((d) =>
-      h(NTag, { size: 'small', round: true, type: d.online ? 'success' : 'default' }, () => `${deviceName(d)} · ${d.online ? 'online' : 'offline'}`),
+      h(NTag, { size: 'small', round: true, type: d.online ? 'success' : 'default' }, () => t(d.online ? 'worker.deviceOnline' : 'worker.deviceOffline', { device: deviceName(d) })),
     ),
   )
 }
 
-const columns: DataTableColumns<Worker> = [
-  { title: 'Worker', key: 'username', render: (w) => h(NText, { strong: true }, () => w.username) },
-  { title: 'Devices now', key: 'devices', render: (w) => deviceTags(w.username) },
+const columns = computed<DataTableColumns<Worker>>(() => [
+  { title: t('worker.col.worker'), key: 'username', render: (w) => h(NText, { strong: true }, () => w.username) },
+  { title: t('worker.col.devices'), key: 'devices', render: (w) => deviceTags(w.username) },
   {
     title: '',
     key: 'actions',
     align: 'right',
     render: (w) =>
       h(NSpace, { justify: 'end', size: 8 }, () => [
-        h(NButton, { size: 'small', onClick: () => (resetting.value = w.username) }, () => 'Reset password'),
-        h(NButton, { size: 'small', onClick: () => confirmLogout(w.username) }, () => 'Log out everywhere'),
-        h(NButton, { size: 'small', type: 'error', secondary: true, onClick: () => confirmDelete(w.username) }, () => 'Delete'),
+        h(NButton, { size: 'small', onClick: () => (resetting.value = w.username) }, () => t('worker.resetPassword')),
+        h(NButton, { size: 'small', onClick: () => confirmLogout(w.username) }, () => t('worker.logout.confirm')),
+        h(NButton, { size: 'small', type: 'error', secondary: true, onClick: () => confirmDelete(w.username) }, () => t('worker.delete')),
       ]),
   },
-]
+])
 </script>
 
 <template>
   <div class="page">
     <div class="toolbar">
-      <NInput v-model:value="search" placeholder="Search workers" clearable style="max-width: 280px" />
-      <NButton type="primary" @click="creating = true">New worker</NButton>
+      <NInput v-model:value="search" :placeholder="t('device.switchDialog.search')" clearable style="max-width: 280px" />
+      <NButton type="primary" @click="creating = true">{{ t('worker.new') }}</NButton>
     </div>
     <NText depth="3" tag="p" style="margin: 8px 0 12px">
-      Operator accounts. Admins are not listed. "Devices now" shows the v2 devices each worker is signed in on.
+      {{ t('worker.intro') }}
     </NText>
 
     <NAlert v-if="workers.error" type="error">{{ workers.error }}</NAlert>
-    <NEmpty v-else-if="workers.loaded && rows.length === 0" :description="search ? 'No worker matches.' : 'No workers yet.'" style="margin: 24px 0">
-      <template v-if="!search" #extra><NButton @click="creating = true">Create the first worker</NButton></template>
+    <NEmpty v-else-if="workers.loaded && rows.length === 0" :description="t(search ? 'device.switchDialog.noMatch' : 'device.switchDialog.noWorkers')" style="margin: 24px 0">
+      <template v-if="!search" #extra><NButton @click="creating = true">{{ t('worker.createFirst') }}</NButton></template>
     </NEmpty>
     <div v-else-if="mobile" class="cards">
       <NCard v-for="w in rows" :key="w.username" size="small">
         <div class="card-head">
           <NText strong>{{ w.username }}</NText>
           <NDropdown trigger="click" :options="menu" @select="(key: string) => onAction(key, w.username)">
-            <NButton size="small" quaternary aria-label="Actions">⋯</NButton>
+            <NButton size="small" quaternary :aria-label="t('common.actions')">⋯</NButton>
           </NDropdown>
         </div>
         <div style="margin-top: 8px"><component :is="() => deviceTags(w.username)" /></div>
@@ -163,12 +166,12 @@ const columns: DataTableColumns<Worker> = [
     </div>
     <NDataTable v-else :columns="columns" :data="rows" :bordered="false" :row-key="(w: Worker) => w.username" />
 
-    <PasswordDialog v-model:show="creating" title="New worker" confirm-label="Create" ask-username :submit="create" />
+    <PasswordDialog v-model:show="creating" :title="t('worker.new')" :confirm-label="t('worker.create')" ask-username :submit="create" />
     <PasswordDialog
       :show="resetting !== null"
-      :title="`New password for ${resetting ?? ''}`"
-      confirm-label="Change password"
-      note="They are signed out on every device and sign in again with the new password."
+      :title="t('worker.newPasswordFor', { name: resetting ?? '' })"
+      :confirm-label="t('worker.changePassword')"
+      :note="t('worker.resetNote')"
       :submit="reset"
       @update:show="(open: boolean) => !open && (resetting = null)"
     />

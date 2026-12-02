@@ -1,3 +1,5 @@
+import { t, type Key } from './i18n'
+
 /**
  * The console's navigation (V2_DELTA D7/D8): one definition for the desktop sidebar and the
  * mobile drawer. `ready: false` pages are placeholders until their rebuild round (V2_UX §2.3).
@@ -5,7 +7,9 @@
 export interface NavPage {
   name: string
   path: string
-  label: string
+  labelKey: Key
+  /** [labelKey] in the current language. */
+  readonly label: string
   ready: boolean
   /** Where the page lives in the classic (Flutter) admin meanwhile. */
   classic?: string
@@ -13,35 +17,39 @@ export interface NavPage {
 
 export interface NavGroup {
   key: string
-  label: string
+  labelKey: Key
+  readonly label: string
   pages: NavPage[]
 }
 
-export const dashboard: NavPage = { name: 'dashboard', path: '/', label: 'Dashboard', ready: true }
+const page = (name: string, path: string, labelKey: Key): NavPage => ({
+  name,
+  path,
+  labelKey,
+  ready: true,
+  get label() {
+    return t(labelKey)
+  },
+})
+const group = (key: string, labelKey: Key, pages: NavPage[]): NavGroup => ({
+  key,
+  labelKey,
+  pages,
+  get label() {
+    return t(labelKey)
+  },
+})
+
+export const dashboard: NavPage = page('dashboard', '/', 'nav.dashboard')
 
 export const groups: NavGroup[] = [
-  {
-    key: 'administration',
-    label: 'Administration',
-    pages: [
-      { name: 'workers', path: '/workers', label: 'Workers', ready: true },
-      { name: 'devices', path: '/devices', label: 'Devices', ready: true },
-      { name: 'settings', path: '/settings', label: 'Settings', ready: true },
-    ],
-  },
-  {
-    key: 'operations',
-    label: 'Operations',
-    pages: [
-      { name: 'orders', path: '/orders', label: 'Orders', ready: true },
-      { name: 'tasks', path: '/tasks', label: 'Tasks', ready: true },
-    ],
-  },
-  {
-    key: 'warehouse',
-    label: 'Warehouse',
-    pages: [{ name: 'stock', path: '/warehouse', label: 'Stock & finder', ready: true }],
-  },
+  group('administration', 'nav.administration', [
+    page('workers', '/workers', 'nav.workers'),
+    page('devices', '/devices', 'nav.devices'),
+    page('settings', '/settings', 'nav.settings'),
+  ]),
+  group('operations', 'nav.operations', [page('orders', '/orders', 'nav.orders'), page('tasks', '/tasks', 'nav.tasks')]),
+  group('warehouse', 'nav.warehouse', [page('stock', '/warehouse', 'nav.stock')]),
 ]
 
 export const allPages: NavPage[] = [dashboard, ...groups.flatMap((g) => g.pages)]

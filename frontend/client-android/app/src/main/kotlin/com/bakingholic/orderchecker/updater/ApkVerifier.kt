@@ -1,5 +1,8 @@
 package com.bakingholic.orderchecker.updater
 
+import androidx.annotation.StringRes
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.UiText
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
@@ -20,12 +23,15 @@ interface PackageInspector {
 }
 
 /** Why a download must not be installed. */
-enum class RejectReason(val message: String) {
-    HASH_MISMATCH("The download is damaged (SHA-256 mismatch)."),
-    UNREADABLE("The download is not a valid app package."),
-    WRONG_PACKAGE("The download is a different app."),
-    WRONG_SIGNER("The download is not signed with this app's key."),
-    NOT_NEWER("The download is not newer than the installed app."),
+enum class RejectReason(@param:StringRes private val text: Int) {
+    HASH_MISMATCH(R.string.reject_hash),
+    UNREADABLE(R.string.reject_unreadable),
+    WRONG_PACKAGE(R.string.reject_package),
+    WRONG_SIGNER(R.string.reject_signer),
+    NOT_NEWER(R.string.reject_not_newer),
+    ;
+
+    val message: UiText get() = UiText.res(text)
 }
 
 /**

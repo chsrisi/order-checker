@@ -16,14 +16,14 @@ const pageRoutes: RouteRecordRaw[] = allPages.map((page) => ({
   path: page.path,
   name: page.name,
   component: views[page.name] ?? (() => import('../views/PlaceholderView.vue')),
-  meta: { title: page.label },
+  meta: { titleKey: page.labelKey },
 }))
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { public: true } },
-    { path: '/about', name: 'about', component: () => import('../views/HomeView.vue'), meta: { title: 'Server' } },
+    { path: '/about', name: 'about', component: () => import('../views/HomeView.vue'), meta: { titleKey: 'nav.server' } },
     ...pageRoutes,
     // Tasks moved from Warehouse to Operations; old links keep working.
     { path: '/warehouse/tasks', redirect: (to) => ({ name: 'tasks', query: to.query }) },

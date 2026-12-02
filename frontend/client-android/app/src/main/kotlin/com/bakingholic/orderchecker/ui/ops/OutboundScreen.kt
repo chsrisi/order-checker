@@ -1,5 +1,7 @@
 package com.bakingholic.orderchecker.ui.ops
 
+import androidx.compose.ui.res.stringResource
+import com.bakingholic.orderchecker.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,12 +48,12 @@ fun OutboundScreen(ops: OpsController, suffix: ScanSuffix) {
     val list = rememberLazyListState()
     LaunchedEffect(shown.firstOrNull()?.id) { list.scrollToItem(0) }
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ScanField(state = scan, suffix = suffix, label = "Scan shipping label", enabled = !saving, onScan = { ops.outbound(it.value) })
+        ScanField(state = scan, suffix = suffix, label = stringResource(R.string.scan_shipping_label), enabled = !saving, onScan = { ops.outbound(it.value) })
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { FilterChip(selected = tag == null, onClick = { tag = null }, label = { Text("All") }) }
+            item { FilterChip(selected = tag == null, onClick = { tag = null }, label = { Text(stringResource(R.string.filter_all)) }) }
             items(tags) { t -> FilterChip(selected = tag == t, onClick = { tag = if (tag == t) null else t }, label = { Text(t) }) }
         }
-        if (shown.isEmpty()) Text("No items scanned yet")
+        if (shown.isEmpty()) Text(stringResource(R.string.no_scans))
         LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(shown, key = { it.id }) { item ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {

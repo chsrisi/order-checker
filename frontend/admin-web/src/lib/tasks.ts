@@ -1,4 +1,5 @@
 import type { Schemas } from '../api'
+import { t as tr } from '../i18n'
 
 /** Tasks page helpers (T9.3, V2_UX §2.12). Pure, so the page logic is testable. */
 export type Task = Schemas['TaskResponse']
@@ -9,17 +10,22 @@ export type TaskStatus = Task['status']
 export type TaskType = Task['type']
 export type BomNode = Schemas['BOMNodeResponse']
 
-export const STATUSES: { value: TaskStatus; label: string }[] = [
-  { value: 'open', label: 'Open' },
-  { value: 'blocked', label: 'Blocked' },
-  { value: 'done', label: 'Done' },
-  { value: 'cancelled', label: 'Cancelled' },
-]
+/** The status filter's options, in the current language. */
+export function statusOptions(): { value: TaskStatus; label: string }[] {
+  return [
+    { value: 'open', label: tr('task.status.open') },
+    { value: 'blocked', label: tr('task.status.blocked') },
+    { value: 'done', label: tr('task.status.done') },
+    { value: 'cancelled', label: tr('task.status.cancelled') },
+  ]
+}
 
-export const TYPES: { value: TaskType; label: string }[] = [
-  { value: 'count', label: 'Count' },
-  { value: 'pick', label: 'Pick' },
-]
+export function typeOptions(): { value: TaskType; label: string }[] {
+  return [
+    { value: 'count', label: tr('task.type.count') },
+    { value: 'pick', label: tr('task.type.pick') },
+  ]
+}
 
 export interface TaskFilters {
   worker: string | null
@@ -64,13 +70,14 @@ const name = (l: TaskLine) => (l.item_name ? `${l.sku} ${l.item_name}` : l.sku)
 export function describe(t: Task): string {
   if (t.type === 'count') {
     const line = t.lines[0]
-    if (!line) return 'Count'
-    const where = line.location ? ` · bin ${line.location}` : t.current_location ? ` · at ${t.current_location}` : ''
-    return `Count ${name(line)}${where}`
+    if (!line) return tr('task.type.count')
+    if (line.location) return tr('task.describe.countAtBin', { item: name(line), bin: line.location })
+    if (t.current_location) return tr('task.describe.countAt', { item: name(line), location: t.current_location })
+    return tr('task.describe.count', { item: name(line) })
   }
   const { done, total } = pickProgress(t)
   const ref = t.reference ? ` · ${t.reference}` : ''
-  return `Pick${ref} · ${done}/${total} SKUs`
+  return tr('task.describe.pick', { ref, done, total })
 }
 
 export type Tone = 'default' | 'info' | 'success' | 'warning' | 'error'
@@ -79,18 +86,18 @@ export type Tone = 'default' | 'info' | 'success' | 'warning' | 'error'
 export function statusOf(t: Task): { label: string; tone: Tone } {
   switch (t.status) {
     case 'blocked':
-      return { label: t.blocked_reason ? `Blocked: “${t.blocked_reason}”` : 'Blocked', tone: 'error' }
+      return { label: t.blocked_reason ? tr('task.status.blockedWith', { reason: t.blocked_reason }) : tr('task.status.blocked'), tone: 'error' }
     case 'done':
-      return { label: 'Done', tone: 'success' }
+      return { label: tr('task.status.done'), tone: 'success' }
     case 'cancelled':
-      return { label: 'Cancelled', tone: 'default' }
+      return { label: tr('task.status.cancelled'), tone: 'default' }
     default:
-      return t.in_progress ? { label: 'In progress', tone: 'info' } : { label: 'Open', tone: 'warning' }
+      return t.in_progress ? { label: tr('task.status.inProgress'), tone: 'info' } : { label: tr('task.status.open'), tone: 'warning' }
   }
 }
 
 export function orderTaskLabel(o: OrderTask): string {
-  const state = o.state === 'not_started' ? 'Not started' : o.state === 'extra' ? 'Extra item picked' : 'Picking'
+  const state = tr(o.state === 'not_started' ? 'order.state.notStarted' : o.state === 'extra' ? 'task.order.extra' : 'order.state.partial')
   return `${state} ${o.done_skus}/${o.required_skus}`
 }
 
@@ -132,9 +139,9 @@ export interface CountForm {
 }
 
 export function countProblem(f: CountForm, mode: 'single' | 'multi'): string | null {
-  if (!f.sku) return 'Choose an item'
-  if (mode === 'multi' && !f.location?.trim()) return 'Choose the bin to count'
-  if (!f.worker) return 'Choose a worker'
+  if (!f.sku) return tr('task.form.chooseItem')
+  if (mode === 'multi' && !f.location?.trim()) return tr('task.form.chooseBin')
+  if (!f.worker) return tr('task.form.chooseWorker')
   return null
 }
 
@@ -161,9 +168,9 @@ export interface PickForm {
 
 export function pickProblem(f: PickForm): string | null {
   const filled = f.lines.filter((l) => l.sku)
-  if (!filled.length) return 'Add at least one item'
-  if (filled.some((l) => !l.qty || l.qty < 1 || !Number.isInteger(l.qty))) return 'Each quantity must be a whole number of at least 1'
-  if (!f.worker) return 'Choose a worker'
+  if (!filled.length) return tr('task.form.addItem')
+  if (filled.some((l) => !l.qty || l.qty < 1 || !Number.isInteger(l.qty))) return tr('task.form.wholeQty')
+  if (!f.worker) return tr('task.form.chooseWorker')
   return null
 }
 
@@ -203,5 +210,5 @@ export function countResult(d: TaskDetail): string | null {
   const counted = d.lines[0]?.counted_qty
   if (counted == null || d.recorded_before == null || d.difference == null) return null
   const diff = d.difference === 0 ? '±0' : d.difference > 0 ? `+${d.difference}` : `−${-d.difference}`
-  return `Counted ${counted} · recorded ${d.recorded_before} · ${diff}`
+  return tr('task.countResult', { counted, recorded: d.recorded_before, diff })
 }

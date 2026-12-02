@@ -120,6 +120,10 @@ settings (Scanner: suffix setting and a live log of what the scanner sends).
   Stockkeeping = v1 Stocks; Finder = v1 Item finder. See Q31.
 - **Later (not near):** the Finder gets an optional interactive warehouse map (D7).
 - **Backend change:** none.
+- **Language (2026-12-01, T10.1):** every label of the shell, home and Device info comes from
+  resources, Indonesian by default (V2_LOCALIZATION_DELTA); the hidden settings have a
+  **Language** choice (Indonesia / English). Device info rows keep stable test tags
+  (`info_user`, `info_device`, …) in both languages.
 
 ```text
 ┌──────────────────────────────┐      ┌──────────────────────────────┐
@@ -153,6 +157,10 @@ settings (Scanner: suffix setting and a live log of what the scanner sends).
 - **Mobile (my choice for round 1):** the same menu in a slide-in drawer from a ☰ button in
   the header, so both layouts share one menu definition. A bottom tab bar can come in a later
   round if the drawer feels slow.
+- **Language (T10.5):** Indonesian by default, English in the account menu next to Theme, kept
+  per browser. Group and page names in Indonesian: Dashboard (kept English, LQ14); Administrasi (Pekerja, Perangkat,
+  Pengaturan); Operasional (Pesanan, Tugas); Gudang (Stok & cari barang). On mobile the Orders
+  tabs read *Pesanan · Pengiriman keluar (n) · Riwayat* and fit at 390 px.
 - **Dashboard (home):**
   - **Device status cards**, one per device: label or model, status (`pending` / `active` /
     `revoked`), the logged-in worker, app version, and "last seen" in words (see Q35).

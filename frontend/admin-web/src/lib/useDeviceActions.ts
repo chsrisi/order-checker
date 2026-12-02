@@ -3,8 +3,8 @@ import { useDialog, useMessage } from 'naive-ui'
 import { useDevices, type Device } from '../stores/devices'
 import { useWorkers } from '../stores/workers'
 import { deviceName, type DeviceAction, type SwitchMode } from './devices'
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+import { t } from '../i18n'
+import { errorText } from './errors'
 
 /**
  * Runs a device action from a card or a table row (T8.6, V2_UX §2.8). Approve and Log out act at
@@ -31,13 +31,15 @@ export function useDeviceActions() {
     const name = deviceName(d)
     switch (action) {
       case 'approve':
-        return attempt(() => devices.approve(d.id), `${name} approved`)
+        return attempt(() => devices.approve(d.id), t('device.done.approved', { name }))
       case 'logout':
         return attempt(async () => {
           await devices.logout(d.id)
-        }, d.current_username && d.online ? `${d.current_username} logged out on ${name}` : `${name} logged out`)
+        }, d.current_username && d.online
+          ? t('device.done.workerLoggedOut', { username: d.current_username, name })
+          : t('device.done.loggedOut', { name }))
       case 'cancel':
-        return attempt(() => devices.cancel(d.id), `Switch on ${name} cancelled`)
+        return attempt(() => devices.cancel(d.id), t('device.done.cancelled', { name }))
       case 'switch':
         void workers.load()
         switching.value = d
@@ -47,12 +49,11 @@ export function useDeviceActions() {
         return
       case 'revoke':
         dialog.error({
-          title: `Revoke ${name}?`,
-          content:
-            "Every session on it ends now, and it can't log in or ask for approval again. This is final: to use the scanner again, reinstall the app.",
-          positiveText: 'Revoke device',
-          negativeText: 'Cancel',
-          onPositiveClick: () => attempt(() => devices.revoke(d.id), `${name} revoked`),
+          title: t('device.revoke.title', { name }),
+          content: t('device.revoke.content'),
+          positiveText: t('device.revoke.confirm'),
+          negativeText: t('common.cancel'),
+          onPositiveClick: () => attempt(() => devices.revoke(d.id), t('device.done.revoked', { name })),
         })
     }
   }
@@ -60,13 +61,13 @@ export function useDeviceActions() {
   async function submitSwitch(username: string, mode: SwitchMode) {
     const d = switching.value!
     await devices.assign(d.id, username, mode)
-    message.success(`Switching ${deviceName(d)} to ${username}`)
+    message.success(t('device.done.switching', { name: deviceName(d), username }))
   }
 
   async function submitRename(label: string) {
     const d = renaming.value!
     await devices.rename(d.id, label)
-    message.success(label.trim() ? `Renamed to ${label.trim()}` : 'Name cleared')
+    message.success(label.trim() ? t('device.done.renamed', { label: label.trim() }) : t('device.done.nameCleared'))
   }
 
   return { act, switching, renaming, submitSwitch, submitRename }

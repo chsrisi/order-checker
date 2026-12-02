@@ -1,5 +1,6 @@
 package com.bakingholic.orderchecker.ops
 
+import com.bakingholic.orderchecker.core.en
 import com.bakingholic.orderchecker.api.model.ShopeeOrderInfoResponse
 import com.bakingholic.orderchecker.api.model.ShopeeOrderItemBOMResponse
 import com.bakingholic.orderchecker.api.model.ShopeeOrderResponse
@@ -59,7 +60,7 @@ class OrderLogicTest {
         assertEquals(1, p.requiredSkus)
         assertEquals(3, p.lines.single().required)
         assertNull(pickWarning(twice, "MUG", 3))
-        assertEquals("Picking · 0/1 done", progressLabel(progress(twice, listOf(pick("MUG", 1)))))
+        assertEquals("Picking · 0/1 done", progressLabel(progress(twice, listOf(pick("MUG", 1)))).en)
     }
 
     @Test
@@ -75,7 +76,7 @@ class OrderLogicTest {
         val p = progress(custom, emptyList())
         assertEquals(
             listOf(Triple("No SKU", "Custom cake A", 1), Triple("No SKU", "Custom cake B", 2), Triple("CAKE-1", "Choco cake", 1)),
-            p.lines.map { Triple(skuLabel(it.sku), it.name, it.required) },
+            p.lines.map { Triple(skuLabel(it.sku).en, it.name, it.required) },
         )
         assertEquals(3, p.requiredSkus)
         assertEquals(3, p.lines.map { it.sku }.toSet().size)
@@ -84,8 +85,8 @@ class OrderLogicTest {
     @Test
     fun pickWarnsAboutTooManyAndAboutExtraSkus() {
         assertNull(pickWarning(order, "CAKE-1", 2))
-        assertEquals("Scan quantity (3) exceeds requirement (2) for SKU: CAKE-1", pickWarning(order, "CAKE-1", 3))
-        assertTrue(pickWarning(order, "OTHER", 1)!!.startsWith("OTHER is not part of this order"))
+        assertEquals("Scan quantity (3) exceeds requirement (2) for SKU: CAKE-1", pickWarning(order, "CAKE-1", 3).en)
+        assertTrue(pickWarning(order, "OTHER", 1).en!!.startsWith("OTHER is not part of this order"))
     }
 
     @Test

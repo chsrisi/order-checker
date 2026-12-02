@@ -70,6 +70,38 @@ fails when the committed file is stale.
   pick event. The stock location mode comes from `/meta` (the count form asks for a bin only in
   `multi` mode). The Dashboard shows a "Blocked tasks" banner linking to `?status=blocked`.
 
+## Language (T10.5)
+
+The console is in Indonesian by default; English is in the account menu → Bahasa / Language,
+kept per browser in `localStorage` `oc.console.language` (V2_LOCALIZATION_DELTA LQ1, LQ2). Naive
+UI's own texts and date pickers follow it (`idID` / `enUS` on `NConfigProvider`), and so does
+`<html lang>`.
+
+- Every text the admin sees comes from `t('key', { name: value })` in `src/i18n/`. `id.ts`
+  holds the keys (Indonesian, the default); `en.ts` is typed against it, so a missing or extra
+  key fails `vue-tsc`. Placeholders are `{name}`; an entry English needs a plural for is
+  `{ one, other }` in `en.ts` (pass `count`), and one form in Indonesian.
+- Adding a string: add the key to both files (group by the key's first part), then call `t()`.
+  In a template, `t` must not be shadowed: name loop and callback variables `task`, `tag`, not
+  `t`. Text built in a store or a lib function is translated when it is built; table columns and
+  dropdown options are `computed` (or functions), so they follow a language change.
+- Words: the glossary in `docs/V2_LOCALIZATION_DELTA.md`. A **button labelled just "Close"**
+  stays "Close" in both languages (`common.close`); a longer label or a sentence says *Tutup*
+  ("Tutup semua 12 scan…"). Dashboard, Approve and Revoke stay English (round 3, LQ14). Shopee statuses come from
+  `statusLabel()` (the agreed table; an unknown status is title-cased as it came).
+- Server errors (T10.6): `ApiError` keeps the body's `code` and `params`; show any caught error
+  with `errorText(e)` from `lib/errors.ts`. Each code in docs/API.md "Error codes" has an
+  `error.<code>` entry; status and task-type params are shown with the console's labels. An
+  unknown code, no code (an older server) or a missing param shows `status: detail` as before.
+  A new code: add `error.<code>` to both files; `lib/errors.test.ts` fails until every API.md
+  code has words and each placeholder is a param the table lists.
+- Not translated on purpose: CSV export headers (LQ7), the `detail` of an unknown code,
+  SKUs, SNs, couriers, tags and names from the data, "Order Checker Console".
+- `lib/time.ts` (`timeAgo`, `formatShort`, `formatDay`) takes the language (default: the current
+  one) and has Indonesian month names. Tests run in English (`src/test-setup.ts`);
+  `i18n/i18n.test.ts` and `time.test.ts` check Indonesian, key and placeholder parity, plurals
+  and the stored choice.
+
 ## Hosting
 
 Built in the admin image (`frontend/admin/Dockerfile`, `console` stage) from the named build

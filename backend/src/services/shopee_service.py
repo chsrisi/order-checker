@@ -8,7 +8,7 @@ from typing import Any, Optional, cast
 import aiohttp
 from fastapi import HTTPException
 
-from ..exceptions import DomainException
+from ..exceptions import CodedHTTPException, DomainException
 
 from .redis_service import redis_mgr
 from .managers import token_mgr, cache_mgr, conn_mgr
@@ -131,9 +131,10 @@ async def shopee_request(
         logger.critical(
             f"[CIRCUIT BREAKER] Aborting request to {path}. Token infrastructure is flagged as completely dead."
         )
-        raise HTTPException(  # circuit open (F-M4): unavailable until re-authorized
+        raise CodedHTTPException(  # circuit open (F-M4): unavailable until re-authorized
             status_code=503,
             detail="Shopee API authentication infrastructure is broken. Re-authorization required.",
+            code="shopee_reauth_required",
         )
 
     retries_limit = max_429_retries if max_429_retries is not None else SHOPEE_MAX_RETRIES
@@ -266,9 +267,10 @@ async def shopee_request(
                                 logger.critical(
                                     f"[FAIL FAST] Worker on {path} woke up and detected fatal token state. Aborting."
                                 )
-                                raise HTTPException(
+                                raise CodedHTTPException(
                                     status_code=503,
                                     detail="Shopee authentication token refresh failed globally.",
+                                    code="shopee_reauth_required",
                                 )
 
                             # Worker check 2: Are we the chosen one to execute the refresh?
@@ -284,9 +286,10 @@ async def shopee_request(
                                         "[FATAL AUTH FAILURE] Refresh token is invalid/expired! Tripping circuit breaker."
                                     )
                                     cache_mgr.set_token_fatal()
-                                    raise HTTPException(
+                                    raise CodedHTTPException(
                                         status_code=503,
                                         detail="Shopee Refresh Token has expired or is invalid. Manual merchant re-auth required.",
+                                        code="shopee_reauth_required",
                                     )
                             else:
                                 logger.info(
@@ -360,9 +363,10 @@ async def fetch_sns_for_status(status: str, time_from: int, now: int) -> list[st
             or shopee_resp.error
             or not isinstance(shopee_resp.response, ShpOrderList)
         ):
-            raise HTTPException(  # upstream failure (F-M4)
+            raise CodedHTTPException(  # upstream failure (F-M4)
                 status_code=502,
                 detail=f"Failed to fetch {status} orders from Shopee",
+                code="shopee_fetch_failed",
             )
 
         resp_data = shopee_resp.response
@@ -402,7 +406,11 @@ async def fetch_chunk_details(
         )
         # F-M3: a failed chunk must not count as synced; sync_shopee_orders stores the other
         # chunks, skips mark_synced and reports 502.
-        raise HTTPException(status_code=502, detail="Failed to fetch order details from Shopee")
+        raise CodedHTTPException(
+            status_code=502,
+            detail="Failed to fetch order details from Shopee",
+            code="shopee_fetch_failed",
+        )
 
     order_details_list = detail_resp.response.order_list
 
@@ -619,11 +627,12 @@ async def acquire_order(order_sn: str, username: str) -> None:
     try:
         success = await asyncio.to_thread(queries.acquire_order, order_sn, username)
     except ValueError as exc:
-        raise DomainException(status_code=409, detail=str(exc)) from exc
+        raise DomainException.from_error(409, exc) from exc
     if not success:
         raise DomainException(
             status_code=404,
             detail="Order not found in database. Please fetch orders first.",
+            code="order_not_found",
         )
 
     cache_mgr.invalidate()

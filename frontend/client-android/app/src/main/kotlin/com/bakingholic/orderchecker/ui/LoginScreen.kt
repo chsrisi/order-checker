@@ -1,5 +1,8 @@
 package com.bakingholic.orderchecker.ui
 
+import androidx.compose.ui.res.stringResource
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.asString
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,12 +75,12 @@ fun LoginScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Order Checker", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
         if (form.step == LoginStep.MANUAL) {
             OutlinedTextField(
                 value = form.username,
                 onValueChange = { form = form.copy(username = it) },
-                label = { Text("Username") },
+                label = { Text(stringResource(R.string.login_username)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("username"),
             )
@@ -92,8 +95,8 @@ fun LoginScreen(
                 autoFocus = form.step == LoginStep.PASSWORD,
             )
         }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        state.notice?.let { Text(it, modifier = Modifier.testTag("login_notice")) }
+        state.error?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
+        state.notice?.let { Text(it.asString(), modifier = Modifier.testTag("login_notice")) }
         if (state.busy) {
             CircularProgressIndicator()
         } else {
@@ -101,12 +104,12 @@ fun LoginScreen(
                 onClick = { if (form.step == LoginStep.PICK) go(form.askPassword(known)) else submit() },
                 enabled = form.step != LoginStep.PICK || form.worker(known) != null,
                 modifier = Modifier.fillMaxWidth().testTag("login"),
-            ) { Text("Log in") }
+            ) { Text(stringResource(R.string.action_log_in)) }
             when (form.step) {
                 LoginStep.PICK -> OutlinedButton(
                     onClick = { go(form.manual()) },
                     modifier = Modifier.fillMaxWidth().testTag("manual_input"),
-                ) { Text("Manual input") }
+                ) { Text(stringResource(R.string.login_manual)) }
 
                 LoginStep.PASSWORD -> OutlinedButton(
                     onClick = {
@@ -116,7 +119,7 @@ fun LoginScreen(
                         }
                     },
                     modifier = Modifier.fillMaxWidth().testTag("request_login"),
-                ) { Text("Ask admin to approve") }
+                ) { Text(stringResource(R.string.login_ask_admin)) }
 
                 LoginStep.MANUAL -> Unit
             }
@@ -139,13 +142,13 @@ private fun WaitingForAdmin(wait: LoginWait, onCancel: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Waiting for an admin", style = MaterialTheme.typography.headlineSmall)
-        Text("Login for ${wait.username}")
+        Text(stringResource(R.string.login_waiting), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.login_for, wait.username))
         Text(wait.code, style = MaterialTheme.typography.displayLarge, modifier = Modifier.testTag("match_code"))
-        Text("The admin sees the same code.")
+        Text(stringResource(R.string.login_same_code))
         CircularProgressIndicator()
-        Text("%d:%02d left".format(seconds / 60, seconds % 60))
-        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().testTag("cancel_request")) { Text("Cancel") }
+        Text(stringResource(R.string.login_time_left, seconds / 60, seconds % 60))
+        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().testTag("cancel_request")) { Text(stringResource(R.string.action_cancel)) }
     }
 }
 
@@ -161,9 +164,9 @@ private fun WorkerPicker(selected: String?, known: List<String>, enabled: Boolea
             readOnly = true,
             enabled = usable,
             singleLine = true,
-            label = { Text("Worker") },
+            label = { Text(stringResource(R.string.login_worker)) },
             supportingText = if (known.isEmpty()) {
-                { Text("No worker has logged in on this device yet. Use manual input.") }
+                { Text(stringResource(R.string.login_no_workers)) }
             } else {
                 null
             },
@@ -199,7 +202,7 @@ private fun PasswordField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text("Password") },
+        label = { Text(stringResource(R.string.login_password)) },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
