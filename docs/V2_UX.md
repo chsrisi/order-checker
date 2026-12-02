@@ -157,8 +157,11 @@ settings (Scanner: suffix setting and a live log of what the scanner sends).
 - **Mobile (my choice for round 1):** the same menu in a slide-in drawer from a ☰ button in
   the header, so both layouts share one menu definition. A bottom tab bar can come in a later
   round if the drawer feels slow.
-- **Language (T10.5):** Indonesian by default, English in the account menu next to Theme, kept
-  per browser. Group and page names in Indonesian: Dashboard (kept English, LQ14); Administrasi (Pekerja, Perangkat,
+- **Language (T10.5, T10.9):** Indonesian by default, English in the account menu next to
+  Theme. Since T10.9 the choice is saved to the admin's account (not the browser) and shown on
+  every login and reload; the login page and after logout are Indonesian. Workers has a Language
+  column (a row on the mobile card) to set a worker's language, which applies at their next
+  login. Group and page names in Indonesian: Dashboard (kept English, LQ14); Administrasi (Pekerja, Perangkat,
   Pengaturan); Operasional (Pesanan, Tugas); Gudang (Stok & cari barang). On mobile the Orders
   tabs read *Pesanan · Pengiriman keluar (n) · Riwayat* and fit at 390 px.
 - **Dashboard (home):**

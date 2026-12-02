@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { api, type Schemas } from '../api'
 import { useLive } from './live'
 import { errorText } from '../lib/errors'
+import type { Lang } from '../i18n'
 
 export type Worker = Schemas['UserResponse']
 
@@ -45,11 +46,20 @@ export const useWorkers = defineStore('workers', () => {
     return (await api().post<Schemas['MessageResponse']>(`${path(username)}/logout`)).message
   }
 
+  /**
+   * Sets a worker's language (T10.9, LQ18); it applies at their next session start (LQ19). The row
+   * shows the server's answer at once; the `users_update` frame that follows says the same.
+   */
+  async function setLanguage(username: string, language: Lang) {
+    const saved = await api().put<Worker>(`${path(username)}/language`, { language })
+    list.value = list.value.map((w) => (w.username === saved.username ? saved : w))
+  }
+
   async function remove(username: string) {
     await api().delete(`/admin/users?username=${encodeURIComponent(username)}`)
     list.value = list.value.filter((w) => w.username !== username)
     await load()
   }
 
-  return { list, loaded, error, load, create, resetPassword, logoutEverywhere, remove }
+  return { list, loaded, error, load, create, resetPassword, logoutEverywhere, setLanguage, remove }
 })

@@ -100,6 +100,10 @@ export class HttpClient {
     return this.request<T>('POST', path, body, headers)
   }
 
+  put<T>(path: string, body?: unknown) {
+    return this.request<T>('PUT', path, body)
+  }
+
   patch<T>(path: string, body?: unknown) {
     return this.request<T>('PATCH', path, body)
   }

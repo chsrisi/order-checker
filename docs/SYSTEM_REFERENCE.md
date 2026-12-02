@@ -294,7 +294,9 @@ Redis needs ≥ 6.2 (`GETDEL`). Compose ships `redis:8.8-alpine`.
 when unset). Every pair is minted by `auth_service.get_tokens` from the user row (login, admin
 login, refresh, an approved login request, a direct switch), so `lang` follows a change from
 the next pair on. The server never reads `lang`; the apps apply it at session start
-(V2_LOCALIZATION_DELTA LQ15, LQ19).
+(V2_LOCALIZATION_DELTA LQ15, LQ19). The console (`frontend/admin-web`, T10.9) applies it on
+login and on a reload's session restore, keeps the language on screen across refreshes, returns
+to Indonesian on logout, and keeps nothing per browser (LQ16, LQ20).
 `aud`/`iss` default to `api.bakingholic:<APP_ENV>` / `auth.bakingholic:<APP_ENV>`
 (overridable with `JWT_AUDIENCE`/`JWT_ISSUER`); a token from another environment is rejected.
 Verification requires all claims, checks `type`, allows `JWT_LEEWAY_SECONDS` (30) of skew.

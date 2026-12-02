@@ -600,6 +600,7 @@ export const id = {
   // worker
   'worker.changePassword': "Ganti kata sandi",
   'worker.col.devices': "Perangkat saat ini",
+  'worker.col.language': "Bahasa",
   'worker.col.worker': "Pekerja",
   'worker.confirmPassword': "Ulangi kata sandi",
   'worker.create': "Buat",
@@ -618,6 +619,8 @@ export const id = {
   'worker.deviceOffline': "{device} · offline",
   'worker.deviceOnline': "{device} · online",
   'worker.intro': "Akun operator. Admin tidak ditampilkan. \"Perangkat saat ini\" menunjukkan perangkat v2 tempat setiap pekerja masuk.",
+  'worker.language.done': "Bahasa {name}: {language}. Berlaku saat ia masuk berikutnya.",
+  'worker.language.note': "Bahasa pekerja berlaku saat ia masuk berikutnya.",
   'worker.logout.confirm': "Keluarkan dari semua perangkat",
   'worker.logout.content': "Setiap perangkat tempat ia masuk kembali ke layar masuk dalam beberapa detik. Kata sandinya tetap sama.",
   'worker.logout.done': "{name} dikeluarkan dari semua perangkat",
