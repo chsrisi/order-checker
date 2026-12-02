@@ -8,7 +8,7 @@
 
 - **Date:** 2026-12-01 (started)
 - **Who:** <maintainer>
-- **Sources:** docs only so far
+- **Sources:** docs only so far. Real calls wait for the TikTok Shop developer registration
 - **Partner Center docs viewed:** 2026-12-01 and 12-02, saved as Markdown in `docs/external/tiktok-shop/`
   ([Authorization overview](external/tiktok-shop/authorization-overview.md), [Seller authorization guide](external/tiktok-shop/seller-authorization-guide.md),
   [Methods and endpoints](external/tiktok-shop/methods-and-endpoints.md), [Common parameters](external/tiktok-shop/common-parameters.md), [Sign your API request](external/tiktok-shop/sign-your-api-request.md), [Common errors](external/tiktok-shop/common-errors.md),
@@ -34,7 +34,7 @@ file stem or `request_id`), or `both`.
 | V8 order fields | ✅ | All assumed fields exist. `packages[]` holds only `id`. `recipient_address.name` is masked for platform logistics | doc | [Get Order Detail](external/tiktok-shop/get-order-detail.md) |
 | V9 line_items per unit | ✅ | No quantity field on `line_items`. Virtual bundles: `combined_listing_skus[]` (`seller_sku`, `sku_count`) and `sub_item_info[]` (one per unit) | doc | [Get Order Detail](external/tiktok-shop/get-order-detail.md) |
 | V10 status set | ✅ | As assumed (9 values). The order-status webhook lists `CANCEL` instead of `CANCELLED` and no `PARTIALLY_SHIPPING` | doc | [Get Order List](external/tiktok-shop/get-order-list.md); [Order status change](external/tiktok-shop/webhook-1-order-status-change.md) |
-| V11 package + shipping-document paths | ✅ package / ❓ label | `GET /fulfillment/202309/packages/{package_id}`. Shipping-document page not saved yet | doc | [Get Package Detail](external/tiktok-shop/get-package-detail.md) |
+| V11 package + shipping-document paths | ✅ package / ➖ label | `GET /fulfillment/202309/packages/{package_id}`. Label API not used: labels are printed from the seller dashboard (2026-12-02) | doc | [Get Package Detail](external/tiktok-shop/get-package-detail.md) |
 
 ## 2. Endpoints
 
@@ -68,7 +68,7 @@ To gather (spec §3), each saved to `docs/external/tiktok-shop/` with its **Erro
 - [x] Search Orders (`orders-search`): mirrors `get_order_list`
 - [x] Get Order Detail (`order-detail`): mirrors `get_order_detail`
 - [x] Get Package Detail (`package`): tracking, mirrors `get_mass_tracking_number`
-- [ ] **Get Package Shipping Document (`label`)**: still missing
+- [x] ~~Get Package Shipping Document (`label`)~~: not used, labels are printed from the seller dashboard
 - [x] Rate limits page, and API versioning page
 - [x] Webhooks: order status change, package update, authorization expiring, deauthorization
 - [x] Extra: Get Logistics Tracking (not needed for our flow)
@@ -200,6 +200,7 @@ Anything with a design consequence. These become spec §6 rows (SF numbers).
 | F12 | limits | No fixed quota: dynamic per app × shop; baseline 3–10 req/s for read/sync APIs; 429 or `36009002`, `Retry-After` in seconds **or an HTTP date**; 503 is not a rate limit | Our Shopee backoff fits; parse both `Retry-After` forms; treat 503 separately | doc ([Rate limits](external/tiktok-shop/rate-limits.md)) |
 | F13 | versions | Versions are per endpoint (Get Logistics Tracking is 202604); an old version stays at least 2 months after a new one, retirement announced 2 months ahead | Pin each path's version in the adapter; watch the changelog | doc ([API versioning](external/tiktok-shop/api-versioning.md)) |
 | F14 | webhooks | Webhooks: 1 order status, 4 package update, 6 deauthorization, 7 expiring authorization (daily from 30 days before) | Webhooks would need a public HTTPS endpoint (we have the tunnel). Polling covers 1 and 4; 6 and 7 are the only way to learn about auth ending early | doc (webhooks 1/4/6/7) |
+| F15 | tracking | We only need the carrier's tracking number, as with Shopee. Search Orders returns it per line and per order | No tracking call in the normal flow (Shopee needs `get_mass_tracking_number`). Get Package Detail only as a fallback when a shipped package has no number (spec SQ6) | doc |
 
 ## 7. Spec questions (§7) and new questions
 
@@ -216,4 +217,4 @@ Code that the findings prove wrong (the agent fixes these and ticks §4 in the s
 |---|---|---|
 | `compat.py` | Bundles, gifts, missing city before payment | Done: `virtual_bundle`, `gift_line`, `no_city_expected` findings |
 | `sandbox.py` | Search only by `create_time` | Done: `--by update` |
-| `sandbox.py` | Label path | ❓ until the Shipping Document page is saved |
+| `sandbox.py` | Label path | ➖ not used |

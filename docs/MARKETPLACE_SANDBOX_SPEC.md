@@ -1,5 +1,9 @@
 # Marketplace sandbox spec: TikTok Shop / Tokopedia API probe
 
+> **2026-12-02: docs checked, calls waiting.** Every assumption in §4 is settled from the official
+> pages except the ones only a call can answer. Real calls wait for the TikTok Shop developer
+> registration (the sandbox needs it). Labels are out of scope (§5.4).
+>
 > **Status: ready for a sandbox session (2026-12-01).** Checked against `dev` @ `b8a6f3c`. Runs
 > in parallel with other work (V2_DELTA Delta 16). No backend, client or schema changes: the
 > output is findings that feed [MARKETPLACE_REVIEW.md](MARKETPLACE_REVIEW.md) and the barcode
@@ -73,7 +77,7 @@ then details in chunks of 50, then tracking for packages past `READY_TO_SHIP`; a
 | V8 | Order fields: `id`, `status`, `rts_sla_time`/`shipping_due_time`, `shipping_provider`, `tracking_number`, `buyer_message`, `packages[].id`, `recipient_address.name`, `district_info[]` | `compat.py` | ✅ (doc) |
 | V9 | `line_items` are **one per unit** (no quantity), with `product_id`, `sku_id`, `seller_sku`, `sku_name`, `sku_image`, `package_id`, `tracking_number`, `package_status` | `compat.py` | ✅ (doc): no quantity; virtual bundles carry components |
 | V10 | Status set: `UNPAID, ON_HOLD, AWAITING_SHIPMENT, PARTIALLY_SHIPPING, AWAITING_COLLECTION, IN_TRANSIT, DELIVERED, COMPLETED, CANCELLED` | `STATUS_MAP` | ✅ (doc); the webhook says `CANCEL` |
-| V11 | Package and shipping-document paths as in §3 | `sandbox.py` | Package ✅ (doc); label ❓ (page not saved) |
+| V11 | Package and shipping-document paths as in §3 | `sandbox.py` | Package ✅ (doc); label ➖ (not used, §5.4) |
 
 ## 5. Test checklist
 
@@ -129,9 +133,13 @@ blocker for **parallel tables** (F1b), a **generalised key** (F1a), or neither.
 
 ### 5.4 Labels (input for barcode rules)
 
-- [ ] `label PACKAGE_ID`, download the PDF, and for **each** barcode and QR on it: symbology,
-      what it encodes (order id, tracking number, package id, other), length and character set.
-- [ ] Compare with a real Tokopedia label from the packing table (photo, digits masked).
+**2026-12-02:** no label API, as for Shopee: labels are printed by hand from each marketplace's
+seller dashboard. Headless printing is a separate feasibility test (device day). The barcode
+facts below come from a **printed label**, not from the API; `sandbox.py label` stays unused.
+
+- [ ] On a real Tokopedia / TikTok Shop label (photo, digits masked), for **each** barcode and
+      QR: symbology, what it encodes (order id, tracking number, package id, other), length and
+      character set.
 - [ ] Which code should an operator scan to **claim** (picking) and to **ship** (outbound)? Can
       both be told apart from a Shopee SN and a Shopee tracking number by shape alone?
 
@@ -158,5 +166,6 @@ from it. Official pages used as sources are saved in `docs/external/tiktok-shop/
 | SQ1 | Keep the harness after the session? | Yes, in `tools/`, as the reference for the adapter; delete `out/`. |
 | SQ2 | If search returns full orders, drop the detail step in the future adapter? | Yes, if V6 holds and the 50-id limit doesn't apply to search pages. |
 | SQ3 | Polling or webhooks (MARKETPLACE_REVIEW MQ5)? | Polling first; note here whether the sandbox can deliver webhooks at all. |
+| SQ6 | Tracking number: Get Package Detail or Get Logistics Tracking? | Neither, normally: Search Orders already returns `tracking_number` on every line item (and the order). Get Package Detail (one package, `seller.fulfillment.basic`) is the fallback for a package whose number is missing; Get Logistics Tracking (per order, `seller.logistics`, 202604) returns carrier events we don't use. Confirm with a call at which status the number appears. |
 | SQ4 | Where do the findings go when done? | Answers into MARKETPLACE_REVIEW §5 (as a delta round when the maintainer replies); label facts into the barcode rules spec. This file then moves to `docs/archive/`. |
 | SQ5 | How is the first token pair obtained in the future adapter? | As for Shopee: a detached CLI run by hand (like the old `shopee_get_token.py`) that exchanges the code and stores the pair in Redis, the way the admin console's token form does today; the server only refreshes. |
