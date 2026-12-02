@@ -9,6 +9,7 @@ import { usePaged } from '../../lib/usePaged'
 import { dayOf, formatDay, formatShort } from '../../lib/time'
 import { packState, pickupCode, statusLabel, type Order, type Outbound } from '../../lib/orders'
 import { useOrders } from '../../stores/orders'
+import { t } from '../../i18n'
 
 /**
  * History (Delta 9; V2_ORDERS_SPEC §13.3–13.4): by day, completed orders, or closed scans.
@@ -122,25 +123,36 @@ const answer = computed<Answer | null>(() => {
       return {
         done: true,
         day: found.day,
-        text: `✓ ${order.order_sn} left${found.day ? ` on ${formatDay(found.day)}` : ''} (closed ${formatShort(order.done_at)}) · ${courier} · picked by ${order.owner_user ?? 'nobody (unclaimed)'}.`,
+        text: t('history.orderLeft', {
+          sn: order.order_sn,
+          on: found.day ? t('history.onDay', { day: formatDay(found.day) }) : '',
+          closed: formatShort(order.done_at),
+          courier,
+          who: order.owner_user ?? t('history.nobody'),
+        }),
       }
     const ongoing = live.orders.find((o) => o.order_sn === order.order_sn)
-    if (!ongoing) return { done: false, text: `${order.order_sn} has not left here. Shopee status: ${statusLabel(order.status)}; it is not ongoing.` }
+    if (!ongoing) return { done: false, text: t('history.notLeftHere', { sn: order.order_sn, status: statusLabel(order.status) }) }
     const st = packState(ongoing, live.scans)
-    const how = st === 'packed' ? 'packed, waiting for a close' : st === 'partial' ? 'partly packed' : 'not packed'
-    return { done: false, text: `${order.order_sn} has not left yet. It is still ongoing: ${how} · ${courier} · ship by ${formatShort(order.ship_by)}.` }
+    const how = t(st === 'packed' ? 'history.how.packed' : st === 'partial' ? 'history.how.partial' : 'history.how.none')
+    return { done: false, text: t('history.notLeftYet', { sn: order.order_sn, how, courier, shipBy: formatShort(order.ship_by) }) }
   }
   const scan = found.scans[0]
   if (!scan) return null
   if (!scan.closed)
     return {
       done: false,
-      text: `${scan.content} was scanned at outbound ${formatShort(scan.created_at)} by ${scan.owner_user} and is not closed yet. It matches no ongoing order.`,
+      text: t('history.scanOpen', { label: scan.content, at: formatShort(scan.created_at), who: scan.owner_user }),
     }
   return {
     done: true,
     day: found.day,
-    text: `✓ ${scan.content} left${found.day ? ` on ${formatDay(found.day)}` : ''} (scanned by ${scan.owner_user}, closed ${formatShort(scan.closed_at)}). It matched no order, most often a Tokopedia package.`,
+    text: t('history.scanLeft', {
+      label: scan.content,
+      on: found.day ? t('history.onDay', { day: formatDay(found.day) }) : '',
+      who: scan.owner_user,
+      closed: formatShort(scan.closed_at),
+    }),
   }
 })
 const showDayButton = computed(() => !!answer.value?.day && (view.value !== 'days' || !!range.value))
@@ -165,9 +177,9 @@ function lastSevenDays() {
   range.value = [today - 6 * 86_400_000, today]
 }
 
-const noun = computed(() => {
+const countText = computed(() => {
   const n = current.value.total.value
-  return (n === 1 ? { days: 'day', orders: 'order done', scans: 'closed scan' } : { days: 'days', orders: 'orders done', scans: 'closed scans' })[view.value]
+  return t(`history.noun.${view.value}`, { n, count: n })
 })
 </script>
 
@@ -178,8 +190,8 @@ const noun = computed(() => {
       v-model:value="query"
       clearable
       class="search"
-      placeholder="Search order SN, tracking number or label, pickup code, worker, courier, tag, buyer"
-      aria-label="Search history (press / to focus)"
+      :placeholder="t('history.search')"
+      :aria-label="t('history.searchLabel')"
       :input-props="{ spellcheck: false, autocomplete: 'off' }"
       @keydown.enter="applyNow"
       @keydown.esc="clearSearch"
@@ -187,34 +199,34 @@ const noun = computed(() => {
     />
     <div class="filters">
       <NRadioGroup v-model:value="view" size="small">
-        <NRadioButton value="days">By day</NRadioButton>
-        <NRadioButton value="orders">Orders done</NRadioButton>
-        <NRadioButton value="scans">Closed scans</NRadioButton>
+        <NRadioButton value="days">{{ t('history.view.days') }}</NRadioButton>
+        <NRadioButton value="orders">{{ t('history.view.orders') }}</NRadioButton>
+        <NRadioButton value="scans">{{ t('history.view.scans') }}</NRadioButton>
       </NRadioGroup>
-      <NDatePicker v-model:value="range" type="daterange" size="small" clearable start-placeholder="From day" end-placeholder="to" style="max-width: 280px" />
-      <NButton size="small" text type="primary" @click="lastSevenDays">Last 7 days</NButton>
-      <NButton v-if="range" size="small" text type="primary" @click="range = null">All dates</NButton>
+      <NDatePicker v-model:value="range" type="daterange" size="small" clearable :start-placeholder="t('history.from')" :end-placeholder="t('history.to')" style="max-width: 280px" />
+      <NButton size="small" text type="primary" @click="lastSevenDays">{{ t('history.last7') }}</NButton>
+      <NButton v-if="range" size="small" text type="primary" @click="range = null">{{ t('history.allDates') }}</NButton>
     </div>
 
     <NAlert v-if="answer" :type="answer.done ? 'success' : 'info'" :show-icon="false" class="answer">
       <div class="answer-row">
         <span>{{ answer.text }}</span>
-        <NButton v-if="showDayButton" size="small" @click="showThisDay">Show this day</NButton>
+        <NButton v-if="showDayButton" size="small" @click="showThisDay">{{ t('history.showDay') }}</NButton>
       </div>
     </NAlert>
 
     <NText depth="3" class="count">
-      {{ current.total.value }} {{ noun }}<template v-if="q"> with a match</template><template v-if="range"> in the chosen days</template>
+      {{ countText }}<template v-if="q">{{ t('history.withMatch') }}</template><template v-if="range">{{ t('history.inRange') }}</template>
       <template v-if="outside">
-        · {{ outside }} more outside them <NButton size="tiny" text type="primary" @click="range = null">Search all dates</NButton>
+        {{ t('history.outside', { n: outside }) }}<NButton size="tiny" text type="primary" @click="range = null">{{ t('history.searchAll') }}</NButton>
       </template>
-      <template v-if="applied && !q"> · type at least {{ MIN_SEARCH }} characters to search</template>
-      <template v-if="q"> · buyer names are kept for recent orders only</template>
+      <template v-if="applied && !q">{{ t('history.minChars', { n: MIN_SEARCH }) }}</template>
+      <template v-if="q">{{ t('history.buyerNote') }}</template>
     </NText>
 
     <NAlert v-if="current.error.value" type="error">{{ current.error.value }}</NAlert>
     <NSpin v-else-if="current.loading.value && !current.items.value.length" style="display: block; margin: 32px auto" />
-    <NEmpty v-else-if="!current.items.value.length" :description="q ? `Nothing in History matches “${applied}”.` : 'Nothing closed in this range.'" style="margin: 24px 0" />
+    <NEmpty v-else-if="!current.items.value.length" :description="q ? t('history.noMatch', { q: applied }) : t('history.nothingClosed')" style="margin: 24px 0" />
 
     <template v-else-if="view === 'days'">
       <DayGroup v-for="d in days.items.value" :key="d.day" :day="d" :q="q" />
@@ -225,25 +237,25 @@ const noun = computed(() => {
           <span class="mono"><Hl :text="o.order_sn" :q="q" /></span>
           <NText v-if="pickupCode(o)" type="error"> · <Hl :text="pickupCode(o)" :q="q" /></NText>
           <NText depth="3" class="meta" tag="div">
-            <Hl :text="o.shipping_carrier ?? '—'" :q="q" /> · <Hl :text="o.owner_user ?? 'unclaimed'" :q="q" /> ·
+            <Hl :text="o.shipping_carrier ?? '—'" :q="q" /> · <Hl :text="o.owner_user ?? t('history.unclaimed')" :q="q" /> ·
             <Hl :text="o.recipient_address?.name ?? '—'" :q="q" />
           </NText>
         </div>
-        <NText depth="3">closed {{ formatShort(o.done_at) }}</NText>
+        <NText depth="3">{{ t('history.closedAt', { at: formatShort(o.done_at) }) }}</NText>
       </div>
     </template>
     <template v-else>
       <div v-for="s in scans.items.value" :key="s.id" class="row">
         <div>
           <span class="mono"><Hl :text="s.content" :q="q" /></span>
-          <NTag v-for="t in s.tags" :key="t" size="small" round style="margin-left: 6px"><Hl :text="t" :q="q" /></NTag>
+          <NTag v-for="tag in s.tags" :key="tag" size="small" round style="margin-left: 6px"><Hl :text="tag" :q="q" /></NTag>
         </div>
-        <NText depth="3"><Hl :text="s.owner_user ?? '—'" :q="q" /> · scanned {{ formatShort(s.created_at) }} · closed {{ formatShort(s.closed_at) }}</NText>
+        <NText depth="3"><Hl :text="s.owner_user ?? '—'" :q="q" />{{ t('history.scannedClosed', { scanned: formatShort(s.created_at), closed: formatShort(s.closed_at) }) }}</NText>
       </div>
     </template>
 
     <div v-if="current.items.value.length < current.total.value" style="text-align: center; margin: 12px 0">
-      <NButton :loading="current.loading.value" @click="current.more()">Load more ({{ current.total.value - current.items.value.length }} left)</NButton>
+      <NButton :loading="current.loading.value" @click="current.more()">{{ t('history.more', { n: current.total.value - current.items.value.length }) }}</NButton>
     </div>
   </div>
 </template>

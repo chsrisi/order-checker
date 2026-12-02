@@ -5,8 +5,9 @@ import { NAlert, NButton, NDatePicker, NEmpty, NInput, NSelect, NSpin, NTag, NTe
 import { withQuery } from '../../api/http'
 import { usePaged } from '../../lib/usePaged'
 import { formatShort } from '../../lib/time'
-import { REASONS, changeText, defaultSince, describeChange, type StockChange } from '../../lib/stock'
+import { changeText, defaultSince, describeChange, reasonOptions, type StockChange } from '../../lib/stock'
 import { useIsMobile } from '../../lib/useIsMobile'
+import { t } from '../../i18n'
 
 /**
  * Every stock change, newest first, from the stock log (V2_UX §2.11, S8): "where did the stock
@@ -53,29 +54,29 @@ watch([sku, worker], () => {
 watch([range, reasons], () => changes.reload(), { immediate: true })
 
 const isLegacy = (c: StockChange) => c.reason == null
-const summary = computed(() => `${changes.total.value} change${changes.total.value === 1 ? '' : 's'}`)
+const summary = computed(() => t('changes.summary', { n: changes.total.value, count: changes.total.value }))
 </script>
 
 <template>
   <div class="changes">
     <div class="filters">
       <NDatePicker v-model:value="range" type="daterange" clearable size="small" :style="{ width: mobile ? '100%' : '260px' }" />
-      <NInput v-model:value="sku" size="small" clearable placeholder="Item (SKU)" :style="{ width: mobile ? '100%' : '160px' }" />
-      <NInput v-model:value="worker" size="small" clearable placeholder="Worker" :style="{ width: mobile ? '100%' : '140px' }" />
+      <NInput v-model:value="sku" size="small" clearable :placeholder="t('changes.item')" :style="{ width: mobile ? '100%' : '160px' }" />
+      <NInput v-model:value="worker" size="small" clearable :placeholder="t('changes.worker')" :style="{ width: mobile ? '100%' : '140px' }" />
       <NSelect
         v-model:value="reasons"
         multiple
         clearable
         size="small"
-        :options="REASONS"
-        placeholder="Any reason"
+        :options="reasonOptions()"
+        :placeholder="t('changes.anyReason')"
         :style="{ width: mobile ? '100%' : '260px' }"
       />
     </div>
-    <NText depth="3">{{ summary }}{{ range ? '' : ' (all time)' }}</NText>
+    <NText depth="3">{{ summary }}{{ range ? '' : t('changes.allTime') }}</NText>
     <NAlert v-if="changes.error.value" type="error" :show-icon="false">{{ changes.error.value }}</NAlert>
     <NSpin :show="changes.loading.value && !changes.items.value.length">
-      <NEmpty v-if="!changes.items.value.length && !changes.loading.value" description="No changes match" />
+      <NEmpty v-if="!changes.items.value.length && !changes.loading.value" :description="t('changes.noMatch')" />
       <div v-for="c in changes.items.value" :key="c.id" class="row">
         <div class="when">
           <NText depth="3">{{ formatShort(c.timestamp) }}</NText>
@@ -87,21 +88,21 @@ const summary = computed(() => `${changes.total.value} change${changes.total.val
             <NText depth="3" class="name">{{ c.item_name ?? '' }}</NText>
           </template>
           <div>
-            <NTag v-if="isLegacy(c)" size="tiny" :bordered="false">older entry</NTag>
+            <NTag v-if="isLegacy(c)" size="tiny" :bordered="false">{{ t('changes.older') }}</NTag>
             <template v-else>
               {{ describeChange(c) }}:
             </template>
             {{ changeText(c) }}
-            <RouterLink v-if="c.order_sn" :to="{ name: 'orders', query: { find: c.order_sn } }" class="link">open order</RouterLink>
+            <RouterLink v-if="c.order_sn" :to="{ name: 'orders', query: { find: c.order_sn } }" class="link">{{ t('changes.openOrder') }}</RouterLink>
             <RouterLink v-else-if="c.task_id != null" :to="{ name: 'tasks', query: { task: String(c.task_id) } }" class="link">
-              open task
+              {{ t('changes.openTask') }}
             </RouterLink>
           </div>
         </div>
       </div>
     </NSpin>
     <NButton v-if="changes.items.value.length < changes.total.value" :loading="changes.loading.value" @click="changes.more()">
-      Load more
+      {{ t('changes.more') }}
     </NButton>
   </div>
 </template>

@@ -4,6 +4,7 @@ import { NButton, useMessage } from 'naive-ui'
 import CloseDialog from './CloseDialog.vue'
 import { useOrders, type CloseResult } from '../../stores/orders'
 import { useOrdersBoard } from '../../stores/ordersBoard'
+import { t } from '../../i18n'
 
 /** The red close button; its label names the scope (Q41), and it opens the review. */
 const data = useOrders()
@@ -18,13 +19,14 @@ function open() {
 
 const label = computed(() => {
   const n = board.toClose.length
-  if (board.selected.size) return `Close ${n} selected…`
-  return board.tag ? `Close all ${n} “${board.tag}”…` : `Close all ${n} scans…`
+  const close = t('common.close')
+  if (board.selected.size) return t('close.selected', { close, n })
+  return board.tag ? t('close.allTag', { close, n, tag: board.tag }) : t('close.all', { close, n })
 })
 
 function onClosed(result: CloseResult) {
   board.clearSelection()
-  message.success(`Closed ${result.outbound} scans; ${result.orders_done} orders marked done`)
+  message.success(t('close.done', { scans: result.outbound, orders: result.orders_done }))
 }
 </script>
 

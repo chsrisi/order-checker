@@ -4,6 +4,7 @@ import { api, type Schemas } from '../api'
 import { ApiError } from '../api/http'
 import { openRequests } from '../lib/loginRequests'
 import { useLive } from './live'
+import { t } from '../i18n'
 
 export type LoginRequest = Schemas['AdminLoginRequest']
 
@@ -42,7 +43,7 @@ export const useLoginRequests = defineStore('loginRequests', () => {
         return e instanceof Error ? e.message : String(e)
       }
       list.value = list.value.filter((r) => r.id !== id)
-      return e.status === 404 ? 'The request has expired or was cancelled.' : 'Another admin already decided.'
+      return t(e.status === 404 ? 'loginRequest.expired' : 'loginRequest.decided')
     }
     list.value = list.value.filter((r) => r.id !== id)
     return null

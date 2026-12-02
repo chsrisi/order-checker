@@ -1,5 +1,6 @@
 import type { Schemas } from '../api'
 import { parseUtc } from './time'
+import { t as tr, type Key } from '../i18n'
 
 /**
  * Order rules for the console's Orders page (V2_UX §2.4), kept as plain functions so they are
@@ -28,7 +29,7 @@ export const UNKNOWN_SKU = 'unknown'
 const bomSku = (sku: string, name?: string | null) => sku || `${UNKNOWN_SKU}:${name ?? ''}`
 const isNoSku = (key: string) => key === UNKNOWN_SKU || key.startsWith(`${UNKNOWN_SKU}:`)
 /** What the UI shows for a line key: "No SKU" for a custom item, else the SKU. */
-export const skuLabel = (key: string) => (isNoSku(key) ? 'No SKU' : key)
+export const skuLabel = (key: string) => (isNoSku(key) ? tr('order.noSku') : key)
 
 export type LineState = 'none' | 'partial' | 'done' | 'over'
 export type OrderState = 'not_started' | 'partial' | 'done' | 'extra'
@@ -79,7 +80,7 @@ export function progress(order: Order, picks: PickEntry[]): Progress {
     const req = bom.get(sku)
     const picked = mine.filter((p) => p.sku === sku).reduce((n, p) => n + p.qty, 0)
     const required = req?.quantity ?? 0
-    const name = req?.name || mine.find((p) => p.sku === sku && p.item_name)?.item_name || 'Unknown item'
+    const name = req?.name || mine.find((p) => p.sku === sku && p.item_name)?.item_name || tr('order.unknownItem')
     return { sku, name, location: req?.location ?? null, required, picked, state: lineState(picked, required) }
   })
   const required = lines.filter((l) => l.required > 0)
@@ -93,11 +94,15 @@ export function progress(order: Order, picks: PickEntry[]): Progress {
   return { lines, doneSkus, touchedSkus, requiredSkus: required.length, state }
 }
 
-export const orderStateLabel: Record<OrderState, string> = {
-  not_started: 'Not started',
-  partial: 'Picking',
-  done: 'Picked',
-  extra: 'Extra items',
+const ORDER_STATE_KEYS = {
+  not_started: 'order.state.notStarted',
+  partial: 'order.state.partial',
+  done: 'order.state.done',
+  extra: 'order.state.extra',
+} as const satisfies Record<OrderState, Key>
+
+export function orderStateLabel(state: OrderState): string {
+  return tr(ORDER_STATE_KEYS[state])
 }
 
 export function pickupCode(order: Order): string | null {
@@ -273,7 +278,23 @@ export function groupByStatus(orders: Order[], packed: Set<string> = new Set()):
     }))
 }
 
+/** The Shopee statuses with an agreed label (V2_LOCALIZATION_DELTA LQ6, LQ10). */
+export const KNOWN_STATUSES = [
+  'READY_TO_SHIP',
+  'PROCESSED',
+  'SHIPPED',
+  'COMPLETED',
+  'CANCELLED',
+  'UNPAID',
+  'RETRY_SHIP',
+  'TO_CONFIRM_RECEIVE',
+  'IN_CANCEL',
+  'TO_RETURN',
+] as const
+
+/** A Shopee status in words; a status not in the table is title-cased as it came ("New Status"). */
 export function statusLabel(status: string): string {
+  if ((KNOWN_STATUSES as readonly string[]).includes(status)) return tr(`order.status.${status as (typeof KNOWN_STATUSES)[number]}`)
   return status
     .toLowerCase()
     .split('_')
@@ -289,7 +310,7 @@ export function countByTag(scans: Outbound[], tagsOf: (s: Outbound) => string[] 
   const counts = new Map<string, number>()
   for (const s of scans) {
     const own = tagsOf(s)
-    for (const t of own.length ? own : ['No tag']) counts.set(t, (counts.get(t) ?? 0) + 1)
+    for (const t of own.length ? own : [tr('order.noTag')]) counts.set(t, (counts.get(t) ?? 0) + 1)
   }
   return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([tag, count]) => ({ tag, count }))
 }

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { NAlert, NButton, NCard, NForm, NFormItem, NInput, NSpace, NTag, NText, useMessage } from 'naive-ui'
 import { secondsLeft, useShopeeConfig } from '../stores/shopeeConfig'
+import { t } from '../i18n'
 
 /**
  * Settings (V2_UX §2.6): the Shopee connection. Tokens are shown and changed only inside a
@@ -54,7 +55,7 @@ async function unlock() {
     await config.unlock(password.value)
     password.value = ''
   } catch (e) {
-    unlockError.value = e instanceof Error && e.message.startsWith('401') ? 'Incorrect password' : e instanceof Error ? e.message : String(e)
+    unlockError.value = e instanceof Error && e.message.startsWith('401') ? t('settings.wrongPassword') : e instanceof Error ? e.message : String(e)
   } finally {
     unlocking.value = false
   }
@@ -64,7 +65,7 @@ async function save() {
   saving.value = true
   try {
     await config.save(accessToken.value.trim(), refreshToken.value.trim())
-    message.success('Shopee tokens saved; the next sync uses them')
+    message.success(t('settings.saved'))
   } catch (e) {
     if (!config.expired) message.error(e instanceof Error ? e.message : String(e))
   } finally {
@@ -86,60 +87,58 @@ async function lockNow() {
 async function copyIp() {
   try {
     await navigator.clipboard.writeText(config.values?.current_ip ?? '')
-    message.success('IP copied')
+    message.success(t('settings.ipCopied'))
   } catch {
-    message.error('Copy failed; select the IP by hand')
+    message.error(t('settings.copyFailed'))
   }
 }
 </script>
 
 <template>
   <div class="page">
-    <NCard title="Shopee connection">
+    <NCard :title="t('settings.title')">
       <template #header-extra>
-        <NTag v-if="config.unlocked" type="warning" round size="small">Unlocked · {{ left }} s</NTag>
-        <NTag v-else round size="small">Locked</NTag>
+        <NTag v-if="config.unlocked" type="warning" round size="small">{{ t('settings.unlocked', { n: left }) }}</NTag>
+        <NTag v-else round size="small">{{ t('settings.locked') }}</NTag>
       </template>
 
       <NText depth="3" tag="p" style="margin-top: 0">
-        The access and refresh tokens the server uses to sync orders from Shopee. Change them after a token error, then sync
-        again from Orders. They are shown only for a short time after you enter your admin password again.
+        {{ t('settings.intro') }}
       </NText>
 
       <!-- Locked, or the window ran out while editing: ask for the password in place. -->
       <NForm v-if="!config.unlocked" class="unlock" @submit.prevent="unlock">
         <NAlert v-if="config.expired && config.values" type="warning" style="margin-bottom: 12px">
-          The unlock window ended. Your changes are kept; enter your password to continue.
+          {{ t('settings.windowEnded') }}
         </NAlert>
-        <NFormItem label="Admin password" :validation-status="unlockError ? 'error' : undefined" :feedback="unlockError ?? ''">
+        <NFormItem :label="t('settings.adminPassword')" :validation-status="unlockError ? 'error' : undefined" :feedback="unlockError ?? ''">
           <NInput v-model:value="password" type="password" show-password-on="click" :input-props="{ autocomplete: 'current-password' }" />
         </NFormItem>
-        <NButton type="primary" attr-type="submit" :loading="unlocking" :disabled="!password">Unlock</NButton>
+        <NButton type="primary" attr-type="submit" :loading="unlocking" :disabled="!password">{{ t('settings.unlock') }}</NButton>
       </NForm>
 
       <template v-if="config.values">
         <div class="ip">
-          <NText depth="3">IP Shopee last refused</NText>
+          <NText depth="3">{{ t('settings.ipLabel') }}</NText>
           <NText strong code>{{ config.values.current_ip }}</NText>
-          <NButton size="tiny" quaternary :disabled="!config.unlocked" @click="copyIp">Copy</NButton>
+          <NButton size="tiny" quaternary :disabled="!config.unlocked" @click="copyIp">{{ t('settings.copy') }}</NButton>
           <NText depth="3" style="font-size: 12px">
-            Taken from Shopee's last "source IP undeclared" error ("unknown" until one happened). Allow this IP in the Shopee app
-            settings.
+            {{ t('settings.ipNote') }}
           </NText>
         </div>
         <NForm :disabled="!config.unlocked" @submit.prevent="save">
-          <NFormItem label="Access token">
+          <NFormItem :label="t('settings.accessToken')">
             <NInput v-model:value="accessToken" type="password" show-password-on="click" :input-props="{ autocomplete: 'off', spellcheck: false }" />
           </NFormItem>
-          <NFormItem label="Refresh token">
+          <NFormItem :label="t('settings.refreshToken')">
             <NInput v-model:value="refreshToken" type="password" show-password-on="click" :input-props="{ autocomplete: 'off', spellcheck: false }" />
           </NFormItem>
           <NSpace justify="space-between" align="center">
-            <NText depth="3" style="font-size: 13px">Saving also clears a stopped sync after a token error.</NText>
+            <NText depth="3" style="font-size: 13px">{{ t('settings.saveNote') }}</NText>
             <NSpace>
-              <NButton :disabled="!changed" @click="revert">Undo changes</NButton>
-              <NButton v-if="config.unlocked" @click="lockNow">Lock now</NButton>
-              <NButton type="primary" attr-type="submit" :loading="saving" :disabled="!canSave || !config.unlocked">Save tokens</NButton>
+              <NButton :disabled="!changed" @click="revert">{{ t('settings.undo') }}</NButton>
+              <NButton v-if="config.unlocked" @click="lockNow">{{ t('settings.lockNow') }}</NButton>
+              <NButton type="primary" attr-type="submit" :loading="saving" :disabled="!canSave || !config.unlocked">{{ t('settings.save') }}</NButton>
             </NSpace>
           </NSpace>
         </NForm>

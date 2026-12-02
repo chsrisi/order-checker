@@ -25,6 +25,7 @@ import { allLocations, filterStock, type ItemStock } from '../lib/stock'
 import { useIsMobile } from '../lib/useIsMobile'
 import { useOrders } from '../stores/orders'
 import { useStock } from '../stores/stock'
+import { t } from '../i18n'
 
 /**
  * Stock & finder (T7.13, V2_UX §2.11): the live stock table and every stock change, with one
@@ -91,20 +92,20 @@ async function exportCsv() {
     const { blob, name } = await api().file('/admin/export/stocks')
     saveBlob(blob, name ?? 'stocks.csv')
   } catch (e) {
-    message.error(`Export failed: ${e instanceof Error ? e.message : String(e)}`)
+    message.error(t('outbound.exportFailed', { error: e instanceof Error ? e.message : String(e) }))
   }
 }
 
-const columns: DataTableColumns<ItemStock> = [
-  { title: 'SKU', key: 'sku', width: 140 },
-  { title: 'Name', key: 'name', ellipsis: { tooltip: true }, render: (r) => r.name ?? h(NText, { depth: 3 }, () => 'Unknown item') },
+const columns = computed<DataTableColumns<ItemStock>>(() => [
+  { title: t('stock.col.sku'), key: 'sku', width: 140 },
+  { title: t('stock.col.name'), key: 'name', ellipsis: { tooltip: true }, render: (r) => r.name ?? h(NText, { depth: 3 }, () => t('order.unknownItem')) },
   {
-    title: 'Location',
+    title: t('stock.col.location'),
     key: 'location',
-    render: (r) => r.locations.map((l) => l.location ?? 'No location').join(', ') || '—',
+    render: (r) => r.locations.map((l) => l.location ?? t('stock.noLocationLabel')).join(', ') || '—',
   },
-  { title: 'Qty', key: 'total', width: 80, align: 'right', render: (r) => (r.total <= 0 ? h(NText, { type: 'warning' }, () => `${r.total}`) : `${r.total}`) },
-]
+  { title: t('stock.col.qty'), key: 'total', width: 80, align: 'right', render: (r) => (r.total <= 0 ? h(NText, { type: 'warning' }, () => `${r.total}`) : `${r.total}`) },
+])
 const rowProps = (row: ItemStock) => ({ style: 'cursor: pointer', onClick: () => open(row.sku) })
 </script>
 
@@ -112,34 +113,34 @@ const rowProps = (row: ItemStock) => ({ style: 'cursor: pointer', onClick: () =>
   <div :class="['page', { split: !mobile && selected }]">
     <div class="main">
       <NTabs v-model:value="tab" type="line" animated>
-        <NTabPane name="stock" tab="Stock">
+        <NTabPane name="stock" :tab="t('stock.tab.stock')">
           <div class="toolbar">
-            <NInput v-model:value="query" clearable placeholder="SKU, name, location or barcode" :style="{ width: mobile ? '100%' : '300px' }" />
+            <NInput v-model:value="query" clearable :placeholder="t('stock.search')" :style="{ width: mobile ? '100%' : '300px' }" />
             <NButton size="small" :type="zero ? 'primary' : 'default'" :secondary="zero" @click="zero = !zero">
-              {{ zero ? '✓ ' : '' }}Zero or less
+              {{ zero ? '✓ ' : '' }}{{ t('stock.zero') }}
             </NButton>
             <NButton size="small" :type="noLocation ? 'primary' : 'default'" :secondary="noLocation" @click="noLocation = !noLocation">
-              {{ noLocation ? '✓ ' : '' }}No location
+              {{ noLocation ? '✓ ' : '' }}{{ t('stock.noLocationLabel') }}
             </NButton>
-            <NSelect v-model:value="location" :options="locations" clearable filterable size="small" placeholder="Location" style="width: 140px" />
-            <NButton size="small" @click="exportCsv">Export CSV</NButton>
+            <NSelect v-model:value="location" :options="locations" clearable filterable size="small" :placeholder="t('stock.col.location')" style="width: 140px" />
+            <NButton size="small" @click="exportCsv">{{ t('outbound.export') }}</NButton>
           </div>
-          <NText depth="3">{{ shown.length }} of {{ stock.items.length }} items</NText>
+          <NText depth="3">{{ t('stock.count', { shown: shown.length, total: stock.items.length }) }}</NText>
           <div v-if="barcodeHit" class="barcode">
-            Barcode match:
+            {{ t('stock.barcodeMatch') }}
             <NButton text type="primary" @click="open(barcodeHit.sku, query.trim())">{{ barcodeHit.sku }}</NButton>
             {{ barcodeHit.name ?? '' }}
           </div>
           <NSpin :show="!stock.loaded">
             <template v-if="mobile">
-              <NEmpty v-if="stock.loaded && !shown.length" description="No items match" />
+              <NEmpty v-if="stock.loaded && !shown.length" :description="t('stock.noMatch')" />
               <div v-for="item in shown" :key="item.sku" class="mcard" @click="open(item.sku)">
                 <div class="mrow">
                   <strong>{{ item.sku }}</strong>
                   <NTag size="small" :type="item.total <= 0 ? 'warning' : 'default'" :bordered="false">{{ item.total }}</NTag>
                 </div>
-                <NText>{{ item.name ?? 'Unknown item' }}</NText>
-                <NText depth="3">{{ item.locations.map((l) => l.location ?? 'No location').join(', ') }}</NText>
+                <NText>{{ item.name ?? t('order.unknownItem') }}</NText>
+                <NText depth="3">{{ item.locations.map((l) => l.location ?? t('stock.noLocationLabel')).join(', ') }}</NText>
               </div>
             </template>
             <NDataTable
@@ -153,7 +154,7 @@ const rowProps = (row: ItemStock) => ({ style: 'cursor: pointer', onClick: () =>
             />
           </NSpin>
         </NTabPane>
-        <NTabPane name="changes" tab="Changes">
+        <NTabPane name="changes" :tab="t('stock.tab.changes')">
           <StockChanges :sku="changesSku" @open-item="(s) => open(s)" />
         </NTabPane>
       </NTabs>

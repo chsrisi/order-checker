@@ -13,6 +13,7 @@ import { useSession } from '../stores/session'
 import { usePolling } from '../lib/usePolling'
 import { useNow } from '../lib/useNow'
 import { useDeviceActions } from '../lib/useDeviceActions'
+import { t, type Key } from '../i18n'
 
 const devices = useDevices()
 const workers = useWorkers()
@@ -30,27 +31,26 @@ void tasks.load()
 const shown = computed(() => devices.list.filter((d) => d.status !== 'revoked'))
 const online = computed(() => shown.value.filter((d) => d.online).length)
 // Shortcuts only for now (V2_DELTA Q36); dashboard actions are a later iteration.
-const shortcuts = [
-  { label: 'Workers', to: '/workers' },
-  { label: 'Devices', to: '/devices' },
-  { label: 'Orders', to: '/orders' },
-  { label: 'Tasks', to: '/tasks' },
-  { label: 'Warehouse', to: '/warehouse' },
+const shortcuts: Array<{ labelKey: Key; to: string }> = [
+  { labelKey: 'nav.workers', to: '/workers' },
+  { labelKey: 'nav.devices', to: '/devices' },
+  { labelKey: 'nav.orders', to: '/orders' },
+  { labelKey: 'nav.tasks', to: '/tasks' },
+  { labelKey: 'nav.warehouse', to: '/warehouse' },
 ]
 </script>
 
 <template>
   <div class="page">
     <LoginRequests />
-    <NAlert v-if="tasks.blockedCount" type="warning" :title="`Blocked tasks (${tasks.blockedCount})`" style="margin-bottom: 16px">
-      A worker could not finish {{ tasks.blockedCount === 1 ? 'a task' : `${tasks.blockedCount} tasks` }}. Reassign, cancel or close
-      {{ tasks.blockedCount === 1 ? 'it' : 'them' }}.
-      <NButton size="small" style="margin-left: 8px" @click="router.push('/tasks?status=blocked')">Open</NButton>
+    <NAlert v-if="tasks.blockedCount" type="warning" :title="t('dashboard.blockedTitle', { n: tasks.blockedCount })" style="margin-bottom: 16px">
+      {{ t('dashboard.blockedText', { n: tasks.blockedCount, count: tasks.blockedCount }) }}
+      <NButton size="small" style="margin-left: 8px" @click="router.push('/tasks?status=blocked')">{{ t('common.open') }}</NButton>
     </NAlert>
-    <NH2 style="margin: 0 0 4px">Devices</NH2>
-    <NText depth="3">{{ online }} of {{ shown.length }} online</NText>
+    <NH2 style="margin: 0 0 4px">{{ t('nav.devices') }}</NH2>
+    <NText depth="3">{{ t('dashboard.online', { online, total: shown.length }) }}</NText>
     <NAlert v-if="devices.error" type="error" style="margin-top: 12px">{{ devices.error }}</NAlert>
-    <NEmpty v-else-if="devices.loadedAt && shown.length === 0" description="No v2 device has registered yet." style="margin: 24px 0" />
+    <NEmpty v-else-if="devices.loadedAt && shown.length === 0" :description="t('dashboard.noDevices')" style="margin: 24px 0" />
     <NGrid v-else cols="1 s:2 m:3 l:4" responsive="screen" :x-gap="12" :y-gap="12" style="margin-top: 12px">
       <NGridItem v-for="device in shown" :key="device.id">
         <DeviceCard :device="device" :now="now" :me="session.username" @action="(key) => act(key, device)" />
@@ -59,10 +59,10 @@ const shortcuts = [
     <SwitchWorkerDialog :device="switching" :devices="devices.list" :workers="workers.list" :submit="submitSwitch" @close="switching = null" />
     <RenameDeviceDialog :device="renaming" :submit="submitRename" @close="renaming = null" />
 
-    <NH2 style="margin: 24px 0 12px">Go to</NH2>
+    <NH2 style="margin: 24px 0 12px">{{ t('dashboard.goTo') }}</NH2>
     <NGrid cols="2 m:4" responsive="screen" :x-gap="12" :y-gap="12">
       <NGridItem v-for="s in shortcuts" :key="s.to">
-        <NButton block size="large" secondary @click="router.push(s.to)">{{ s.label }}</NButton>
+        <NButton block size="large" secondary @click="router.push(s.to)">{{ t(s.labelKey) }}</NButton>
       </NGridItem>
     </NGrid>
   </div>

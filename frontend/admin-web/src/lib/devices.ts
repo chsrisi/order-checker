@@ -1,6 +1,7 @@
 import type { Schemas } from '../api'
 import { parseUtc } from './time'
 import { deviceName } from './workers'
+import { t } from '../i18n'
 
 /** Device actions and the worker switch in the console (T8.6, V2_UX §2.8). */
 
@@ -17,23 +18,30 @@ export { deviceName }
 
 /** ● Online · worker, ◐ Logged out but reachable (polled within 30 s, P-27), ○ Offline. */
 export function presence(d: Device): { kind: 'online' | 'reachable' | 'offline'; text: string } {
-  if (d.online) return { kind: 'online', text: `● Online · ${d.current_username ?? '—'}` }
-  if (d.reachable) return { kind: 'reachable', text: '◐ Logged out, reachable' }
-  return { kind: 'offline', text: '○ Offline' }
+  if (d.online) return { kind: 'online', text: t('device.online', { who: d.current_username ?? '—' }) }
+  if (d.reachable) return { kind: 'reachable', text: t('device.reachable') }
+  return { kind: 'offline', text: t('device.offline') }
 }
 
-const LABELS: Record<DeviceAction, string> = {
-  approve: 'Approve',
-  switch: 'Switch worker…',
-  cancel: 'Cancel switch',
-  logout: 'Log out this device',
-  rename: 'Rename…',
-  revoke: 'Revoke…',
+const STATUS_KEYS = { pending: 'device.status.pending', active: 'device.status.active', revoked: 'device.status.revoked' } as const
+
+/** The trust status in words; an unknown value is shown as it came. */
+export function deviceStatusLabel(status: string): string {
+  return status in STATUS_KEYS ? t(STATUS_KEYS[status as keyof typeof STATUS_KEYS]) : status
 }
+
+const LABELS = {
+  approve: 'device.action.approve',
+  switch: 'device.action.switch',
+  cancel: 'device.action.cancel',
+  logout: 'device.action.logout',
+  rename: 'device.action.rename',
+  revoke: 'device.action.revoke',
+} as const satisfies Record<DeviceAction, string>
 
 /** The row's button and its ⋯ menu, per status (V2_UX §2.8 table). */
 export function actionsFor(d: Device): { primary: DeviceAction | null; menu: { key: DeviceAction; label: string }[] } {
-  const item = (key: DeviceAction) => ({ key, label: LABELS[key] })
+  const item = (key: DeviceAction) => ({ key, label: t(LABELS[key]) })
   if (d.status === 'revoked') return { primary: null, menu: [] }
   const waiting = d.assignment != null
   if (d.status === 'pending') {
@@ -46,7 +54,7 @@ export function actionsFor(d: Device): { primary: DeviceAction | null; menu: { k
 }
 
 export function actionLabel(action: DeviceAction): string {
-  return LABELS[action]
+  return t(LABELS[action])
 }
 
 /** "9:41" */
@@ -67,8 +75,8 @@ export function switchState(d: Device, now: Date, me: string | null = null): Swi
   const a = d.assignment
   if (a) {
     const secondsLeft = (parseUtc(a.expires_at).getTime() - now.getTime()) / 1000
-    const who = me && a.admin !== me ? `${a.admin} is switching` : 'Switching'
-    return { kind: 'waiting', text: `⟳ ${who} to ${a.username} · waiting for the scanner · ${formatLeft(secondsLeft)} left`, secondsLeft }
+    const who = me && a.admin !== me ? t('device.switch.byOther', { admin: a.admin }) : t('device.switch.self')
+    return { kind: 'waiting', text: t('device.switch.waiting', { who, username: a.username, left: formatLeft(secondsLeft) }), secondsLeft }
   }
   const last = d.last_assignment
   if (!last) return null
@@ -78,16 +86,19 @@ export function switchState(d: Device, now: Date, me: string | null = null): Swi
       if (age > COLLECTED_SHOWN_MS) return null
       return {
         kind: 'collected',
-        text: last.mode === 'direct' ? `✓ ${last.username} logged in by ${last.admin}` : `✓ ${last.username} selected on the scanner`,
+        text:
+          last.mode === 'direct'
+            ? t('device.switch.loggedInBy', { username: last.username, admin: last.admin })
+            : t('device.switch.selected', { username: last.username }),
       }
     case 'expired':
       if (age > FAILURE_SHOWN_MS) return null
-      return { kind: 'expired', text: `Switch to ${last.username} expired: the scanner didn't check in within 10 min` }
+      return { kind: 'expired', text: t('device.switch.expired', { username: last.username }) }
     case 'invalid':
       if (age > FAILURE_SHOWN_MS) return null
       return {
         kind: 'invalid',
-        text: `Switch to ${last.username} dropped: the worker was deleted, had the password reset, or the device was revoked`,
+        text: t('device.switch.invalid', { username: last.username }),
       }
     default:
       return null // replaced: the new switch shows; cancelled: the admin did it
@@ -113,12 +124,12 @@ export function pickerRows(workers: Worker[], devices: Device[], target: Device,
 
 /** The dialog's line that says exactly what happens. */
 export function switchSummary(target: Device, username: string | null, mode: SwitchMode): string {
-  if (!username) return 'Choose a worker.'
+  if (!username) return t('device.summary.choose')
   const name = deviceName(target)
   const parts: string[] = []
-  if (target.online && target.current_username) parts.push(`${target.current_username} is logged out on ${name};`)
-  parts.push(mode === 'direct' ? `${username} is logged in without a password.` : `${username} is selected on its login screen.`)
-  if (!target.online && !target.reachable) parts.push(`${name} is offline: it switches when it checks in within 10 min.`)
+  if (target.online && target.current_username) parts.push(t('device.summary.loggedOut', { current: target.current_username, name }))
+  parts.push(t(mode === 'direct' ? 'device.summary.direct' : 'device.summary.preselect', { username }))
+  if (!target.online && !target.reachable) parts.push(t('device.summary.offline', { name }))
   return parts.join(' ')
 }
 

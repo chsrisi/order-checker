@@ -4,6 +4,7 @@ import { NAlert, NButton, NEmpty, NInput, NModal, NRadio, NRadioGroup, NSpace, N
 import type { Device } from '../stores/devices'
 import type { Worker } from '../stores/workers'
 import { deviceName, directAllowed, pickerRows, switchSummary, type SwitchMode } from '../lib/devices'
+import { t } from '../i18n'
 
 /** Switch worker… (T8.6, V2_UX §2.8): search, mark who is where, choose the mode, say what happens. */
 const props = defineProps<{
@@ -56,14 +57,14 @@ async function onSubmit() {
   <NModal
     :show="device !== null"
     preset="card"
-    :title="device ? `Switch worker on ${deviceName(device)}` : ''"
+    :title="device ? t('device.switchDialog.title', { name: deviceName(device) }) : ''"
     style="width: min(440px, calc(100vw - 32px))"
     @update:show="(open: boolean) => !open && emit('close')"
   >
     <template v-if="device">
-      <NInput ref="search" v-model:value="query" placeholder="Search workers" clearable />
-      <div class="list" role="listbox" aria-label="Workers">
-        <NEmpty v-if="rows.length === 0" :description="query ? 'No worker matches.' : 'No workers yet.'" size="small" style="margin: 12px 0" />
+      <NInput ref="search" v-model:value="query" :placeholder="t('device.switchDialog.search')" clearable />
+      <div class="list" role="listbox" :aria-label="t('nav.workers')">
+        <NEmpty v-if="rows.length === 0" :description="t(query ? 'device.switchDialog.noMatch' : 'device.switchDialog.noWorkers')" size="small" style="margin: 12px 0" />
         <button
           v-for="r in rows"
           :key="r.username"
@@ -75,16 +76,16 @@ async function onSubmit() {
         >
           <span>{{ picked === r.username ? '●' : '○' }} {{ r.username }}</span>
           <span class="tags">
-            <NTag v-if="r.here" size="small" round>on this device</NTag>
-            <NTag v-for="e in r.elsewhere" :key="e" size="small" round type="info">also on {{ e }}</NTag>
+            <NTag v-if="r.here" size="small" round>{{ t('device.switchDialog.here') }}</NTag>
+            <NTag v-for="e in r.elsewhere" :key="e" size="small" round type="info">{{ t('device.switchDialog.elsewhere', { device: e }) }}</NTag>
           </span>
         </button>
       </div>
       <NRadioGroup v-model:value="mode" style="margin-top: 12px">
         <NSpace vertical :size="4">
-          <NRadio value="direct" :disabled="!directAllowed(device)">Log in directly (no password)</NRadio>
-          <NText v-if="!directAllowed(device)" depth="3" style="margin-left: 24px">Approve the device first.</NText>
-          <NRadio value="preselect">Select on the scanner (the worker types the password)</NRadio>
+          <NRadio value="direct" :disabled="!directAllowed(device)">{{ t('device.switchDialog.direct') }}</NRadio>
+          <NText v-if="!directAllowed(device)" depth="3" style="margin-left: 24px">{{ t('device.switchDialog.approveFirst') }}</NText>
+          <NRadio value="preselect">{{ t('device.switchDialog.preselect') }}</NRadio>
         </NSpace>
       </NRadioGroup>
       <NText tag="p" style="margin: 12px 0 0" data-test="summary">{{ summary }}</NText>
@@ -92,8 +93,8 @@ async function onSubmit() {
     </template>
     <template #footer>
       <NSpace justify="end">
-        <NButton @click="emit('close')">Cancel</NButton>
-        <NButton type="primary" :disabled="!picked" :loading="busy" @click="onSubmit">Switch</NButton>
+        <NButton @click="emit('close')">{{ t('common.cancel') }}</NButton>
+        <NButton type="primary" :disabled="!picked" :loading="busy" @click="onSubmit">{{ t('device.switchDialog.submit') }}</NButton>
       </NSpace>
     </template>
   </NModal>

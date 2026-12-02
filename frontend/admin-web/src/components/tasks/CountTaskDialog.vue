@@ -5,6 +5,7 @@ import ItemPicker from './ItemPicker.vue'
 import WorkerSelect from './WorkerSelect.vue'
 import { binsOf, countBody, countProblem, type CountForm } from '../../lib/tasks'
 import type { Schemas } from '../../api'
+import { t } from '../../i18n'
 
 /** New count task (V2_UX §2.12): item, the bin in `multi` mode, the worker. Blind for the worker. */
 const props = defineProps<{ show: boolean; mode: 'single' | 'multi'; submit: (body: unknown) => Promise<void> }>()
@@ -53,39 +54,38 @@ async function onSubmit() {
 </script>
 
 <template>
-  <NModal :show="show" preset="card" title="New count task" style="width: min(480px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
+  <NModal :show="show" preset="card" :title="t('countTask.title')" style="width: min(480px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
     <NForm @submit.prevent="onSubmit">
       <NText depth="3" tag="p" style="margin: 0 0 12px">
-        A blind count: the worker scans the place and the item and enters what is there, without seeing the recorded quantity.
-        You see the difference afterwards.
+        {{ t('countTask.intro') }}
       </NText>
-      <NFormItem label="Item">
+      <NFormItem :label="t('countTask.item')">
         <ItemPicker v-model:value="form.sku" @pick="onPick" />
       </NFormItem>
-      <NFormItem v-if="mode === 'multi'" label="Bin">
+      <NFormItem v-if="mode === 'multi'" :label="t('countTask.bin')">
         <NSelect
           v-model:value="form.location"
           :options="bins"
           filterable
           tag
           :disabled="!form.sku"
-          placeholder="Choose or type the bin"
+          :placeholder="t('countTask.binPlaceholder')"
         />
       </NFormItem>
-      <NFormItem v-else label="Location">
-        <NText :depth="item?.location ? 1 : 3">{{ form.sku ? (item?.location ?? 'No location recorded') : 'Choose an item first' }}</NText>
+      <NFormItem v-else :label="t('countTask.location')">
+        <NText :depth="item?.location ? 1 : 3">{{ form.sku ? (item?.location ?? t('task.detail.noLocation')) : t('countTask.chooseFirst') }}</NText>
       </NFormItem>
-      <NFormItem label="Worker">
+      <NFormItem :label="t('countTask.worker')">
         <WorkerSelect v-model:value="form.worker" />
       </NFormItem>
-      <NFormItem label="Note (optional)">
-        <NInput v-model:value="form.note" maxlength="500" placeholder="Shown to the worker" />
+      <NFormItem :label="t('countTask.note')">
+        <NInput v-model:value="form.note" maxlength="500" :placeholder="t('countTask.notePlaceholder')" />
       </NFormItem>
       <NAlert v-if="touched && problem" type="warning" :show-icon="false" style="margin-bottom: 12px">{{ problem }}</NAlert>
       <NAlert v-if="error" type="error" style="margin-bottom: 12px">{{ error }}</NAlert>
       <NSpace justify="end">
-        <NButton @click="emit('update:show', false)">Cancel</NButton>
-        <NButton type="primary" attr-type="submit" :loading="busy">Create task</NButton>
+        <NButton @click="emit('update:show', false)">{{ t('common.cancel') }}</NButton>
+        <NButton type="primary" attr-type="submit" :loading="busy">{{ t('countTask.create') }}</NButton>
       </NSpace>
     </NForm>
   </NModal>

@@ -2,6 +2,7 @@
  * Fetch wrapper for the admin API (T7.2). Same-origin paths (nginx proxies them), a bearer
  * token from the session, and one refresh on 401 before the request is retried once.
  */
+import { t } from '../i18n'
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -28,7 +29,7 @@ export async function errorDetail(response: Response): Promise<string> {
   } catch {
     // not JSON
   }
-  return response.statusText || 'Request failed'
+  return response.statusText || t('http.failed')
 }
 
 export class HttpClient {

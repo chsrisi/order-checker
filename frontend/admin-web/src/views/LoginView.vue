@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { NAlert, NButton, NCard, NForm, NFormItem, NInput } from 'naive-ui'
 import { ApiError } from '../api/http'
 import { useSession } from '../stores/session'
+import { t } from '../i18n'
 
 const session = useSession()
 const router = useRouter()
@@ -25,11 +26,11 @@ async function submit() {
     error.value =
       e instanceof ApiError
         ? e.status === 401
-          ? 'Wrong username or password, or not an admin account.'
+          ? t('login.wrong')
           : e.status === 429
-            ? 'Too many attempts. Wait 15 minutes and try again.'
+            ? t('login.tooMany')
             : e.detail
-        : 'Cannot reach the server.'
+        : t('login.unreachable')
   } finally {
     busy.value = false
   }
@@ -38,14 +39,14 @@ async function submit() {
 
 <template>
   <div style="display: flex; justify-content: center; align-items: center; min-height: 100%; padding: 16px; box-sizing: border-box">
-    <NCard title="Order Checker Console" style="max-width: 380px">
+    <NCard :title="t('shell.appTitle')" style="max-width: 380px">
       <NAlert v-if="session.notice" type="warning" style="margin-bottom: 12px">{{ session.notice }}</NAlert>
       <NAlert v-if="error" type="error" style="margin-bottom: 12px">{{ error }}</NAlert>
       <NForm @submit.prevent="submit">
-        <NFormItem label="Username">
+        <NFormItem :label="t('login.username')">
           <NInput v-model:value="username" placeholder="" autofocus :input-props="{ autocomplete: 'username' }" />
         </NFormItem>
-        <NFormItem label="Password">
+        <NFormItem :label="t('login.password')">
           <NInput
             v-model:value="password"
             type="password"
@@ -55,7 +56,7 @@ async function submit() {
             @keyup.enter="submit"
           />
         </NFormItem>
-        <NButton type="primary" block attr-type="submit" :loading="busy">Log in</NButton>
+        <NButton type="primary" block attr-type="submit" :loading="busy">{{ t('login.submit') }}</NButton>
       </NForm>
     </NCard>
   </div>

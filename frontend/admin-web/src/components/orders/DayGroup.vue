@@ -6,6 +6,7 @@ import { api, type Schemas } from '../../api'
 import { formatDay, formatShort } from '../../lib/time'
 import { dayPairs, matchingPairs } from '../../lib/history'
 import { pickupCode } from '../../lib/orders'
+import { t } from '../../i18n'
 
 /**
  * One business day in History (V2_ORDERS_DELTA C2): each completed order next to the scans of
@@ -64,51 +65,51 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
     <button class="head" type="button" :aria-expanded="open" @click="manual = !open">
       <span class="when">{{ open ? '▾' : '▸' }} {{ formatDay(day.day) }}</span>
       <span class="counts">
-        <NText>{{ day.outbound }} scans</NText>
-        <NText depth="3">· {{ day.orders_done }} orders done</NText>
+        <NText>{{ t('day.scans', { n: day.outbound, count: day.outbound }) }}</NText>
+        <NText depth="3">{{ t('day.ordersDone', { n: day.orders_done, count: day.orders_done }) }}</NText>
       </span>
-      <span class="tags"><NTag v-for="t in day.tags" :key="t" size="small" round><Hl :text="t" :q="q" /></NTag></span>
-      <NTag v-if="q && detail && !loading" size="small" type="success" :bordered="false">{{ matches }} match{{ matches === 1 ? '' : 'es' }}</NTag>
+      <span class="tags"><NTag v-for="tag in day.tags" :key="tag" size="small" round><Hl :text="tag" :q="q" /></NTag></span>
+      <NTag v-if="q && detail && !loading" size="small" type="success" :bordered="false">{{ t('day.matches', { n: matches, count: matches }) }}</NTag>
     </button>
     <div v-if="open" class="body">
       <NSpin v-if="loading && !detail" size="small" />
       <NText v-else-if="error" type="error">{{ error }}</NText>
       <template v-else>
-        <div class="pair head-row"><span>Order done</span><span>Outbound scan</span></div>
+        <div class="pair head-row"><span>{{ t('day.col.order') }}</span><span>{{ t('day.col.scan') }}</span></div>
         <div v-for="r in shown.rows" :key="r.order.order_sn" class="pair">
           <div>
             <span class="mono"><Hl :text="r.order.order_sn" :q="q" /></span>
             <NText v-if="pickupCode(r.order)" type="error"> · <Hl :text="pickupCode(r.order)" :q="q" /></NText>
             <NText depth="3" class="meta" tag="div">
-              <Hl :text="r.order.shipping_carrier ?? '—'" :q="q" /> · <Hl :text="r.order.owner_user ?? 'unclaimed'" :q="q" /> ·
+              <Hl :text="r.order.shipping_carrier ?? '—'" :q="q" /> · <Hl :text="r.order.owner_user ?? t('history.unclaimed')" :q="q" /> ·
               <Hl :text="r.order.recipient_address?.name ?? '—'" :q="q" />
             </NText>
           </div>
           <div>
             <div v-for="s in r.scans" :key="s.id" class="scan">
               <span class="mono"><Hl :text="s.content" :q="q" /></span>
-              <NTag v-for="t in s.tags" :key="t" size="small" round style="margin-left: 6px"><Hl :text="t" :q="q" /></NTag>
-              <NText depth="3" class="meta" tag="div"><Hl :text="s.owner_user ?? '—'" :q="q" /> · scanned {{ formatShort(s.created_at) }} · closed {{ formatShort(s.closed_at) }}</NText>
+              <NTag v-for="tag in s.tags" :key="tag" size="small" round style="margin-left: 6px"><Hl :text="tag" :q="q" /></NTag>
+              <NText depth="3" class="meta" tag="div"><Hl :text="s.owner_user ?? '—'" :q="q" />{{ t('history.scannedClosed', { scanned: formatShort(s.created_at), closed: formatShort(s.closed_at) }) }}</NText>
             </div>
-            <NText v-if="!r.scans.length" depth="3" class="meta">No closed scan with this order’s labels; done {{ formatShort(r.order.done_at) }}</NText>
+            <NText v-if="!r.scans.length" depth="3" class="meta">{{ t('day.noScan', { at: formatShort(r.order.done_at) }) }}</NText>
           </div>
         </div>
         <template v-if="shown.strays.length">
           <NText strong class="sub" tag="div">
-            ⚠ Scans with no order · {{ shown.strays.length }} <NText depth="3">(most often a Tokopedia package)</NText>
+            {{ t('day.strays', { n: shown.strays.length }) }}<NText depth="3">{{ t('day.straysNote') }}</NText>
           </NText>
           <div v-for="s in shown.strays" :key="s.id" class="pair">
-            <NText depth="3">No order</NText>
+            <NText depth="3">{{ t('day.noOrder') }}</NText>
             <div class="scan">
               <span class="mono"><Hl :text="s.content" :q="q" /></span>
-              <NTag v-for="t in s.tags" :key="t" size="small" round style="margin-left: 6px"><Hl :text="t" :q="q" /></NTag>
-              <NText depth="3" class="meta" tag="div"><Hl :text="s.owner_user ?? '—'" :q="q" /> · scanned {{ formatShort(s.created_at) }} · closed {{ formatShort(s.closed_at) }}</NText>
+              <NTag v-for="tag in s.tags" :key="tag" size="small" round style="margin-left: 6px"><Hl :text="tag" :q="q" /></NTag>
+              <NText depth="3" class="meta" tag="div"><Hl :text="s.owner_user ?? '—'" :q="q" />{{ t('history.scannedClosed', { scanned: formatShort(s.created_at), closed: formatShort(s.closed_at) }) }}</NText>
             </div>
           </div>
         </template>
-        <NText v-if="!shown.rows.length && !shown.strays.length" depth="3">None</NText>
+        <NText v-if="!shown.rows.length && !shown.strays.length" depth="3">{{ t('day.none') }}</NText>
         <NButton v-if="q && (more > 0 || showAll)" size="small" text type="primary" style="margin-top: 6px" @click="showAll = !showAll">
-          {{ showAll ? 'Show only the matching rows' : `Show all rows of this day (${more} more)` }}
+          {{ showAll ? t('day.onlyMatching') : t('day.showAll', { n: more }) }}
         </NButton>
       </template>
     </div>

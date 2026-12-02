@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { NAlert, NButton, NModal, NSpace, NTable, NText } from 'naive-ui'
 import { countByTag, ordersClosedBy, packageCoverage, scansFor, strayScans, type Order, type Outbound } from '../../lib/orders'
 import type { CloseResult } from '../../stores/orders'
+import { t } from '../../i18n'
 
 /**
  * Review before a period close (Delta 9, Q41): what is closed, per tag, and its effect, with
@@ -34,6 +35,16 @@ const partial = computed(() =>
     .filter((x) => x.c.scanned < x.c.total),
 )
 const strays = computed(() => strayScans(props.orders, props.scans).length)
+// The board names the scope "selected", "open" or a quoted tag (ordersBoard.scope).
+const scopeText = computed(() =>
+  props.scope === 'selected' ? t('close.scope.selected') : props.scope === 'open' ? t('close.scope.open') : props.scope,
+)
+const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+const summary = computed(
+  () =>
+    `${t('close.summary.scans', { n: props.scans.length, count: props.scans.length, scope: escapeHtml(scopeText.value) })} ` +
+    t('close.summary.orders', { n: ordersDone.value, count: ordersDone.value }),
+)
 
 async function confirm() {
   busy.value = true
@@ -54,42 +65,38 @@ async function confirm() {
   <NModal
     :show="show"
     preset="card"
-    title="Close the period"
+    :title="t('close.title')"
     style="width: min(480px, calc(100vw - 32px))"
     @update:show="emit('update:show', $event)"
     @after-leave="error = null"
   >
-    <NText tag="p" style="margin-top: 0">
-      Closes <strong>{{ scans.length }}</strong> {{ scope }} scan{{ scans.length === 1 ? '' : 's' }}. They move to History, and
-      <strong>{{ ordersDone }}</strong> ongoing order{{ ordersDone === 1 ? '' : 's' }} whose label was scanned will be marked done.
-    </NText>
+    <!-- Our own text with <strong>; the scope (a tag) is escaped. -->
+    <NText tag="p" style="margin-top: 0"><span v-html="summary" /></NText>
     <NAlert v-for="p in partial" :key="p.sn" type="warning" :show-icon="false" style="margin-bottom: 8px">
-      <span class="mono">{{ p.sn }}</span>: only {{ p.c.scanned }} of {{ p.c.total }} packages are in this close. It will still be
-      marked done.
+      <span class="mono">{{ p.sn }}</span>{{ t('close.partial', { scanned: p.c.scanned, total: p.c.total }) }}
     </NAlert>
     <NAlert v-if="strays" type="warning" :show-icon="false" style="margin-bottom: 8px">
-      {{ strays }} scan{{ strays === 1 ? '' : 's' }} with no ongoing order {{ strays === 1 ? 'is' : 'are' }} included (most often a
-      Tokopedia package).
+      {{ t('close.strays', { n: strays, count: strays }) }}
     </NAlert>
     <NAlert v-if="hidden" type="warning" :show-icon="false" style="margin-bottom: 8px">
-      {{ hidden }} of these scans {{ hidden === 1 ? 'is' : 'are' }} not on screen (order filters or a collapsed group).
+      {{ t('close.hidden', { n: hidden, count: hidden }) }}
     </NAlert>
     <NTable size="small" :bordered="false" :single-line="false">
       <thead>
-        <tr><th>Tag</th><th style="text-align: right">Scans</th></tr>
+        <tr><th>{{ t('close.col.tag') }}</th><th style="text-align: right">{{ t('close.col.scans') }}</th></tr>
       </thead>
       <tbody>
-        <tr v-for="t in tags" :key="t.tag">
-          <td>{{ t.tag }}</td>
-          <td style="text-align: right">{{ t.count }}</td>
+        <tr v-for="row in tags" :key="row.tag">
+          <td>{{ row.tag }}</td>
+          <td style="text-align: right">{{ row.count }}</td>
         </tr>
       </tbody>
     </NTable>
-    <NText depth="3" tag="p">A scan with more than one tag counts under each. This cannot be undone.</NText>
+    <NText depth="3" tag="p">{{ t('close.note') }}</NText>
     <NAlert v-if="error" type="error" style="margin-bottom: 12px">{{ error }}</NAlert>
     <NSpace justify="end">
-      <NButton @click="emit('update:show', false)">Cancel</NButton>
-      <NButton type="error" :loading="busy" :disabled="scans.length === 0" @click="confirm">Close {{ scans.length }} scan{{ scans.length === 1 ? '' : 's' }}</NButton>
+      <NButton @click="emit('update:show', false)">{{ t('common.cancel') }}</NButton>
+      <NButton type="error" :loading="busy" :disabled="scans.length === 0" @click="confirm">{{ t('close.confirm', { close: t('common.close'), n: scans.length, count: scans.length }) }}</NButton>
     </NSpace>
   </NModal>
 </template>

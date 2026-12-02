@@ -5,6 +5,7 @@ import ItemPicker from './ItemPicker.vue'
 import WorkerSelect from './WorkerSelect.vue'
 import { api, type Schemas } from '../../api'
 import { bomLeaves, pickBody, pickProblem, type PickForm } from '../../lib/tasks'
+import { t } from '../../i18n'
 
 /** New manual picking task (V2_UX §2.12): lines (bundles shown as they will be picked), worker. */
 const props = defineProps<{ show: boolean; submit: (body: unknown) => Promise<void> }>()
@@ -71,37 +72,37 @@ async function onSubmit() {
 </script>
 
 <template>
-  <NModal :show="show" preset="card" title="New picking task" style="width: min(640px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
+  <NModal :show="show" preset="card" :title="t('pickTask.title')" style="width: min(640px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
     <NForm @submit.prevent="onSubmit">
       <NText depth="3" tag="p" style="margin: 0 0 12px">
-        Goods leaving without a marketplace order. Stock is deducted as it is picked; the task is done when every item is picked exactly.
+        {{ t('pickTask.intro') }}
       </NText>
       <div v-for="(line, i) in form.lines" :key="i" class="line">
         <div class="line-row">
           <ItemPicker v-model:value="line.sku" style="flex: 1" @update:value="(sku: string | null) => loadComponents(i, sku)" />
-          <NInputNumber v-model:value="line.qty" :min="1" :precision="0" style="width: 110px" aria-label="Quantity" />
-          <NButton quaternary aria-label="Remove line" @click="removeLine(i)">✕</NButton>
+          <NInputNumber v-model:value="line.qty" :min="1" :precision="0" style="width: 110px" :aria-label="t('pickTask.quantity')" />
+          <NButton quaternary :aria-label="t('pickTask.removeLine')" @click="removeLine(i)">✕</NButton>
         </div>
         <NText v-if="components[i]" depth="3" class="parts">
-          Bundle, picked as:
+          {{ t('pickTask.bundle') }}
           <span v-for="c in components[i]!" :key="c.sku">{{ c.qty * (line.qty ?? 1) }} × {{ c.sku }} {{ c.name }}; </span>
         </NText>
       </div>
-      <NButton dashed block style="margin: 4px 0 16px" @click="addLine">Add item</NButton>
-      <NFormItem label="Reference (optional)">
-        <NInput v-model:value="form.reference" maxlength="200" placeholder="For example: Toko Sinar, invoice 123" />
+      <NButton dashed block style="margin: 4px 0 16px" @click="addLine">{{ t('pickTask.addItem') }}</NButton>
+      <NFormItem :label="t('pickTask.reference')">
+        <NInput v-model:value="form.reference" maxlength="200" :placeholder="t('pickTask.referencePlaceholder')" />
       </NFormItem>
-      <NFormItem label="Worker">
+      <NFormItem :label="t('countTask.worker')">
         <WorkerSelect v-model:value="form.worker" />
       </NFormItem>
-      <NFormItem label="Note (optional)">
-        <NInput v-model:value="form.note" maxlength="500" placeholder="Shown to the worker" />
+      <NFormItem :label="t('countTask.note')">
+        <NInput v-model:value="form.note" maxlength="500" :placeholder="t('countTask.notePlaceholder')" />
       </NFormItem>
       <NAlert v-if="touched && problem" type="warning" :show-icon="false" style="margin-bottom: 12px">{{ problem }}</NAlert>
       <NAlert v-if="error" type="error" style="margin-bottom: 12px">{{ error }}</NAlert>
       <NSpace justify="end">
-        <NButton @click="emit('update:show', false)">Cancel</NButton>
-        <NButton type="primary" attr-type="submit" :loading="busy">Create task</NButton>
+        <NButton @click="emit('update:show', false)">{{ t('common.cancel') }}</NButton>
+        <NButton type="primary" attr-type="submit" :loading="busy">{{ t('countTask.create') }}</NButton>
       </NSpace>
     </NForm>
   </NModal>

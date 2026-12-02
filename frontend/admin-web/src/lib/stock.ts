@@ -1,5 +1,6 @@
 import type { Schemas } from '../api'
 import type { Order } from './orders'
+import { t as tr } from '../i18n'
 
 /** A row of the live `stocks_update` frame, one per item and location (WS payloads are not in
  * the OpenAPI export; backend `StockResponse`). */
@@ -81,46 +82,54 @@ export function ordersNeeding(sku: string, orders: Order[]): Need[] {
 }
 
 /** The reasons a change can have, in words, for the Changes filter. */
-export const REASONS: Array<{ value: string; label: string }> = [
-  { value: 'adjust_add', label: 'Received' },
-  { value: 'adjust_set', label: 'Counted' },
-  { value: 'transfer_out', label: 'Moved out' },
-  { value: 'transfer_in', label: 'Moved in' },
-  { value: 'pick', label: 'Picked' },
-  { value: 'pick_restore', label: 'Returned from an order' },
-  { value: 'pick_shortfall', label: 'Short when picking' },
-  { value: 'mode_merge', label: 'Merged (single location)' },
-  { value: 'cutover_clear', label: 'Cleared at cutover' },
-  { value: 'migration_merge', label: 'Merged by a migration' },
-  { value: 'task_cancel_keep', label: 'Kept on a cancelled task' },
-]
+const REASON_VALUES = [
+  'adjust_add',
+  'adjust_set',
+  'transfer_out',
+  'transfer_in',
+  'pick',
+  'pick_restore',
+  'pick_shortfall',
+  'mode_merge',
+  'cutover_clear',
+  'migration_merge',
+  'task_cancel_keep',
+] as const
+type Reason = (typeof REASON_VALUES)[number]
+const isReason = (value: string | null | undefined): value is Reason => (REASON_VALUES as readonly string[]).includes(value ?? '')
+
+/** The reasons, in the current language, for the Changes filter. */
+export function reasonOptions(): Array<{ value: string; label: string }> {
+  return REASON_VALUES.map((value) => ({ value, label: tr(`stock.reason.${value}`) }))
+}
 
 /** One change as a sentence part: "picked for order 2611…", "moved to 203", "older entry". */
 export function reasonText(c: StockChange): string {
   // A pick belongs to an order or to a task (T9), never both.
-  const order = c.order_sn ? ` order ${c.order_sn}` : c.task_id != null ? ` task #${c.task_id}` : ''
+  const ref = c.order_sn ? tr('stock.ref.order', { sn: c.order_sn }) : c.task_id != null ? tr('stock.ref.task', { id: c.task_id }) : ''
+  const here = c.location ?? tr('stock.noLocation')
   switch (c.reason) {
     case 'adjust_add':
-      return 'received'
+      return tr('stock.change.received')
     case 'adjust_set':
-      return c.task_id != null ? `counted for task #${c.task_id}` : 'counted'
+      return c.task_id != null ? tr('stock.change.countedForTask', { id: c.task_id }) : tr('stock.change.counted')
     case 'task_cancel_keep':
-      return c.task_id != null ? `kept on cancelled task #${c.task_id}` : 'kept on a cancelled task'
+      return c.task_id != null ? tr('stock.change.keptOnTask', { id: c.task_id }) : tr('stock.change.keptOnCancelled')
     case 'transfer_out':
-      return c.ref_id ? `moved from ${c.location ?? 'no location'} to ${c.ref_id}` : 'moved out'
+      return c.ref_id ? tr('stock.change.movedFromTo', { from: here, to: c.ref_id }) : tr('stock.change.movedOut')
     case 'transfer_in':
-      return c.ref_id ? `moved from ${c.ref_id} to ${c.location ?? 'no location'}` : 'moved in'
+      return c.ref_id ? tr('stock.change.movedFromTo', { from: c.ref_id, to: here }) : tr('stock.change.movedIn')
     case 'pick':
-      return order ? `picked for${order}` : 'picked'
+      return ref ? tr('stock.change.pickedFor', { ref }) : tr('stock.change.picked')
     case 'pick_restore':
-      return order ? `returned from${order}` : 'returned to stock'
+      return ref ? tr('stock.change.returnedFrom', { ref }) : tr('stock.change.returned')
     case 'pick_shortfall':
-      return order ? `short when picking for${order}` : 'short when picking'
+      return ref ? tr('stock.change.shortFor', { ref }) : tr('stock.change.short')
     case null:
     case undefined:
-      return 'older entry'
+      return tr('stock.change.older')
     default:
-      return REASONS.find((r) => r.value === c.reason)?.label.toLowerCase() ?? c.reason
+      return isReason(c.reason) ? tr(`stock.reason.${c.reason}`).toLowerCase() : c.reason
   }
 }
 
@@ -128,7 +137,7 @@ export function reasonText(c: StockChange): string {
 export function describeChange(c: StockChange): string {
   const text = reasonText(c)
   const isMove = (c.reason === 'transfer_out' || c.reason === 'transfer_in') && !!c.ref_id
-  return c.location && !isMove ? `${text} at ${c.location}` : text
+  return c.location && !isMove ? tr('stock.change.at', { text, location: c.location }) : text
 }
 
 /** "40 → 36 (−4)", or the legacy message for rows without the structured fields (F7). */

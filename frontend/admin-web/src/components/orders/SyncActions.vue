@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { NButton, NDropdown, useDialog, useMessage } from 'naive-ui'
 import { useOrders } from '../../stores/orders'
+import { t } from '../../i18n'
 
 /** *Sync Shopee*, and *Reset sync state…* behind ⋯ with an explanation (A2). */
 const store = useOrders()
@@ -10,25 +12,24 @@ const message = useMessage()
 async function sync() {
   try {
     await store.sync()
-    message.success('Synced with Shopee')
+    message.success(t('orders.sync.done'))
   } catch (e) {
-    message.error(`Sync failed: ${e instanceof Error ? e.message : String(e)}`)
+    message.error(t('orders.sync.failed', { error: e instanceof Error ? e.message : String(e) }))
   }
 }
 
-const more = [{ label: 'Reset sync state…', key: 'reset' }]
+const more = computed(() => [{ label: t('orders.sync.resetMenu'), key: 'reset' }])
 
 function confirmReset() {
   dialog.warning({
-    title: 'Reset the Shopee sync state?',
-    content:
-      'Use this after fixing the Shopee tokens in Settings. After a token error the server stops syncing; this clears that stop and the cached orders, then syncs again. Orders, picks and scans are not changed.',
-    positiveText: 'Reset and sync',
-    negativeText: 'Cancel',
+    title: t('orders.sync.resetTitle'),
+    content: t('orders.sync.resetContent'),
+    positiveText: t('orders.sync.resetConfirm'),
+    negativeText: t('common.cancel'),
     onPositiveClick: async () => {
       try {
         await store.resetSync()
-        message.success('Sync state reset; synced with Shopee')
+        message.success(t('orders.sync.resetDone'))
       } catch (e) {
         message.error(e instanceof Error ? e.message : String(e))
       }
@@ -39,9 +40,9 @@ function confirmReset() {
 
 <template>
   <div class="actions">
-    <NButton type="primary" :loading="store.syncing" @click="sync">Sync Shopee</NButton>
+    <NButton type="primary" :loading="store.syncing" @click="sync">{{ t('orders.sync.button') }}</NButton>
     <NDropdown trigger="click" :options="more" @select="confirmReset">
-      <NButton quaternary aria-label="More">⋯</NButton>
+      <NButton quaternary :aria-label="t('common.more')">⋯</NButton>
     </NDropdown>
   </div>
 </template>

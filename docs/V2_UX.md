@@ -157,6 +157,10 @@ settings (Scanner: suffix setting and a live log of what the scanner sends).
 - **Mobile (my choice for round 1):** the same menu in a slide-in drawer from a ☰ button in
   the header, so both layouts share one menu definition. A bottom tab bar can come in a later
   round if the drawer feels slow.
+- **Language (T10.5):** Indonesian by default, English in the account menu next to Theme, kept
+  per browser. Group and page names in Indonesian: Dasbor; Administrasi (Pekerja, Perangkat,
+  Pengaturan); Operasional (Pesanan, Tugas); Gudang (Stok & cari barang). On mobile the Orders
+  tabs read *Pesanan · Pengiriman keluar (n) · Riwayat* and fit at 390 px.
 - **Dashboard (home):**
   - **Device status cards**, one per device: label or model, status (`pending` / `active` /
     `revoked`), the logged-in worker, app version, and "last seen" in words (see Q35).
