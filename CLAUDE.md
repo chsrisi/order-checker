@@ -61,8 +61,9 @@ one-line pointer here.
 ### Current focus (temporary, remove when the device day happens)
 
 Device day 2 (T6.14 MT67 part, T6.16) is **postponed** (`docs/V2_DELTA.md` Delta 16). Next is
-localization, Indonesian by default (plan step 10; `docs/V2_LOCALIZATION_DELTA.md`), with the marketplace
-sandbox in parallel (`docs/MARKETPLACE_SANDBOX_SPEC.md`). Screens stay **rebuilt for better UX,
+localization, Indonesian by default (plan step 10; `docs/V2_LOCALIZATION_DELTA.md`). The marketplace
+sandbox and the Shopee sync refactor are **parked for v3**; v2 closes after a selection of the
+remaining features (`docs/V2_DELTA.md` Delta 17, Q87). Screens stay **rebuilt for better UX,
 not ported** from Flutter (Delta 5). The maintainer's device checklist:
 `docs/V2_DEVICE_DAY_TODO.md`.
 

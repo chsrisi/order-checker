@@ -9,6 +9,10 @@
 > [MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md) (harness `tools/marketplace-sandbox/`).
 > Its findings answer §2's "to re-check" facts and feed MQ1–MQ5. Stock sync with marketplaces
 > is a separate future item (IMPLEMENTATION_PLAN §5).
+>
+> **2026-12-02 (V2_DELTA Delta 17): parked, v3**, together with the Shopee sync refactor
+> ([SHOPEE_SYNC_REVIEW.md](SHOPEE_SYNC_REVIEW.md)). Sandbox findings so far (docs only):
+> [MARKETPLACE_SANDBOX_FINDINGS.md](MARKETPLACE_SANDBOX_FINDINGS.md).
 
 ## 1. Summary
 

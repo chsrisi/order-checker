@@ -1,5 +1,8 @@
 # Shopee sync review (V2_DELTA Q25)
 
+> **Parked, v3 (V2_DELTA Delta 17, 2026-12-02)** with the marketplace integration: both should
+> share one sync loop (S12). Questions SR1–SR7 stay open until then.
+>
 > **Status: review, no code changes (2026-12-02).** Checked against `dev` @ `bf357d7`. Answers
 > the pinned Q25 ("review the Shopee sync flow and its optimizations; 4–5 s today, on the request
 > path"). Related: KNOWN_LIMITATIONS #17 and #18, the backlog item "move Shopee sync off the

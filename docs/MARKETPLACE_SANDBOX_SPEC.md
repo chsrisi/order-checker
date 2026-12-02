@@ -1,5 +1,8 @@
 # Marketplace sandbox spec: TikTok Shop / Tokopedia API probe
 
+> **2026-12-02: parked, v3 (V2_DELTA Delta 17).** The developer registration is more hassle than
+> expected; resume from here in v3. Nothing below is lost: harness, saved pages and findings stay.
+>
 > **2026-12-02: docs checked, calls waiting.** Every assumption in §4 is settled from the official
 > pages except the ones only a call can answer. Real calls wait for the TikTok Shop developer
 > registration (the sandbox needs it). Labels are out of scope (§5.4).

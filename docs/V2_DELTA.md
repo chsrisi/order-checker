@@ -396,6 +396,16 @@ Consequences:
 | – | **Stock sync with marketplaces** (pushing our stock levels to Shopee and Tokopedia) is a future item: it needs the marketplaces' stock endpoints and the stock system used in full. Out of scope for the near future (backlog). | 📌 |
 | Q86 | ⚠️ Extended: localization is next, with **Indonesian as the default** language and English as the second. Spec: [V2_LOCALIZATION_SPEC.md](V2_LOCALIZATION_SPEC.md) (questions LQ2–LQ9). | ✅ |
 
+## Delta 17 (2026-12-02)
+
+| Ref | Decision | Status |
+|---|---|---|
+| – | **Marketplace integration parked, moves to v3.** The TikTok Shop developer registration (needed for the sandbox) is more hassle than expected. What's done stays: the harness (`tools/marketplace-sandbox/`), the official pages (`docs/external/tiktok-shop/`), and the docs-only findings ([MARKETPLACE_SANDBOX_FINDINGS.md](MARKETPLACE_SANDBOX_FINDINGS.md): every assumption settled except what only a real call answers). No API call was made. | 📌 |
+| – | **Shopee sync refactor parked with it, also v3.** Q25 is reviewed in [SHOPEE_SYNC_REVIEW.md](SHOPEE_SYNC_REVIEW.md) (measure, one-order lookup on claim, incremental sync, KNOWN_LIMITATIONS #17); its questions SR1–SR7 stay open. It goes with the marketplace work because both should share one sync loop (review S12). | 📌 |
+| – | **Labels:** no label API, for Shopee or TikTok Shop: labels are printed from each seller dashboard. Headless printing is an optional feasibility check on device day (V2_DEVICE_DAY_TODO). | ✅ |
+| – | **Closing v2.** v2 stops being a label once a selection of the remaining todo features is done (not necessarily the whole plan), in line with the v1 sunset (Q8); that is the last large v2 refactor. Closing means a docs clean-up and archive pass and a trimmed backlog. Afterwards, new features follow the same planning and implementation flow (CLAUDE.md), named as normal features of the current version, without the `V2_` prefix. Marketplace integration and the Shopee sync refactor come in as **v3**. | ✅ |
+| Q87 | Which remaining features close v2? | Open (see the table below). | before the close-out | ❓ |
+
 ---
 
 ## Open questions and things to revisit
@@ -429,7 +439,7 @@ without it), **before device day** (it decides what the first APK must contain),
 | Q22 | Newland broadcast scan API (`nlscan.action.SCANNER_RESULT`) | Later and optional; verify the names on the spare MT67 first. Wedge stays the default. | later | 📌 |
 | ~~Q23~~ | ~~Fix the v1 release build~~ | Skip (D4) | – | ✅ |
 | ~~Q24~~ | ~~`sid` rollout~~ | Required at once, one planned relogin (D4) | – | ✅ |
-| Q25 | Review the Shopee sync flow and its optimizations (4–5 s today, on the request path) | Later: trace `sync_shopee_orders` end to end (SYSTEM_REFERENCE §7.1), measure each stage, and weigh moving it off the request path (backlog). | later | 📌 |
+| Q25 | Review the Shopee sync flow and its optimizations (4–5 s today, on the request path) | Reviewed in [SHOPEE_SYNC_REVIEW.md](SHOPEE_SYNC_REVIEW.md); the refactor is parked for v3 with the marketplace work (Delta 17). | v3 | 📌 |
 | ~~Q26~~ | ~~Port or rebuild the Flutter screens~~ | Rebuild iteratively for better UX (D5) | – | ✅ |
 | ~~Q27~~ | ~~Device day before parity?~~ | Postponed; parity for client and admin first (D5) | – | ✅ |
 | ~~Q28~~ | ~~Per-screen design loop~~ | Accepted (D6) | – | ✅ |
@@ -444,3 +454,4 @@ without it), **before device day** (it decides what the first APK must contain),
 | Q9 | ⚠️ Revisited for the worker switch: device calls use Keystore key signatures now; the device token waits for T8.2 | [V2_WORKER_SWITCH_DELTA.md](V2_WORKER_SWITCH_DELTA.md) W3 | – | ✅ ⚠️ |
 | ~~Q85~~ | ~~BOM deprecation scope~~ | The admin view only; the BOM backend stays (Delta 13). The v2 console has no BOM page (Delta 14) | – | ✅ |
 | ~~Q86~~ | ~~Localization scope~~ | Both apps, Android first (Delta 13) | – | ✅ |
+| Q87 | Which remaining todo features close v2 (then docs clean-up, archive, backlog trim)? | Pick from IMPLEMENTATION_PLAN §5 and the open tracker rows; tie it to the v1 sunset (Q8) | before the close-out | ❓ |
