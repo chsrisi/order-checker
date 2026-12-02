@@ -4,21 +4,26 @@ Each command mirrors one Shopee call the backend makes (spec §3), saves the ful
 under ``out/`` (git-ignored: it holds buyer data) and appends one redacted line per call to
 ``out/calls.jsonl`` (status, time, request id) for the findings.
 
+    python sandbox.py auth-link
     python sandbox.py token-get --auth-code CODE [--write-env]
     python sandbox.py token-refresh [--write-env]
     python sandbox.py shops
-    python sandbox.py orders-search [--status AWAITING_SHIPMENT] [--days 2] [--page-size 50]
+    python sandbox.py orders-search [--status AWAITING_SHIPMENT] [--days 2] [--page-size 50] [--by update]
     python sandbox.py order-detail (--ids A,B | --from-file out/....json)
     python sandbox.py package PACKAGE_ID
     python sandbox.py label PACKAGE_ID [--type SHIPPING_LABEL]
     python sandbox.py raw METHOD PATH [--query k=v ...] [--body JSON] [--no-shop]
     python sandbox.py compat FILE [--json]
+
+Error responses are saved too (``<cmd>-error``). To record the error codes for a broken
+request (spec §5.1), put ``--bad-sign`` or ``--ts-offset SECONDS`` before the command.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import secrets
 import sys
 import time
 from datetime import UTC, datetime
@@ -26,19 +31,21 @@ from pathlib import Path
 from typing import Any
 
 import compat
-from tts_client import ApiError, Client, Config, Result, redact
+from tts_client import ApiError, Client, Config, Result, authorize_link, redact
 
 HERE = Path(__file__).resolve().parent
 ENV_FILE = HERE / ".env"
 OUT = HERE / "out"
 
-# VERIFY (spec §4): paths of the 202309 API.
+# Paths from the endpoint reference pages (docs/external/tiktok-shop/).
 PATH_SHOPS = "/authorization/202309/shops"
-PATH_SEARCH = "/order/202309/orders/search"
-PATH_DETAIL = "/order/202309/orders"
+PATH_SEARCH = "/order/202309/orders/search"  # POST; page_size 1-100
+PATH_DETAIL = "/order/202309/orders"  # GET; ids 1-50, one bad id fails the whole call
 PATH_PACKAGE = "/fulfillment/202309/packages/{package_id}"
-PATH_LABEL = "/fulfillment/202309/packages/{package_id}/shipping_documents"
-DETAIL_CHUNK = 50  # VERIFY: max ids per detail call (Shopee: 50)
+PATH_LABEL = (
+    "/fulfillment/202309/packages/{package_id}/shipping_documents"  # VERIFY: page not saved yet
+)
+DETAIL_CHUNK = 50
 
 
 def save(name: str, result: Result) -> Path:
@@ -57,7 +64,9 @@ def save(name: str, result: Result) -> Path:
                     "status": result.status,
                     "ms": result.elapsed_ms,
                     "code": result.envelope.get("code"),
+                    "message": result.envelope.get("message"),
                     "request_id": result.envelope.get("request_id"),
+                    "retry_after": result.retry_after,
                 }
             )
             + "\n"
@@ -82,20 +91,20 @@ def write_env(updates: dict[str, str]) -> None:
     print(f"Wrote {', '.join(updates)} to {ENV_FILE.name}")
 
 
-def token_summary(result: Result, write: bool) -> None:
+def token_summary(result: Result, write: bool, now: float | None = None) -> None:
+    """Print what a token response says, never the tokens. ``*_expire_in`` are Unix timestamps."""
     data = result.data or {}
-    for key in (
-        "access_token_expire_in",
-        "refresh_token_expire_in",
-        "seller_name",
-        "seller_base_region",
-        "open_id",
-    ):
+    now = time.time() if now is None else now
+    for key in ("access_token_expire_in", "refresh_token_expire_in"):
+        value = data.get(key)
+        if isinstance(value, int):
+            at = datetime.fromtimestamp(value, UTC).isoformat()
+            print(f"  {key}: {at} ({(value - now) / 86400:.1f} days left)")
+    for key in ("seller_base_region", "user_type", "open_id", "granted_scopes"):
         if key in data:
-            value = data[key]
-            if key.endswith("expire_in") and isinstance(value, int):
-                value = f"{value} ({datetime.fromtimestamp(value, UTC).isoformat()} if a timestamp)"
-            print(f"  {key}: {value}")
+            print(f"  {key}: {data[key]}")
+    if data.get("user_type") not in (None, 0):
+        print("  user_type is not 0 (seller): check the authorization link matches the app type")
     if write and data.get("access_token"):
         write_env(
             {
@@ -110,12 +119,15 @@ def token_summary(result: Result, write: bool) -> None:
 def cmd_orders_search(client: Client, args: argparse.Namespace) -> None:
     """Mirrors fetch_sns_for_status: one status, a create-time window, paged."""
     now = int(time.time())
-    body: dict[str, Any] = {"create_time_ge": now - args.days * 86400, "create_time_lt": now}
+    field = (
+        f"{args.by}_time"  # create (our Shopee sync) or update (incremental sync, a TikTok option)
+    )
+    body: dict[str, Any] = {f"{field}_ge": now - args.days * 86400, f"{field}_lt": now}
     if args.status:
         body["order_status"] = args.status
     token, page, ids = "", 0, []
     while True:
-        params: dict[str, Any] = {"page_size": args.page_size}
+        params: dict[str, Any] = {"page_size": args.page_size, "sort_field": field}
         if token:
             params["page_token"] = token
         result = client.call("POST", PATH_SEARCH, params=params, body=body)
@@ -161,11 +173,28 @@ def cmd_compat(args: argparse.Namespace) -> None:
     print("TikTok order keys we don't read: " + ", ".join(rep["unread_order_keys"]))
 
 
+def cmd_auth_link(config: Config) -> None:
+    if not config.service_id:
+        raise SystemExit("TTS_SERVICE_ID is empty: copy it from the app page in Partner Center")
+    print(authorize_link(config.service_id, secrets.token_urlsafe(16)))
+    print(
+        "Open it, approve, and copy `code` from the redirect URL: it expires in 30 min, single use."
+    )
+    print("Then: python sandbox.py token-get --auth-code CODE --write-env")
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
+    p.add_argument(
+        "--bad-sign", action="store_true", help="send a wrong signature (record the error code)"
+    )
+    p.add_argument(
+        "--ts-offset", type=int, default=0, help="shift the timestamp by SECONDS (e.g. -600)"
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("auth-link")
     s = sub.add_parser("token-get")
     s.add_argument("--auth-code", required=True)
     s.add_argument("--write-env", action="store_true")
@@ -177,6 +206,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--days", type=int, default=2)
     s.add_argument("--page-size", type=int, default=50)
     s.add_argument("--max-pages", type=int, default=20)
+    s.add_argument("--by", choices=("create", "update"), default="create", help="time window field")
     s = sub.add_parser("order-detail")
     g = s.add_mutually_exclusive_group(required=True)
     g.add_argument("--ids")
@@ -201,7 +231,12 @@ def main(argv: list[str] | None = None) -> int:
         cmd_compat(args)
         return 0
 
-    client = Client(Config.from_env(ENV_FILE))
+    config = Config.from_env(ENV_FILE)
+    if args.cmd == "auth-link":
+        cmd_auth_link(config)
+        return 0
+
+    client = Client(config, bad_sign=args.bad_sign, ts_offset=args.ts_offset)
     try:
         if args.cmd == "token-get":
             r = client.token_get(args.auth_code)
@@ -248,6 +283,7 @@ def main(argv: list[str] | None = None) -> int:
                 ),
             )
     except ApiError as e:
+        save(f"{args.cmd}-error", e.result)
         print(redact(str(e)), file=sys.stderr)
         return 1
     return 0
