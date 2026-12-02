@@ -306,7 +306,8 @@ async def test_concurrent_polls_collect_once(env):
 async def test_cancel_racing_approval_gives_at_most_one_session(env):
     rid = await _ask(env)
     await asyncio.gather(
-        _try(service.decide(rid, "approved", "boss")), service.cancel(rid, _proof(env, "cancel", rid))
+        _try(service.decide(rid, "approved", "boss")),
+        service.cancel(rid, _proof(env, "cancel", rid)),
     )
     assert (await service.poll(rid, _proof(env, "poll", rid))).status == "expired"
 

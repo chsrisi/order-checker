@@ -89,4 +89,3 @@ def test_warehouse_item_response_from_attributes():
     assert resp.sku == "SKU-100"
     assert resp.item_name == "Test Product"
     assert resp.location == "A-01"
-

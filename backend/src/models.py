@@ -4,7 +4,18 @@ from enum import Enum as PyEnum
 from datetime import date, datetime, UTC
 from typing import List, Optional, Union, Annotated, Any, Literal
 
-from sqlalchemy import CheckConstraint, Integer, String, DateTime, ForeignKey, Boolean, BigInteger, Float, Index, text
+from sqlalchemy import (
+    CheckConstraint,
+    Integer,
+    String,
+    DateTime,
+    ForeignKey,
+    Boolean,
+    BigInteger,
+    Float,
+    Index,
+    text,
+)
 from sqlalchemy.orm import relationship, Mapped, mapped_column, DeclarativeBase
 from sqlalchemy.ext.associationproxy import association_proxy, AssociationProxy
 from pydantic import (
@@ -107,7 +118,9 @@ class AuthSession(Base):
     __table_args__ = {"schema": "auth"}
     id: Mapped[str] = mapped_column(String, primary_key=True)
     username: Mapped[str] = mapped_column(ForeignKey("auth.users.username"), index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
@@ -129,9 +142,7 @@ class Device(Base):
 
     __tablename__ = "devices"
     __table_args__ = (
-        CheckConstraint(
-            "status IN ('pending', 'active', 'revoked')", name="ck_devices_status"
-        ),
+        CheckConstraint("status IN ('pending', 'active', 'revoked')", name="ck_devices_status"),
         {"schema": "auth"},
     )
     id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -147,7 +158,9 @@ class Device(Base):
     current_username: Mapped[Optional[str]] = mapped_column(
         ForeignKey("auth.users.username", ondelete="SET NULL")
     )
-    enrolled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    enrolled_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
@@ -260,7 +273,9 @@ class RefreshToken(Base):
     session_id: Mapped[str] = mapped_column(
         ForeignKey("auth.sessions.id", ondelete="CASCADE"), index=True
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     ip_address: Mapped[Optional[str]] = mapped_column(String)
@@ -343,7 +358,9 @@ class OutboundItem(Base):
     __table_args__ = {"schema": "orders"}
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     content: Mapped[str] = mapped_column(String, index=True)  # The scanned text
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     owner_user: Mapped[str] = mapped_column(ForeignKey("auth.users.username"))
     closed: Mapped[bool] = mapped_column(Boolean, default=False)
     closed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -392,7 +409,9 @@ class PickItemEntry(Base):
     order_sn: Mapped[Optional[str]] = mapped_column(
         ForeignKey("shopee.orders.order_sn"), nullable=True
     )
-    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    timestamp: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     # NULL only on a task pick whose worker was deleted (ck_pick_item_entries_owner).
     owner_user: Mapped[Optional[str]] = mapped_column(
         ForeignKey("auth.users.username"), nullable=True
@@ -426,7 +445,9 @@ class PickStockAllocation(Base):
     sku: Mapped[str] = mapped_column(String)
     location: Mapped[Optional[str]] = mapped_column(String)
     qty: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
 
     entry: Mapped["PickItemEntry"] = relationship("PickItemEntry", back_populates="allocations")
 
@@ -604,7 +625,9 @@ class StocksLog(Base):
     __table_args__ = {"schema": "warehouse"}
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     message: Mapped[str] = mapped_column(String)
-    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    timestamp: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     sku: Mapped[Optional[str]] = mapped_column(String, index=True)
     location: Mapped[Optional[str]] = mapped_column(String)
     delta: Mapped[Optional[int]] = mapped_column(Integer)
@@ -685,6 +708,7 @@ LOCATION_MAX_LENGTH = 128
 TAG_MAX_LENGTH = 64
 TAGS_MAX_ITEMS = 16
 CLOSE_MAX_ITEMS = 10_000
+
 
 class OutboundCreate(BaseModel):
     content: str = Field(

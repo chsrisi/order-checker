@@ -57,9 +57,7 @@ async def register_client(auth: UserAuth):
     },
 )
 async def login_client(auth: UserAuth, request: Request):
-    return await auth_service.login_throttled(
-        auth.username, auth.password, **_client_info(request)
-    )
+    return await auth_service.login_throttled(auth.username, auth.password, **_client_info(request))
 
 
 @router.post(
@@ -111,9 +109,12 @@ async def create_ws_token(
             principal.user.username, ttl_seconds=ttl, sid=principal.sid
         )
     except RuntimeError as exc:
-        raise CodedHTTPException(status_code=503, detail="WebSocket ticket service unavailable", code="ws_ticket_unavailable") from exc
+        raise CodedHTTPException(
+            status_code=503,
+            detail="WebSocket ticket service unavailable",
+            code="ws_ticket_unavailable",
+        ) from exc
     return {"token": ticket, "expires_in": ttl}
-
 
 
 @public_router.get(

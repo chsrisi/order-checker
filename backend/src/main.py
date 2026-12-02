@@ -280,4 +280,3 @@ def _openapi_with_error_body():
 
 
 app.openapi = _openapi_with_error_body  # type: ignore[method-assign]
-

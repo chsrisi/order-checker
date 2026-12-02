@@ -182,7 +182,9 @@ class _Bins:
         before = self.qty(location)
         after = before + delta
         if after < 0:
-            raise with_code(ValueError("Insufficient stock at source location"), "insufficient_stock_at_source")
+            raise with_code(
+                ValueError("Insufficient stock at source location"), "insufficient_stock_at_source"
+            )
         row = self.rows.get(location)
         if delta != 0 or why.reason.startswith("adjust"):
             self.db.add(
@@ -261,7 +263,9 @@ def apply_stock_update(
         if available <= 0:
             raise with_code(ValueError("Source location has no stock"), "source_location_empty")
         if available < stock_qty:
-            raise with_code(ValueError("Insufficient stock at source location"), "insufficient_stock_at_source")
+            raise with_code(
+                ValueError("Insufficient stock at source location"), "insufficient_stock_at_source"
+            )
         if policy.transfer_all:
             moves = [(loc, bins.qty(loc)) for loc in list(bins.rows) if loc != move_to]
         else:
@@ -294,7 +298,11 @@ def update_or_move_stock(
 ) -> tuple[Stock, Optional[str]]:
     item = resolve_barcode_to_item(sku_in)
     if not item:
-        raise with_code(LookupError(f"Item with SKU or barcode '{sku_in}' not found"), "item_not_found", sku=sku_in)
+        raise with_code(
+            LookupError(f"Item with SKU or barcode '{sku_in}' not found"),
+            "item_not_found",
+            sku=sku_in,
+        )
     if stock_qty < 0:
         raise with_code(ValueError("Stock quantity cannot be negative"), "negative_stock")
     with get_db() as db:

@@ -57,7 +57,11 @@ def _redis_required():
             "device_assignment_store_unavailable",
             extra={"event": "device.assignment.unavailable"},
         )
-        raise DomainException(status_code=503, detail="Device assignments are unavailable", code="device_assignments_unavailable") from exc
+        raise DomainException(
+            status_code=503,
+            detail="Device assignments are unavailable",
+            code="device_assignments_unavailable",
+        ) from exc
 
 
 def _log(event: str, device_id: str, **extra: Any) -> None:
@@ -156,7 +160,7 @@ async def rename(device_id: str, body: AdminDeviceUpdate, admin: str) -> AdminDe
 
 
 async def logout(device_id: str, admin: str) -> int:
-    """"Log out this device": end its sessions and drop a waiting assignment. Works without
+    """ "Log out this device": end its sessions and drop a waiting assignment. Works without
     Redis (the logout reason and the assignment are then left alone)."""
     device = await _device(device_id)
     if device.status == "revoked":
@@ -171,7 +175,13 @@ async def logout(device_id: str, admin: str) -> int:
             await mgr.set_logout_reason(device_id, "logout", admin, None)
     except REDIS_ERRORS:
         logger.warning("device_logout_without_redis", extra={"event": "device.logout.no_redis"})
-    _log("logout", device_id, admin=admin, old_worker=device.current_username, sessions_revoked=len(sids))
+    _log(
+        "logout",
+        device_id,
+        admin=admin,
+        old_worker=device.current_username,
+        sessions_revoked=len(sids),
+    )
     await announce()
     return len(sids)
 
@@ -184,10 +194,14 @@ async def assign(device_id: str, body: AdminDeviceAssign, admin: str) -> AdminDe
         raise DomainException(status_code=409, detail="Device is revoked", code="device_is_revoked")
     if body.mode == "direct" and device.status != "active":
         # W2: whoever holds the scanner acts as that worker, so only an approved scanner.
-        raise DomainException(status_code=409, detail="Device is not approved", code="device_not_approved")
+        raise DomainException(
+            status_code=409, detail="Device is not approved", code="device_not_approved"
+        )
     user = await asyncio.to_thread(queries.get_user_data, body.username)
     if user is None or user.scope != "client":
-        raise DomainException(status_code=404, detail="Client account not found", code="worker_not_found")
+        raise DomainException(
+            status_code=404, detail="Client account not found", code="worker_not_found"
+        )
     with _redis_required():  # before ending sessions: no logout without the assignment
         assignment, old = await mgr.put(
             device_id=device_id,
@@ -272,7 +286,9 @@ async def state(body: DeviceStateRequest, ip_address: str | None) -> DeviceState
     with _redis_required():
         device = await asyncio.to_thread(queries.get_device, body.device_id)
         if device is None:
-            raise DomainException(status_code=403, detail="Device not registered", code="device_not_registered")
+            raise DomainException(
+                status_code=403, detail="Device not registered", code="device_not_registered"
+            )
         await asyncio.to_thread(
             verify_signature,
             device.public_key,
@@ -286,7 +302,9 @@ async def state(body: DeviceStateRequest, ip_address: str | None) -> DeviceState
         if device.status == "revoked":
             raise DomainException(status_code=403, detail="Device revoked", code="device_revoked")
         if not await mgr.claim_poll_slot(device.id):
-            raise DomainException(status_code=429, detail="Polling too fast", code="polling_too_fast")
+            raise DomainException(
+                status_code=429, detail="Polling too fast", code="polling_too_fast"
+            )
         await mgr.mark_seen(device.id)
         await asyncio.to_thread(queries.touch_device, device.id, LAST_SEEN_INTERVAL)
         reason = await mgr.take_logout_reason(device.id)

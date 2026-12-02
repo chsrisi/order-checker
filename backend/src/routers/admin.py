@@ -170,7 +170,10 @@ async def revoke_device(device_id: str = DeviceId, current_user: User = Depends(
     response_model=AdminDeviceResponse,
     summary="Rename a device",
     description="Sets the name the console shows (`label`, at most 40 characters; empty clears it).",
-    responses={403: {"description": "Admin scope required"}, 404: {"description": "Device not found"}},
+    responses={
+        403: {"description": "Admin scope required"},
+        404: {"description": "Device not found"},
+    },
 )
 async def update_device(
     body: AdminDeviceUpdate,
@@ -248,7 +251,10 @@ async def cancel_device_assignment(
     response_model=List[AdminLoginRequest],
     summary="List pending login requests",
     description="Operators waiting on their login screen for an admin's approval, oldest first.",
-    responses={403: {"description": "Admin scope required"}, 503: {"description": "Redis unavailable"}},
+    responses={
+        403: {"description": "Admin scope required"},
+        503: {"description": "Redis unavailable"},
+    },
 )
 async def list_login_requests(_admin: User = Depends(require_admin)):
     return await login_request_service.pending()

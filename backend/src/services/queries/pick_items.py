@@ -126,7 +126,9 @@ def create_pick_item_entry(
 ) -> PickItemEntry:
     item = resolve_barcode_to_item(sku)
     if not item:
-        raise with_code(LookupError(f"Item with SKU or barcode '{sku}' not found"), "item_not_found", sku=sku)
+        raise with_code(
+            LookupError(f"Item with SKU or barcode '{sku}' not found"), "item_not_found", sku=sku
+        )
     with get_db() as db:
         if order_sn is not None:
             _active_order(db, order_sn, username)
@@ -237,11 +239,17 @@ def pick_for_order(order_sn: str, sku: str, qty: int, username: str) -> OrderLin
     """Pick ``qty`` of a scanned SKU or barcode straight into an order."""
     item = resolve_barcode_to_item(sku)
     if not item:
-        raise with_code(LookupError(f"Item with SKU or barcode '{sku}' not found"), "item_not_found", sku=sku)
+        raise with_code(
+            LookupError(f"Item with SKU or barcode '{sku}' not found"), "item_not_found", sku=sku
+        )
     with get_db() as db:
         status = _lock_claimed_order(db, order_sn, username)
         if status not in ACTIVE_ORDER_STATUSES:
-            raise with_code(OrderClosedError(f"Order is {status} on Shopee: picking is closed"), "order_picking_closed", status=status)
+            raise with_code(
+                OrderClosedError(f"Order is {status} on Shopee: picking is closed"),
+                "order_picking_closed",
+                status=status,
+            )
         line = _order_line(db, order_sn, item.sku, username) or _entry_for(
             db, item.sku, order_sn, username
         )
@@ -260,9 +268,17 @@ def unassign_from_order(order_sn: str, sku: str, qty: int, username: str) -> Ord
         _lock_claimed_order(db, order_sn, username)
         line = _order_line(db, order_sn, sku, username)
         if line is None:
-            raise with_code(LookupError(f"Nothing of {sku} is picked for this order"), "nothing_picked", sku=sku)
+            raise with_code(
+                LookupError(f"Nothing of {sku} is picked for this order"), "nothing_picked", sku=sku
+            )
         if qty > line.qty:
-            raise with_code(PickQuantityError(f"Only {line.qty} of {sku} picked, {qty} requested"), "pick_quantity_exceeded", sku=sku, picked=line.qty, requested=qty)
+            raise with_code(
+                PickQuantityError(f"Only {line.qty} of {sku} picked, {qty} requested"),
+                "pick_quantity_exceeded",
+                sku=sku,
+                picked=line.qty,
+                requested=qty,
+            )
         left = line.qty - qty
         line.timestamp = datetime.now(UTC)
         restore_pick_quantity(db, line, qty, actor=username)

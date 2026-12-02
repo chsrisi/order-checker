@@ -56,7 +56,6 @@ async def unlock_shopee_config(
     return {"token": config_token, "expires_in": SHOPEE_CONFIG_UNLOCK_TTL_SECONDS}
 
 
-
 # T5.1 / F-M18: the config-session token travels in a header, never in the URL (URLs end up
 # in proxy logs and browser history).
 CONFIG_TOKEN = Header(

@@ -47,12 +47,24 @@ def save(name: str, result: Result) -> Path:
     path = OUT / f"{stamp}-{name}.json"
     path.write_text(json.dumps(result.envelope, indent=2, ensure_ascii=False))
     with (OUT / "calls.jsonl").open("a") as log:
-        log.write(json.dumps({
-            "at": stamp, "cmd": name, "method": result.method, "path": result.path,
-            "status": result.status, "ms": result.elapsed_ms,
-            "code": result.envelope.get("code"), "request_id": result.envelope.get("request_id"),
-        }) + "\n")
-    print(f"{result.method} {result.path} → {result.status} in {result.elapsed_ms} ms, saved {path.relative_to(HERE)}")
+        log.write(
+            json.dumps(
+                {
+                    "at": stamp,
+                    "cmd": name,
+                    "method": result.method,
+                    "path": result.path,
+                    "status": result.status,
+                    "ms": result.elapsed_ms,
+                    "code": result.envelope.get("code"),
+                    "request_id": result.envelope.get("request_id"),
+                }
+            )
+            + "\n"
+        )
+    print(
+        f"{result.method} {result.path} → {result.status} in {result.elapsed_ms} ms, saved {path.relative_to(HERE)}"
+    )
     return path
 
 
@@ -72,14 +84,25 @@ def write_env(updates: dict[str, str]) -> None:
 
 def token_summary(result: Result, write: bool) -> None:
     data = result.data or {}
-    for key in ("access_token_expire_in", "refresh_token_expire_in", "seller_name", "seller_base_region", "open_id"):
+    for key in (
+        "access_token_expire_in",
+        "refresh_token_expire_in",
+        "seller_name",
+        "seller_base_region",
+        "open_id",
+    ):
         if key in data:
             value = data[key]
             if key.endswith("expire_in") and isinstance(value, int):
                 value = f"{value} ({datetime.fromtimestamp(value, UTC).isoformat()} if a timestamp)"
             print(f"  {key}: {value}")
     if write and data.get("access_token"):
-        write_env({"TTS_ACCESS_TOKEN": data["access_token"], "TTS_REFRESH_TOKEN": data.get("refresh_token", "")})
+        write_env(
+            {
+                "TTS_ACCESS_TOKEN": data["access_token"],
+                "TTS_REFRESH_TOKEN": data.get("refresh_token", ""),
+            }
+        )
     elif data.get("access_token"):
         print("  Tokens are in the saved response; pass --write-env to store them in .env")
 
@@ -112,14 +135,19 @@ def cmd_orders_search(client: Client, args: argparse.Namespace) -> None:
 def cmd_order_detail(client: Client, args: argparse.Namespace) -> None:
     """Mirrors fetch_chunk_details: ids in chunks."""
     if args.from_file:
-        ids = [str(o["id"]) for o in compat.orders_from(json.loads(Path(args.from_file).read_text()))]
+        ids = [
+            str(o["id"]) for o in compat.orders_from(json.loads(Path(args.from_file).read_text()))
+        ]
     else:
         ids = [i.strip() for i in (args.ids or "").split(",") if i.strip()]
     if not ids:
         raise SystemExit("No order ids")
     for n in range(0, len(ids), DETAIL_CHUNK):
         chunk = ids[n : n + DETAIL_CHUNK]
-        save(f"order-detail-{n // DETAIL_CHUNK}", client.call("GET", PATH_DETAIL, params={"ids": ",".join(chunk)}))
+        save(
+            f"order-detail-{n // DETAIL_CHUNK}",
+            client.call("GET", PATH_DETAIL, params={"ids": ",".join(chunk)}),
+        )
 
 
 def cmd_compat(args: argparse.Namespace) -> None:
@@ -134,21 +162,39 @@ def cmd_compat(args: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("token-get"); s.add_argument("--auth-code", required=True); s.add_argument("--write-env", action="store_true")
-    s = sub.add_parser("token-refresh"); s.add_argument("--write-env", action="store_true")
+    s = sub.add_parser("token-get")
+    s.add_argument("--auth-code", required=True)
+    s.add_argument("--write-env", action="store_true")
+    s = sub.add_parser("token-refresh")
+    s.add_argument("--write-env", action="store_true")
     sub.add_parser("shops")
     s = sub.add_parser("orders-search")
-    s.add_argument("--status"); s.add_argument("--days", type=int, default=2)
-    s.add_argument("--page-size", type=int, default=50); s.add_argument("--max-pages", type=int, default=20)
-    s = sub.add_parser("order-detail"); g = s.add_mutually_exclusive_group(required=True)
-    g.add_argument("--ids"); g.add_argument("--from-file")
-    s = sub.add_parser("package"); s.add_argument("package_id")
-    s = sub.add_parser("label"); s.add_argument("package_id"); s.add_argument("--type", default="SHIPPING_LABEL")
-    s = sub.add_parser("raw"); s.add_argument("method"); s.add_argument("path")
-    s.add_argument("--query", nargs="*", default=[]); s.add_argument("--body"); s.add_argument("--no-shop", action="store_true")
-    s = sub.add_parser("compat"); s.add_argument("file"); s.add_argument("--json", action="store_true")
+    s.add_argument("--status")
+    s.add_argument("--days", type=int, default=2)
+    s.add_argument("--page-size", type=int, default=50)
+    s.add_argument("--max-pages", type=int, default=20)
+    s = sub.add_parser("order-detail")
+    g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--ids")
+    g.add_argument("--from-file")
+    s = sub.add_parser("package")
+    s.add_argument("package_id")
+    s = sub.add_parser("label")
+    s.add_argument("package_id")
+    s.add_argument("--type", default="SHIPPING_LABEL")
+    s = sub.add_parser("raw")
+    s.add_argument("method")
+    s.add_argument("path")
+    s.add_argument("--query", nargs="*", default=[])
+    s.add_argument("--body")
+    s.add_argument("--no-shop", action="store_true")
+    s = sub.add_parser("compat")
+    s.add_argument("file")
+    s.add_argument("--json", action="store_true")
     args = p.parse_args(argv)
 
     if args.cmd == "compat":
@@ -158,13 +204,20 @@ def main(argv: list[str] | None = None) -> int:
     client = Client(Config.from_env(ENV_FILE))
     try:
         if args.cmd == "token-get":
-            r = client.token_get(args.auth_code); save("token-get", r); token_summary(r, args.write_env)
+            r = client.token_get(args.auth_code)
+            save("token-get", r)
+            token_summary(r, args.write_env)
         elif args.cmd == "token-refresh":
-            r = client.token_refresh(); save("token-refresh", r); token_summary(r, args.write_env)
+            r = client.token_refresh()
+            save("token-refresh", r)
+            token_summary(r, args.write_env)
         elif args.cmd == "shops":
-            r = client.call("GET", PATH_SHOPS, shop_scoped=False); save("shops", r)
+            r = client.call("GET", PATH_SHOPS, shop_scoped=False)
+            save("shops", r)
             for shop in (r.data or {}).get("shops", []):
-                print(f"  {shop.get('name')} · region {shop.get('region')} · id {shop.get('id')} · cipher {shop.get('cipher')}")
+                print(
+                    f"  {shop.get('name')} · region {shop.get('region')} · id {shop.get('id')} · cipher {shop.get('cipher')}"
+                )
         elif args.cmd == "orders-search":
             cmd_orders_search(client, args)
         elif args.cmd == "order-detail":
@@ -172,13 +225,28 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "package":
             save("package", client.call("GET", PATH_PACKAGE.format(package_id=args.package_id)))
         elif args.cmd == "label":
-            r = client.call("GET", PATH_LABEL.format(package_id=args.package_id), params={"document_type": args.type})
+            r = client.call(
+                "GET",
+                PATH_LABEL.format(package_id=args.package_id),
+                params={"document_type": args.type},
+            )
             save("label", r)
-            print("  doc_url (download it and record what the barcodes encode, spec §5.4): see the saved file")
+            print(
+                "  doc_url (download it and record what the barcodes encode, spec §5.4): see the saved file"
+            )
         elif args.cmd == "raw":
             query = dict(kv.split("=", 1) for kv in args.query)
             body = json.loads(args.body) if args.body else None
-            save("raw", client.call(args.method.upper(), args.path, params=query, body=body, shop_scoped=not args.no_shop))
+            save(
+                "raw",
+                client.call(
+                    args.method.upper(),
+                    args.path,
+                    params=query,
+                    body=body,
+                    shop_scoped=not args.no_shop,
+                ),
+            )
     except ApiError as e:
         print(redact(str(e)), file=sys.stderr)
         return 1

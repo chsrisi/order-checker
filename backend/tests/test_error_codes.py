@@ -106,7 +106,9 @@ def client(monkeypatch):
 def test_a_coded_query_error_reaches_v2_with_code_and_v1_unchanged(client, monkeypatch):
     def unknown(*_args, sku_in, **_kwargs):
         raise with_code(
-            LookupError(f"Item with SKU or barcode '{sku_in}' not found"), "item_not_found", sku=sku_in
+            LookupError(f"Item with SKU or barcode '{sku_in}' not found"),
+            "item_not_found",
+            sku=sku_in,
         )
 
     monkeypatch.setattr(queries, "update_or_move_stock", unknown)
@@ -132,7 +134,9 @@ def test_params_are_sent_as_text(client, monkeypatch):
 
     monkeypatch.setattr(queries, "unassign_from_order", short)
     response = client().post(
-        "/v2/shopee/orders/260101ORDER1/picks/unassign", json={"sku": "A", "qty": 3}, headers=HEADERS
+        "/v2/shopee/orders/260101ORDER1/picks/unassign",
+        json={"sku": "A", "qty": 3},
+        headers=HEADERS,
     )
     assert response.json()["params"] == {"sku": "A", "picked": "1", "requested": "3"}
 
@@ -174,7 +178,9 @@ def test_the_version_gate_is_coded():
 
 
 def test_coded_http_exception_keeps_its_headers():
-    exc = CodedHTTPException(429, "Too many", code="too_many_attempts", headers={"Retry-After": "9"})
+    exc = CodedHTTPException(
+        429, "Too many", code="too_many_attempts", headers={"Retry-After": "9"}
+    )
     assert (exc.status_code, exc.detail, exc.code, exc.headers) == (
         429,
         "Too many",

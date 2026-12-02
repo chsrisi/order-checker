@@ -43,8 +43,15 @@ def test_configure_logging_defaults(monkeypatch, tmp_path):
     logging_config.configure_logging()
     root = logging.getLogger()
 
-    stream_handlers = [h for h in root.handlers if isinstance(h, logging.StreamHandler) and not isinstance(h, logging.handlers.RotatingFileHandler)]
-    file_handlers = [h for h in root.handlers if isinstance(h, logging.handlers.RotatingFileHandler)]
+    stream_handlers = [
+        h
+        for h in root.handlers
+        if isinstance(h, logging.StreamHandler)
+        and not isinstance(h, logging.handlers.RotatingFileHandler)
+    ]
+    file_handlers = [
+        h for h in root.handlers if isinstance(h, logging.handlers.RotatingFileHandler)
+    ]
 
     assert len(stream_handlers) == 1
     assert stream_handlers[0].level == logging.WARNING
@@ -64,7 +71,9 @@ def test_configure_logging_console_only(monkeypatch):
     logging_config.configure_logging()
     root = logging.getLogger()
 
-    file_handlers = [h for h in root.handlers if isinstance(h, logging.handlers.RotatingFileHandler)]
+    file_handlers = [
+        h for h in root.handlers if isinstance(h, logging.handlers.RotatingFileHandler)
+    ]
     assert len(file_handlers) == 0
     assert root.level == logging.INFO
 
@@ -80,10 +89,16 @@ def test_configure_logging_overrides(monkeypatch, tmp_path):
     logging_config.configure_logging()
     root = logging.getLogger()
 
-    stream_handlers = [h for h in root.handlers if isinstance(h, logging.StreamHandler) and not isinstance(h, logging.handlers.RotatingFileHandler)]
-    file_handlers = [h for h in root.handlers if isinstance(h, logging.handlers.RotatingFileHandler)]
+    stream_handlers = [
+        h
+        for h in root.handlers
+        if isinstance(h, logging.StreamHandler)
+        and not isinstance(h, logging.handlers.RotatingFileHandler)
+    ]
+    file_handlers = [
+        h for h in root.handlers if isinstance(h, logging.handlers.RotatingFileHandler)
+    ]
 
     assert stream_handlers[0].level == logging.ERROR
     assert file_handlers[0].level == logging.INFO
     assert root.level == logging.INFO
-

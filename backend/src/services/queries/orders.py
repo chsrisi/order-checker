@@ -142,7 +142,9 @@ def acquire_order(order_sn: str, username: str) -> bool:
             return False
         if current.done:
             raise with_code(ValueError("Order already completed"), "order_completed")
-        raise with_code(ValueError("Order is already assigned to another operator"), "order_claimed_by_other")
+        raise with_code(
+            ValueError("Order is already assigned to another operator"), "order_claimed_by_other"
+        )
 
 
 def _item_rows(order_detail) -> list[ShopeeOrderItemList]:

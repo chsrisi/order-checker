@@ -108,5 +108,3 @@ def configure_logging() -> None:
     root.handlers.clear()
     for handler in handlers:
         root.addHandler(handler)
-
-

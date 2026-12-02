@@ -245,9 +245,7 @@ def test_single_location_bypass_add_and_set_no_location(sqlite_test_db, monkeypa
     assert res2.location == "LOC-1"
 
     with sqlite_test_db() as db:
-        records = db.execute(
-            select(Stock).filter(Stock.sku == "TEST-SKU-001")
-        ).scalars().all()
+        records = db.execute(select(Stock).filter(Stock.sku == "TEST-SKU-001")).scalars().all()
         assert len(records) == 1
         assert records[0].stock == 15
         assert records[0].location == "LOC-1"
@@ -264,9 +262,7 @@ def test_single_location_bypass_add_and_set_no_location(sqlite_test_db, monkeypa
     assert res3.location == "LOC-1"
 
     with sqlite_test_db() as db:
-        records = db.execute(
-            select(Stock).filter(Stock.sku == "TEST-SKU-001")
-        ).scalars().all()
+        records = db.execute(select(Stock).filter(Stock.sku == "TEST-SKU-001")).scalars().all()
         assert len(records) == 1
         assert records[0].stock == 30
 
@@ -297,9 +293,7 @@ def test_single_location_bypass_location_provided_transfers_all(sqlite_test_db, 
     assert res.location == "LOC-2"
 
     with sqlite_test_db() as db:
-        records = db.execute(
-            select(Stock).filter(Stock.sku == "TEST-SKU-001")
-        ).scalars().all()
+        records = db.execute(select(Stock).filter(Stock.sku == "TEST-SKU-001")).scalars().all()
         assert len(records) == 1
         assert records[0].stock == 15
         assert records[0].location == "LOC-2"
@@ -316,9 +310,7 @@ def test_single_location_bypass_location_provided_transfers_all(sqlite_test_db, 
     assert res_set.location == "LOC-3"
 
     with sqlite_test_db() as db:
-        records = db.execute(
-            select(Stock).filter(Stock.sku == "TEST-SKU-001")
-        ).scalars().all()
+        records = db.execute(select(Stock).filter(Stock.sku == "TEST-SKU-001")).scalars().all()
         assert len(records) == 1
         assert records[0].stock == 40
         assert records[0].location == "LOC-3"
@@ -351,14 +343,13 @@ def test_single_location_bypass_no_prior_stock_and_zero_deletion(sqlite_test_db,
     assert res_zero.stock == 0
 
     with sqlite_test_db() as db:
-        records = db.execute(
-            select(Stock).filter(Stock.sku == "TEST-SKU-001")
-        ).scalars().all()
+        records = db.execute(select(Stock).filter(Stock.sku == "TEST-SKU-001")).scalars().all()
         assert len(records) == 0
 
 
-
-def test_single_location_bypass_consolidates_multiple_preexisting_locations(sqlite_test_db, monkeypatch):
+def test_single_location_bypass_consolidates_multiple_preexisting_locations(
+    sqlite_test_db, monkeypatch
+):
     # Seed multiple existing records in DB (legacy state before bypass enabled)
     with sqlite_test_db() as db:
         db.add(Stock(sku="TEST-SKU-001", stock=10, location="LOC-A"))
@@ -381,9 +372,7 @@ def test_single_location_bypass_consolidates_multiple_preexisting_locations(sqli
     assert res.location == "LOC-A"
 
     with sqlite_test_db() as db:
-        records = db.execute(
-            select(Stock).filter(Stock.sku == "TEST-SKU-001")
-        ).scalars().all()
+        records = db.execute(select(Stock).filter(Stock.sku == "TEST-SKU-001")).scalars().all()
         assert len(records) == 1
         assert records[0].stock == 35
         assert records[0].location == "LOC-A"
@@ -425,9 +414,7 @@ def test_single_location_bypass_move_to_operations(sqlite_test_db, monkeypatch):
     assert res_move.stock == 15
 
     with sqlite_test_db() as db:
-        records = db.execute(
-            select(Stock).filter(Stock.sku == "TEST-SKU-001")
-        ).scalars().all()
+        records = db.execute(select(Stock).filter(Stock.sku == "TEST-SKU-001")).scalars().all()
         assert len(records) == 1
         assert records[0].location == "LOC-2"
         assert records[0].stock == 15
@@ -505,9 +492,7 @@ def test_single_location_bypass_zero_stock_with_location_specified(sqlite_test_d
     assert res_zero.location == "LOC-NEW"
 
     with sqlite_test_db() as db:
-        records = db.execute(
-            select(Stock).filter(Stock.sku == "TEST-SKU-001")
-        ).scalars().all()
+        records = db.execute(select(Stock).filter(Stock.sku == "TEST-SKU-001")).scalars().all()
         assert len(records) == 0
 
 
@@ -560,16 +545,12 @@ def test_single_location_bypass_alias_and_disabled_mode(sqlite_test_db, monkeypa
     )
 
     with sqlite_test_db() as db:
-        records = db.execute(
-            select(Stock).filter(Stock.sku == "TEST-SKU-001")
-        ).scalars().all()
+        records = db.execute(select(Stock).filter(Stock.sku == "TEST-SKU-001")).scalars().all()
         # Should have LOC-ALIAS, LOC-MULTI-1, LOC-MULTI-2 concurrently
         locations = {r.location for r in records}
         assert "LOC-MULTI-1" in locations
         assert "LOC-MULTI-2" in locations
         assert len(records) >= 2
-
-
 
 
 def test_stock_location_mode_precedence(monkeypatch):

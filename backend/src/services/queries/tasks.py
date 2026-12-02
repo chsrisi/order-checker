@@ -96,7 +96,9 @@ def _same_location(scanned: Optional[str], expected: Optional[str]) -> bool:
 def _worker(db: Session, username: str) -> User:
     user = db.get(User, username)
     if user is None or user.scope == "admin":
-        raise with_code(LookupError(f"Worker '{username}' not found"), "worker_not_found", username=username)
+        raise with_code(
+            LookupError(f"Worker '{username}' not found"), "worker_not_found", username=username
+        )
     return user
 
 
@@ -120,9 +122,15 @@ def _worker_task(db: Session, task_id: int, username: str, task_type: str) -> Ta
     if task.assigned_to != username:
         raise with_code(LookupError("Task not found or not assigned to you"), "task_not_found")
     if task.type != task_type:
-        raise with_code(TaskStateError(f"Task {task_id} is a {task.type} task"), "task_wrong_type", type=task.type)
+        raise with_code(
+            TaskStateError(f"Task {task_id} is a {task.type} task"),
+            "task_wrong_type",
+            type=task.type,
+        )
     if task.status not in WORKABLE:
-        raise with_code(TaskStateError(f"Task is {task.status}"), "task_not_open", status=task.status)
+        raise with_code(
+            TaskStateError(f"Task is {task.status}"), "task_not_open", status=task.status
+        )
     return task
 
 
@@ -173,9 +181,14 @@ def create_count_task(
     location = _clean(location)
     single = stock_location_mode() == "single"
     if single and location is not None:
-        raise with_code(ValueError("In single location mode a count takes the item only, no location"), "count_location_not_allowed")
+        raise with_code(
+            ValueError("In single location mode a count takes the item only, no location"),
+            "count_location_not_allowed",
+        )
     if not single and location is None:
-        raise with_code(ValueError("A count needs a location in multi location mode"), "count_location_required")
+        raise with_code(
+            ValueError("A count needs a location in multi location mode"), "count_location_required"
+        )
     with get_db() as db:
         worker = _worker(db, assigned_to)
         item = _item(db, sku)
@@ -211,7 +224,9 @@ def create_pick_task(
         entered = [(_item(db, sku).sku, qty) for sku, qty in lines]
         leaves = [(sku, qty) for sku, qty in expand_lines(db, entered) if qty > 0]
         if not leaves:
-            raise with_code(ValueError("The lines expand to nothing to pick"), "pick_task_expands_to_nothing")
+            raise with_code(
+                ValueError("The lines expand to nothing to pick"), "pick_task_expands_to_nothing"
+            )
         task = Task(
             type="pick",
             status="open",
@@ -304,7 +319,11 @@ def count_task(
         task = _worker_task(db, task_id, username, "count")
         line = task.lines[0]
         if item is None or item.sku != line.sku:
-            raise with_code(TaskScanError(f"Wrong item: this task counts {line.sku}"), "task_wrong_item", sku=line.sku)
+            raise with_code(
+                TaskScanError(f"Wrong item: this task counts {line.sku}"),
+                "task_wrong_item",
+                sku=line.sku,
+            )
         scanned = _clean(location_scan)
         if stock_location_mode() == "single":
             expected = item.location  # derived from the bins; one in single mode
@@ -313,11 +332,20 @@ def count_task(
                 and expected is not None
                 and not _same_location(scanned, expected)
             ):
-                raise with_code(TaskScanError(f"Wrong location: {line.sku} is at {expected}"), "task_wrong_location", sku=line.sku, location=expected)
+                raise with_code(
+                    TaskScanError(f"Wrong location: {line.sku} is at {expected}"),
+                    "task_wrong_location",
+                    sku=line.sku,
+                    location=expected,
+                )
             location = None  # never merge into a scanned location (P-29)
         else:
             if not _same_location(scanned, line.location):
-                raise with_code(TaskScanError(f"Wrong location: this task counts bin {line.location}"), "task_wrong_bin", location=line.location)
+                raise with_code(
+                    TaskScanError(f"Wrong location: this task counts bin {line.location}"),
+                    "task_wrong_bin",
+                    location=line.location,
+                )
             location = line.location
         apply_stock_update(
             db,
@@ -352,7 +380,9 @@ def pick_for_task(task_id: int, username: str, sku: str, qty: int) -> PickResult
         raise with_code(ValueError("Invalid quantity"), "invalid_quantity")
     item = resolve_barcode_to_item(sku)
     if item is None:
-        raise with_code(LookupError(f"Item with SKU or barcode '{sku}' not found"), "item_not_found", sku=sku)
+        raise with_code(
+            LookupError(f"Item with SKU or barcode '{sku}' not found"), "item_not_found", sku=sku
+        )
     with get_db() as db:
         task = _worker_task(db, task_id, username, "pick")
         line = _leaf(task, item.sku)
@@ -384,9 +414,17 @@ def unassign_from_task(task_id: int, username: str, sku: str, qty: int) -> PickR
         entries = _entries(db, task)
         entry = next((e for e in entries if e.task_line_id == line.id), None)
         if entry is None:
-            raise with_code(LookupError(f"Nothing of {sku} is picked for this task"), "nothing_picked", sku=sku)
+            raise with_code(
+                LookupError(f"Nothing of {sku} is picked for this task"), "nothing_picked", sku=sku
+            )
         if qty > entry.qty:
-            raise with_code(PickQuantityError(f"Only {entry.qty} of {sku} picked, {qty} requested"), "pick_quantity_exceeded", sku=sku, picked=entry.qty, requested=qty)
+            raise with_code(
+                PickQuantityError(f"Only {entry.qty} of {sku} picked, {qty} requested"),
+                "pick_quantity_exceeded",
+                sku=sku,
+                picked=entry.qty,
+                requested=qty,
+            )
         left = entry.qty - qty
         entry.timestamp = _now()
         restore_pick_quantity(db, entry, qty, actor=username)
@@ -411,7 +449,9 @@ def block_task(task_id: int, username: str, reason: str) -> Task:
         if task.assigned_to != username:
             raise with_code(LookupError("Task not found or not assigned to you"), "task_not_found")
         if task.status != "open":
-            raise with_code(TaskStateError(f"Task is {task.status}"), "task_not_open", status=task.status)
+            raise with_code(
+                TaskStateError(f"Task is {task.status}"), "task_not_open", status=task.status
+            )
         task.status = "blocked"
         task.blocked_reason = reason
         return _commit(db, task)
@@ -425,7 +465,9 @@ def cancel_task(task_id: int, actor: str, return_stock: bool = True) -> Task:
     with get_db() as db:
         task = _locked_task(db, task_id)
         if task.status not in ADMIN_CLOSABLE:
-            raise with_code(TaskStateError(f"Task is {task.status}"), "task_not_open", status=task.status)
+            raise with_code(
+                TaskStateError(f"Task is {task.status}"), "task_not_open", status=task.status
+            )
         entries = _entries(db, task)
         for entry in entries:
             if return_stock:
@@ -455,7 +497,9 @@ def reassign_task(task_id: int, assigned_to: str, actor: str) -> Task:
     with get_db() as db:
         task = _locked_task(db, task_id)
         if task.status not in ADMIN_CLOSABLE:
-            raise with_code(TaskStateError(f"Task is {task.status}"), "task_not_open", status=task.status)
+            raise with_code(
+                TaskStateError(f"Task is {task.status}"), "task_not_open", status=task.status
+            )
         worker = _worker(db, assigned_to)
         for entry in _entries(db, task):
             entry.owner_user = worker.username
@@ -474,9 +518,15 @@ def close_as_picked(task_id: int, actor: str) -> Task:
     with get_db() as db:
         task = _locked_task(db, task_id)
         if task.type != "pick":
-            raise with_code(TaskStateError("Only a pick task can be closed as picked"), "task_close_pick_only")
+            raise with_code(
+                TaskStateError("Only a pick task can be closed as picked"), "task_close_pick_only"
+            )
         if task.status != "blocked":
-            raise with_code(TaskStateError(f"Task is {task.status}; only a blocked task can be closed"), "task_close_blocked_only", status=task.status)
+            raise with_code(
+                TaskStateError(f"Task is {task.status}; only a blocked task can be closed"),
+                "task_close_blocked_only",
+                status=task.status,
+            )
         _entries(db, task)  # lock the picks it keeps
         _close(task, "done", actor)
         return _commit(db, task)
