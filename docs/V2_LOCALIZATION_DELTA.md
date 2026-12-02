@@ -138,3 +138,29 @@ Analysis: [V2_LOCALIZATION_SPEC.md §7](V2_LOCALIZATION_SPEC.md#7-revisit-per-wo
 | LQ20 | What happens to a device or browser already set to English? | Dropped: every account starts at NULL = Indonesian, and the worker picks English once | before T10.7 ships | ❓ |
 | LQ12 | Operator floor test | Watch the first operating day after the Android build | after T10.2 ships | 📌 |
 | LQ13 | "Pengiriman keluar" on the MT67 screen | Keep the full label | device day | 📌 |
+
+## Round 5 (2026-12-02, round 4 defaults accepted)
+
+| Ref | Decision | Status |
+|---|---|---|
+| LQ15 | The app learns the worker's language from a **`lang` claim on the access token**. Not `/v2/meta`, not a `Token` field, no `GET /v2/me`. | ✅ |
+| LQ16 | With no worker (Android login, update and hidden-settings screens; console login page; after logout) the language is **always Indonesian**. The hidden-settings Language switch is removed. | ✅ |
+| LQ17 | Where a worker changes it. Android: on **Device info** (*Info perangkat*), the screen that opens when the worker taps their name in the top bar and that already holds "Masuk sebagai" and Log out. Round 4's "on Home, next to Log out" meant this screen: Log out isn't on Home. Console: the **account menu** (the username dropdown in the header), where Language already is, now saved to the account. Neither app has a separate account page. | ✅ |
+| LQ18 | An admin can set a worker's language in the console's Workers view; it applies at that worker's next session start. | ✅ |
+| LQ19 | A change made elsewhere applies **at session start only** (login, approved request, admin switch, app restart). The worker's own change applies at once. | ✅ |
+| LQ20 | A device or browser already set to English is not carried over: every account starts at NULL = Indonesian. | ✅ |
+
+### Consequences
+
+- Every "before planning" question of round 4 is answered: the plan tasks (step 10, T10.7
+  onwards) can be written.
+- Device info becomes the worker's own screen (who is logged in, their language, Log out) as
+  well as the device's. Its title stays *Info perangkat* unless the maintainer renames it at
+  UX acceptance.
+
+### Open questions
+
+| Ref | Question | Working default | When | Status |
+|---|---|---|---|---|
+| LQ12 | Operator floor test | Watch the first operating day after the Android build | after T10.2 ships | 📌 |
+| LQ13 | "Pengiriman keluar" on the MT67 screen | Keep the full label | device day | 📌 |
