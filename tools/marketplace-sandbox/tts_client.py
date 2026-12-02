@@ -82,7 +82,10 @@ class Config:
 
     @classmethod
     def from_env(cls, env_file: Path) -> Config:
-        values = {**load_env(env_file), **{k: v for k, v in os.environ.items() if k.startswith("TTS_")}}
+        values = {
+            **load_env(env_file),
+            **{k: v for k, v in os.environ.items() if k.startswith("TTS_")},
+        }
         missing = [k for k in ("TTS_APP_KEY", "TTS_APP_SECRET") if not values.get(k)]
         if missing:
             raise SystemExit(
@@ -128,7 +131,11 @@ class ApiError(RuntimeError):
             f"(request_id {env.get('request_id')})"
         )
         self.result = result
-        self.status, self.code, self.request_id = result.status, env.get("code"), env.get("request_id")
+        self.status, self.code, self.request_id = (
+            result.status,
+            env.get("code"),
+            env.get("request_id"),
+        )
 
 
 def authorize_link(service_id: str, state: str) -> str:
@@ -137,7 +144,9 @@ def authorize_link(service_id: str, state: str) -> str:
 
 
 class Client:
-    def __init__(self, config: Config, timeout: float = 20.0, bad_sign: bool = False, ts_offset: int = 0):
+    def __init__(
+        self, config: Config, timeout: float = 20.0, bad_sign: bool = False, ts_offset: int = 0
+    ):
         self.config = config
         self.timeout = timeout
         # Deliberately broken requests, to record the error codes (spec §5.1).
@@ -179,7 +188,10 @@ class Client:
     ) -> Result:
         if not self.config.access_token:
             raise SystemExit("TTS_ACCESS_TOKEN is empty: run token-get or token-refresh first")
-        query: dict[str, Any] = {"app_key": self.config.app_key, "timestamp": int(time.time()) + self.ts_offset}
+        query: dict[str, Any] = {
+            "app_key": self.config.app_key,
+            "timestamp": int(time.time()) + self.ts_offset,
+        }
         if shop_scoped:
             if not self.config.shop_cipher:
                 raise SystemExit("TTS_SHOP_CIPHER is empty: run `shops` and copy the cipher")

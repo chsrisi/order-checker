@@ -215,9 +215,14 @@ def map_order(order: dict[str, Any]) -> Mapped:
         seller_sku = (line.get("seller_sku") or "").strip() or None
         parts = line.get("combined_listing_skus") or []
         if parts or line.get("sub_item_info"):
-            shape = ", ".join(f"{p.get('seller_sku') or p.get('sku_id')} x{p.get('sku_count', 1)}" for p in parts)
-            m.add("note", "virtual_bundle",
-                  f"line {line.get('id')} ({seller_sku}) is a TikTok virtual bundle: {shape or 'see sub_item_info'}")
+            shape = ", ".join(
+                f"{p.get('seller_sku') or p.get('sku_id')} x{p.get('sku_count', 1)}" for p in parts
+            )
+            m.add(
+                "note",
+                "virtual_bundle",
+                f"line {line.get('id')} ({seller_sku}) is a TikTok virtual bundle: {shape or 'see sub_item_info'}",
+            )
         if line.get("is_gift"):
             m.add("note", "gift_line", f"line {line.get('id')} ({seller_sku}) is a gift")
         if seller_sku is None:

@@ -140,7 +140,9 @@ def _capture(monkeypatch, body: dict, status: int = 200, headers: dict | None = 
         sent.append(req)
         raw = json.dumps(body).encode()
         if status != 200:
-            raise urllib.error.HTTPError(req.full_url, status, "err", headers or {}, io.BytesIO(raw))
+            raise urllib.error.HTTPError(
+                req.full_url, status, "err", headers or {}, io.BytesIO(raw)
+            )
         return _Resp(raw)
 
     monkeypatch.setattr(tts_client.urllib.request, "urlopen", fake_urlopen)
@@ -206,16 +208,28 @@ def test_token_get_matches_the_documented_request(monkeypatch):
     [req] = sent
     assert req.get_method() == "GET"
     assert req.full_url.startswith("https://auth.tiktok-shops.com/api/v2/token/get?")
-    assert _query(req) == {"app_key": "k", "app_secret": "s", "auth_code": "TTP_code",
-                           "grant_type": "authorized_code"}
+    assert _query(req) == {
+        "app_key": "k",
+        "app_secret": "s",
+        "auth_code": "TTP_code",
+        "grant_type": "authorized_code",
+    }
 
 
 def test_token_summary_reads_timestamps_and_hides_tokens(capsys):
     now = 1_700_000_000
-    data = {"access_token": "TTP_SECRET_A", "refresh_token": "TTP_SECRET_R",
-            "access_token_expire_in": now + 7 * 86400, "refresh_token_expire_in": now + 365 * 86400,
-            "user_type": 0, "seller_base_region": "ID", "granted_scopes": ["seller.order.read"]}
-    sandbox.token_summary(Result("GET", "/x", "u", 200, 1, {"code": 0, "data": data}), write=False, now=now)
+    data = {
+        "access_token": "TTP_SECRET_A",
+        "refresh_token": "TTP_SECRET_R",
+        "access_token_expire_in": now + 7 * 86400,
+        "refresh_token_expire_in": now + 365 * 86400,
+        "user_type": 0,
+        "seller_base_region": "ID",
+        "granted_scopes": ["seller.order.read"],
+    }
+    sandbox.token_summary(
+        Result("GET", "/x", "u", 200, 1, {"code": 0, "data": data}), write=False, now=now
+    )
     out = capsys.readouterr().out
     assert "7.0 days left" in out and "365.0 days left" in out
     assert "TTP_SECRET" not in out
@@ -236,11 +250,21 @@ def _line(**kw):
 
 
 def test_virtual_bundle_and_gift_lines_are_reported():
-    order = {"id": "A3", "status": "AWAITING_SHIPMENT", "rts_sla_time": 1, "line_items": [
-        _line(seller_sku="HAMPER", combined_listing_skus=[{"seller_sku": "KUE-A", "sku_count": 2},
-                                                          {"seller_sku": "KUE-B", "sku_count": 1}]),
-        _line(id="G", sku_id="3", seller_sku="FREE", is_gift=True),
-    ]}
+    order = {
+        "id": "A3",
+        "status": "AWAITING_SHIPMENT",
+        "rts_sla_time": 1,
+        "line_items": [
+            _line(
+                seller_sku="HAMPER",
+                combined_listing_skus=[
+                    {"seller_sku": "KUE-A", "sku_count": 2},
+                    {"seller_sku": "KUE-B", "sku_count": 1},
+                ],
+            ),
+            _line(id="G", sku_id="3", seller_sku="FREE", is_gift=True),
+        ],
+    }
     findings = {f.code: f.text for f in compat.map_order(order).findings}
     assert "KUE-A x2, KUE-B x1" in findings["virtual_bundle"]
     assert "FREE" in findings["gift_line"]
@@ -248,9 +272,18 @@ def test_virtual_bundle_and_gift_lines_are_reported():
 
 def test_missing_city_is_expected_before_payment_and_after_cancel():
     address = {"name": "x", "district_info": []}
-    for status, code in (("ON_HOLD", "no_city_expected"), ("CANCELLED", "no_city_expected"),
-                         ("AWAITING_SHIPMENT", "no_city")):
-        order = {"id": "A4", "status": status, "rts_sla_time": 1, "recipient_address": address, "line_items": []}
+    for status, code in (
+        ("ON_HOLD", "no_city_expected"),
+        ("CANCELLED", "no_city_expected"),
+        ("AWAITING_SHIPMENT", "no_city"),
+    ):
+        order = {
+            "id": "A4",
+            "status": status,
+            "rts_sla_time": 1,
+            "recipient_address": address,
+            "line_items": [],
+        }
         assert code in {f.code for f in compat.map_order(order).findings}, status
 
 
@@ -261,5 +294,8 @@ def test_orders_search_window_by_update_time(monkeypatch):
     args = sandbox.argparse.Namespace(by="update", days=1, status=None, page_size=100, max_pages=1)
     sandbox.cmd_orders_search(_client(), args)
     [req] = sent
-    assert json.loads(req.data) == {"update_time_ge": 1_700_000_000 - 86400, "update_time_lt": 1_700_000_000}
+    assert json.loads(req.data) == {
+        "update_time_ge": 1_700_000_000 - 86400,
+        "update_time_lt": 1_700_000_000,
+    }
     assert _query(req)["sort_field"] == "update_time"

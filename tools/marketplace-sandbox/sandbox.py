@@ -42,7 +42,9 @@ PATH_SHOPS = "/authorization/202309/shops"
 PATH_SEARCH = "/order/202309/orders/search"  # POST; page_size 1-100
 PATH_DETAIL = "/order/202309/orders"  # GET; ids 1-50, one bad id fails the whole call
 PATH_PACKAGE = "/fulfillment/202309/packages/{package_id}"
-PATH_LABEL = "/fulfillment/202309/packages/{package_id}/shipping_documents"  # VERIFY: page not saved yet
+PATH_LABEL = (
+    "/fulfillment/202309/packages/{package_id}/shipping_documents"  # VERIFY: page not saved yet
+)
 DETAIL_CHUNK = 50
 
 
@@ -52,13 +54,26 @@ def save(name: str, result: Result) -> Path:
     path = OUT / f"{stamp}-{name}.json"
     path.write_text(json.dumps(result.envelope, indent=2, ensure_ascii=False))
     with (OUT / "calls.jsonl").open("a") as log:
-        log.write(json.dumps({
-            "at": stamp, "cmd": name, "method": result.method, "path": result.path,
-            "status": result.status, "ms": result.elapsed_ms,
-            "code": result.envelope.get("code"), "message": result.envelope.get("message"),
-            "request_id": result.envelope.get("request_id"), "retry_after": result.retry_after,
-        }) + "\n")
-    print(f"{result.method} {result.path} → {result.status} in {result.elapsed_ms} ms, saved {path.relative_to(HERE)}")
+        log.write(
+            json.dumps(
+                {
+                    "at": stamp,
+                    "cmd": name,
+                    "method": result.method,
+                    "path": result.path,
+                    "status": result.status,
+                    "ms": result.elapsed_ms,
+                    "code": result.envelope.get("code"),
+                    "message": result.envelope.get("message"),
+                    "request_id": result.envelope.get("request_id"),
+                    "retry_after": result.retry_after,
+                }
+            )
+            + "\n"
+        )
+    print(
+        f"{result.method} {result.path} → {result.status} in {result.elapsed_ms} ms, saved {path.relative_to(HERE)}"
+    )
     return path
 
 
@@ -104,7 +119,9 @@ def token_summary(result: Result, write: bool, now: float | None = None) -> None
 def cmd_orders_search(client: Client, args: argparse.Namespace) -> None:
     """Mirrors fetch_sns_for_status: one status, a create-time window, paged."""
     now = int(time.time())
-    field = f"{args.by}_time"  # create (our Shopee sync) or update (incremental sync, a TikTok option)
+    field = (
+        f"{args.by}_time"  # create (our Shopee sync) or update (incremental sync, a TikTok option)
+    )
     body: dict[str, Any] = {f"{field}_ge": now - args.days * 86400, f"{field}_lt": now}
     if args.status:
         body["order_status"] = args.status
@@ -160,30 +177,54 @@ def cmd_auth_link(config: Config) -> None:
     if not config.service_id:
         raise SystemExit("TTS_SERVICE_ID is empty: copy it from the app page in Partner Center")
     print(authorize_link(config.service_id, secrets.token_urlsafe(16)))
-    print("Open it, approve, and copy `code` from the redirect URL: it expires in 30 min, single use.")
+    print(
+        "Open it, approve, and copy `code` from the redirect URL: it expires in 30 min, single use."
+    )
     print("Then: python sandbox.py token-get --auth-code CODE --write-env")
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--bad-sign", action="store_true", help="send a wrong signature (record the error code)")
-    p.add_argument("--ts-offset", type=int, default=0, help="shift the timestamp by SECONDS (e.g. -600)")
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument(
+        "--bad-sign", action="store_true", help="send a wrong signature (record the error code)"
+    )
+    p.add_argument(
+        "--ts-offset", type=int, default=0, help="shift the timestamp by SECONDS (e.g. -600)"
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("auth-link")
-    s = sub.add_parser("token-get"); s.add_argument("--auth-code", required=True); s.add_argument("--write-env", action="store_true")
-    s = sub.add_parser("token-refresh"); s.add_argument("--write-env", action="store_true")
+    s = sub.add_parser("token-get")
+    s.add_argument("--auth-code", required=True)
+    s.add_argument("--write-env", action="store_true")
+    s = sub.add_parser("token-refresh")
+    s.add_argument("--write-env", action="store_true")
     sub.add_parser("shops")
     s = sub.add_parser("orders-search")
-    s.add_argument("--status"); s.add_argument("--days", type=int, default=2)
-    s.add_argument("--page-size", type=int, default=50); s.add_argument("--max-pages", type=int, default=20)
+    s.add_argument("--status")
+    s.add_argument("--days", type=int, default=2)
+    s.add_argument("--page-size", type=int, default=50)
+    s.add_argument("--max-pages", type=int, default=20)
     s.add_argument("--by", choices=("create", "update"), default="create", help="time window field")
-    s = sub.add_parser("order-detail"); g = s.add_mutually_exclusive_group(required=True)
-    g.add_argument("--ids"); g.add_argument("--from-file")
-    s = sub.add_parser("package"); s.add_argument("package_id")
-    s = sub.add_parser("label"); s.add_argument("package_id"); s.add_argument("--type", default="SHIPPING_LABEL")
-    s = sub.add_parser("raw"); s.add_argument("method"); s.add_argument("path")
-    s.add_argument("--query", nargs="*", default=[]); s.add_argument("--body"); s.add_argument("--no-shop", action="store_true")
-    s = sub.add_parser("compat"); s.add_argument("file"); s.add_argument("--json", action="store_true")
+    s = sub.add_parser("order-detail")
+    g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--ids")
+    g.add_argument("--from-file")
+    s = sub.add_parser("package")
+    s.add_argument("package_id")
+    s = sub.add_parser("label")
+    s.add_argument("package_id")
+    s.add_argument("--type", default="SHIPPING_LABEL")
+    s = sub.add_parser("raw")
+    s.add_argument("method")
+    s.add_argument("path")
+    s.add_argument("--query", nargs="*", default=[])
+    s.add_argument("--body")
+    s.add_argument("--no-shop", action="store_true")
+    s = sub.add_parser("compat")
+    s.add_argument("file")
+    s.add_argument("--json", action="store_true")
     args = p.parse_args(argv)
 
     if args.cmd == "compat":
