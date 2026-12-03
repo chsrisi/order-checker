@@ -164,3 +164,17 @@ Analysis: [V2_LOCALIZATION_SPEC.md §7](V2_LOCALIZATION_SPEC.md#7-revisit-per-wo
 |---|---|---|---|---|
 | LQ12 | Operator floor test | Watch the first operating day after the Android build | after T10.2 ships | 📌 |
 | LQ13 | "Pengiriman keluar" on the MT67 screen | Keep the full label | device day | 📌 |
+
+## Round 6 (2026-12-03, restart rule and build)
+
+| Ref | Decision | Status |
+|---|---|---|
+| LQ19 | Confirmed as written: an **app restart is a session start**. Android applies the stored access token's `lang` claim at restart (no network), and refreshes once after the worker's own save so the stored claim is current. P-41's "`restore()` keeps it" is revised to match. | ✅ |
+| – | The per-worker language (T10.7–T10.9) ships on Android as **build 7 (2.3.0)**. | ✅ |
+
+### Open questions
+
+| Ref | Question | Working default | When | Status |
+|---|---|---|---|---|
+| LQ12 | Operator floor test | Watch the first operating day after the Android build | after T10.2 ships | 📌 |
+| LQ13 | "Pengiriman keluar" on the MT67 screen | Keep the full label | device day | 📌 |
