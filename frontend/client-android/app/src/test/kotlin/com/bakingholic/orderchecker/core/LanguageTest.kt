@@ -41,11 +41,15 @@ class LanguageTest {
     }
 
     @Test
-    fun `a restore and a refresh keep the language on screen`() {
-        Language.entries.forEach { shown ->
-            assertEquals(shown, languageAfter(SessionChange.Restored, shown))
-            assertEquals(shown, languageAfter(SessionChange.Refreshed, shown))
-        }
+    fun `a refresh keeps the language on screen`() {
+        Language.entries.forEach { shown -> assertEquals(shown, languageAfter(SessionChange.Refreshed, shown)) }
+    }
+
+    @Test
+    fun `an app restart shows the stored token's language`() {
+        // LQ19: a change made elsewhere reached the stored token at its last refresh.
+        assertEquals(Language.EN, languageAfter(SessionChange.Restored(Language.EN), shown = Language.ID))
+        assertEquals(Language.ID, languageAfter(SessionChange.Restored(Language.ID), shown = Language.EN))
     }
 
     @Test

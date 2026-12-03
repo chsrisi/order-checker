@@ -298,9 +298,10 @@ the next pair on. The server never reads `lang`; the apps apply it at session st
 login and on a reload's session restore, keeps the language on screen across refreshes, returns
 to Indonesian on logout, and keeps nothing per browser (LQ16, LQ20). The Android app
 (`frontend/client-android`, T10.8) applies it when a session starts (password login, an
-approved login request, the admin's direct switch), before Home shows; a refresh and a restart
-with stored tokens keep the language on screen; logout, a revoked device, a session the server
-ended and no session at start return to Indonesian (P-41). The worker changes it on Device
+approved login request, the admin's direct switch, and a restart with stored tokens, from the
+stored token's claim), before Home shows; a refresh keeps the language on screen, and a save
+from Device info is followed by one refresh so the stored claim is current; logout, a revoked
+device, a session the server ended and no session at start return to Indonesian (P-41). The worker changes it on Device
 info (`PUT /v2/me/language`, applied only once saved, P-42), shown only when `/v2/meta` has
 `features.worker_language` (P-43). The hidden settings have no language choice any more.
 `aud`/`iss` default to `api.bakingholic:<APP_ENV>` / `auth.bakingholic:<APP_ENV>`

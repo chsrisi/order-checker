@@ -41,6 +41,9 @@ class SessionManagerTest {
 
     @Volatile private var refreshAllowed = true
 
+    /** The `lang` claim (JSON) of tokens issued by a refresh. */
+    @Volatile private var refreshLang: String? = null
+
     private val languageBodies = java.util.concurrent.CopyOnWriteArrayList<String>()
 
     @Volatile private var languageAnswer =
@@ -56,7 +59,7 @@ class SessionManagerTest {
                     refreshes.incrementAndGet()
                     Thread.sleep(100) // keep the refresh in flight while others queue up
                     if (refreshAllowed) {
-                        validAccess = jwt("alice", "sid-1", far(), nonce = refreshes.get())
+                        validAccess = jwt("alice", "sid-1", far(), nonce = refreshes.get(), lang = refreshLang)
                         tokens()
                     } else {
                         MockResponse().setResponseCode(401).setBody("""{"detail":"Invalid refresh token"}""")
@@ -133,11 +136,14 @@ class SessionManagerTest {
     }
 
     @Test
-    fun aRestoreKeepsTheStoredLanguage() = runBlocking {
+    fun anAppRestartShowsTheStoredTokensLanguage() = runBlocking {
+        // On screen: English. The console changed it to Indonesian and a refresh brought that in.
         val store = InMemoryTokenStore(Tokens(jwt("alice", "sid-1", far(), lang = "\"id\""), "r"))
-        val s = session(store, LanguageStore.inMemory(Language.EN))
+        val languages = LanguageStore.inMemory(Language.EN)
+        val s = session(store, languages)
         assertTrue(s.restore())
-        assertEquals(Language.EN, s.language.value) // same worker, chosen at their session start
+        assertEquals(Language.ID, s.language.value) // an app restart is a session start (LQ19)
+        assertEquals(Language.ID, languages.language)
     }
 
     @Test
@@ -177,10 +183,35 @@ class SessionManagerTest {
         val store = InMemoryTokenStore(Tokens(validAccess, "r"))
         val languages = LanguageStore.inMemory(Language.ID)
         val s = session(store, languages)
+        refreshLang = "\"en\""
         s.saveLanguage(Language.EN)
         assertEquals("""{"language":"en"}""", languageBodies.single())
         assertEquals(Language.EN, s.language.value)
         assertEquals(Language.EN, languages.language)
+
+        // The stored token now carries the new claim, so an app restart keeps English.
+        assertEquals(1, refreshes.get())
+        assertEquals(Language.EN, AccessClaims.parse(store.load()!!.access).language)
+        val restarted = session(store, LanguageStore.inMemory(Language.EN))
+        assertTrue(restarted.restore())
+        assertEquals(Language.EN, restarted.language.value)
+    }
+
+    @Test
+    fun aSaveStillCountsWhenTheRefreshAfterItFails() = runBlocking {
+        val store = InMemoryTokenStore(Tokens(validAccess, "r"))
+        val languages = LanguageStore.inMemory(Language.ID)
+        val s = session(store, languages)
+        assertTrue(s.restore())
+        server.dispatcher.let { real ->
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse =
+                    if (request.path == "/v2/auth/refresh") MockResponse().setResponseCode(503) else real.dispatch(request)
+            }
+        }
+        s.saveLanguage(Language.EN) // no exception
+        assertEquals(Language.EN, s.language.value)
+        assertEquals("alice", s.user.value) // still logged in
     }
 
     @Test

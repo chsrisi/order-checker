@@ -35,8 +35,11 @@ sealed interface SessionChange {
     /** Password login, an approved login request or the admin's direct switch: the new token's claim. */
     data class Started(val claim: Language) : SessionChange
 
-    /** Stored tokens at app start: the same worker as before. */
-    data object Restored : SessionChange
+    /**
+     * Stored tokens at app start: their claim. A change made elsewhere reached that token at the
+     * last refresh, so an app restart is a session start too (LQ19).
+     */
+    data class Restored(val claim: Language) : SessionChange
 
     /** A token refresh. */
     data object Refreshed : SessionChange
@@ -50,12 +53,14 @@ sealed interface SessionChange {
 
 /**
  * The language to show after [change], given the one on screen now (P-41, LQ16, LQ19): a session
- * start shows the worker's language; a restore and a refresh keep the one on screen (a change
- * made elsewhere waits for the next session start); with no worker it is Indonesian.
+ * start (including an app restart) shows the worker's language from the token; a refresh keeps
+ * the one on screen (a change made elsewhere waits for the next session start); with no worker
+ * it is Indonesian.
  */
 fun languageAfter(change: SessionChange, shown: Language): Language = when (change) {
     is SessionChange.Started -> change.claim
-    SessionChange.Restored, SessionChange.Refreshed -> shown
+    is SessionChange.Restored -> change.claim
+    SessionChange.Refreshed -> shown
     SessionChange.Ended -> Language.DEFAULT
     is SessionChange.Saved -> change.language
 }

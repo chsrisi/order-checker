@@ -14,6 +14,7 @@ import com.bakingholic.orderchecker.net.ApiRequest
 import com.bakingholic.orderchecker.net.ApiResponse
 import com.bakingholic.orderchecker.net.AppEvent
 import com.bakingholic.orderchecker.net.NotLoggedInException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -25,9 +26,9 @@ import kotlinx.serialization.json.Json
  * access token is about to expire; on 401 one refresh (shared by every caller in flight) and one
  * retry; when that fails, log out locally and report [AppEvent.LoggedOut].
  *
- * It also keeps the language on screen (P-41): every session start ([login], [accept]) shows
- * the new token's `lang` claim, a refresh or [restore] keeps it, and every end goes back to
- * Indonesian (LQ16). The view model exposes [language]; the activity recreates when it differs.
+ * It also keeps the language on screen (P-41): every session start ([login], [accept], and
+ * [restore] at app start) shows the token's `lang` claim, a refresh keeps it, and every end goes
+ * back to Indonesian (LQ16, LQ19). The view model exposes [language]; the activity recreates when it differs.
  */
 class SessionManager(
     private val api: ApiClient,
@@ -54,8 +55,9 @@ class SessionManager(
             show(SessionChange.Ended) // "no session" at start: nobody's language (LQ16)
             return false
         }
-        _user.value = AccessClaims.parse(tokens.access).subject
-        show(SessionChange.Restored)
+        val claims = AccessClaims.parse(tokens.access)
+        _user.value = claims.subject
+        show(SessionChange.Restored(claims.language)) // an app restart is a session start (LQ19)
         return true
     }
 
@@ -68,7 +70,8 @@ class SessionManager(
 
     /**
      * Saves the worker's own language on the server (`PUT /v2/me/language`) and shows it once
-     * that succeeded. A failure throws and leaves the language as it was (P-42).
+     * that succeeded. A failure throws and leaves the language as it was (P-42). Then a best-effort
+     * refresh, so the stored token carries the new claim and the next app start keeps it.
      */
     suspend fun saveLanguage(language: Language) {
         val body = json.encodeToString(
@@ -78,6 +81,13 @@ class SessionManager(
         val response = authorized(ApiRequest("PUT", "/v2/me/language", jsonBody = body))
         if (!response.isSuccessful) throw ApiException(response.code, api.error(response.body))
         show(SessionChange.Saved(language))
+        try {
+            store.load()?.let { refreshAfter(it.access) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Offline right after the save: the next refresh in this session catches up.
+        }
     }
 
     private fun show(change: SessionChange) {

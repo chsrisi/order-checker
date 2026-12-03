@@ -80,8 +80,10 @@ The device's system language is ignored.
 - The server puts it in the access token's `lang` claim (`AccessClaims.language`; missing or
   unknown = Indonesian). `SessionManager` keeps **the language on screen**
   (`core/languageAfter`, P-41): a session start (password login, approved login request, the
-  admin's direct switch, all through `accept`) shows the claim; a refresh and `restore()` at app
-  start keep it (a change made elsewhere waits for the next session start, LQ19); logout, a
+  admin's direct switch, all through `accept`) and an app restart (`restore()`, from the stored
+  token, so offline too) show the claim; a refresh keeps the language on screen (a change made
+  elsewhere waits for the next session start, LQ19). After a successful save the app refreshes
+  once, so the stored token carries the new claim and a restart keeps it. Logout, a
   revoked device, a session the server ended and no session at start show **Indonesian**
   (LQ16). With no worker (login, update and hidden-settings screens) it is Indonesian.
 - It is stored in plain `SharedPreferences` (`ui_prefs`/`worker_language`, P-37) before the
