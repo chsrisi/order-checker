@@ -127,6 +127,12 @@ v2 only (V2_PICKING_DELTA; admins get 403):
 | `POST /v2/shopee/orders/{order_sn}/picks/unassign` `{sku, qty}` | Take a quantity off the order and return it to stock. 404 not picked; 409 completed, or more than is picked |
 | `POST /v2/shopee/orders/{order_sn}/takeover` | Take the order, and every pick already made for it, from whoever holds it (T12.4; the app confirms first) → `{order_sn, owner_user, previous_owner}`. Unclaimed: claimed; already yours: nothing changes. Stock unchanged; audit `order.take_over`; the previous holder, the caller and admins get `shopee_orders_update` and `pick_item_entries_update`. 403 admin; 404 `order_not_found`; 409 `order_completed` |
 
+Items (v2 only; workers and admins, like `/v2/items/find`):
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /v2/items/{sku}/parts` | What the item is made of (T13.3): its standard BOM down to parts, as an order line by that SKU → `{sku, assembled, parts: [{sku, item_name, quantity}]}`, quantities per one item, a part reached twice summed. A plain item (no BOM, or a BOM without details) → `assembled: false, parts: []`. The SKU must match exactly (no barcode lookup). 404 `item_not_found` |
+
 Tasks (T9.2; only the assigned worker, admins get 403; 404 when the task is not the caller's):
 
 | Endpoint | Purpose |

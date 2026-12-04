@@ -405,6 +405,65 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "ItemPartResponse": {
+        "properties": {
+          "item_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when not in the catalogue.",
+            "title": "Item Name"
+          },
+          "quantity": {
+            "description": "How many go into one of the item.",
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku",
+          "quantity"
+        ],
+        "title": "ItemPartResponse",
+        "type": "object"
+      },
+      "ItemPartsResponse": {
+        "description": "What one item is made of (T13.3, P-81): its standard BOM down to parts.",
+        "properties": {
+          "assembled": {
+            "description": "False for a plain item; then `parts` is empty.",
+            "title": "Assembled",
+            "type": "boolean"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/ItemPartResponse"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku",
+          "assembled",
+          "parts"
+        ],
+        "title": "ItemPartsResponse",
+        "type": "object"
+      },
       "LanguageUpdate": {
         "properties": {
           "language": {
@@ -2824,6 +2883,104 @@
           }
         ],
         "summary": "Find warehouse items",
+        "tags": [
+          "v2 \u00b7 items"
+        ]
+      }
+    },
+    "/v2/items/{sku}/parts": {
+      "get": {
+        "description": "The item's standard BOM expanded down to parts, as an order line by that SKU would be, with the quantity in one of the item. A plain item answers `assembled: false` and no parts. The SKU must match exactly (take it from a find result); barcodes are not resolved here.",
+        "operationId": "get_item_parts_v2_items__sku__parts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Sku",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemPartsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing or malformed X-Client-Version header"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unknown SKU (`item_not_found`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "An item's parts",
         "tags": [
           "v2 \u00b7 items"
         ]

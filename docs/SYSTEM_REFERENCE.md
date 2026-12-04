@@ -492,6 +492,8 @@ permissions"). The per-route guard table is `backend/tests/contracts/route_roles
 | `/v2` order picks and unassign | own orders | no (403) |
 | `/v2/tasks`: list, count, pick, unassign, can't finish | own (assigned) tasks; others' are 404 | no (403) |
 | `/admin/tasks`, `/admin/order-tasks`: create, list, detail, cancel, reassign, close | – | yes |
+| `/v2/items/{sku}/parts` (T13.3) | yes | yes |
+| `/admin/stock/unrecorded` (T13.2) | – | yes |
 | Outbound scans: list (open) | own | all open |
 | Outbound: create scan | yes | v1 route: yes; `/v2`: no (403) |
 | Outbound: close period, clear all, history, exports | – | yes |

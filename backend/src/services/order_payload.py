@@ -202,6 +202,26 @@ def expand_lines(db: Session, lines: Iterable[tuple[str, int]]) -> list[tuple[st
     return list(totals.items())
 
 
+def item_parts(
+    db: Session, sku: str
+) -> Optional[tuple[bool, list[tuple[str, Optional[str], int]]]]:
+    """T13.3 (P-81): what one item is made of, by the standard BOM down to parts, like an order
+    line by that SKU. ``(assembled, [(part_sku, name, quantity)])``; a plain item (no BOM, or a
+    BOM without details) is ``(False, [])``. None for an unknown SKU (exact match)."""
+    if db.get(WarehouseItem, sku) is None:
+        return None
+    catalog = _Catalog(db)
+    catalog.load_standard_closure([sku])
+    if not catalog.standard.get(sku):
+        return False, []
+    catalog.load_items(catalog.all_standard_skus())
+    totals: dict[str, int] = {}
+    for leaf_sku, _, quantity, _ in catalog.standard_leaves(sku, 1):
+        totals[leaf_sku] = totals.get(leaf_sku, 0) + quantity
+    names = {s: (catalog.items.get(s).item_name if catalog.items.get(s) else None) for s in totals}
+    return True, [(s, names[s], q) for s, q in totals.items()]
+
+
 def build_order_responses(db: Session, orders: list[ShopeeOrder]) -> list[ShopeeOrderResponse]:
     catalog = _Catalog(db)
     raws = [raw for order in orders for raw in order.item_list or []]

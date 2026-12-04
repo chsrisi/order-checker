@@ -109,6 +109,68 @@
       },
       "success_200": true
     },
+    "GET /v2/items/{sku}/parts": {
+      "params": {
+        "X-Client-Version": {
+          "in": "header",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        },
+        "sku": {
+          "in": "path",
+          "maxLength": 200,
+          "minLength": 1,
+          "nullable": false,
+          "required": true,
+          "type": "string"
+        }
+      },
+      "request": null,
+      "response": {
+        "nullable": false,
+        "properties": {
+          "assembled": {
+            "nullable": false,
+            "required": true,
+            "type": "boolean"
+          },
+          "parts": {
+            "items": {
+              "nullable": false,
+              "properties": {
+                "item_name": {
+                  "nullable": true,
+                  "required": false,
+                  "type": "string"
+                },
+                "quantity": {
+                  "nullable": false,
+                  "required": true,
+                  "type": "integer"
+                },
+                "sku": {
+                  "nullable": false,
+                  "required": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "nullable": false,
+            "required": true,
+            "type": "array"
+          },
+          "sku": {
+            "nullable": false,
+            "required": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "success_200": true
+    },
     "GET /v2/meta": {
       "params": {},
       "request": null,

@@ -233,6 +233,12 @@
     "admin": true,
     "dev": true
   },
+  "GET /v2/items/{sku}/parts": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
   "GET /v2/meta": {
     "login": false,
     "client": false,

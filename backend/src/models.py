@@ -1470,6 +1470,20 @@ class OutboundCloseResponse(BaseModel):
     orders_done: int = Field(ge=0, description="Orders marked complete.")
 
 
+class ItemPartResponse(BaseModel):
+    sku: str
+    item_name: Optional[str] = Field(default=None, description="Null when not in the catalogue.")
+    quantity: int = Field(description="How many go into one of the item.")
+
+
+class ItemPartsResponse(BaseModel):
+    """What one item is made of (T13.3, P-81): its standard BOM down to parts."""
+
+    sku: str
+    assembled: bool = Field(description="False for a plain item; then `parts` is empty.")
+    parts: List[ItemPartResponse]
+
+
 class UnrecordedPartResponse(BaseModel):
     """A part that sold in the window with no located stock (T13.2)."""
 
