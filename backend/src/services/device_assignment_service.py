@@ -28,7 +28,13 @@ from ..models import (
     AdminDeviceLastAssignment,
     AdminDeviceResponse,
     AdminDeviceUpdate,
+    AdminEnrollmentCode,
     Device,
+    DeviceAckRequest,
+    DeviceEnrollRequest,
+    DeviceEnrollResponse,
+    DeviceAckResponse,
+    DeviceConfigSettings,
     DeviceLogoutReason,
     DeviceStateAssignment,
     DeviceStateRequest,
@@ -36,11 +42,13 @@ from ..models import (
     WSMessageType,
 )
 from . import queries
-from .device_service import start_bound_session, verify_signature
+from . import device_audit, device_command_service, device_config_service, device_enroll_service
+from .device_service import issue_token, start_bound_session, verify_signature
 from .login_request_service import credential
 from .managers import conn_mgr
 from .managers import device_assignment_manager as store
 from .managers.device_assignment_manager import Assignment, device_assignment_mgr as mgr
+from .managers.device_command_manager import device_command_mgr as command_mgr
 
 logger = logging.getLogger("backend.services.device_assignment_service")
 
@@ -88,11 +96,20 @@ def _log_assignment(event: str, a: Assignment, **extra: Any) -> None:
 
 
 async def _view(device: Device, online: set[str]) -> AdminDeviceResponse:
-    extra: dict[str, Any] = {"online": device.id in online}
+    extra: dict[str, Any] = {
+        "online": device.id in online,
+        "has_update_token": device.token_hash is not None,
+    }
     try:
         assignment = await mgr.get(device.id)
         last = await mgr.get_last(device.id)
         extra["reachable"] = await mgr.seen(device.id)
+        extra["commands"] = [
+            device_command_service.admin_view(c) for c in await command_mgr.pending(device.id)
+        ]
+        last_command = await command_mgr.get_last(device.id)
+        if last_command is not None:
+            extra["last_command"] = device_command_service.last_view(last_command)
     except REDIS_ERRORS:  # the listing works without Redis, just without these fields
         return AdminDeviceResponse.model_validate(device).model_copy(update=extra)
     if assignment is not None:
@@ -156,6 +173,23 @@ async def rename(device_id: str, body: AdminDeviceUpdate, admin: str) -> AdminDe
     if device is None:
         raise DomainException(status_code=404, detail="Device not found", code="device_not_found")
     _log("renamed", device_id, admin=admin, label=body.label)
+    await device_audit.record(admin, "device.rename", device_id, {"label": body.label})
+    await announce()
+    return await admin_device(device_id)
+
+
+async def set_config(
+    device_id: str, settings: DeviceConfigSettings, admin: str
+) -> AdminDeviceResponse:
+    """Replace the settings pushed to the device (T8.5). The app sees a new `config_version` at
+    its next register or state poll."""
+    await device_config_service.set_settings(device_id, settings, admin)
+    await device_audit.record(
+        admin,
+        "device.config",
+        device_id,
+        {"config": settings.model_dump(exclude_none=True) or None},
+    )
     await announce()
     return await admin_device(device_id)
 
@@ -182,6 +216,9 @@ async def logout(device_id: str, admin: str) -> int:
         admin=admin,
         old_worker=device.current_username,
         sessions_revoked=len(sids),
+    )
+    await device_audit.record(
+        admin, "device.logout", device_id, {"old_worker": device.current_username}
     )
     await announce()
     return len(sids)
@@ -223,6 +260,12 @@ async def assign(device_id: str, body: AdminDeviceAssign, admin: str) -> AdminDe
     _log_assignment(
         "created", assignment, old_worker=device.current_username, sessions_revoked=len(sids)
     )
+    await device_audit.record(
+        admin,
+        "device.assign",
+        device_id,
+        {"username": body.username, "mode": body.mode, "old_worker": device.current_username},
+    )
     await announce()
     return await admin_device(device_id)
 
@@ -236,8 +279,50 @@ async def cancel(device_id: str, admin: str) -> AdminDeviceResponse:
             await mgr.set_last(dropped, "cancelled")
     if dropped is not None:
         _log_assignment("cancelled", dropped, by=admin)
+        await device_audit.record(
+            admin, "device.assign_cancel", device_id, {"username": dropped.username}
+        )
         await announce()
     return await admin_device(device_id)
+
+
+async def send_command(device_id: str, kind: str, admin: str) -> AdminDeviceResponse:
+    """`update_now` or `refresh_config` (T8.4b); replaces a waiting one of the same kind."""
+    device = await _device(device_id)
+    with _redis_required():
+        await device_command_service.create(device_id, kind, admin, device.status)
+    await announce()
+    return await admin_device(device_id)
+
+
+async def cancel_command(device_id: str, kind: str, admin: str) -> AdminDeviceResponse:
+    """Drop a waiting command; idempotent."""
+    await _device(device_id)
+    with _redis_required():
+        dropped = await device_command_service.cancel(device_id, kind, admin)
+    if dropped:
+        await announce()
+    return await admin_device(device_id)
+
+
+async def enrollment_code(admin: str) -> AdminEnrollmentCode:
+    with _redis_required():
+        return await device_enroll_service.create_code(admin)
+
+
+async def enroll(body: DeviceEnrollRequest, ip_address: str | None) -> DeviceEnrollResponse:
+    with _redis_required():
+        answer, _admin = await device_enroll_service.enroll(body, ip_address)
+    await announce()
+    return answer
+
+
+async def acknowledge(body: DeviceAckRequest) -> DeviceAckResponse:
+    with _redis_required():
+        answer, changed = await device_command_service.ack(body)
+    if changed:
+        await announce()
+    return answer
 
 
 async def drop_for_revoked(device_id: str, admin: str) -> None:
@@ -310,13 +395,17 @@ async def state(body: DeviceStateRequest, ip_address: str | None) -> DeviceState
         await asyncio.to_thread(queries.touch_device, device.id, LAST_SEEN_INTERVAL)
         reason = await mgr.take_logout_reason(device.id)
         assignment = await mgr.take(device.id)
+        commands = await device_command_service.pending_for_device(device.id)
     return DeviceStateResponse(
+        commands=commands,
         assignment=await _hand_over(device, assignment, ip_address) if assignment else None,
         logout_reason=(
             DeviceLogoutReason(kind=reason["kind"], username=reason.get("username"))
             if reason
             else None
         ),
+        device_token=await issue_token(device.id) if body.needs_token else None,
+        config_version=device_config_service.version(device),
     )
 
 

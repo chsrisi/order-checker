@@ -95,6 +95,12 @@ class UpdateManager(
         }
     }
 
+    /** Check now and show even a release the operator postponed (`update_now`, T8.4b). */
+    suspend fun checkNow(): UpdateDecision? {
+        postponed = null
+        return check()
+    }
+
     /** "Later" on an optional update: hide it until a newer one is published. */
     fun postpone() {
         val current = _state.value as? UpdateState.Available ?: return

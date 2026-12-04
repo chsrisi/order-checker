@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.device.EnrollResult
 import com.bakingholic.orderchecker.net.ServerProfile
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.settings.PinGate
@@ -50,6 +51,7 @@ fun SettingsScreen(
     onForgetAllWorkers: () -> Unit = {},
     mapOnDevice: Boolean = true,
     onMapOnDeviceChange: (Boolean) -> Unit = {},
+    onEnroll: (String, (EnrollResult) -> Unit) -> Unit = { _, _ -> },
 ) {
     // Saveable: a recreate (a session ending while it is open changes the language) must not
     // ask for the PIN again.
@@ -116,6 +118,7 @@ fun SettingsScreen(
             ) { Text(stringResource(R.string.action_save)) }
             OutlinedButton(onClick = onCheckUpdate) { Text(stringResource(R.string.settings_check_update)) }
         }
+        EnrollSection(onEnroll)
         ScannerTest(scanSuffix, onScanSuffixChange)
         // T13.8 (P-91): this device's side of the warehouse map; the server's flag decides too.
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

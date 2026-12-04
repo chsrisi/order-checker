@@ -1,14 +1,14 @@
 import type { Schemas } from '../api'
 import { parseUtc } from './time'
 import { deviceName } from './workers'
-import { t } from '../i18n'
+import { t, type Key } from '../i18n'
 
 /** Device actions and the worker switch in the console (T8.6, V2_UX §2.8). */
 
 type Device = Schemas['AdminDeviceResponse']
 type Worker = Schemas['UserResponse']
 export type SwitchMode = 'direct' | 'preselect'
-export type DeviceAction = 'approve' | 'switch' | 'cancel' | 'logout' | 'rename' | 'revoke'
+export type DeviceAction = 'approve' | 'switch' | 'cancel' | 'logout' | 'rename' | 'settings' | 'updateNow' | 'reloadConfig' | 'revoke'
 
 /** How long a collected switch stays on the card; failures stay longer (P-26 brief, point 4). */
 export const COLLECTED_SHOWN_MS = 60_000
@@ -30,12 +30,21 @@ export function deviceStatusLabel(status: string): string {
   return status in STATUS_KEYS ? t(STATUS_KEYS[status as keyof typeof STATUS_KEYS]) : status
 }
 
+/** "Update token: yes / no" (T8.2, P-72); null for a revoked device, which can't hold one. */
+export function updateTokenText(d: Device): string | null {
+  if (d.status === 'revoked') return null
+  return t(d.has_update_token ? 'device.updateToken.yes' : 'device.updateToken.no')
+}
+
 const LABELS = {
   approve: 'device.action.approve',
   switch: 'device.action.switch',
   cancel: 'device.action.cancel',
   logout: 'device.action.logout',
   rename: 'device.action.rename',
+  settings: 'device.action.settings',
+  updateNow: 'device.action.updateNow',
+  reloadConfig: 'device.action.reloadConfig',
   revoke: 'device.action.revoke',
 } as const satisfies Record<DeviceAction, string>
 
@@ -45,11 +54,11 @@ export function actionsFor(d: Device): { primary: DeviceAction | null; menu: { k
   if (d.status === 'revoked') return { primary: null, menu: [] }
   const waiting = d.assignment != null
   if (d.status === 'pending') {
-    return { primary: waiting ? 'cancel' : 'approve', menu: [waiting ? 'approve' : 'switch', 'rename', 'revoke'].map((k) => item(k as DeviceAction)) }
+    return { primary: waiting ? 'cancel' : 'approve', menu: [waiting ? 'approve' : 'switch', 'rename', 'settings', 'updateNow', 'revoke'].map((k) => item(k as DeviceAction)) }
   }
   return {
     primary: waiting ? 'cancel' : 'switch',
-    menu: [...(waiting ? (['switch'] as const) : []), 'logout', 'rename', 'revoke'].map((k) => item(k as DeviceAction)),
+    menu: [...(waiting ? (['switch'] as const) : []), 'logout', 'rename', 'settings', 'updateNow', 'reloadConfig', 'revoke'].map((k) => item(k as DeviceAction)),
   }
 }
 
@@ -136,4 +145,62 @@ export function switchSummary(target: Device, username: string | null, mode: Swi
 /** Direct needs an approved device (W2). */
 export function directAllowed(d: Device): boolean {
   return d.status === 'active'
+}
+
+/** The settings pushed to a device (T8.5, P-73), as the console's form edits them. Empty or
+ * "default" means "not pushed": the device keeps its own value. */
+export type DeviceConfigBody = Schemas['DeviceConfigSettings']
+export type ConfigForm = { primary: string; fallback: string; scanInput: 'default' | 'wedge'; scanSuffix: 'default' | 'enter' | 'tab' }
+
+const ADDRESS = /^https?:\/\/[^\s/?#]+\/?$/
+
+export function configForm(d: Device): ConfigForm {
+  const c = d.config
+  return {
+    primary: c?.server_profile?.primary ?? '',
+    fallback: c?.server_profile?.fallback ?? '',
+    scanInput: c?.scan_input ?? 'default',
+    scanSuffix: c?.scan_suffix ?? 'default',
+  }
+}
+
+/** The PUT body, or an error key: the fallback needs a primary, addresses are http(s) without a path. */
+export function configBody(f: ConfigForm): { body: DeviceConfigBody } | { error: Key } {
+  const primary = f.primary.trim()
+  const fallback = f.fallback.trim()
+  if (fallback && !primary) return { error: 'device.settings.needPrimary' }
+  for (const a of [primary, fallback]) if (a && !ADDRESS.test(a)) return { error: 'device.settings.badAddress' }
+  const body: DeviceConfigBody = {}
+  if (primary) body.server_profile = { primary, fallback: fallback || null }
+  if (f.scanInput !== 'default') body.scan_input = f.scanInput
+  if (f.scanSuffix !== 'default') body.scan_suffix = f.scanSuffix
+  return { body }
+}
+
+export type CommandKind = 'update_now' | 'refresh_config'
+export type CommandState = { kind: 'waiting' | 'done' | 'failed'; text: string }
+
+const COMMAND_KEYS = { update_now: 'device.command.updateNow', refresh_config: 'device.command.reloadConfig' } as const
+
+/**
+ * The device's waiting commands, or how the last one ended while it is worth showing (T8.4b):
+ * "Update now: waiting for the device", "… done (up_to_date)", "… failed (…)". A cancel is the
+ * admin's own doing and is not shown.
+ */
+export function commandStates(d: Device, now: Date): CommandState[] {
+  const waiting = (d.commands ?? []).map((c) => ({
+    kind: 'waiting' as const,
+    text: t('device.command.waiting', { command: t(COMMAND_KEYS[c.kind]) }),
+  }))
+  const last = d.last_command
+  if (!last || last.outcome === 'cancelled' || waiting.length) return waiting
+  const age = now.getTime() - parseUtc(last.at).getTime()
+  if (age > (last.outcome === 'done' ? COLLECTED_SHOWN_MS : FAILURE_SHOWN_MS)) return []
+  const command = t(COMMAND_KEYS[last.kind])
+  const detail = last.detail ? ` (${last.detail})` : ''
+  return [
+    last.outcome === 'done'
+      ? { kind: 'done', text: t('device.command.done', { command }) + detail }
+      : { kind: 'failed', text: t('device.command.failed', { command }) + detail },
+  ]
 }

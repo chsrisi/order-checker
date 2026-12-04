@@ -143,6 +143,240 @@
         "title": "ContractRange",
         "type": "object"
       },
+      "DeviceAckRequest": {
+        "description": "A signature by the device key over\n``oc-device:ack:<device_id>:<command_id>:<nonce>``.",
+        "properties": {
+          "command_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short and without secrets, e.g. `up_to_date`, `installing 9`, `profile_unreachable`.",
+            "title": "Detail"
+          },
+          "device_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "nonce": {
+            "description": "As for `/v2/device/state`.",
+            "pattern": "^[0-9]{10}-[A-Za-z0-9_]{8,48}$",
+            "title": "Nonce",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "done",
+              "failed"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "signature": {
+            "description": "Base64 DER ECDSA signature (SHA-256) over the UTF-8 string `oc-device:ack:<device_id>:<command_id>:<nonce>`.",
+            "maxLength": 512,
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "command_id",
+          "result",
+          "nonce",
+          "signature"
+        ],
+        "title": "DeviceAckRequest",
+        "type": "object"
+      },
+      "DeviceAckResponse": {
+        "properties": {
+          "acknowledged": {
+            "description": "False when the command was gone already (acked, replaced, cancelled or expired); nothing to do either way.",
+            "title": "Acknowledged",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "acknowledged"
+        ],
+        "title": "DeviceAckResponse",
+        "type": "object"
+      },
+      "DeviceCommand": {
+        "description": "A command for the device (T8.4b, P-77). Delivered until acknowledged; ignore an `id`\nalready handled.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`update_now`: check for an update now and offer to install it. `refresh_config`: fetch `GET /v2/device/config` again.",
+            "enum": [
+              "update_now",
+              "refresh_config"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "DeviceCommand",
+        "type": "object"
+      },
+      "DeviceConfigResponse": {
+        "description": "The device's pushed settings (T8.5). Keys that are null are not pushed.",
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device's name in the console.",
+            "title": "Label"
+          },
+          "scan_input": {
+            "anyOf": [
+              {
+                "const": "wedge",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Input"
+          },
+          "scan_suffix": {
+            "anyOf": [
+              {
+                "enum": [
+                  "enter",
+                  "tab"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Suffix"
+          },
+          "server_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceServerProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "description": "Version of this device's config (T8.5, P-75). When it differs from the one the app applied, fetch `GET /v2/device/config`.",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "DeviceConfigResponse",
+        "type": "object"
+      },
+      "DeviceEnrollRequest": {
+        "description": "Enrollment by the code from the console (T8.3): proves the key by a signature over\n``oc-device:enroll:<code>``.",
+        "properties": {
+          "android_version": {
+            "maxLength": 32,
+            "title": "Android Version",
+            "type": "string"
+          },
+          "app_version_code": {
+            "minimum": 0.0,
+            "title": "App Version Code",
+            "type": "integer"
+          },
+          "code": {
+            "description": "As shown or scanned; case and dashes don't matter.",
+            "maxLength": 32,
+            "minLength": 4,
+            "title": "Code",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 128,
+            "title": "Model",
+            "type": "string"
+          },
+          "public_key": {
+            "description": "Base64 DER SubjectPublicKeyInfo of an EC P-256 key.",
+            "maxLength": 1024,
+            "title": "Public Key",
+            "type": "string"
+          },
+          "signature": {
+            "description": "Base64 DER ECDSA signature (SHA-256) over the UTF-8 string `oc-device:enroll:<code>` (the code as sent).",
+            "maxLength": 512,
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "public_key",
+          "model",
+          "android_version",
+          "app_version_code",
+          "signature"
+        ],
+        "title": "DeviceEnrollRequest",
+        "type": "object"
+      },
+      "DeviceEnrollResponse": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/DeviceConfigResponse"
+          },
+          "device": {
+            "$ref": "#/components/schemas/DeviceResponse"
+          },
+          "device_token": {
+            "description": "Update token for `X-Device-Token` on `/v2/client/*` (T8.2). Only when the request said `needs_token` and the device is `active`; shown once, the server keeps only its hash.",
+            "title": "Device Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "device_token",
+          "config"
+        ],
+        "title": "DeviceEnrollResponse",
+        "type": "object"
+      },
       "DeviceLogoutReason": {
         "properties": {
           "kind": {
@@ -189,6 +423,12 @@
             "title": "Model",
             "type": "string"
           },
+          "needs_token": {
+            "default": false,
+            "description": "The app holds no update token (T8.2). An `active` device then gets a new `device_token` in the answer; it replaces any earlier one.",
+            "title": "Needs Token",
+            "type": "boolean"
+          },
           "public_key": {
             "description": "Base64 DER SubjectPublicKeyInfo of an EC P-256 key.",
             "maxLength": 1024,
@@ -210,6 +450,121 @@
           "signature"
         ],
         "title": "DeviceRegisterRequest",
+        "type": "object"
+      },
+      "DeviceRegisterResponse": {
+        "properties": {
+          "android_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Android Version"
+          },
+          "app_version_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version Code"
+          },
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of this device's config (T8.5, P-75). When it differs from the one the app applied, fetch `GET /v2/device/config`.",
+            "title": "Config Version"
+          },
+          "current_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Username"
+          },
+          "device_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Update token for `X-Device-Token` on `/v2/client/*` (T8.2). Only when the request said `needs_token` and the device is `active`; shown once, the server keeps only its hash.",
+            "title": "Device Token"
+          },
+          "enrolled_at": {
+            "format": "date-time",
+            "title": "Enrolled At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "enrolled_at"
+        ],
+        "title": "DeviceRegisterResponse",
         "type": "object"
       },
       "DeviceResponse": {
@@ -303,6 +658,64 @@
         "title": "DeviceResponse",
         "type": "object"
       },
+      "DeviceServerProfile": {
+        "properties": {
+          "access_client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cloudflare Access service token id, from the server's settings.",
+            "title": "Access Client Id"
+          },
+          "access_client_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cloudflare Access service token secret, from the server's settings.",
+            "title": "Access Client Secret"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^https?://[^\\s/?#]+(:[0-9]+)?/?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "http://192.168.1.50:8000"
+            ],
+            "title": "Fallback"
+          },
+          "primary": {
+            "examples": [
+              "https://api.example.com"
+            ],
+            "maxLength": 200,
+            "pattern": "^https?://[^\\s/?#]+(:[0-9]+)?/?$",
+            "title": "Primary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "primary"
+        ],
+        "title": "DeviceServerProfile",
+        "type": "object"
+      },
       "DeviceStateAssignment": {
         "properties": {
           "mode": {
@@ -347,6 +760,12 @@
             "title": "Device Id",
             "type": "string"
           },
+          "needs_token": {
+            "default": false,
+            "description": "The app holds no update token (T8.2); see `device_token` in the answer.",
+            "title": "Needs Token",
+            "type": "boolean"
+          },
           "nonce": {
             "description": "`<unix seconds>-<8\u201348 random [A-Za-z0-9_]>`, fresh per call. Refused when the time is more than 5 minutes off the server's, or the nonce was used before.",
             "pattern": "^[0-9]{10}-[A-Za-z0-9_]{8,48}$",
@@ -380,6 +799,38 @@
               }
             ],
             "description": "A worker switch by the admin, handed over once."
+          },
+          "commands": {
+            "description": "Commands waiting for this device (T8.4b), until acknowledged.",
+            "items": {
+              "$ref": "#/components/schemas/DeviceCommand"
+            },
+            "title": "Commands",
+            "type": "array"
+          },
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of this device's config (T8.5, P-75). When it differs from the one the app applied, fetch `GET /v2/device/config`.",
+            "title": "Config Version"
+          },
+          "device_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Update token for `X-Device-Token` on `/v2/client/*` (T8.2). Only when the request said `needs_token` and the device is `active`; shown once, the server keeps only its hash.",
+            "title": "Device Token"
           },
           "logout_reason": {
             "anyOf": [
@@ -2576,7 +3027,7 @@
     },
     "/v2/client/apk/{version_code}": {
       "get": {
-        "description": "Public. The published APK with this versionCode.",
+        "description": "No user login. The published APK with this versionCode. Send `X-Device-Token` when the device has one (T8.2).",
         "operationId": "download_apk_v2_client_apk__version_code__get",
         "parameters": [
           {
@@ -2588,6 +3039,25 @@
               "title": "Version Code",
               "type": "integer"
             }
+          },
+          {
+            "description": "The device's update token (from `/v2/device/register` or `/v2/device/state`). Required when the server sets `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`.",
+            "in": "header",
+            "name": "X-Device-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The device's update token (from `/v2/device/register` or `/v2/device/state`). Required when the server sets `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`.",
+              "title": "X-Device-Token"
+            }
           }
         ],
         "responses": {
@@ -2596,6 +3066,16 @@
               "application/vnd.android.package-archive": {}
             },
             "description": "The APK file"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`device_token_required`: no valid `X-Device-Token` while the server requires one"
           },
           "404": {
             "content": {
@@ -2626,8 +3106,29 @@
     },
     "/v2/client/latest": {
       "get": {
-        "description": "Public. Metadata of the newest published APK, written by `scripts.publish_client_release`. 404 while nothing is published.",
+        "description": "No user login. Metadata of the newest published APK, written by `scripts.publish_client_release`. 404 while nothing is published. Send `X-Device-Token` when the device has one (T8.2).",
         "operationId": "latest_release_v2_client_latest_get",
+        "parameters": [
+          {
+            "description": "The device's update token (from `/v2/device/register` or `/v2/device/state`). Required when the server sets `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`.",
+            "in": "header",
+            "name": "X-Device-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The device's update token (from `/v2/device/register` or `/v2/device/state`). Required when the server sets `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`.",
+              "title": "X-Device-Token"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2639,6 +3140,16 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`device_token_required`: no valid `X-Device-Token` while the server requires one"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -2648,11 +3159,346 @@
               }
             },
             "description": "No release published"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Newest operator-app release",
         "tags": [
           "v2 \u00b7 client release"
+        ]
+      }
+    },
+    "/v2/device/ack": {
+      "post": {
+        "description": "No user token: signed with the registered device key over `oc-device:ack:<device_id>:<command_id>:<nonce>` (T8.4b). Removes the command, so it is not delivered again. `acknowledged: false` when it was gone already.",
+        "operationId": "device_ack_v2_device_ack_post",
+        "parameters": [
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceAckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceAckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad signature, nonce reused or more than 5 minutes off"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Device not registered, or revoked"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Redis unavailable"
+          }
+        },
+        "summary": "Report how a command ended",
+        "tags": [
+          "v2 \u00b7 device"
+        ]
+      }
+    },
+    "/v2/device/config": {
+      "get": {
+        "description": "No user token: the device's update token in `X-Device-Token` (T8.2), always required. The settings the console set for this device (T8.5); a null key is not pushed and the app keeps its own value. Fetch it when `config_version` in the register or state answer differs from the applied one. Apply a new `server_profile` only after its primary (or fallback) answers `GET /v2/meta`.",
+        "operationId": "device_config_v2_device_config_get",
+        "parameters": [
+          {
+            "description": "The device's update token.",
+            "in": "header",
+            "name": "X-Device-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The device's update token.",
+              "title": "X-Device-Token"
+            }
+          },
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceConfigResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing or malformed X-Client-Version header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`device_token_required`: no valid update token"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          }
+        },
+        "summary": "This device's pushed settings",
+        "tags": [
+          "v2 \u00b7 device"
+        ]
+      }
+    },
+    "/v2/device/enroll": {
+      "post": {
+        "description": "No user token (T8.3). `code` from the console's QR (`oc-enroll:1:<address>:<code>`) or typed; `signature` over `oc-device:enroll:<code>` with the Keystore key. Consumes the code and makes the device `active` (new, or `pending` before); answers the device, its update token (keep it as from register) and its config (apply it as from `GET /v2/device/config`). Then log in as usual.",
+        "operationId": "enroll_device_v2_device_enroll_post",
+        "parameters": [
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceEnrollRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceEnrollResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad key or signature"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`device_revoked`: this key is revoked; reinstall the app"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`enrollment_code_invalid`: unknown, used or expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`too_many_enrollments`: more than 10 tries a minute"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Redis unavailable"
+          }
+        },
+        "summary": "Enroll this device with a code from the console",
+        "tags": [
+          "v2 \u00b7 device"
         ]
       }
     },
@@ -2675,7 +3521,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeviceResponse"
+                  "$ref": "#/components/schemas/DeviceRegisterResponse"
                 }
               }
             },

@@ -150,7 +150,12 @@ CHECK `ck_users_language`; NULL = Indonesian).
 **`auth.audit_log`** (T11.3, P-51): `id` bigint PK; `at` (indexed); `actor` (username, or `cli`
 for a server script); `action` (`account.create.admin`, `account.create.dev`,
 `account.reset.admin`, `account.reset.dev`, `account.remove.admin`, …; `order.take_over`,
-`order.release`, `order.reassign` with `inputs` `{order_sn, from, to}`, T12.4); `target`; `inputs`
+`order.release`, `order.reassign` with `inputs` `{order_sn, from, to}`, T12.4; device actions
+since T8.4b (`services/device_audit.py`, DC11), target = device id: `device.approve`,
+`device.revoke`, `device.rename`, `device.config`, `device.assign`, `device.assign_cancel`,
+`device.logout`, `device.command`, `device.command_cancel`, and `device.command_ack` with actor
+`device:<id>`, `ok` false for a failed command, `result` its detail; login requests stay
+log-only); `target`; `inputs`
 JSONB (never a password, token or code); `ok`; `result`. Written by the service functions
 (`services/account_service.py`), so the console and the scripts leave the same rows. Kept
 indefinitely.
@@ -164,7 +169,10 @@ the refresh-cleanup task once `expires_at` passed, and with the user.
 
 **`auth.devices`** (T6.6): `id` PK (uuid hex); `public_key` UNIQUE (base64 DER SPKI, P-256);
 `status` `pending`|`active`|`revoked` (CHECK); `label`, `model`, `android_version`,
-`app_version_code`; `token_hash` (unused until T8.2); `current_username` FK → users
+`app_version_code`; `token_hash` (SHA-256 hex of the device's update token, T8.2: written when
+an `active` device asks with `needs_token`, replaced on each new issue, cleared on revoke);
+`config` JSONB nullable (T8.5: the settings pushed to the app, only the keys set:
+`server_profile` `{primary, fallback}`, `scan_input`, `scan_suffix`); `current_username` FK → users
 `ON DELETE SET NULL` (the SQL word `current_user` is reserved); `enrolled_at`, `last_seen_at`.
 `auth.sessions.device_id` FK → devices `ON DELETE SET NULL` (indexed, NULL for v1 and admin).
 
@@ -269,6 +277,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `e5b8f3a1c2d4` | `auth.devices`, `sessions.device_id` (additive) |
 | `f6c9a4b2d3e5` | app-written timestamps become `timestamptz` (values kept as UTC) |
 | `a7d1c3e5f2b4` | `orders.tasks`, `orders.task_lines`, `pick_item_entries.task_line_id`; `owner_user` nullable for task picks only (CHECK). Downgrade deletes task picks without returning stock |
+| `d7e9a1c3b5f2` | `auth.devices.config` JSONB nullable (T8.5, additive; downgrade drops the pushed settings, the apps keep what they applied) |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -291,7 +300,10 @@ previous release tag.
 | `device_assign_index` | sorted set of the assignments' JSON by expiry | none (members removed on collect, cancel, replace, expiry) | admins; the expiry sweeper |
 | `device_assign_last:<device>` | last assignment's outcome (JSON) | 3600 s | admin actions, polls, sweeper |
 | `device_logout_reason:<device>` | `{kind: logout\|switch, admin, username}` | 24 h; read once (`GETDEL`) | admin logout or switch that ended a session |
-| `device_state_rate:<device>`, `device_state_nonce:<device>:<nonce>`, `device_seen:<device>` | poll limit, seen nonces, "reachable" | 2 s; 600 s; 30 s | device state polls |
+| `device_state_rate:<device>`, `device_state_nonce:<device>:<nonce>`, `device_seen:<device>` | poll limit, seen nonces (polls and acks), "reachable" | 2 s; 600 s; 30 s | device state polls |
+| `device_cmd:<device>:<kind>` | a waiting command (JSON), one per kind, until acked | `DEVICE_COMMAND_TTL_SECONDS` (86400) | admin commands (T8.4b), acks |
+| `device_cmd_last:<device>` | how the last command ended (JSON) | 3600 s | acks, cancels |
+| `device_enroll:<code>`, `device_enroll_admin:<admin>`, `device_enroll_rate:<ip>` | an enrollment code (admin, time), the admin's live code, attempts | 600 s; 600 s; 60 s | `POST /admin/devices/enrollment-code`, `/v2/device/enroll` (T8.3) |
 
 Redis needs ≥ 6.2 (`GETDEL`). Compose ships `redis:8.8-alpine`.
 
@@ -957,10 +969,41 @@ committed export `backend/openapi/v2.json`.
   lines for the map trial.
 - `config.CLIENT_CONTRACT = 2`, `/meta` reports `{min: 1, max: 2}`.
 - OTA (T6.5, `routers/client_release.py`): `GET /v2/client/latest` and
-  `GET /v2/client/apk/{version_code}`, public and ungated. Files in `CLIENT_RELEASES_DIR`
+  `GET /v2/client/apk/{version_code}`, ungated, no user login. They read `X-Device-Token`
+  (T8.2, `update_access` in the router): the token of an `active` device (checked in
+  PostgreSQL only, so Redis being down never blocks an update). `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`
+  (default false) decides whether a request without one is still served; an unknown token while
+  it is off is logged at most once an hour. A download logs `client_update.download` with the
+  device. The app collects its token through `needs_token` on register or the state poll and
+  keeps it AES-GCM encrypted with its own Keystore key (`oc_update_token`). Files in `CLIENT_RELEASES_DIR`
   (`orderchecker-<code>.apk`, `latest.json`), written only by `scripts.publish_client_release`
   (higher versionCode required, SHA-256 checked after copy, metadata replaced atomically last);
   compose mounts `RELEASES_VOLUME` read-only.
+- QR enrollment (T8.3, `services/device_enroll_service.py`, `managers/device_enroll_manager.py`):
+  the console's code (Crockford base32, one per admin, 10 min) is shown as a QR drawn with
+  `bwip-js` (`frontend/admin-web/src/lib/qr.ts`). `/v2/device/enroll` checks the rate limit and
+  the key's signature, refuses a revoked key without using the code, then consumes it and
+  `queries.enroll_device` makes the device `active` (no session bound), issues its update token
+  and answers its config. Audited as `device.enroll` under the admin who made the code. The app
+  (`device/DeviceEnroller.kt`, hidden settings → Enroll by QR) posts to the QR's address, stores
+  token and registration, takes the QR's address as its server when no profile is pushed, and
+  applies the config.
+- Device commands (T8.4b, `services/device_command_service.py`,
+  `managers/device_command_manager.py`): `update_now` and `refresh_config` wait in Redis until the
+  device acks them; delivered by `conn_mgr.send_to_sessions` to the v2 sockets of the device's
+  live sessions (`queries.session_ids_of_device`), on a v2 socket's connect
+  (`routers/websocket.py` `_deliver_device_commands`), and in every state answer. The ack is
+  signed like the poll and shares its nonce store. The app (`device/DeviceCommandRunner.kt`)
+  skips ids it handled, waits for an idle scan queue before an update, and acks before the
+  install starts.
+- Device config (T8.5, `services/device_config_service.py`): `PUT /admin/devices/{id}/config`
+  stores the settings (validated by `DeviceConfigSettings`, only set keys kept);
+  `GET /v2/device/config` answers them to the device holding a valid update token (always
+  required), adding `DEVICE_ACCESS_CLIENT_ID`/`_SECRET` to a pushed profile at answer time (never
+  stored per device). `version` = first 12 hex of SHA-256 over the canonical answer (label
+  included); register and state answers carry it as `config_version`. The app
+  (`device/DeviceConfigSync.kt`) fetches at start and when the version changes, applies scan
+  keys at once and a profile only after `probeProfile` reached one of its addresses.
 - Devices (T6.6, `routers/device.py`, `services/device_service.py`, `queries/devices.py`):
   `POST /v2/device/register` verifies an ECDSA P-256 signature over the caller's `sid`
   (`cryptography`), upserts by public key (new → `pending`, `revoked` → 403 and the calling

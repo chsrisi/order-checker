@@ -219,7 +219,12 @@ line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false`
 | `LOGIN_REQUEST_MAX_PER_DEVICE` | int | `5` | No | Login requests per device in `LOGIN_REQUEST_RATE_WINDOW_SECONDS`. |
 | `LOGIN_REQUEST_RATE_WINDOW_SECONDS` | int | `600` | No | Window of the limit above. |
 | `LOGIN_REQUEST_MAX_PENDING` | int | `20` | No | Pending login requests overall. Audit: log events `auth.login_request.*`. |
-| `DEVICE_ASSIGNMENT_TTL_SECONDS` | int | `600` | No | How long a worker switch from the console waits for the scanner to collect it (V2_WORKER_SWITCH_DELTA W4). Audit: log events `device.logout`, `device.assignment.*`, `device.approved`, `device.revoked`. |
+| `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN` | bool | `false` | No | When true, the update endpoints answer only to an approved device's update token (T8.2, V2_DEVICE_CONTROL_DELTA DC2). Turn it on only after every device in use shows "Update token: yes" (see "Closing public update access"). |
+| `DEVICE_ACCESS_CLIENT_ID` | string | — | No | Cloudflare Access service-token id added to a server profile pushed to a device (T8.5, P-74). Set with the secret at stage 2 (V2_SERVER_ADDRESS §7); empty: the devices keep the token typed in their hidden settings. |
+| `DEVICE_ACCESS_CLIENT_SECRET` | string | — | No | Its secret. Never stored per device; sent only in `GET /v2/device/config` to a device with a valid update token. |
+| `DEVICE_ASSIGNMENT_TTL_SECONDS` | int | `600` | No | How long a worker switch from the console waits for the scanner to collect it (V2_WORKER_SWITCH_DELTA W4). Audit: log events `device.logout`, `device.assignment.*`, `device.approved`, `device.revoked`; since T8.4b also rows in `auth.audit_log` (`device.*`, the console's Dev → Audit log). |
+| `DEVICE_ENROLL_ADDRESS` | string | — | No | The server address put into the console's enrollment QR (T8.3), one a new scanner reaches first: the LAN address, e.g. `http://192.168.1.50:8000`. Unset: *Enroll a device* says so and makes no code. |
+| `DEVICE_COMMAND_TTL_SECONDS` | int | `86400` | No | How long an *Update now* / *Reload settings* command waits for its device (T8.4b). |
 | `ACCESS_TTL_SECONDS` | int | `900` | No | Lifetime of issued JWT access tokens in seconds (default: 15 minutes). |
 | `REFRESH_TTL_SECONDS` | int | `86400` | No | Lifetime of issued refresh tokens in seconds (default: 24 hours). |
 | `REFRESH_CLEANUP_INTERVAL_SECONDS` | int | `3600` | No | Interval in seconds for background task purging expired/revoked refresh tokens from PostgreSQL (default: 1 hour). |
@@ -866,7 +871,21 @@ versionCode built from older code). `--min-supported N` forces every older app t
 gated `/v2` calls answer 426 and `/v2/ws` closes with 4426. Omitted, the previous minimum is
 kept. Old APK files stay; delete them by hand once no device runs them.
 
-Endpoints (public, ungated): `GET /v2/client/latest`, `GET /v2/client/apk/{versionCode}`.
+Endpoints (ungated, no user login): `GET /v2/client/latest`, `GET /v2/client/apk/{versionCode}`.
+
+### Closing public update access (T8.2)
+
+Approved devices collect an **update token** at their next login or login-screen poll (app with
+T8.2 or newer). The console's Devices page shows "Update token: yes / no" per device.
+
+1. Wait until **every device in use** shows "Update token: yes". A device that says "no" is
+   still `pending` (approve it) or runs an app older than T8.2 (let it update first).
+2. Set `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN=true` in the backend `.env` and restart the backend.
+3. Check: Settings → "Check for updates" on one device still answers.
+
+Rollback: set it back to `false` (or remove it) and restart. A device that lost its token (app
+data cleared) asks for a new one at its next login; a reinstalled app is a new device and must
+be approved first. Never close access in the same release window as another app rollout.
 
 ---
 

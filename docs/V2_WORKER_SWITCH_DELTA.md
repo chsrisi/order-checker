@@ -44,3 +44,9 @@ Status key: ✅ decided · ⚠️ revisit · ❓ open (working default stated) �
 ### R1.3 Open questions
 
 None before planning. P-23–P-27 in the plan are planning defaults you can veto.
+
+---
+
+*Pointer (2026-12-05):* device actions are also written to `auth.audit_log` since T8.4b
+([V2_DEVICE_CONTROL_DELTA](V2_DEVICE_CONTROL_DELTA.md) DC11), in addition to the log events
+R1.2 describes. Login requests stay log-only.

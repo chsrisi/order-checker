@@ -23,6 +23,8 @@ data class ApiRequest(
     val path: String,
     val query: Map<String, String> = emptyMap(),
     val jsonBody: String? = null,
+    /** Extra headers for this request only (e.g. `X-Device-Token`, T8.5). */
+    val headers: Map<String, String> = emptyMap(),
 )
 
 /** Raw answer: status and body text. */
@@ -111,6 +113,7 @@ class ApiClient(
             .header("Accept", "application/json")
         current.accessHeaders.forEach { (k, v) -> builder.header(k, v) }
         bearer?.let { builder.header("Authorization", "Bearer $it") }
+        request.headers.forEach { (k, v) -> builder.header(k, v) }
         return builder.build()
     }
 

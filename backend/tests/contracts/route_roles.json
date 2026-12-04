@@ -17,6 +17,12 @@
     "admin": true,
     "dev": true
   },
+  "DELETE /admin/devices/{device_id}/commands/{kind}": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "DELETE /admin/users": {
     "login": true,
     "client": false,
@@ -227,6 +233,12 @@
     "admin": false,
     "dev": false
   },
+  "GET /v2/device/config": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
   "GET /v2/items/find": {
     "login": true,
     "client": true,
@@ -281,6 +293,12 @@
     "admin": false,
     "dev": true
   },
+  "POST /admin/devices/enrollment-code": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "POST /admin/devices/{device_id}/approve": {
     "login": true,
     "client": false,
@@ -288,6 +306,12 @@
     "dev": true
   },
   "POST /admin/devices/{device_id}/assign": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/devices/{device_id}/commands": {
     "login": true,
     "client": false,
     "admin": true,
@@ -539,6 +563,18 @@
     "admin": true,
     "dev": true
   },
+  "POST /v2/device/ack": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/device/enroll": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
   "POST /v2/device/register": {
     "login": true,
     "client": true,
@@ -616,6 +652,12 @@
     "client": true,
     "admin": false,
     "dev": false
+  },
+  "PUT /admin/devices/{device_id}/config": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
   },
   "PUT /admin/me/language": {
     "login": true,

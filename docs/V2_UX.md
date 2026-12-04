@@ -515,6 +515,29 @@ Mobile card                          Switch worker… (MT67-1)
 - The Dashboard hides revoked devices; the Devices page has "Show revoked (n)".
 - Rename… is also on `pending` devices; a revoked device has no actions.
 
+**Device settings (T8.5, 2026-12-05).** The ⋯ menu of a pending or active device has
+*Device settings…*: server address and fallback, scan input (*Device decides* / *Scanner
+(keyboard)*) and scanner suffix (*Device decides* / Enter / Tab). Empty or *Device decides* is
+not pushed, and the device keeps its own setting. The dialog checks the addresses (http(s), no
+path; a fallback needs a primary) and says that the device moves only after the new address
+answers, with nobody logged out. The device picks the settings up at its next login or
+login-screen poll (or at once with *Reload settings* from T8.4b). The camera choice appears once
+the camera reader exists (DC12).
+
+**Device commands (T8.4b, 2026-12-05).** The ⋯ menu adds *Update now* (pending and active
+devices) and *Reload settings* (active devices: a pending one has no update token to fetch
+settings with). The status line under the device shows "Update now: waiting for the device"
+until it reports back, then "… done (up_to_date)" / "… done (installing 9)" for a minute or
+"… failed (…)" for ten. On the scanner, *Update now* waits until no scan is queued or sending,
+then shows Android's install prompt; the person holding it confirms (no silent install, DC7).
+
+**Enroll a device (T8.3, 2026-12-05).** Devices has an *Enroll a device* button. The dialog
+shows a one-time QR (drawn with `bwip-js`), the same code in large type as `ABCD-1234`, how long
+it stays valid and which server address it carries. When the scanner enrolls, the dialog says
+"Enrolled: <name>" from the live device list. On the scanner: hidden settings (PIN) → *Enroll
+by QR*, one field that takes the wedge scan (QR text + Enter) or the typed code; success says
+the device is approved and a worker can log in. A revoked scanner is told to reinstall.
+
 ### 2.9 Client Tasks (T9.4, 2026-11-27)
 
 - **Goal:** the worker sees what to do next (tasks from the admin and their claimed orders) and

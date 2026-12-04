@@ -1,8 +1,24 @@
 package com.bakingholic.orderchecker
 
+import com.bakingholic.orderchecker.device.RegistrationRecord
+import com.bakingholic.orderchecker.device.EnrollTargets
+import com.bakingholic.orderchecker.device.DeviceEnroller
+import com.bakingholic.orderchecker.api.model.DeviceCommand
+import com.bakingholic.orderchecker.device.DeviceCommandRunner
+import com.bakingholic.orderchecker.device.UpdateControl
+import com.bakingholic.orderchecker.ws.WsEventType
+import com.bakingholic.orderchecker.ws.WsFrame
+import kotlinx.serialization.json.Json
+import com.bakingholic.orderchecker.device.ConfigTarget
+import com.bakingholic.orderchecker.device.DataStoreConfigVersionStore
+import com.bakingholic.orderchecker.device.DeviceConfigSync
+import com.bakingholic.orderchecker.net.probeProfile
+import com.bakingholic.orderchecker.scan.ScanInputKind
+import com.bakingholic.orderchecker.scan.ScanSuffix
 import android.content.Context
 import android.os.Build
 import com.bakingholic.orderchecker.device.DataStoreRegistrationStore
+import com.bakingholic.orderchecker.device.EncryptedUpdateTokenStore
 import com.bakingholic.orderchecker.device.DeviceRegistrar
 import com.bakingholic.orderchecker.device.DeviceStatePoller
 import com.bakingholic.orderchecker.device.KeystoreDeviceKeys
@@ -99,6 +115,9 @@ class AppGraph(context: Context) {
 
     // Device identity (T6.13): Keystore key, registered after every login.
     private val registrations = DataStoreRegistrationStore(context.settingsStore)
+
+    // Update token (T8.2): its own Keystore AES key, collected at register or state poll.
+    private val updateTokens = EncryptedUpdateTokenStore(context.secureStore, AesGcmBox(AesGcmBox.keystoreKey("oc_update_token")))
     val device = DeviceRegistrar(
         session,
         deviceKeys,
@@ -106,18 +125,81 @@ class AppGraph(context: Context) {
         model = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
         androidVersion = Build.VERSION.RELEASE,
         store = registrations,
+        updateTokens = updateTokens,
+        onConfigVersion = { configSync.onVersion(it) },
     )
 
     // Worker switch from the console (T8.7): polled from the login screen.
-    val deviceState = DeviceStatePoller(api, session, deviceKeys, registrations)
+    val deviceState = DeviceStatePoller(
+        api,
+        session,
+        deviceKeys,
+        registrations,
+        updateTokens = updateTokens,
+        onConfigVersion = { configSync.onVersion(it) },
+        onCommands = { commands -> scope.launch { commandRunner.run(commands) } },
+    )
+
+    // Settings pushed from the console (T8.5): fetched with the update token.
+    val configSync = DeviceConfigSync(
+        api,
+        updateTokens,
+        DataStoreConfigVersionStore(context.settingsStore),
+        object : ConfigTarget {
+            override suspend fun profile() = profile
+
+            override suspend fun saveProfile(profile: ServerProfile) = profileStore.save(profile)
+
+            override suspend fun setScanSuffix(suffix: ScanSuffix) = scanPrefs.setSuffix(suffix)
+
+            override suspend fun setScanInput(input: ScanInputKind) = scanPrefs.setInput(input)
+        },
+        probe = { probeProfile(http, appInfo, it) },
+    )
 
     // OTA updater (T6.12): independent of the login state.
     val updates = UpdateManager(
         appInfo,
-        UpdateChecker(http, appInfo, { profile }),
+        UpdateChecker(http, appInfo, { profile }, deviceToken = { updateTokens.load() }),
         ApkVerifier(AndroidPackageInspector(context)),
         PackageInstallerApkInstaller(context),
         downloadDir = File(context.cacheDir, "updates"),
+    )
+
+    // QR enrollment from the hidden settings (T8.3).
+    val enroller = DeviceEnroller(
+        http,
+        appInfo,
+        deviceKeys,
+        model = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
+        androidVersion = Build.VERSION.RELEASE,
+        targets = object : EnrollTargets {
+            override suspend fun profile() = profile
+
+            override suspend fun saveProfile(profile: ServerProfile) = profileStore.save(profile)
+
+            override suspend fun saveToken(token: String) = updateTokens.save(token)
+
+            override suspend fun saveRegistration(record: RegistrationRecord) = registrations.save(record)
+
+            override suspend fun applyConfig() {
+                configSync.sync()
+            }
+        },
+    )
+
+    // Commands from the console (T8.4b): update now, reload settings.
+    private val commandJson = Json { ignoreUnknownKeys = true }
+    val commandRunner = DeviceCommandRunner(
+        api,
+        deviceKeys,
+        registrations,
+        object : UpdateControl {
+            override suspend fun checkNow() = updates.checkNow()
+
+            override suspend fun update() = updates.update()
+        },
+        config = { configSync.sync() },
     )
 
     init {
@@ -125,6 +207,16 @@ class AppGraph(context: Context) {
         // Every session, restored ones included, feeds the login picker.
         scope.launch { session.user.filterNotNull().collect { knownWorkers.remember(it) } }
         scope.launch { updates.clearDownloads() }
+        scope.launch { configSync.sync() } // T8.5: once at start; later on a new config_version
+        // T8.4b: commands on this device's own socket while logged in.
+        scope.launch {
+            ws.frames.collect { frame ->
+                if (frame is WsFrame.Event && frame.type == WsEventType.DEVICE_COMMAND) {
+                    val commands = frame.data.mapNotNull { runCatching { commandJson.decodeFromJsonElement(DeviceCommand.serializer(), it) }.getOrNull() }
+                    scope.launch { commandRunner.run(commands) }
+                }
+            }
+        }
         context.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) = ws.kick()

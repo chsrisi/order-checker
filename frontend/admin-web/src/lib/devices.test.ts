@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Schemas } from '../api'
-import { actionsFor, formatLeft, pickerRows, presence, switchState, switchSummary } from './devices'
+import { actionsFor, formatLeft, pickerRows, presence, switchState, switchSummary, updateTokenText, configBody, configForm, commandStates } from './devices'
 
 type Device = Schemas['AdminDeviceResponse']
 const NOW = new Date(Date.UTC(2026, 10, 27, 10, 0, 0))
@@ -15,6 +15,7 @@ const device = (over: Partial<Device> = {}): Device => ({
   enrolled_at: iso(-3600),
   online: true,
   reachable: false,
+  has_update_token: false,
   assignment: null,
   last_assignment: null,
   ...over,
@@ -40,15 +41,15 @@ describe('actions per status (V2_UX §2.8)', () => {
   const keys = (d: Device) => ({ primary: actionsFor(d).primary, menu: actionsFor(d).menu.map((m) => m.key) })
 
   it('pending: approve first; switch, rename, revoke in the menu', () => {
-    expect(keys(device({ status: 'pending' }))).toEqual({ primary: 'approve', menu: ['switch', 'rename', 'revoke'] })
+    expect(keys(device({ status: 'pending' }))).toEqual({ primary: 'approve', menu: ['switch', 'rename', 'settings', 'updateNow', 'revoke'] })
   })
 
   it('active: switch first; log out, rename, revoke in the menu', () => {
-    expect(keys(device())).toEqual({ primary: 'switch', menu: ['logout', 'rename', 'revoke'] })
+    expect(keys(device())).toEqual({ primary: 'switch', menu: ['logout', 'rename', 'settings', 'updateNow', 'reloadConfig', 'revoke'] })
   })
 
   it('a waiting switch puts Cancel first and keeps Switch to replace it', () => {
-    expect(keys(device({ assignment: waiting() }))).toEqual({ primary: 'cancel', menu: ['switch', 'logout', 'rename', 'revoke'] })
+    expect(keys(device({ assignment: waiting() }))).toEqual({ primary: 'cancel', menu: ['switch', 'logout', 'rename', 'settings', 'updateNow', 'reloadConfig', 'revoke'] })
   })
 
   it('revoked: nothing', () => {
@@ -106,5 +107,75 @@ describe('switch dialog', () => {
     expect(switchSummary(device({ online: false }), 'eko', 'direct')).toBe(
       'eko is logged in without a password. MT67-2 is offline: it switches when it checks in within 10 min.',
     )
+  })
+})
+
+describe('updateTokenText (T8.2, P-72)', () => {
+  it('says whether the device holds an update token', () => {
+    expect(updateTokenText(device({ has_update_token: true }))).toBe('Update token: yes')
+    expect(updateTokenText(device({ has_update_token: false }))).toBe('Update token: no')
+    expect(updateTokenText(device({ status: 'pending' }))).toBe('Update token: no')
+  })
+  it('says nothing for a revoked device', () => {
+    expect(updateTokenText(device({ status: 'revoked', has_update_token: false }))).toBeNull()
+  })
+})
+
+describe('device settings form (T8.5, P-73)', () => {
+  const empty = { primary: '', fallback: '', scanInput: 'default' as const, scanSuffix: 'default' as const }
+
+  it('reads nothing pushed as defaults', () => {
+    expect(configForm(device())).toEqual(empty)
+  })
+  it('reads what is pushed', () => {
+    const d = device({ config: { server_profile: { primary: 'https://api.example.com', fallback: null }, scan_suffix: 'tab' } })
+    expect(configForm(d)).toEqual({ ...empty, primary: 'https://api.example.com', scanSuffix: 'tab' })
+  })
+  it('leaves defaults and empty fields out of the body', () => {
+    expect(configBody(empty)).toEqual({ body: {} })
+    expect(configBody({ ...empty, primary: ' https://api.example.com ', scanInput: 'wedge', scanSuffix: 'enter' })).toEqual({
+      body: { server_profile: { primary: 'https://api.example.com', fallback: null }, scan_input: 'wedge', scan_suffix: 'enter' },
+    })
+    expect(configBody({ ...empty, primary: 'https://a.example.com', fallback: 'http://192.168.1.50:8000' })).toEqual({
+      body: { server_profile: { primary: 'https://a.example.com', fallback: 'http://192.168.1.50:8000' } },
+    })
+  })
+  it('refuses a fallback alone and addresses that are not http(s) hosts', () => {
+    expect(configBody({ ...empty, fallback: 'http://192.168.1.50:8000' })).toEqual({ error: 'device.settings.needPrimary' })
+    expect(configBody({ ...empty, primary: 'ftp://x' })).toEqual({ error: 'device.settings.badAddress' })
+    expect(configBody({ ...empty, primary: 'https://a.example.com/path' })).toEqual({ error: 'device.settings.badAddress' })
+  })
+})
+
+describe('commandStates (T8.4b)', () => {
+  const cmd = (kind: 'update_now' | 'refresh_config') => ({ id: 'c1', kind, admin: 'boss', created_at: iso(-5), expires_at: iso(86_000) })
+  const last = (outcome: 'done' | 'failed' | 'cancelled', ago: number, detail: string | null = null) => ({
+    id: 'c1',
+    kind: 'update_now' as const,
+    admin: 'boss',
+    outcome,
+    detail,
+    at: iso(-ago),
+  })
+
+  it('lists waiting commands', () => {
+    expect(commandStates(device({ commands: [cmd('update_now'), cmd('refresh_config')] }), NOW)).toEqual([
+      { kind: 'waiting', text: 'Update now: waiting for the device' },
+      { kind: 'waiting', text: 'Reload settings: waiting for the device' },
+    ])
+  })
+  it('shows how the last one ended for a while, with the device detail', () => {
+    expect(commandStates(device({ last_command: last('done', 10, 'up_to_date') }), NOW)).toEqual([
+      { kind: 'done', text: 'Update now: done (up_to_date)' },
+    ])
+    expect(commandStates(device({ last_command: last('done', 120) }), NOW)).toEqual([])
+    expect(commandStates(device({ last_command: last('failed', 120, 'profile_unreachable') }), NOW)).toEqual([
+      { kind: 'failed', text: 'Update now: failed (profile_unreachable)' },
+    ])
+    expect(commandStates(device({ last_command: last('failed', 11 * 60) }), NOW)).toEqual([])
+  })
+  it('does not show a cancel, and a waiting command hides the last outcome', () => {
+    expect(commandStates(device({ last_command: last('cancelled', 5) }), NOW)).toEqual([])
+    expect(commandStates(device({ commands: [cmd('update_now')], last_command: last('done', 5) }), NOW)).toHaveLength(1)
   })
 })

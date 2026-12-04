@@ -99,6 +99,23 @@ device.
       list, no line stays orange. Scan two orders back to back on Picking: both are claimed, the
       second is selected. Scan a made-up order (`991231ZZZZZZZZ`): a red line that stays until ×.
 
+- [ ] **Device control (step 8: T8.2, T8.5, T8.4b, T8.3).** Set `DEVICE_ENROLL_ADDRESS` (the LAN
+      address) in the backend `.env` first.
+  - [ ] **DC9, QR from a screen:** console → Devices → *Enroll a device*; on the MT67, hidden
+        settings → *Enroll by QR*, scan the QR **off the monitor**. If the wedge can't read it,
+        type the code instead and note it (the camera reader is a later step).
+  - [ ] Enrollment: the console dialog says "Enrolled: …"; the device is *Active* with
+        "Update token: yes"; a worker logs in.
+  - [ ] **DC9, Keystore AES-GCM:** after a restart of the app the device still shows "Update
+        token: yes" and *Update now* still works (the token decrypted).
+  - [ ] *Device settings…*: set the scanner suffix to Tab and back; the MT67 picks it up at its
+        next login or poll (or *Reload settings*).
+  - [ ] *Update now* with a newer build published: logged in (scan queue empty) and on the login
+        screen; the install prompt appears, the console line says "done (installing N)".
+  - [ ] Both MT67s show "Update token: yes". Closing public update access
+        (`CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`) is a later, separate step (OPERATIONS), never in
+        the same window as the map rollout.
+
 ## F. Wrap up
 
 - [ ] **Operators' feedback** (pinned, V2_DELTA Delta 12): Picking and Outbound (T6.20), and

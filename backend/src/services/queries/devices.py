@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Iterable, List, Optional
@@ -148,7 +150,10 @@ def set_device_status(device_id: str, status: str) -> tuple[Device, bool, list[s
             raise DeviceStatusConflict(device.status)
         changed = device.status != status
         device.status = status
-        sids = _revoke_device_sessions(db, device_id) if status == "revoked" else []
+        sids = []
+        if status == "revoked":
+            sids = _revoke_device_sessions(db, device_id)
+            device.token_hash = None  # T8.2: a revoked device can no longer fetch updates
         db.commit()
         db.refresh(device)
         db.expunge(device)
@@ -162,6 +167,94 @@ def set_device_label(device_id: str, label: Optional[str]) -> Optional[Device]:
         if device is None:
             return None
         device.label = label
+        db.commit()
+        db.refresh(device)
+        db.expunge(device)
+        return device
+
+
+def enroll_device(
+    *, public_key: str, model: str, android_version: str, app_version_code: int
+) -> Device:
+    """Create or approve the device of ``public_key`` (T8.3): new or ``pending`` → ``active``,
+    ``active`` stays. ``revoked`` raises ``DeviceRevoked`` (W7: final). No session is bound."""
+    for attempt in (1, 2):
+        with get_db() as db:
+            now = datetime.now(UTC)
+            device = (
+                db.execute(select(Device).where(Device.public_key == public_key).with_for_update())
+                .scalars()
+                .first()
+            )
+            if device is not None and device.status == "revoked":
+                raise DeviceRevoked()
+            if device is None:
+                device = Device(id=uuid.uuid4().hex, public_key=public_key, enrolled_at=now)
+                db.add(device)
+            device.status = "active"
+            device.model = model
+            device.android_version = android_version
+            device.app_version_code = app_version_code
+            device.last_seen_at = now
+            try:
+                db.commit()
+            except IntegrityError:
+                db.rollback()
+                if attempt == 2:
+                    raise
+                continue
+            db.refresh(device)
+            db.expunge(device)
+            return device
+    raise RuntimeError("unreachable")
+
+
+def hash_device_token(token: str) -> str:
+    """SHA-256 hex of an update token; the server keeps only this (T8.2, P-69)."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def issue_device_token(device_id: str) -> Optional[str]:
+    """A new update token for an ``active`` device, replacing any earlier one (P-69). None for
+    a device that is not ``active`` or unknown. The token itself is never stored."""
+    with get_db() as db:
+        device = (
+            db.execute(select(Device).where(Device.id == device_id).with_for_update())
+            .scalars()
+            .first()
+        )
+        if device is None or device.status != "active":
+            return None
+        token = secrets.token_urlsafe(32)
+        device.token_hash = hash_device_token(token)
+        db.commit()
+        return token
+
+
+def get_device_by_token(token: str) -> Optional[Device]:
+    """The ``active`` device holding this update token, or None."""
+    with get_db() as db:
+        device = (
+            db.execute(
+                select(Device).where(
+                    Device.token_hash == hash_device_token(token), Device.status == "active"
+                )
+            )
+            .scalars()
+            .first()
+        )
+        if device is not None:
+            db.expunge(device)
+        return device
+
+
+def set_device_config(device_id: str, config: Optional[dict]) -> Optional[Device]:
+    """Replace the device's pushed settings (T8.5). None when the device is unknown."""
+    with get_db() as db:
+        device = db.get(Device, device_id)
+        if device is None:
+            return None
+        device.config = config
         db.commit()
         db.refresh(device)
         db.expunge(device)
@@ -194,6 +287,26 @@ def device_ids_for_sessions(sids: Iterable[str]) -> set[str]:
             )
         )
         return {row[0] for row in rows}
+
+
+def session_ids_of_device(device_id: str) -> set[str]:
+    """Live (not revoked) sessions bound to the device (T8.4b: where commands go)."""
+    with get_db() as db:
+        rows = db.execute(
+            select(AuthSession.id).where(
+                AuthSession.device_id == device_id, AuthSession.revoked_at.is_(None)
+            )
+        )
+        return {row[0] for row in rows}
+
+
+def device_id_of_session(sid: str) -> Optional[str]:
+    with get_db() as db:
+        return db.execute(
+            select(AuthSession.device_id).where(
+                AuthSession.id == sid, AuthSession.revoked_at.is_(None)
+            )
+        ).scalar_one_or_none()
 
 
 def get_device(device_id: str) -> Optional[Device]:

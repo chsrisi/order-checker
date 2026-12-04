@@ -165,6 +165,16 @@ that applies unless you say otherwise.
 | P-66 | What a takeover moves (T12.4) | One transaction: the order's `owner_user` and its **order** pick entries' `owner_user` (task picks untouched) move to the new holder. Stock is unchanged. Merges by (order, SKU) are not needed because all entries move together | Leave the picks with the old holder |
 | P-67 | Who hears about it (T12.4) | `shopee_orders_update` to the old holder, the new holder and admins; the old holder's app already says the order left the list: `msg_order_gone` gains "or taken over" in both languages (the frame doesn't carry a reason). Logged to `auth.audit_log` (T11.3) as `order.take_over` with `{order_sn, from}` | A new WS frame with the reason |
 | P-68 | Console release and reassign (T12.4, CQ3) | `POST /admin/shopee/orders/{order_sn}/release` and `/reassign {username}` (gated with `require(Perm.…)` from `src/permissions.py` (T11.x), never a scope-string check; worker accounts only), same move as P-66 (release: owner and order picks to NULL is not allowed by `ck_pick_item_entries_owner`, so **release is refused while the order has picks**: 409 `order_has_picks`, reassign instead); audit log; frames as P-67. Orders page: Release / Reassign in the claimed order's menu | Release returns the picks to stock |
+| P-69 | Token delivery (T8.2, DC1) | An `active` device collects a token in the `register` answer (`device_token`) or the state-poll answer when its request says `needs_token: true`. Issuing replaces the old hash (a lost token heals at the next login or poll). 32 random bytes, base64url; the server keeps its SHA-256 only; never logged | Issue only on approve, re-issue from the console |
+| P-70 | Closing public access (T8.2, DC2) | `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN=false`. Off: a missing or wrong token is ignored (logged once per device per hour). On: no or unknown token → 401 `device_token_required`; a revoked device's token is cleared, so it is unknown too | Reject a wrong token even when off |
+| P-71 | Token on the device (T8.2) | AES-256-GCM key in the Android Keystore (its own alias), ciphertext in DataStore. Decrypt failure = no token (`needs_token: true`) | EncryptedSharedPreferences (deprecated) |
+| P-72 | Token in the console (T8.2) | `has_update_token` (additive) on `GET /admin/devices`; the Devices page shows "Update token: yes / no" | Not shown |
+| P-73 | Config storage (T8.5) | `auth.devices.config` JSONB, nullable: only the keys set for this device. Unset keys: the app keeps its own value. Keys: `server_profile` (`primary`, `fallback`), `scan_input` (`wedge`; `camera` refused until the camera reader exists), `scan_suffix`, `scan_accept_any`; `label` comes from the existing column | Global defaults table |
+| P-74 | Service token (T8.5) | The Cloudflare service token is **not** stored per device: `DEVICE_ACCESS_CLIENT_ID` / `DEVICE_ACCESS_CLIENT_SECRET` from the server's settings are added to the profile at answer time, when the device's config has a `server_profile` | Per-device service tokens |
+| P-75 | Config version (T8.5) | First 12 hex of SHA-256 over the canonical JSON of the answer; `config_version` in the `register` and state answers; the app fetches when it differs | Push on every change |
+| P-76 | Applying a pushed profile (T8.5) | The app calls `GET /meta` on the new primary (or fallback) first; if neither answers it keeps the old profile and reports `profile_unreachable` (ack of T8.4b, the log before that). Never logs the worker out | Apply blindly |
+| P-77 | Commands (T8.4b, DC6) | Redis, one per device and kind (a new one replaces), `DEVICE_COMMAND_TTL_SECONDS=86400`, id = UUID. Delivered as WS `device_command` to the device's live sessions and in the state answer (`commands`). Ack: signed `POST /v2/device/ack` (`oc-device:ack:<device_id>:<command_id>:<nonce>`, `result` done / failed, `detail`); ack deletes it, audits it, sends `devices_update` | A device socket; persistent command table |
+| P-78 | Enrollment code (T8.3, DC3–DC5) | 8 characters of Crockford base32, Redis `device:enroll:<code>` TTL 600 s, one live per admin (a new one replaces). QR text `oc-enroll:1:<address>:<code>`, `<address>` from `DEVICE_ENROLL_ADDRESS` (the console says so when unset); drawn with `bwip-js` (DC13). `POST /v2/device/enroll`: gated by `X-Client-Version`, signed over `oc-device:enroll:<code>`, 10 tries per minute per IP (429). New or `pending` key → `active`; `active` → stays, new token; `revoked` → 403 and the code stays usable | Code in the URL; profile in the QR |
 | P-79 | What the empty-row script removes (T13.1, MQ17) | Only rows with `stock = 0` **and** no location (NULL or blank). A negative row, or a row with a location, is never touched and is reported. Each removed row writes a `stocks_log` row (reason `drop_empty`, before = after = 0, actor `script:stock_drop_empty`), so the stock history still shows it. Without `--confirm` it only counts | Also remove 0 rows with a location (`multi` leftovers) |
 | P-80 | The to-record list (T13.2, MQ14) | The round 7 query (V2_STOCK_DELTA, FINDER_MAP_SPEC §7) as one SQL function in `queries/stocks.py`: parts of the order lines with `ship_by` in the last 90 days, resolved like `order_payload._components`, expanded through the standard BOM, without located stock (`stock > 0` with a location). Each row: SKU, name, order lines in 90 days, current quantity without a location (normally none). Sorted by lines, most first. The header shows the coverage (30 / 355). `GET /admin/stock/unrecorded`, `require(Perm.CONSOLE)` | Reuse `order_payload._Catalog` in Python |
 | P-81 | An item's parts (T13.3, MQ15) | `GET /v2/items/{sku}/parts` (v2 only: `/v2/items/find` shares the v1 handler, so a new field there would change v1). Answer: `{sku, assembled, parts: [{sku, item_name, quantity}]}`, the standard BOM expanded to parts for **one** item (`expand_lines`); a plain item → `assembled: false, parts: []`; unknown SKU → 404 `item_not_found` | `components` on `/v2/items/find` results |
@@ -649,7 +659,11 @@ flowchart TD
   T81 --> T84a["T8.4a device logout, assignment"]
   T84a --> T86["T8.6 console device actions"]
   T84a --> T87["T8.7 Android switch"]
-  DD --> S8["Step 8, rest: T8.2–T8.3, T8.4b, T8.5"]
+  DD --> T82["T8.2 device token, update endpoints"]
+  T82 --> T85["T8.5 device config"]
+  T85 --> T84b["T8.4b update_now, refresh_config, audit"]
+  T85 --> T83["T8.3 QR enrollment"]
+  T84b -.-> T83
   T620["T6.17–T6.20 picking"] --> T91["T9.1 task model, stock paths"]
   T91 --> T92["T9.2 task routes, tasks_update"]
   T92 --> T93["T9.3 console Tasks"]
@@ -1180,7 +1194,7 @@ device (Q20).
 ### Step 8: device control (spec §4A, W5(b)–(d), Q9) — brought forward (V2_DELTA Delta 13)
 
 The worker switch from the console needs part of it: T8.1, T8.4a, T8.6 and T8.7 below. T8.2,
-T8.3, T8.4b and T8.5 stay later.
+T8.3, T8.4b and T8.5 follow under "Device control" (planned 2026-12-04).
 
 #### Worker switch (T8.1, T8.4a, T8.6, T8.7; V2_WORKER_SWITCH_SPEC, V2_WORKER_SWITCH_DELTA)
 
@@ -1247,19 +1261,97 @@ once the login-request work (T6.21–T6.23) is merged there.
 - Accept: emulator end to end with the console: switch while logged in, while logged out, and
   while the app is closed then opened within 10 minutes.
 
-#### Later in step 8
+#### Device control (T8.2, T8.5, T8.4b, T8.3; V2_DEVICE_CONTROL_SPEC, V2_DEVICE_CONTROL_DELTA)
 
-- **T8.2 Device credential on the update endpoints** (Q5 follow-up): approving issues a
-  **device token** (random, stored hashed in `auth.devices.token_hash`, kept by the device
-  encrypted with a Keystore key; moved here from T8.1 by W3). `/v2/client/*` also accepts it,
-  and the public access is removed once both devices have one. Revoking clears the token.
-- **T8.3 QR enrollment:** a short-lived code generated in the admin; the QR carries the server
-  profile too (V2_SERVER_ADDRESS §4.2).
-- **T8.4b Remaining device commands:** `update_now`, `refresh_config`, added to the device
-  state of T8.4a (a device WebSocket only if polling proves too slow); audit of user and
-  device.
-- **T8.5 Per-device config:** `GET /v2/device/config`, including server-profile pushes for
-  stage 2.
+The rest of step 8. Precedence: V2_DEVICE_CONTROL_DELTA > this plan > V2_DEVICE_CONTROL_SPEC.
+Order (DC10): T8.2 → T8.5 → T8.4b → T8.3, each backend first, then console, then Android in the
+same task. `client_v1.json` stays byte-identical throughout. Branch `feat/device-control` off
+`dev` at `6a21190`. Runs in parallel with the warehouse map (T6.25, T6.26): shared files are
+append-only, and whoever merges second rebases and regenerates the snapshots (SPEC §5).
+versionCode is bumped at release only. Acceptance of all four is on device day 2, with the map
+trial (DC9 is checked there).
+
+**T8.2 Device token on the update endpoints**
+- Goal: only approved devices can fetch updates once the maintainer closes public access, with
+  no app release tied to closing it.
+- Refs: SPEC §2 T8.2; DC1, DC2; V2_DELTA Q5, Q9; W3, W7; P-69–P-72.
+- Change: backend: `needs_token` (optional) on the register and state requests, `device_token`
+  (optional, once) in their answers for an `active` device; revoke clears `token_hash`; a
+  dependency on `/v2/client/latest` and `/apk/{version_code}` reads `X-Device-Token` and applies
+  P-70; `has_update_token` on the admin device list; OPERATIONS documents the setting and the
+  order (both devices show a token → flip it). Console: the Devices column. Android: P-71
+  storage, `needs_token` on register and poll, `X-Device-Token` on both update calls (the
+  checker's every-address loop unchanged).
+- Tests: issue on register and poll, only for `active`, only with `needs_token`; a second issue
+  replaces the first; revoke clears it; setting off: no, wrong and right token all served;
+  setting on: none or unknown → 401, revoked device → 401, valid → 200 for both routes; the token
+  never in a log line (caplog); `pending` device gets none; Android: storage round trip, decrypt
+  failure → `needs_token`, header sent on check and download, update still tried on every
+  address.
+- Docs: API (both v2 routes, register, state), SYSTEM_REFERENCE §4–5 and the OTA section,
+  OPERATIONS, admin-web README.
+- Accept: no migration; v2 snapshot additive; `client_v1.json` byte-identical; with the setting
+  off nothing changes for a build without T8.2.
+
+**T8.5 Per-device config**
+- Goal: the server can push the server profile and the scan settings to one device.
+- Refs: SPEC §2 T8.5; DC8, DC12; V2_SERVER_ADDRESS §4.2; P-73–P-76.
+- Change: migration `auth.devices.config` JSONB (additive). `GET /v2/device/config`
+  (device token, gated; 401 without a valid token whatever P-70's setting) → `{version,
+  server_profile?, scan_input?, scan_suffix?, scan_accept_any?, label?}`; `config_version` in the
+  register and state answers; `GET`/`PUT /admin/devices/{id}/config` (admin; validation:
+  addresses http(s), `scan_input` only `wedge`); `devices_update` on a change. Console: a Config
+  section in the device panel. Android: a scan-input setting read by `ScanField` (only `wedge`
+  implemented), `ScanPrefs` overridden by pushed values, the profile push with P-76, fetch at
+  start, after register, and on a version change.
+- Tests: migration up/down; validation each key; `camera` refused; service token added only with
+  a profile and never stored; version changes with content only; device without token 401;
+  revoked 401; admin round trip; Android: apply each key, unset keys keep local values, profile
+  kept when the new primary does not answer, no logout on a profile change.
+- Docs: API, SYSTEM_REFERENCE §5 and §10A, OPERATIONS (`DEVICE_ACCESS_CLIENT_*`), V2_UX device
+  panel, client-android README.
+- Accept: the migration gate; v2 snapshot additive; a profile pushed to the emulator moves it to
+  another address without a relogin.
+
+**T8.4b Device commands and audit**
+- Goal: the admin can make a device update now or reload its config, and every device action is
+  audited.
+- Refs: SPEC §2 T8.4b; DC6, DC7, DC11; P-77.
+- Change: `POST /admin/devices/{id}/commands` (`update_now` | `refresh_config`), `DELETE` to
+  cancel; delivery per P-77; signed `POST /v2/device/ack`; `pending_commands` on the admin device
+  list; `record_audit` for approve, revoke, logout, assign, cancel, rename, config edits, commands
+  and acks (DC11; login requests stay log-only). Console: two actions and a "waiting / done /
+  failed" line. Android: handle `device_command` on the socket and `commands` in the poll;
+  `update_now` = check and download now, install prompt when no scan is in progress;
+  `refresh_config` = T8.5's fetch; ack after each.
+- Tests: a new command replaces the old of its kind; expiry; delivered by socket when logged in,
+  by poll when not, once acked never again; ack signature, replay, another device's key; revoked
+  device gets none; audit rows for every action listed; Android: update_now with nothing newer
+  (ack done, "up to date"), with a build (download, prompt deferred during a scan), refresh.
+- Docs: API, SYSTEM_REFERENCE §5 and the audit section, V2_UX device panel, V2_WORKER_SWITCH_DELTA
+  pointer (R1.2 audit changed by DC11).
+- Accept: no migration; v2 snapshot additive; update_now from the console reaches the emulator
+  both logged in and on the login screen.
+
+**T8.3 QR enrollment**
+- Goal: a new or reinstalled device is set up by one scan (or a typed code): approved, with its
+  token and config.
+- Refs: SPEC §2 T8.3; DC3–DC5, DC9, DC12; V2_SPEC §4A.2; P-78.
+- Change: `POST /admin/devices/enrollment-code` (admin) → code, QR text, expiry;
+  `POST /v2/device/enroll` per P-78 → device, token, config; audit; `devices_update` when used.
+  Console: "Enroll a device" on Devices: the QR drawn with `bwip-js` (runtime dependency
+  approved, DC13; added in this task, QR symbology only imported), the code in large type, countdown, "enrolled:
+  <model>" live. Android: hidden settings → "Enroll by QR": one scan-input interface (wedge now,
+  typed code as the fallback; the camera plugs in later, DC12), then registration as `active`,
+  token stored, config applied.
+- Tests: code once, expiry, one per admin, wrong code and rate limit, signature, `pending` →
+  `active`, `active` stays and gets a new token, revoked → 403 and the code survives, the QR text
+  format; Android: parse the QR text (and reject others), typed code path, success applies token
+  and config.
+- Docs: API, SYSTEM_REFERENCE §5, OPERATIONS (`DEVICE_ENROLL_ADDRESS`), V2_UX, client-android
+  README, V2_DEVICE_DAY_TODO (enroll the MT67s, DC9 checks).
+- Accept: no migration; v2 snapshot additive; enrollment of a fresh emulator from the console
+  QR text; DC9 on device day 2.
 
 ### Step 9: tasks (V2_TASKS_SPEC, V2_TASKS_DELTA)
 
@@ -1871,6 +1963,14 @@ sandbox runs in parallel ([MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC
   Its spec brings step 8 forward (device trust T8.1, device commands T8.4; Delta 13).
   **Planned 2026-11-27:** step 8 "Worker switch" (T8.1, T8.4a, T8.6, T8.7); spec and delta
   [V2_WORKER_SWITCH_SPEC.md](V2_WORKER_SWITCH_SPEC.md), [V2_WORKER_SWITCH_DELTA.md](V2_WORKER_SWITCH_DELTA.md).
+- **Operations phones as devices, camera scanning** (maintainer, 2026-12-04; after step 8).
+  An ordinary phone runs the order checker and scans with its camera through an image
+  barcode-reader library (a new runtime dependency: its own spec). The MT67's camera can use it
+  too. Starting recommendation (V2_DEVICE_CONTROL_DELTA DC14): CameraX + `zxing-cpp`'s Android
+  wrapper (no Google Play Services); alternative ML Kit with the bundled model. Step 8 prepares it: scan input in the per-device config (`wedge` | `camera`), enrollment
+  through one scan-input interface with a typed-code fallback
+  ([V2_DEVICE_CONTROL_SPEC.md](V2_DEVICE_CONTROL_SPEC.md) DC8, DC12). Open for its spec: layouts on
+  a phone screen, a phone on mobile data (needs stage 2), the library choice.
 - ~~**Edit the "previously logged in" worker list from the client's hidden settings.**~~
   **Done 2026-11-27:** Remove per name, Remove all with a confirmation (V2_UX §2.7).
   Device-local only, no backend change.
@@ -2086,17 +2186,17 @@ same change as the task.
 | T6.26 | superseded | by T13.8 (2026-12-04, FINDER_MAP_SPEC) |
 | T7.12 | done | Checked in headless Firefox, desktop and phone width: live card, approve, deny. Good (2026-11-27); final review pinned for the device day |
 | T8.1 | done | Approve/revoke routes; revoke ends the device's sessions only; register on a revoked device revokes the calling session (W9, test failed without it); Android logs out on that 403. No migration; `client_v1.json` and `client_v2.json` unchanged; `openapi/v2.json` only the register 403 text. Device token moved to T8.2 (W3) |
-| T8.2 | todo | |
-| T8.3 | todo | |
+| T8.2 | built, acceptance open | 2026-12-04: `needs_token` on register and the state poll, `device_token` once in their answers for an `active` device (P-69; replaces the hash; revoke clears it); `update_access` on `/v2/client/latest` and `/apk/{code}` reads `X-Device-Token`, PostgreSQL only; `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN` (default false; on: 401 `device_token_required`), an unknown token logged once an hour while off; downloads log the device; `has_update_token` on the admin list. No migration (column since `e5b8f3a1c2d4`). Console: "Update token: yes / no" on Devices and the cards. Android: `EncryptedUpdateTokenStore` (reuses `AesGcmBox`, alias `oc_update_token`), asks while it holds none, sends the header on check and download on every address, clears it on a revoked answer. Tests: `test_device_tokens_pg.py` (16, mutation-checked: revoke clearing, the access check), two exact-answer asserts in `test_device_assignments_pg.py` gain `device_token`; console `devices.test.ts` (+2); Android registrar (+4), poller (+3), updater (+3). 884 pytest, console 144, Android 209. OPERATIONS: the procedure to close public access. Accept open (device day 2): both MT67s show a token; the maintainer flips the setting later |
+| T8.3 | built, acceptance open | 2026-12-05: `managers/device_enroll_manager.py` (Crockford base32, 8 characters, TTL 600 s, one live code per admin, 10 tries a minute per IP; typed codes normalized: case, dashes, I/L→1, O→0), `services/device_enroll_service.py`; `POST /admin/devices/enrollment-code` (409 `enrollment_not_configured` without `DEVICE_ENROLL_ADDRESS`, 503 Redis down), `POST /v2/device/enroll` (gated; signature checked first; a revoked key 403 and the code survives; then the code is consumed, `queries.enroll_device` → `active`, token issued, config answered; audit `device.enroll` under the code's admin; `devices_update`). New codes `enrollment_not_configured`, `enrollment_code_invalid`, `too_many_enrollments`. Console: `bwip-js` 4.11 (DC13; only `qrcode` + `drawingSVG` imported, in the Devices chunk), `lib/qr.ts`, *Enroll a device* button and `EnrollDeviceDialog.vue` (QR, `ABCD-1234`, countdown, "Enrolled: …" from the live list, new code after expiry). Android: `DeviceEnroller` + `parseEnrollInput` (QR text or exactly 8 typed characters), `ui/EnrollSection.kt` in hidden settings (one field for wedge and typing), the QR's address becomes the server when no profile is pushed. Tests: `test_device_enroll_pg.py` (15), console `qr.test.ts` (3), Android `DeviceEnrollerTest` (8). 937 pytest, console 154, Android 240. Accept open (device day 2): DC9 (a QR read off the monitor, Keystore AES-GCM after a restart), see V2_DEVICE_DAY_TODO "Device control" |
 | T8.4a | done | Logout, assign, cancel, signed `/v2/device/state`, `devices_update`, `reachable`, `last_assignment`. Redis only, no migration; v2 snapshot +1 operation, `client_v1.json` unchanged. **Additions:** the poll nonce carries the device's Unix time (±300 s; the device id never expires, so this stops a late replay); `last_assignment` (outcome kept 1 h) so the console can show "expired" after a reload. Race guard broken on purpose once (non-atomic take): the test failed |
-| T8.4b | todo | |
+| T8.4b | built, acceptance open | 2026-12-05: `managers/device_command_manager.py` (Redis, one per kind, TTL `DEVICE_COMMAND_TTL_SECONDS`, last outcome 1 h; an ack of a replaced command puts the newer one back), `services/device_command_service.py`; `POST /admin/devices/{id}/commands`, `DELETE …/commands/{kind}` (409 revoked, 503 Redis down); delivery: WS `device_command` via `conn_mgr.send_to_sessions` to the device's live v2 sessions, on a v2 socket's connect, and `commands` in every state answer, until the signed `POST /v2/device/ack` (shares the poll's nonce store); admin list `commands`, `last_command`. Audit (DC11, `services/device_audit.py`): approve and revoke (only when changed), rename, config, assign, assign cancel, logout, command, command cancel, ack (actor `device:<id>`); never fails the action. Console: *Update now*, *Reload settings* (active only) in the ⋯ menu, `commandStates` line. Android: `DeviceCommandRunner` (ids once, waits for an idle scan queue, acks before `update()`), `UpdateManager.checkNow` (ignores "Later"), `WsEventType.DEVICE_COMMAND`, poller `onCommands`. Tests: `test_device_commands_pg.py` (19: replace and coexist, revoked, 422/404, Redis down, socket delivery to the right sessions, poll until ack, connect delivery, expiry, outcome, gone and replaced acks, signature/nonce/key/clock, revoked ack, cancel, the full audit sequence, no double approve row, a failing audit), console `devices.test.ts` (+3), Android `DeviceCommandRunnerTest` (8, the ack before the install checked by request count), poller (+1). 922 pytest, console 151. Known limit: a command kind unknown to an older app makes its state poll fail to decode; a new kind needs a `min_supported_version_code` bump. Accept open: *Update now* from the console reaches the emulator logged in and on the login screen |
 | T8.6 | done | Brief V2_UX §2.8 and its 5 recommendations accepted (2026-11-27); adds `PATCH /admin/devices/{id}` (rename, open point 2; admin API additive, `client_v1.json` and `client_v2.json` unchanged). Device actions, switch dialog, live waiting state from `devices_update`, "logged out, reachable". Accepted by the maintainer on the dev server (2026-11-27) |
 | T8.7 | done | Login-screen poll (`DeviceStatePoller`), direct, preselect, logout reason, revoked, clock off. Checked on the API 30 emulator with real Redis and PostgreSQL (2026-11-27): switch while logged in, while logged out (preselect), in the background (no poll until it returns), closed then opened; revoke stops the poll. Found there and fixed: the home snackbar was cancelled by its own key change; "Session ended" stayed red next to a preselection |
 | T9.1 | done (2026-11-27) | Migration `a7d1c3e5f2b4`; `queries/tasks.py`; `order_payload.expand_lines` / `_Catalog.expand_line` shared with orders; task picks filtered out of `get_pie_data`, every v1 pick path, `count_unassigned_picks`, `release_unassigned_picks` and `clear_open_pick_entries`. **Planning addition:** `pick_item_entries.owner_user` is nullable for task picks only (CHECK `ck_pick_item_entries_owner`), so a deleted worker's task picks stay with the task (P-32, T12); a reassign moves `owner_user`. Unassigning an over-pick down to exact completes the task. Tests: `tests/integration/test_tasks_pg.py` (both modes), `test_task_rules.py`, tasks downgrade in `test_migrations_pg.py` |
 | T9.2 | done (2026-11-27) | `/admin/tasks` (+ `/count`, `/pick`, `/{id}`, `/cancel`, `/reassign`, `/close`), `/admin/order-tasks`; `/v2/tasks` (list with order-tasks, `/count`, `/picks`, `/picks/unassign`, `/block`); `tasks_update` via `send_to_user(min_contract=2)` and to admins. **Planning defaults used:** the admin default list (and its `tasks_update`) is open + blocked + closed in the last 7 days; `tasks_update` carries manual tasks only, order-tasks follow the order and pick events (and `GET /v2/tasks`); no WS command for tasks (the shared command loop would serve v1 too). `client_v1.json` unchanged; `client_v2.json` +5 operations; OpenAPI exports and the console `schema.d.ts` regenerated. Tests: `test_task_routes.py`, `integration/test_task_routes_pg.py` |
 | T9.3 | done (UX accepted 2026-12-01, Delta 16; operations feedback to come) | `views/TasksView.vue`, `components/tasks/` (create count and pick, detail with the cancel choice, reassign, close as picked), `stores/tasks.ts`, `lib/tasks.ts`; nav Operations → Tasks (moved 2026-11-28, Delta 14); Dashboard "Blocked tasks" banner (UX-T2). Tests: `lib/tasks.test.ts`, `stores/tasks.test.ts`. Checked against a local backend over the API; no screenshots yet (headless browser not available) |
 | T9.4 | done (UX accepted 2026-12-01, Delta 16; operations feedback to come) | Home "Tasks (n)" first; `ops/TaskLogic.kt`, `ui/ops/TasksScreen.kt`, task calls in `OpsRepository` / `OpsController`, `tasks_update` in `WsEventType`. The count reuses T6.15e's `GuidedStockFlow` + `StockLock` (merged from `feat/v2-stockkeeping`, so that branch must merge first or with this one). Tests: `TaskLogicTest`, task cases in `OpsControllerTest`. **Emulator (2026-11-27), local backend:** `multi`: list live, count (wrong shelf and item refused, lowercase location accepted, blind confirm, done → leaves the list), pick task with a bundle (over-pick warning, Remove, done on exact), order-task → Picking with the order, Can't finish; `single`: count without location ("Scan A-01 to confirm", no merge) |
-| T8.5 | todo | |
+| T8.5 | built, acceptance open | 2026-12-05: migration `d7e9a1c3b5f2` (`auth.devices.config` JSONB); `DeviceConfigSettings` (extra keys refused; `server_profile` http(s) host without path, `scan_input` only `wedge`, `scan_suffix` enter/tab); `PUT /admin/devices/{id}/config` (`devices_update`; the admin list carries `config`, so no separate GET); `GET /v2/device/config` (gated, update token always required); `config_version` in register and state answers; `DEVICE_ACCESS_CLIENT_*` added at answer time, never stored. **Deviation:** P-73's `scan_accept_any` dropped, the app has no such setting (accept-any is a code path, not a preference). Console: *Device settings…* in the ⋯ menu (`DeviceSettingsDialog.vue`, `configForm`/`configBody`). Android: `DeviceConfigSync` (start, a new version from register or poll; 401 clears the token; unknown enum values read as not pushed), `ScanPrefs.input` (`ScanInputKind`, only `WEDGE`), `net/probeProfile`, `ApiRequest.headers`. Tests: `test_device_config_pg.py` (19), two exact-answer asserts loosened; console `devices.test.ts` (+4, menus gain `settings`); Android `DeviceConfigSyncTest` (12), registrar and poller (+1 each). 903 pytest, migration gate, console 148, Android 223. Accept open: a profile pushed to the emulator moves it without a relogin (device day 2 with the real addresses) |
 | T10.1 | built, UX acceptance open (ships with T10.2) | 2026-12-01: `core/Language.kt` (Language, `LanguageStore` over `SharedPreferences` `ui_prefs`, P-37; `withLanguage`), applied in `MainActivity.attachBaseContext`, recreate on change; `ui/UiText.kt` (`Raw`/`Res`/`Plural`, resolved in the UI; `UiMessage.text` is now `UiText`, string constructor kept); `values/strings.xml` Indonesian (`tools:locale="id"`) + `values-en/`; translated: shell, home, Device info (rows keyed for test tags), hidden settings with **Language**, scanner test headings, login-picker list. `bundle { language { enableSplit = false } }`. Tests: `LanguageTest`, `UiTextTest`, `StringResourcesTest` (key and argument parity, Close stays English; mutation: removing a key fails it); 146 unit tests, lint clean. **Emulator (API 30, English system language):** settings open in Indonesian; stored English applies after a restart; Indonesia chip switches live and the settings stay unlocked; scanner test reads `SKU-0001` and `0001`. Not checked on the emulator: home and Device info (need a backend login). Still English until T10.2: login, update screens, operator screens, controller messages, the scan field's *Type*, scanner-test log lines |
 | T10.2 | built, UX acceptance open | 2026-12-01: every Android screen and message from resources (252 keys in `values/` and `values-en/`): Picking, Pengiriman keluar, Stok (guided Receive/Count/Move, *Rak* for the shelf scanned, *Lokasi* for where), Cari barang, Tugas, login and login requests, update screens and updater reasons, scan field and scanner test, Device info status (pending/active/revoked). `UiText` now in `core/` with `Concat`; `StockFlow` errors and plan labels, `OrderLogic`/`TaskLogic` texts, `ScanFeedback`, `Screen.Login` error/notice, the logout reason and `UpdateState.Failed.reason` are `UiText`. `HardcodedTextTest` (fails on a planted literal); tests assert English via `core/English.kt`. 148 unit tests, lint clean. **Emulator (API 30) against a throwaway local backend** (clean worktree, Podman PostgreSQL + Redis, `seed_dev --scenario picking`): login, home, Tugas, Ambil barang (Input, Daftar), Pengiriman keluar, Stok, Info perangkat and an alert all in Indonesian. **LQ13:** Outbound is a home button and the screen title, not a tab; *Pengiriman keluar* fits on one line in both at 360 dp. **Deviation:** no order status label table on Android, because the app shows no order status; it lands with the console (T10.5). Not translated on purpose: server `detail` (T10.3/T10.4), SKUs, SNs, suffix key names, the stock mode value, Android installer messages |
 | T10.3 | done | 2026-12-01: 53 snake_case codes with `params` on `/v2`, `/admin` and `POST /auth/admin` (claim, pick, unassign, outbound, stock, tasks, login, login requests, device state, version gate, admin devices); `with_code()` tags query-layer errors, `DomainException.from_error` keeps them, `CodedHTTPException` for auth; v1 root bodies unchanged (`client_v1.json` byte-identical, path filter tested). `ErrorBody` added to the generated OpenAPI on coded paths (post-processed, so mirrored and native routes both get it); exports and console `schema.d.ts` regenerated. **Deviation:** `params` values are strings, because the Android generator cannot serialize `Map<String, Any>` (the compiler crashed); they only fill message text. `test_error_codes.py`: plumbing, v2 vs v1 bodies, an AST scan that fails on an uncoded query raise (mutation-checked), every code snake_case and in API.md. 679 backend tests with PostgreSQL, Ruff clean; console 89 tests; Android builds against the new `v2.json` |
