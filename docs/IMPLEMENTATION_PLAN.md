@@ -151,7 +151,7 @@ that applies unless you say otherwise.
 | P-52 | Dev endpoints (T11.3–T11.6) | Under `/admin/dev/*`, each guarded by its own permission; the Shopee token endpoints keep the existing password unlock (config token) on top of `shopee.credentials` | No unlock for dev |
 | P-53 | Excel import flow (T11.6, DQ7, DQ9) | Upload (`.xlsx`, ≤ 20 MB) → stored under `data/imports/<id>.xlsx` → dry-run report with `import_id` → apply names that `import_id` (the same file, checked by hash), deleted after apply or 1 h. Seed mode in production needs `confirm=<target>`. One import at a time (Redis lock) | Upload again to apply |
 | P-54 | Log viewer reading (T11.5, DQ10) | Only `$LOG_DIR/backend.log` and `backend.log.1…N`, read from the end; ≤ 500 lines per page; filters: level (minimum), logger prefix, text, request id; non-JSON lines shown raw; masks JWTs (`eyJ…`), `shpk…`, and values of keys containing `token`, `password`, `secret`, `key` | Download the raw file |
-| P-55 | `scripts.create_account` (T11.3, DQ2) | `python -m src.scripts.create_account <username> --role admin\|dev [--reset]`; password from a prompt (`getpass`, twice), never argv; refuses an existing account unless `--reset`; writes the audit log | Password in an env var |
+| P-55 | `scripts.create_account` (T11.3, DQ2) | `python -m scripts.create_account <username> --role admin\|dev [--reset]`; password from a prompt (`getpass`, twice), never argv; refuses an existing account unless `--reset`; writes the audit log | Password in an env var |
 
 ---
 
