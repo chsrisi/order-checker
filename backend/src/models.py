@@ -993,6 +993,43 @@ class DeviceStateResponse(BaseModel):
     )
 
 
+class AdminEnrollmentCode(BaseModel):
+    """A one-time code to enroll a device (T8.3, P-78)."""
+
+    code: str = Field(description="8 characters, shown for typing.")
+    qr_text: str = Field(description="`oc-enroll:1:<address>:<code>`, drawn as the QR.")
+    address: str
+    expires_at: UTCDateTime
+
+
+class DeviceEnrollRequest(BaseModel):
+    """Enrollment by the code from the console (T8.3): proves the key by a signature over
+    ``oc-device:enroll:<code>``."""
+
+    code: str = Field(
+        min_length=4,
+        max_length=32,
+        description="As shown or scanned; case and dashes don't matter.",
+    )
+    public_key: str = Field(
+        max_length=1024, description="Base64 DER SubjectPublicKeyInfo of an EC P-256 key."
+    )
+    model: str = Field(max_length=128)
+    android_version: str = Field(max_length=32)
+    app_version_code: int = Field(ge=0)
+    signature: str = Field(
+        max_length=512,
+        description="Base64 DER ECDSA signature (SHA-256) over the UTF-8 string "
+        "`oc-device:enroll:<code>` (the code as sent).",
+    )
+
+
+class DeviceEnrollResponse(BaseModel):
+    device: DeviceResponse
+    device_token: str = Field(description=DEVICE_TOKEN_DESCRIPTION)
+    config: DeviceConfigResponse
+
+
 class DeviceAckRequest(BaseModel):
     """A signature by the device key over
     ``oc-device:ack:<device_id>:<command_id>:<nonce>``."""

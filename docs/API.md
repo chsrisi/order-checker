@@ -41,6 +41,7 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | POST | `/admin/users` | Admin | Create a client-scope operator `{username, password}`; 409 if the username exists |
 | POST | `/admin/users/{username}/password` | Admin | Reset a client password `{password}`; revokes all sessions and closes sockets; 404 for unknown or admin accounts |
 | GET | `/admin/devices` | Admin | v2 devices, most recently seen first: `id`, `status` (`pending`/`active`/`revoked`), `current_username`, `model`, `android_version`, `app_version_code`, `enrolled_at`, `last_seen_at`, `online`, `reachable` (polled from its login screen within 30 s), `assignment` (`{username, mode, admin, created_at, expires_at}` or null), `last_assignment` (`{username, mode, admin, outcome, at}`, outcome `collected`/`expired`/`replaced`/`cancelled`/`invalid`, kept 1 h), `has_update_token` (T8.2), `config` (the pushed settings, T8.5, or null), `commands` (waiting, `[{id, kind, admin, created_at, expires_at}]`, T8.4b), `last_command` (`{id, kind, admin, outcome: done\|failed\|cancelled, detail, at}`, kept 1 h). Live: WS `devices_update` |
+| POST | `/admin/devices/enrollment-code` | Admin | A one-time code to enroll a device (T8.3): `{code, qr_text, address, expires_at}`; `qr_text` = `oc-enroll:1:<DEVICE_ENROLL_ADDRESS>:<code>`, 8 characters of Crockford base32, valid 10 min, one live code per admin (a new one replaces it). 409 `enrollment_not_configured` without `DEVICE_ENROLL_ADDRESS`; 503 Redis down |
 | POST | `/admin/devices/{id}/commands` | Admin | `{kind: "update_now"\|"refresh_config"}` (T8.4b). Replaces a waiting command of that kind; sent to the device's open v2 sockets at once, else in its next state poll; waits up to `DEVICE_COMMAND_TTL_SECONDS` (24 h) for the device's ack. 409 `device_is_revoked`; 404; 503 Redis down. Returns the device |
 | DELETE | `/admin/devices/{id}/commands/{kind}` | Admin | Cancel a waiting command; idempotent. 503 Redis down. Returns the device |
 | PUT | `/admin/devices/{id}/config` | Admin | Replace the settings pushed to the device (T8.5): `{server_profile?: {primary, fallback?}, scan_input?: "wedge", scan_suffix?: "enter"\|"tab"}`. A key left out or null is not pushed; `{}` clears all. Addresses are `http(s)://host[:port]` without a path; `camera` and unknown keys are 422. 404 unknown. Returns the device |
@@ -183,6 +184,16 @@ device's `last_seen_at` and `app_version_code` (from `X-Client-Version`).
 `{device_id, nonce, signature, needs_token?}` → `{assignment, logout_reason, device_token,
 config_version, commands}` (`needs_token` and `device_token` as on register, T8.2;
 `config_version` as below; `commands` `[{id, kind}]` waiting for the device, T8.4b).
+
+**Device enrollment (no user token, gated; T8.3).** `POST /v2/device/enroll` `{code, public_key,
+model, android_version, app_version_code, signature}`; `code` from the console's QR (the part
+after the last `:` of `oc-enroll:1:<address>:<code>`, sent to `<address>`) or typed (case, dashes
+and I/L/O look-alikes don't matter); `signature` over `oc-device:enroll:<code>` (the code as
+sent). Consumes the code and makes the device `active` (new, or `pending` before; `active` stays
+and gets a new token) → `{device, device_token, config}`: keep the token as from register, apply
+the config as from `GET /v2/device/config`. No session is bound: log in as usual afterwards.
+**403** `device_revoked` (the code stays usable); **404** `enrollment_code_invalid`; **429**
+`too_many_enrollments` (10 a minute per address); **503** Redis down.
 
 **Device commands (no user token, gated, signed; T8.4b).** A command (`update_now`: check for an
 update now and offer it; `refresh_config`: fetch `GET /v2/device/config` again) arrives as a
@@ -340,6 +351,9 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `nonce_used` | 400 | | Signed request replayed |
 | `clock_off` | 400 | | Device clock too far from the server's |
 | `device_token_required` | 401 | | Update endpoints: no valid `X-Device-Token` while the server requires one (T8.2) |
+| `enrollment_not_configured` | 409 | | Admin: `DEVICE_ENROLL_ADDRESS` is not set, so no enrollment codes (T8.3) |
+| `enrollment_code_invalid` | 404 | | Enrollment code unknown, used or expired (T8.3) |
+| `too_many_enrollments` | 429 | | More than 10 enrollment tries a minute from this address (T8.3) |
 | `invalid_username` | 422 | | Dev: a console username may only use letters, digits and `_` (1–64) |
 | `password_too_short` | 422 | `min` | Dev: console passwords need at least `min` (12) characters |
 | `username_taken` | 409 | | Dev: the username already exists |

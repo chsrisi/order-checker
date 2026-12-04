@@ -11,6 +11,8 @@ from ..models import (
     DeviceAckRequest,
     DeviceAckResponse,
     DeviceConfigResponse,
+    DeviceEnrollRequest,
+    DeviceEnrollResponse,
     DeviceRegisterRequest,
     DeviceRegisterResponse,
     DeviceStateRequest,
@@ -119,3 +121,30 @@ async def device_config(
 )
 async def device_ack(body: DeviceAckRequest):
     return await device_assignment_service.acknowledge(body)
+
+
+@router.post(
+    "/enroll",
+    response_model=DeviceEnrollResponse,
+    summary="Enroll this device with a code from the console",
+    description=(
+        "No user token (T8.3). `code` from the console's QR (`oc-enroll:1:<address>:<code>`) or "
+        "typed; `signature` over `oc-device:enroll:<code>` with the Keystore key. Consumes the "
+        "code and makes the device `active` (new, or `pending` before); answers the device, its "
+        "update token (keep it as from register) and its config (apply it as from "
+        "`GET /v2/device/config`). Then log in as usual."
+    ),
+    dependencies=[Depends(require_client_version)],
+    responses={
+        **GATE_RESPONSES,
+        400: {"description": "Bad key or signature"},
+        403: {"description": "`device_revoked`: this key is revoked; reinstall the app"},
+        404: {"description": "`enrollment_code_invalid`: unknown, used or expired"},
+        429: {"description": "`too_many_enrollments`: more than 10 tries a minute"},
+        503: {"description": "Redis unavailable"},
+    },
+)
+async def enroll_device(body: DeviceEnrollRequest, request: Request):
+    return await device_assignment_service.enroll(
+        body, request.client.host if request.client else None
+    )

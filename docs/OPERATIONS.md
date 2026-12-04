@@ -223,6 +223,7 @@ line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false`
 | `DEVICE_ACCESS_CLIENT_ID` | string | — | No | Cloudflare Access service-token id added to a server profile pushed to a device (T8.5, P-74). Set with the secret at stage 2 (V2_SERVER_ADDRESS §7); empty: the devices keep the token typed in their hidden settings. |
 | `DEVICE_ACCESS_CLIENT_SECRET` | string | — | No | Its secret. Never stored per device; sent only in `GET /v2/device/config` to a device with a valid update token. |
 | `DEVICE_ASSIGNMENT_TTL_SECONDS` | int | `600` | No | How long a worker switch from the console waits for the scanner to collect it (V2_WORKER_SWITCH_DELTA W4). Audit: log events `device.logout`, `device.assignment.*`, `device.approved`, `device.revoked`; since T8.4b also rows in `auth.audit_log` (`device.*`, the console's Dev → Audit log). |
+| `DEVICE_ENROLL_ADDRESS` | string | — | No | The server address put into the console's enrollment QR (T8.3), one a new scanner reaches first: the LAN address, e.g. `http://192.168.1.50:8000`. Unset: *Enroll a device* says so and makes no code. |
 | `DEVICE_COMMAND_TTL_SECONDS` | int | `86400` | No | How long an *Update now* / *Reload settings* command waits for its device (T8.4b). |
 | `ACCESS_TTL_SECONDS` | int | `900` | No | Lifetime of issued JWT access tokens in seconds (default: 15 minutes). |
 | `REFRESH_TTL_SECONDS` | int | `86400` | No | Lifetime of issued refresh tokens in seconds (default: 24 hours). |

@@ -323,4 +323,18 @@
     <string name="take_over_text">%1$s is working on this order. The order and what was picked for it move to you; stock does not change.</string>
     <string name="msg_taken_over">%1$s is yours now.</string>
     <string name="fail_take_over">Failed to take over the order.</string>
+
+    <!-- Device enrollment by QR (T8.3) -->
+    <string name="enroll_title">Enroll by QR</string>
+    <string name="enroll_hint">In the console: Devices → Enroll a device. Scan its QR or type its code.</string>
+    <string name="enroll_field">Enrollment code</string>
+    <string name="enroll_action">Enroll</string>
+    <string name="enroll_working">Enrolling…</string>
+    <string name="enroll_done">Enrolled and approved. A worker can log in now.</string>
+    <string name="enroll_not_a_code">This is not an enrollment code.</string>
+    <string name="enroll_code_invalid">Code unknown, used or expired. Create a new one in the console.</string>
+    <string name="enroll_too_many">Too many tries. Wait a minute.</string>
+    <string name="enroll_revoked">This device was revoked. Reinstall the app to enroll it as a new device.</string>
+    <string name="enroll_unreachable">Server %1$s is not reachable.</string>
+    <string name="enroll_failed">Enrollment failed (%1$s).</string>
 </resources>

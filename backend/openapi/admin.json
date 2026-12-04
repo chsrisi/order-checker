@@ -543,6 +543,38 @@
         "title": "AdminDeviceUpdate",
         "type": "object"
       },
+      "AdminEnrollmentCode": {
+        "description": "A one-time code to enroll a device (T8.3, P-78).",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "code": {
+            "description": "8 characters, shown for typing.",
+            "title": "Code",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "qr_text": {
+            "description": "`oc-enroll:1:<address>:<code>`, drawn as the QR.",
+            "title": "Qr Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "qr_text",
+          "address",
+          "expires_at"
+        ],
+        "title": "AdminEnrollmentCode",
+        "type": "object"
+      },
       "AdminLoginRequest": {
         "properties": {
           "created_at": {
@@ -3726,6 +3758,63 @@
           }
         ],
         "summary": "List v2 devices",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/devices/enrollment-code": {
+      "post": {
+        "description": "A one-time code, valid 10 minutes, to show as a QR (`qr_text`) and as text (T8.3, P-78). A new code replaces this admin's previous one. The device that sends it with its key is enrolled as `active`. 409 `enrollment_not_configured` while `DEVICE_ENROLL_ADDRESS` is unset; 503 Redis down.",
+        "operationId": "create_enrollment_code_admin_devices_enrollment_code_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminEnrollmentCode"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin scope required"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`enrollment_not_configured`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Redis unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create a code to enroll a device",
         "tags": [
           "admin"
         ]

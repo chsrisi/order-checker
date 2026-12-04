@@ -81,5 +81,9 @@ export const useDevices = defineStore('devices', () => {
     replace(await api().post<Device>(`${path(id)}/commands`, { kind }))
   }
 
-  return { list, error, loadedAt, load, approve, revoke, logout, assign, cancel, rename, setConfig, command }
+  async function enrollmentCode() {
+    return await api().post<Schemas['AdminEnrollmentCode']>('/admin/devices/enrollment-code')
+  }
+
+  return { list, error, loadedAt, load, approve, revoke, logout, assign, cancel, rename, setConfig, command, enrollmentCode }
 })

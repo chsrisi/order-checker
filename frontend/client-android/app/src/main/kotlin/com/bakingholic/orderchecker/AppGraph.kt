@@ -1,5 +1,8 @@
 package com.bakingholic.orderchecker
 
+import com.bakingholic.orderchecker.device.RegistrationRecord
+import com.bakingholic.orderchecker.device.EnrollTargets
+import com.bakingholic.orderchecker.device.DeviceEnroller
 import com.bakingholic.orderchecker.api.model.DeviceCommand
 import com.bakingholic.orderchecker.device.DeviceCommandRunner
 import com.bakingholic.orderchecker.device.UpdateControl
@@ -155,6 +158,28 @@ class AppGraph(context: Context) {
         ApkVerifier(AndroidPackageInspector(context)),
         PackageInstallerApkInstaller(context),
         downloadDir = File(context.cacheDir, "updates"),
+    )
+
+    // QR enrollment from the hidden settings (T8.3).
+    val enroller = DeviceEnroller(
+        http,
+        appInfo,
+        deviceKeys,
+        model = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
+        androidVersion = Build.VERSION.RELEASE,
+        targets = object : EnrollTargets {
+            override suspend fun profile() = profile
+
+            override suspend fun saveProfile(profile: ServerProfile) = profileStore.save(profile)
+
+            override suspend fun saveToken(token: String) = updateTokens.save(token)
+
+            override suspend fun saveRegistration(record: RegistrationRecord) = registrations.save(record)
+
+            override suspend fun applyConfig() {
+                configSync.sync()
+            }
+        },
     )
 
     // Commands from the console (T8.4b): update now, reload settings.

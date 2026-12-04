@@ -224,6 +224,9 @@ CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN = get_config_bool("CLIENT_UPDATES_REQUIRE_DE
 # T8.5 (P-74): the Cloudflare Access service token added to a pushed server profile. Not stored
 # per device; empty until stage 2 (V2_SERVER_ADDRESS §7).
 DEVICE_ACCESS_CLIENT_ID = get_config_value("DEVICE_ACCESS_CLIENT_ID")
+# T8.3 (P-78): the address put into the enrollment QR, one a new device can reach first (the LAN
+# address in stage 1 and 2), e.g. http://192.168.1.50:8000. Unset: no enrollment codes.
+DEVICE_ENROLL_ADDRESS = get_config_value("DEVICE_ENROLL_ADDRESS")
 DEVICE_ACCESS_CLIENT_SECRET = get_config_value("DEVICE_ACCESS_CLIENT_SECRET")
 
 

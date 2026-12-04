@@ -19,6 +19,7 @@ from ..models import (
     AdminDeviceUpdate,
     AdminDeviceResponse,
     AdminDeviceCommandCreate,
+    AdminEnrollmentCode,
     DeviceCommandKind,
     DeviceConfigSettings,
     AdminPasswordReset,
@@ -273,6 +274,26 @@ async def set_device_config(
     current_user: User = Depends(require_admin),
 ):
     return await device_assignment_service.set_config(device_id, body, current_user.username or "")
+
+
+@router.post(
+    "/devices/enrollment-code",
+    response_model=AdminEnrollmentCode,
+    summary="Create a code to enroll a device",
+    description=(
+        "A one-time code, valid 10 minutes, to show as a QR (`qr_text`) and as text (T8.3, "
+        "P-78). A new code replaces this admin's previous one. The device that sends it with its "
+        "key is enrolled as `active`. 409 `enrollment_not_configured` while "
+        "`DEVICE_ENROLL_ADDRESS` is unset; 503 Redis down."
+    ),
+    responses={
+        403: {"description": "Admin scope required"},
+        409: {"description": "`enrollment_not_configured`"},
+        503: {"description": "Redis unavailable"},
+    },
+)
+async def create_enrollment_code(current_user: User = Depends(require_admin)):
+    return await device_assignment_service.enrollment_code(current_user.username or "")
 
 
 @router.post(

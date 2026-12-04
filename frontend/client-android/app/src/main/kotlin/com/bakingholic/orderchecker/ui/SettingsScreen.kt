@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.device.EnrollResult
 import com.bakingholic.orderchecker.net.ServerProfile
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.settings.PinGate
@@ -46,6 +47,7 @@ fun SettingsScreen(
     knownWorkers: List<String> = emptyList(),
     onForgetWorker: (String) -> Unit = {},
     onForgetAllWorkers: () -> Unit = {},
+    onEnroll: (String, (EnrollResult) -> Unit) -> Unit = { _, _ -> },
 ) {
     // Saveable: a recreate (a session ending while it is open changes the language) must not
     // ask for the PIN again.
@@ -112,6 +114,7 @@ fun SettingsScreen(
             ) { Text(stringResource(R.string.action_save)) }
             OutlinedButton(onClick = onCheckUpdate) { Text(stringResource(R.string.settings_check_update)) }
         }
+        EnrollSection(onEnroll)
         ScannerTest(scanSuffix, onScanSuffixChange)
         KnownWorkersSection(knownWorkers, onForgetWorker, onForgetAllWorkers)
         OutlinedButton(onClick = onClose, modifier = Modifier.testTag("close_settings")) { Text(stringResource(R.string.action_close)) }

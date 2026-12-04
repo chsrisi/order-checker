@@ -28,8 +28,11 @@ from ..models import (
     AdminDeviceLastAssignment,
     AdminDeviceResponse,
     AdminDeviceUpdate,
+    AdminEnrollmentCode,
     Device,
     DeviceAckRequest,
+    DeviceEnrollRequest,
+    DeviceEnrollResponse,
     DeviceAckResponse,
     DeviceConfigSettings,
     DeviceLogoutReason,
@@ -39,7 +42,7 @@ from ..models import (
     WSMessageType,
 )
 from . import queries
-from . import device_audit, device_command_service, device_config_service
+from . import device_audit, device_command_service, device_config_service, device_enroll_service
 from .device_service import issue_token, start_bound_session, verify_signature
 from .login_request_service import credential
 from .managers import conn_mgr
@@ -300,6 +303,18 @@ async def cancel_command(device_id: str, kind: str, admin: str) -> AdminDeviceRe
     if dropped:
         await announce()
     return await admin_device(device_id)
+
+
+async def enrollment_code(admin: str) -> AdminEnrollmentCode:
+    with _redis_required():
+        return await device_enroll_service.create_code(admin)
+
+
+async def enroll(body: DeviceEnrollRequest, ip_address: str | None) -> DeviceEnrollResponse:
+    with _redis_required():
+        answer, _admin = await device_enroll_service.enroll(body, ip_address)
+    await announce()
+    return answer
 
 
 async def acknowledge(body: DeviceAckRequest) -> DeviceAckResponse:

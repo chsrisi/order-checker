@@ -13,6 +13,7 @@ import DeviceCard from '../components/DeviceCard.vue'
 import SwitchWorkerDialog from '../components/SwitchWorkerDialog.vue'
 import RenameDeviceDialog from '../components/RenameDeviceDialog.vue'
 import DeviceSettingsDialog from '../components/DeviceSettingsDialog.vue'
+import EnrollDeviceDialog from '../components/EnrollDeviceDialog.vue'
 import { useIsMobile } from '../lib/useIsMobile'
 import { t } from '../i18n'
 
@@ -25,6 +26,7 @@ const { act, switching, renaming, configuring, submitSwitch, submitRename, submi
 usePolling(() => devices.load(), 30_000) // fallback; devices_update is the live path
 
 const showRevoked = ref(false)
+const enrolling = ref(false)
 const revokedCount = computed(() => devices.list.filter((d) => d.status === 'revoked').length)
 const rows = computed(() => devices.list.filter((d) => showRevoked.value || d.status !== 'revoked'))
 
@@ -87,9 +89,12 @@ const columns = computed<DataTableColumns<Device>>(() => [
 
 <template>
   <div style="max-width: 1100px">
-    <NText depth="3">
-      {{ t('devices.intro') }}
-    </NText>
+    <NSpace justify="space-between" align="center">
+      <NText depth="3">
+        {{ t('devices.intro') }}
+      </NText>
+      <NButton type="primary" secondary data-test="enroll" @click="enrolling = true">{{ t('device.enroll.button') }}</NButton>
+    </NSpace>
     <NAlert v-if="devices.error" type="error" style="margin-top: 12px">{{ devices.error }}</NAlert>
     <NEmpty v-else-if="devices.loadedAt && rows.length === 0" :description="t('dashboard.noDevices')" style="margin: 24px 0" />
     <div v-else-if="mobile" style="display: grid; gap: 12px; margin-top: 12px">
@@ -103,5 +108,6 @@ const columns = computed<DataTableColumns<Device>>(() => [
     <SwitchWorkerDialog :device="switching" :devices="devices.list" :workers="workers.list" :submit="submitSwitch" @close="switching = null" />
     <RenameDeviceDialog :device="renaming" :submit="submitRename" @close="renaming = null" />
     <DeviceSettingsDialog :device="configuring" :submit="submitConfig" @close="configuring = null" />
+    <EnrollDeviceDialog :show="enrolling" @close="enrolling = false" />
   </div>
 </template>

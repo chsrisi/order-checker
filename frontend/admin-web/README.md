@@ -4,7 +4,9 @@ The new admin app, served at **`/console/`** next to the Flutter admin at `/` un
 retires (V2_DELTA D1, IMPLEMENTATION_PLAN step 7). Screens are rebuilt one at a time for better
 UX, not ported (V2_DELTA Delta 5); each starts with a brief in `docs/V2_UX.md`.
 
-Stack (V2_DELTA Q13): Vue 3, Vite, Vue Router, Pinia, Naive UI; API types from
+Stack (V2_DELTA Q13): Vue 3, Vite, Vue Router, Pinia, Naive UI, `bwip-js` (barcodes and QR
+codes, V2_DEVICE_CONTROL_DELTA DC13; import per symbology, e.g. `qrcode` + `drawingSVG` from
+`bwip-js/browser`, see `src/lib/qr.ts`); API types from
 `backend/openapi/admin.json` via `openapi-typescript`. Dev only: TypeScript 5, `vue-tsc`, Vitest,
 jsdom.
 
@@ -68,7 +70,8 @@ fails when the committed file is stale.
   the maintainer closes public update access. *Device settings…* (`DeviceSettingsDialog.vue`,
   T8.5) edits what is pushed to the device; the form rules are `configForm` / `configBody` in
   `src/lib/devices.ts`. *Update now* / *Reload settings* send a command (T8.4b); the status line
-  comes from `commandStates`.
+  comes from `commandStates`. *Enroll a device* (`EnrollDeviceDialog.vue`, T8.3) shows the
+  one-time QR and code and notices the enrolled device in the live list.
   Built pages: Dashboard, Workers, Devices, Settings (the server IP as Shopee last saw it),
   Dev → Shopee (`views/DevShopeeView.vue`, T11.4: the tokens behind the unlock, config token in
   memory only; "Authorize on Shopee" opens `GET /admin/dev/shopee/auth-link` in the same tab,

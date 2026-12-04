@@ -228,6 +228,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/devices/enrollment-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a code to enroll a device
+         * @description A one-time code, valid 10 minutes, to show as a QR (`qr_text`) and as text (T8.3, P-78). A new code replaces this admin's previous one. The device that sends it with its key is enrolled as `active`. 409 `enrollment_not_configured` while `DEVICE_ENROLL_ADDRESS` is unset; 503 Redis down.
+         */
+        post: operations["create_enrollment_code_admin_devices_enrollment_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/devices/{device_id}": {
         parameters: {
             query?: never;
@@ -1536,6 +1556,29 @@ export interface components {
              * @description The name the console shows, e.g. `MT67-2`. Empty or null clears it.
              */
             label?: string | null;
+        };
+        /**
+         * AdminEnrollmentCode
+         * @description A one-time code to enroll a device (T8.3, P-78).
+         */
+        AdminEnrollmentCode: {
+            /** Address */
+            address: string;
+            /**
+             * Code
+             * @description 8 characters, shown for typing.
+             */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Qr Text
+             * @description `oc-enroll:1:<address>:<code>`, drawn as the QR.
+             */
+            qr_text: string;
         };
         /** AdminLoginRequest */
         AdminLoginRequest: {
@@ -2908,6 +2951,53 @@ export interface operations {
             };
             /** @description Admin scope required */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_enrollment_code_admin_devices_enrollment_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminEnrollmentCode"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `enrollment_not_configured` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Redis unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

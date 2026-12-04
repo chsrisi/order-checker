@@ -275,6 +275,12 @@
     "admin": false,
     "dev": true
   },
+  "POST /admin/devices/enrollment-code": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "POST /admin/devices/{device_id}/approve": {
     "login": true,
     "client": false,
@@ -540,6 +546,12 @@
     "dev": true
   },
   "POST /v2/device/ack": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/device/enroll": {
     "login": false,
     "client": false,
     "admin": false,

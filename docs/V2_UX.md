@@ -531,6 +531,13 @@ until it reports back, then "… done (up_to_date)" / "… done (installing 9)" 
 "… failed (…)" for ten. On the scanner, *Update now* waits until no scan is queued or sending,
 then shows Android's install prompt; the person holding it confirms (no silent install, DC7).
 
+**Enroll a device (T8.3, 2026-12-05).** Devices has an *Enroll a device* button. The dialog
+shows a one-time QR (drawn with `bwip-js`), the same code in large type as `ABCD-1234`, how long
+it stays valid and which server address it carries. When the scanner enrolls, the dialog says
+"Enrolled: <name>" from the live device list. On the scanner: hidden settings (PIN) → *Enroll
+by QR*, one field that takes the wedge scan (QR text + Enter) or the typed code; success says
+the device is approved and a worker can log in. A revoked scanner is told to reinstall.
+
 ### 2.9 Client Tasks (T9.4, 2026-11-27)
 
 - **Goal:** the worker sees what to do next (tasks from the admin and their claimed orders) and

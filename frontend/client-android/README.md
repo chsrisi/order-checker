@@ -203,7 +203,11 @@ deletes the key: the device then registers as a new `pending` device.
   runs *Update now* and *Reload settings* from the console: from a `device_command` socket
   frame or the login-screen poll, each id once; an update waits until no scan is queued or
   sending (`AppViewModel` sets `busy`), is acknowledged (signed `/v2/device/ack`) and then
-  shows Android's install prompt.
+  shows Android's install prompt. `DeviceEnroller` (T8.3): hidden settings → *Enroll by QR*
+  (`ui/EnrollSection.kt`) takes the wedge scan of the console's QR (`oc-enroll:1:<address>:<code>`)
+  or a typed 8-character code, posts `/v2/device/enroll` to that address, stores the update
+  token and the registration, and applies the config. The camera reader plugs in there later
+  (DC12).
 - `scan/` + `ui/scan/`: the wedge scan input (T6.15a): `ScanField`, suffix setting, scanner test.
 - `ops/` + `ui/ops/`: the logged-in app (V2_UX §2.2): `OpsRepository` (orders, picks, outbound
   history and stock from `/v2/ws` snapshots, requested on every connect; actions over `/v2`),

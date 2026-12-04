@@ -303,6 +303,7 @@ previous release tag.
 | `device_state_rate:<device>`, `device_state_nonce:<device>:<nonce>`, `device_seen:<device>` | poll limit, seen nonces (polls and acks), "reachable" | 2 s; 600 s; 30 s | device state polls |
 | `device_cmd:<device>:<kind>` | a waiting command (JSON), one per kind, until acked | `DEVICE_COMMAND_TTL_SECONDS` (86400) | admin commands (T8.4b), acks |
 | `device_cmd_last:<device>` | how the last command ended (JSON) | 3600 s | acks, cancels |
+| `device_enroll:<code>`, `device_enroll_admin:<admin>`, `device_enroll_rate:<ip>` | an enrollment code (admin, time), the admin's live code, attempts | 600 s; 600 s; 60 s | `POST /admin/devices/enrollment-code`, `/v2/device/enroll` (T8.3) |
 
 Redis needs ≥ 6.2 (`GETDEL`). Compose ships `redis:8.8-alpine`.
 
@@ -959,6 +960,15 @@ committed export `backend/openapi/v2.json`.
   (`orderchecker-<code>.apk`, `latest.json`), written only by `scripts.publish_client_release`
   (higher versionCode required, SHA-256 checked after copy, metadata replaced atomically last);
   compose mounts `RELEASES_VOLUME` read-only.
+- QR enrollment (T8.3, `services/device_enroll_service.py`, `managers/device_enroll_manager.py`):
+  the console's code (Crockford base32, one per admin, 10 min) is shown as a QR drawn with
+  `bwip-js` (`frontend/admin-web/src/lib/qr.ts`). `/v2/device/enroll` checks the rate limit and
+  the key's signature, refuses a revoked key without using the code, then consumes it and
+  `queries.enroll_device` makes the device `active` (no session bound), issues its update token
+  and answers its config. Audited as `device.enroll` under the admin who made the code. The app
+  (`device/DeviceEnroller.kt`, hidden settings → Enroll by QR) posts to the QR's address, stores
+  token and registration, takes the QR's address as its server when no profile is pushed, and
+  applies the config.
 - Device commands (T8.4b, `services/device_command_service.py`,
   `managers/device_command_manager.py`): `update_now` and `refresh_config` wait in Redis until the
   device acks them; delivered by `conn_mgr.send_to_sessions` to the v2 sockets of the device's

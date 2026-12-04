@@ -173,6 +173,42 @@ def set_device_label(device_id: str, label: Optional[str]) -> Optional[Device]:
         return device
 
 
+def enroll_device(
+    *, public_key: str, model: str, android_version: str, app_version_code: int
+) -> Device:
+    """Create or approve the device of ``public_key`` (T8.3): new or ``pending`` → ``active``,
+    ``active`` stays. ``revoked`` raises ``DeviceRevoked`` (W7: final). No session is bound."""
+    for attempt in (1, 2):
+        with get_db() as db:
+            now = datetime.now(UTC)
+            device = (
+                db.execute(select(Device).where(Device.public_key == public_key).with_for_update())
+                .scalars()
+                .first()
+            )
+            if device is not None and device.status == "revoked":
+                raise DeviceRevoked()
+            if device is None:
+                device = Device(id=uuid.uuid4().hex, public_key=public_key, enrolled_at=now)
+                db.add(device)
+            device.status = "active"
+            device.model = model
+            device.android_version = android_version
+            device.app_version_code = app_version_code
+            device.last_seen_at = now
+            try:
+                db.commit()
+            except IntegrityError:
+                db.rollback()
+                if attempt == 2:
+                    raise
+                continue
+            db.refresh(device)
+            db.expunge(device)
+            return device
+    raise RuntimeError("unreachable")
+
+
 def hash_device_token(token: str) -> str:
     """SHA-256 hex of an update token; the server keeps only this (T8.2, P-69)."""
     return hashlib.sha256(token.encode()).hexdigest()

@@ -1,5 +1,6 @@
 package com.bakingholic.orderchecker.ui
 
+import com.bakingholic.orderchecker.device.EnrollResult
 import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.core.UiText
 import com.bakingholic.orderchecker.core.Language
@@ -306,6 +307,15 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
 
     fun setScanSuffix(suffix: ScanSuffix) {
         viewModelScope.launch { graph.scanPrefs.setSuffix(suffix) }
+    }
+
+    /** Hidden settings → Enroll by QR (T8.3). */
+    fun enroll(raw: String, onResult: (EnrollResult) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { graph.enroller.enroll(raw) }
+                .getOrElse { EnrollResult.Failed(UiText.res(R.string.enroll_failed, it.message ?: it.javaClass.simpleName)) }
+            onResult(result)
+        }
     }
 
     fun saveProfile(profile: ServerProfile, onResult: (String?) -> Unit) {

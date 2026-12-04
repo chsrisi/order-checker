@@ -258,6 +258,77 @@
         "title": "DeviceConfigResponse",
         "type": "object"
       },
+      "DeviceEnrollRequest": {
+        "description": "Enrollment by the code from the console (T8.3): proves the key by a signature over\n``oc-device:enroll:<code>``.",
+        "properties": {
+          "android_version": {
+            "maxLength": 32,
+            "title": "Android Version",
+            "type": "string"
+          },
+          "app_version_code": {
+            "minimum": 0.0,
+            "title": "App Version Code",
+            "type": "integer"
+          },
+          "code": {
+            "description": "As shown or scanned; case and dashes don't matter.",
+            "maxLength": 32,
+            "minLength": 4,
+            "title": "Code",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 128,
+            "title": "Model",
+            "type": "string"
+          },
+          "public_key": {
+            "description": "Base64 DER SubjectPublicKeyInfo of an EC P-256 key.",
+            "maxLength": 1024,
+            "title": "Public Key",
+            "type": "string"
+          },
+          "signature": {
+            "description": "Base64 DER ECDSA signature (SHA-256) over the UTF-8 string `oc-device:enroll:<code>` (the code as sent).",
+            "maxLength": 512,
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "public_key",
+          "model",
+          "android_version",
+          "app_version_code",
+          "signature"
+        ],
+        "title": "DeviceEnrollRequest",
+        "type": "object"
+      },
+      "DeviceEnrollResponse": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/DeviceConfigResponse"
+          },
+          "device": {
+            "$ref": "#/components/schemas/DeviceResponse"
+          },
+          "device_token": {
+            "description": "Update token for `X-Device-Token` on `/v2/client/*` (T8.2). Only when the request said `needs_token` and the device is `active`; shown once, the server keeps only its hash.",
+            "title": "Device Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "device_token",
+          "config"
+        ],
+        "title": "DeviceEnrollResponse",
+        "type": "object"
+      },
       "DeviceLogoutReason": {
         "properties": {
           "kind": {
@@ -446,6 +517,97 @@
           "enrolled_at"
         ],
         "title": "DeviceRegisterResponse",
+        "type": "object"
+      },
+      "DeviceResponse": {
+        "properties": {
+          "android_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Android Version"
+          },
+          "app_version_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version Code"
+          },
+          "current_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Username"
+          },
+          "enrolled_at": {
+            "format": "date-time",
+            "title": "Enrolled At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "enrolled_at"
+        ],
+        "title": "DeviceResponse",
         "type": "object"
       },
       "DeviceServerProfile": {
@@ -3095,6 +3257,128 @@
           }
         },
         "summary": "This device's pushed settings",
+        "tags": [
+          "v2 \u00b7 device"
+        ]
+      }
+    },
+    "/v2/device/enroll": {
+      "post": {
+        "description": "No user token (T8.3). `code` from the console's QR (`oc-enroll:1:<address>:<code>`) or typed; `signature` over `oc-device:enroll:<code>` with the Keystore key. Consumes the code and makes the device `active` (new, or `pending` before); answers the device, its update token (keep it as from register) and its config (apply it as from `GET /v2/device/config`). Then log in as usual.",
+        "operationId": "enroll_device_v2_device_enroll_post",
+        "parameters": [
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceEnrollRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceEnrollResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad key or signature"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`device_revoked`: this key is revoked; reinstall the app"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`enrollment_code_invalid`: unknown, used or expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`too_many_enrollments`: more than 10 tries a minute"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Redis unavailable"
+          }
+        },
+        "summary": "Enroll this device with a code from the console",
         "tags": [
           "v2 \u00b7 device"
         ]

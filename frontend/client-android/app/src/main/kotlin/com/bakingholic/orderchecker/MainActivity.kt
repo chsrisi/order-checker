@@ -121,6 +121,7 @@ private fun App(vm: AppViewModel, language: Language) {
                         knownWorkers = knownWorkers,
                         onForgetWorker = vm::forgetWorker,
                         onForgetAllWorkers = vm::forgetAllWorkers,
+                        onEnroll = vm::enroll,
                     )
                     update.blocking() -> UpdateBlockingScreen(update, graph.appInfo.label, vm::installUpdate, vm::checkForUpdate)
                     screen is Screen.Starting -> CircularProgressIndicator(Modifier.align(Alignment.Center))
