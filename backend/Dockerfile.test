@@ -1,6 +1,9 @@
 # syntax=docker/dockerfile:1
 
 ARG PYTHON_VERSION=3.14.4
+ARG UV_VERSION=0.13.10
+FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
+
 FROM python:${PYTHON_VERSION}-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -9,16 +12,25 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DATABASE_URL=sqlite:///:memory: \
     REDIS_URL=redis://redis:6379/15 \
     LOG_TO_FILE=false \
-    LOG_FORMAT=text
+    LOG_FORMAT=text \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=0 \
+    UV_LINK_MODE=copy \
+    PATH="/opt/venv/bin:$PATH"
 
 WORKDIR /app
 
-COPY requirements.txt requirements-dev.txt ./
-RUN --mount=type=cache,target=/root/.cache/pip \
-    python -m pip install -r requirements-dev.txt
+# Runtime and dev dependencies from pyproject.toml / uv.lock (see Dockerfile).
+RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
+    uv sync --locked --no-install-project
 
 COPY src ./src
 COPY alembic ./alembic
+COPY scripts ./scripts
+COPY openapi ./openapi
 COPY tests ./tests
 COPY pyproject.toml alembic.ini ./
 

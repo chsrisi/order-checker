@@ -1009,7 +1009,7 @@ on). The client does not read `GET /meta`.
 - `backend/tests/integration/*_pg.py`: run only with `TEST_DATABASE_URL` pointing at a local
   database named `*_test`; schema from `alembic upgrade head`; covers locks, stock engine
   (both modes), sync, history, retention, outbound, migrations, seed.
-- CI (`.github/workflows/ci.yml`): Ruff, `requirements.txt` ↔ `uv.lock` check, pytest with a
+- CI (`.github/workflows/ci.yml`): `uv sync --locked`, Ruff, pytest with a
   PostgreSQL service; migration gate; `flutter analyze` + `flutter test` per app.
 - Commands: TESTING.md and IMPLEMENTATION_PLAN §1.4.
 

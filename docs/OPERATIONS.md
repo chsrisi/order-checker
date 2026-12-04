@@ -576,6 +576,11 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
 
 ### Using Docker Compose
 
+The server image (`backend/Dockerfile`) installs its Python dependencies with uv straight from
+`pyproject.toml` and `uv.lock` (`uv sync --locked --no-dev`, into `/opt/venv`); the build fails
+if `uv.lock` is out of date, so run `uv lock` after changing `pyproject.toml`. The test image
+(`Dockerfile.test`, `compose.test.yaml`) does the same with the dev group.
+
 ```bash
 cd backend
 # 1. Provide non-sensitive configuration in .env or pass --env-file:

@@ -7,7 +7,10 @@
 # Want to help us make this template better? Share your feedback here: https://forms.gle/ybq9Krt8jtBL3iCk7
 
 ARG PYTHON_VERSION=3.14.4
-FROM python:${PYTHON_VERSION}-slim as base
+ARG UV_VERSION=0.13.10
+FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
+
+FROM python:${PYTHON_VERSION}-slim AS base
 
 # Prevents Python from writing pyc files.
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -34,13 +37,21 @@ RUN adduser \
 RUN mkdir -p /app/data/keys /app/data/releases/client /app/data/imports /app/logs /app/temp/logs && chown -R appuser:appuser /app
 
 
-# Download dependencies as a separate step to take advantage of Docker's caching.
-# Leverage a cache mount to /root/.cache/pip to speed up subsequent builds.
-# Leverage a bind mount to requirements.txt to avoid having to copy them into
-# into this layer.
-RUN --mount=type=cache,target=/root/.cache/pip \
-    --mount=type=bind,source=requirements.txt,target=requirements.txt \
-    python -m pip install -r requirements.txt
+# Dependencies straight from pyproject.toml with uv: --locked refuses a uv.lock that is out of
+# date with pyproject.toml, --no-dev leaves the dev group out, --no-install-project installs
+# only the dependencies (the code is copied below). The virtualenv lives outside /app so the
+# source copy can't shadow it; the image's own Python is used (no download). The uv binary
+# stays in the build only through the bind mount, not in the image.
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=0 \
+    UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1 \
+    PATH="/opt/venv/bin:$PATH"
+RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
+    uv sync --locked --no-dev --no-install-project
 
 # Switch to the non-privileged user to run the application.
 USER appuser
