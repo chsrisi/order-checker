@@ -1,6 +1,50 @@
 {
   "components": {
     "schemas": {
+      "AccountResponse": {
+        "description": "The logged-in console account (T11.2, P-49): what it may do, so the console never\ncompares role names.",
+        "properties": {
+          "language": {
+            "default": "id",
+            "description": "The account's language; `id` when it never chose one.",
+            "enum": [
+              "id",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "permissions": {
+            "description": "The role's permissions (`console`, `shopee.ip`, \u2026), sorted.",
+            "examples": [
+              [
+                "console",
+                "shopee.credentials",
+                "shopee.ip"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "scope"
+        ],
+        "title": "AccountResponse",
+        "type": "object"
+      },
       "AdminDayDetailResponse": {
         "properties": {
           "day": {
@@ -3984,6 +4028,43 @@
           }
         ],
         "summary": "Find an exact label",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/me": {
+      "get": {
+        "description": "Who is logged in and what their role may do (T11.2). The console shows pages and actions by these permissions, never by role name.",
+        "operationId": "read_own_account_admin_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin scope required"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Your own account and permissions",
         "tags": [
           "admin"
         ]

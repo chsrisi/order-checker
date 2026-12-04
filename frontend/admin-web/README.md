@@ -64,6 +64,11 @@ fails when the committed file is stale.
   rendered by the Dashboard and the Devices page; `DeviceCard.vue` is shared by both.
   Built pages: Dashboard, Workers, Devices, Settings (Shopee connection; config token in memory
   only; the server IP as Shopee last saw it, without the unlock), Orders (`src/components/orders/`), Warehouse → Tasks (`src/components/tasks/`).
+- Permissions (T11.2): `stores/account.ts` loads `GET /admin/me` at every session start
+  (`main.ts`); `account.can(perm)` decides pages (`nav.ts` `perm`, filtered by `visibleGroups`,
+  enforced in the router guard once loaded) and actions (Settings → Shopee shows the tokens only
+  with `shopee.credentials`). No code compares role names; `/admin/users` and `users_update`
+  already list workers only.
 - Shopee IP (T11.1): `stores/shopeeIp.ts` loads `GET /admin/shopee-config/ip` at start and on
   every reconnect and follows `shopee_ip_update` frames; `ShopeeIpBanner.vue` in the shell warns
   while Shopee refuses the server IP. Dismiss is `sessionStorage` `oc.console.shopeeIpDismissed`

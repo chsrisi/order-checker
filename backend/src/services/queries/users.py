@@ -13,6 +13,7 @@ from ...models import (
     ShopeeOrder,
     Task,
 )
+from ...permissions import Perm, has, roles_with
 from ...timezone import as_utc
 from .engine import get_db
 from .stocks import restore_for_pick
@@ -30,7 +31,11 @@ def get_user_data(username: str) -> User | None:
 
 def get_all_user_data() -> List[User]:
     with get_db() as db:
-        return list(db.execute(select(User).filter(User.scope == "client")).scalars().all())
+        return list(
+            db.execute(select(User).filter(User.scope.in_(roles_with(Perm.ORDERS_WORK))))
+            .scalars()
+            .all()
+        )
 
 
 def create_user(username: str, password_hash: str, scope: str = "client") -> User:
@@ -67,7 +72,7 @@ def delete_user_by_username(username: str, actor: str = "admin") -> bool:
     name), and their task picks stay with the task, stock untouched, without an owner (T12)."""
     with get_db() as db:
         user = db.execute(select(User).filter(User.username == username)).scalars().first()
-        if not user or user.scope == "admin":
+        if not user or not has(user, Perm.ORDERS_WORK):
             return False
 
         # Lock order as in queries/pick_items.py: orders, entries, allocations, then stock rows
@@ -133,7 +138,7 @@ def set_user_language(username: str, language: str, *, client_only: bool) -> Use
     ``client_only``: admins only set their own, through ``/admin/me/language``)."""
     with get_db() as db:
         user = db.execute(select(User).filter(User.username == username)).scalars().first()
-        if not user or (client_only and user.scope == "admin"):
+        if not user or (client_only and not has(user, Perm.ORDERS_WORK)):
             return None
         user.language = language
         db.commit()
@@ -145,7 +150,7 @@ def set_password_and_revoke_sessions(username: str, password_hash: str) -> bool:
     """Replace a client account's password and revoke all its sessions atomically."""
     with get_db() as db:
         user = db.execute(select(User).filter(User.username == username)).scalars().first()
-        if not user or user.scope == "admin":
+        if not user or not has(user, Perm.ORDERS_WORK):
             return False
         user.password_hash = password_hash
         _revoke_user_sessions(db, username)
@@ -158,7 +163,7 @@ def revoke_user_sessions(username: str, *, client_only: bool = True) -> list[str
     or ``None`` when the user is unknown (or an admin while ``client_only``)."""
     with get_db() as db:
         user = db.execute(select(User).filter(User.username == username)).scalars().first()
-        if not user or (client_only and user.scope == "admin"):
+        if not user or (client_only and not has(user, Perm.ORDERS_WORK)):
             return None
         sids = _revoke_user_sessions(db, username)
         db.commit()

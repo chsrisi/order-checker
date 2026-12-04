@@ -24,6 +24,7 @@ from ..models import (
     WSMessageType,
 )
 from ..timezone import SHOPEE_AUTO_SYNC_PAUSE, in_daily_window
+from ..permissions import Perm, has
 from . import queries, shopee_ip
 from .order_payload import build_order_responses
 
@@ -451,7 +452,7 @@ def _orders_visible_to(username: str, scope: str) -> list[ShopeeOrderResponse]:
     """Operators see only their own claimed orders, as on the WebSocket (A-9, F-M7)."""
     orders = (
         queries.get_all_shopee_order_data()
-        if scope == "admin"
+        if has(scope, Perm.CONSOLE)
         else queries.get_shopee_order_data(username)
     )
     return build_shopee_order_responses(orders)

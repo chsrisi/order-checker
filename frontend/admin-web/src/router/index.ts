@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useSession } from '../stores/session'
+import { useAccount, type Permission } from '../stores/account'
 import { allPages } from '../nav'
 
 const views: Record<string, () => Promise<unknown>> = {
@@ -16,7 +17,7 @@ const pageRoutes: RouteRecordRaw[] = allPages.map((page) => ({
   path: page.path,
   name: page.name,
   component: views[page.name] ?? (() => import('../views/PlaceholderView.vue')),
-  meta: { titleKey: page.labelKey },
+  meta: { titleKey: page.labelKey, perm: page.perm },
 }))
 
 export const router = createRouter({
@@ -35,5 +36,9 @@ router.beforeEach((to) => {
   const session = useSession()
   if (!to.meta.public && session.status !== 'loggedIn') return { name: 'login', query: { next: to.fullPath } }
   if (to.name === 'login' && session.status === 'loggedIn') return { name: 'dashboard' }
+  // A page needing a permission the account lacks (T11.2); unknown until loaded, then enforced.
+  const account = useAccount()
+  const perm = to.meta.perm as Permission | undefined
+  if (perm && account.loaded && !account.can(perm)) return { name: 'dashboard' }
   return true
 })

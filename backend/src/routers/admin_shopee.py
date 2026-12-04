@@ -11,7 +11,8 @@ from ..models import (
     TemporaryTokenResponse,
     User,
 )
-from ..dependencies import require_admin
+from ..permissions import Perm
+from ..services.auth_service import require
 from ..services.managers import redis_mgr, token_mgr, cache_mgr
 from ..services import shopee_ip
 from ..services.auth_service import verify_password
@@ -20,6 +21,9 @@ from ..config import get_config_int
 logger = logging.getLogger("backend.routers.admin_shopee")
 
 SHOPEE_CONFIG_UNLOCK_TTL_SECONDS = get_config_int("SHOPEE_CONFIG_UNLOCK_TTL_SECONDS", 120)
+
+# The tokens: admins today, devs only from T11.4 (DEV_SCOPE_DELTA DQ5).
+_credentials = require(Perm.SHOPEE_CREDENTIALS)
 
 shopee_config_router = APIRouter(prefix="/shopee-config", tags=["shopee configuration"])
 
@@ -36,7 +40,7 @@ shopee_config_router = APIRouter(prefix="/shopee-config", tags=["shopee configur
 )
 async def unlock_shopee_config(
     body: ShopeeConfigUnlockRequest,
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(_credentials),
 ):
     if not verify_password(body.password, current_user.password_hash or ""):
         logger.warning(
@@ -77,7 +81,7 @@ CONFIG_TOKEN = Header(
 )
 async def lock_shopee_config(
     token: str = CONFIG_TOKEN,
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(_credentials),
 ):
     redis_key = f"cfg_token:{token}"
     try:
@@ -101,7 +105,7 @@ async def lock_shopee_config(
         "every change."
     ),
 )
-async def get_shopee_ip(current_user: User = Depends(require_admin)):
+async def get_shopee_ip(current_user: User = Depends(require(Perm.SHOPEE_IP))):
     return await shopee_ip.status()
 
 
@@ -114,7 +118,7 @@ async def get_shopee_ip(current_user: User = Depends(require_admin)):
 )
 async def get_shopee_config(
     token: str = CONFIG_TOKEN,
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(_credentials),
 ):
     redis_key = f"cfg_token:{token}"
     token_user = await redis_mgr.get(redis_key)
@@ -142,7 +146,7 @@ async def get_shopee_config(
 async def save_shopee_config(
     body: ShopeeConfigUpdateRequest,
     token: str = CONFIG_TOKEN,
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(_credentials),
 ):
     redis_key = f"cfg_token:{token}"
     token_user = await redis_mgr.get(redis_key)

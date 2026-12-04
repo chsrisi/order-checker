@@ -18,6 +18,7 @@ from fastapi.encoders import jsonable_encoder
 from redis.exceptions import RedisError
 
 from ..exceptions import DomainException
+from ..permissions import Perm, has
 from ..models import (
     AdminLoginRequest,
     LoginRequestCreate,
@@ -102,7 +103,7 @@ async def create(body: LoginRequestCreate, ip_address: str | None) -> LoginReque
         try:
             request = await login_request_mgr.create(
                 username=body.username,
-                real=user is not None and user.scope == "client",
+                real=user is not None and has(user, Perm.ORDERS_WORK),
                 credential=credential(user),
                 device_id=device.id,
                 device_name=device.label or device.model or device.id[:8],
@@ -135,7 +136,11 @@ async def poll(request_id: str, proof: LoginRequestProof) -> LoginRequestPoll:
             await login_request_mgr.drop(request_id)
             return LoginRequestPoll(status="denied")
         user = await asyncio.to_thread(queries.get_user_data, request.username)
-        if user is None or user.scope != "client" or credential(user) != request.credential:
+        if (
+            user is None
+            or not has(user, Perm.ORDERS_WORK)
+            or credential(user) != request.credential
+        ):
             await login_request_mgr.drop(request_id)
             return LoginRequestPoll(status="expired")
         if not await login_request_mgr.collect(request_id):

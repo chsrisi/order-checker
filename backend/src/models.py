@@ -115,7 +115,7 @@ class User(Base):
     )
     username: Mapped[str] = mapped_column(String, primary_key=True, index=True)
     password_hash: Mapped[str] = mapped_column(String)
-    scope: Mapped[str] = mapped_column(String)  # TODO: refactor to use scope based permissions
+    scope: Mapped[str] = mapped_column(String)  # the role; permissions in src/permissions.py
     language: Mapped[Optional[str]] = mapped_column(String, nullable=True)
 
     orders: Mapped[List["ShopeeOrder"]] = relationship("ShopeeOrder", back_populates="owner")
@@ -912,6 +912,17 @@ class UserResponse(BaseModel):
         return resolved_language(v)
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AccountResponse(UserResponse):
+    """The logged-in console account (T11.2, P-49): what it may do, so the console never
+    compares role names."""
+
+    permissions: list[str] = Field(
+        default_factory=list,
+        description="The role's permissions (`console`, `shopee.ip`, …), sorted.",
+        examples=[["console", "shopee.credentials", "shopee.ip"]],
+    )
 
 
 class LanguageUpdate(BaseModel):

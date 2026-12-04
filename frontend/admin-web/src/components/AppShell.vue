@@ -22,9 +22,10 @@ import { useSession } from '../stores/session'
 import { useLive } from '../stores/live'
 import { useLoginRequests } from '../stores/loginRequests'
 import { useShopeeIp } from '../stores/shopeeIp'
+import { useAccount } from '../stores/account'
 import ShopeeIpBanner from './ShopeeIpBanner.vue'
 import { usePolling } from '../lib/usePolling'
-import { dashboard, groups, type NavPage } from '../nav'
+import { dashboard, visibleGroups, type NavPage } from '../nav'
 import { useIsMobile } from '../lib/useIsMobile'
 import { themeModes, useTheme, type ThemeMode } from '../lib/theme'
 import { languages, t, useLanguage, type Key, type Lang } from '../i18n'
@@ -34,7 +35,15 @@ const live = useLive()
 const requests = useLoginRequests()
 usePolling(() => requests.load(), 15_000)
 usePolling(() => requests.tick(), 1_000)
-void useShopeeIp().load()
+const account = useAccount()
+const shopeeIp = useShopeeIp()
+watch(
+  () => account.can('shopee.ip'),
+  (can) => {
+    if (can) void shopeeIp.load()
+  },
+  { immediate: true },
+)
 const route = useRoute()
 const router = useRouter()
 const mobile = useIsMobile()
@@ -46,10 +55,11 @@ const item = (page: NavPage): MenuOption => ({
   label: () => h(RouterLink, { to: page.path }, { default: () => page.label }),
 })
 // Group labels are render functions too, so the menu follows a language change.
-const menu: MenuOption[] = [
+// Pages needing a permission the account lacks are left out (T11.2).
+const menu = computed<MenuOption[]>(() => [
   item(dashboard),
-  ...groups.map((g) => ({ type: 'group' as const, key: g.key, label: () => g.label, children: g.pages.map(item) })),
-]
+  ...visibleGroups(account.can).map((g) => ({ type: 'group' as const, key: g.key, label: () => g.label, children: g.pages.map(item) })),
+])
 const active = computed(() => String(route.name ?? 'dashboard'))
 const title = computed(() => t((route.meta.titleKey as Key | undefined) ?? 'shell.console'))
 watch(() => route.fullPath, () => (drawer.value = false))
@@ -119,7 +129,7 @@ async function onAccount(key: string) {
         <NMenu :options="menu" :value="active" />
       </NLayoutSider>
       <NLayoutContent :content-style="{ padding: mobile ? '12px' : '20px' }">
-        <ShopeeIpBanner />
+        <ShopeeIpBanner v-if="account.can('shopee.ip')" />
         <slot />
       </NLayoutContent>
     </NLayout>

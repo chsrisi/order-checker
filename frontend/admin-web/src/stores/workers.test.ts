@@ -5,8 +5,7 @@ const calls: string[] = []
 const listing = [
   { username: 'ana', scope: 'client', language: 'id' },
   { username: 'bo', scope: 'client', language: 'id' },
-  { username: 'root', scope: 'admin', language: 'en' },
-]
+] // the server lists workers only (T11.2)
 const live = { on: () => () => {}, snapshot: () => {} }
 vi.mock('./live', () => ({ useLive: () => live }))
 vi.mock('../api', () => ({

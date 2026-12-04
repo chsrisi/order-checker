@@ -50,6 +50,7 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | GET | `/admin/login-requests` | Admin | Pending login requests, oldest first: `id`, `username`, `match_code`, device, IP, `created_at`, `expires_at` |
 | POST | `/admin/login-requests/{id}/approve`, `/deny` | Admin | Decide. 404 expired or cancelled, 409 already decided |
 | PUT | `/admin/users/{username}/language` | Admin | Set a client account's language `{language: "id" \| "en"}` → the user `{username, scope, language}`; applies at that worker's next session start; 404 `worker_not_found` for unknown or admin accounts |
+| GET | `/admin/me` | Admin | Your own account: `{username, scope, language, permissions}`; `permissions` lists what the role may do (`console`, `shopee.ip`, `shopee.credentials`, sorted, T11.2). The console shows pages by these, never by role name |
 | PUT | `/admin/me/language` | Admin | Set your own language (the console account menu), same body and response |
 | POST | `/admin/users/{username}/logout` | Admin | "Log out everywhere": revoke every session of a client account, close its sockets; the password is unchanged; 404 for unknown or admin accounts |
 | GET | `/admin/history/outbound` | Admin | Closed scans, newest first, paged like order history (`limit`/`offset`, `X-Total-Count`). Optional filters (since 2026-11-24): `closed_from`/`closed_to` (close time, inclusive; ISO 8601, UTC without an offset), `day_from`/`day_to` (business days by scan time, `YYYY-MM-DD`), `q` (label, worker or tag, case-insensitive) |

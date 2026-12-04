@@ -7,6 +7,7 @@ from fastapi import WebSocket
 from fastapi.encoders import jsonable_encoder
 
 from .. import queries
+from ...permissions import Perm, has
 from ...models import (
     OutboundResponse,
     PickItemEntryResponse,
@@ -16,6 +17,14 @@ from ...models import (
 )
 
 logger = logging.getLogger("backend.services.managers.connection_manager")
+
+
+def _reaches(user_scope: str | None, audience: str) -> bool:
+    """``broadcast(scope="admin")`` means every console account (T11.2, P-47); any other
+    ``scope`` still names one role."""
+    if audience == "admin":
+        return has(user_scope, Perm.CONSOLE)
+    return user_scope == audience
 
 
 class ConnectionManager:
@@ -126,7 +135,7 @@ class ConnectionManager:
             if not user:
                 raise ValueError(f"User {username} not found")
             scope = user.scope
-        is_admin = scope == "admin"
+        is_admin = has(scope, Perm.CONSOLE)
 
         data = None
 
@@ -248,14 +257,14 @@ class ConnectionManager:
         for username, connections in list(self.active_connections.items()):
             for ws in list(connections):
                 user_scope = self.user_scopes.get(ws)
-                if scope is not None and user_scope != scope:
+                if scope is not None and not _reaches(user_scope, scope):
                     continue
                 if data is not None:
                     audience = "*"
                     payloads[audience] = data
                 elif message_type in self.SCOPE_INDEPENDENT:
                     audience = "*"
-                elif user_scope == "admin":
+                elif has(user_scope, Perm.CONSOLE):
                     audience = "admin"
                 else:
                     audience = f"user:{username}"

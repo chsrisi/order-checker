@@ -17,14 +17,14 @@ export const useWorkers = defineStore('workers', () => {
   const live = useLive()
 
   live.on('users_update', (data) => {
-    list.value = (data as Worker[]).filter((w) => w.scope !== 'admin')
+    list.value = data as Worker[]
     loaded.value = true
   })
 
   async function load() {
     live.snapshot('get_users')
     try {
-      list.value = (await api().get<Worker[]>('/admin/users')).filter((w) => w.scope !== 'admin')
+      list.value = await api().get<Worker[]>('/admin/users')
       loaded.value = true
       error.value = null
     } catch (e) {

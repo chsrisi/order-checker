@@ -1,0 +1,45 @@
+"""Roles and their permissions (T11.2, DEV_SCOPE_SPEC §2, DEV_SCOPE_DELTA DQ1, P-47).
+
+``auth.users.scope`` holds the account's **role**. What a role may do is fixed here, in code:
+not in the database and not in the token, so a change applies on the next request. Every guard
+asks for a permission, never for a role name. An unknown role has no permissions.
+"""
+
+from enum import StrEnum
+from typing import Protocol
+
+
+class Perm(StrEnum):
+    ORDERS_WORK = "orders.work"
+    """Pick, scan, claim orders and do tasks as a worker (the operator apps)."""
+    CONSOLE = "console"
+    """Log in to the console and do everything an admin does; admin live updates."""
+    SHOPEE_IP = "shopee.ip"
+    """See the server IP as Shopee last saw it (DEV_SCOPE_DELTA DQ5)."""
+    SHOPEE_CREDENTIALS = "shopee.credentials"
+    """View and change the Shopee tokens (moves to dev only in T11.4)."""
+
+
+ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
+    "client": frozenset({Perm.ORDERS_WORK}),
+    "admin": frozenset({Perm.CONSOLE, Perm.SHOPEE_IP, Perm.SHOPEE_CREDENTIALS}),
+}
+
+
+class HasScope(Protocol):
+    scope: str
+
+
+def permissions_of(role: str | None) -> frozenset[Perm]:
+    return ROLE_PERMISSIONS.get(role or "", frozenset())
+
+
+def roles_with(perm: Perm) -> list[str]:
+    """The roles that have ``perm``, for database filters (sorted, so queries are stable)."""
+    return sorted(role for role, perms in ROLE_PERMISSIONS.items() if perm in perms)
+
+
+def has(who: "HasScope | str | None", perm: Perm) -> bool:
+    """``who``: a user (anything with ``scope``) or a role name."""
+    role = who if isinstance(who, str) or who is None else who.scope
+    return perm in permissions_of(role)

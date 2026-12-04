@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { NAlert, NButton, NCard, NForm, NFormItem, NInput, NSpace, NTag, NText, useMessage } from 'naive-ui'
 import { secondsLeft, useShopeeConfig } from '../stores/shopeeConfig'
 import { useShopeeIp } from '../stores/shopeeIp'
+import { useAccount } from '../stores/account'
 import { formatShort } from '../lib/time'
 import { t } from '../i18n'
 import { errorText } from '../lib/errors'
@@ -14,6 +15,7 @@ import { errorText } from '../lib/errors'
  */
 const config = useShopeeConfig()
 const ip = useShopeeIp()
+const account = useAccount()
 void ip.load()
 const message = useMessage()
 
@@ -102,25 +104,10 @@ async function copyIp() {
 <template>
   <div class="page">
     <NCard :title="t('settings.title')">
-      <template #header-extra>
+      <template v-if="account.can('shopee.credentials')" #header-extra>
         <NTag v-if="config.unlocked" type="warning" round size="small">{{ t('settings.unlocked', { n: left }) }}</NTag>
         <NTag v-else round size="small">{{ t('settings.locked') }}</NTag>
       </template>
-
-      <NText depth="3" tag="p" style="margin-top: 0">
-        {{ t('settings.intro') }}
-      </NText>
-
-      <!-- Locked, or the window ran out while editing: ask for the password in place. -->
-      <NForm v-if="!config.unlocked" class="unlock" @submit.prevent="unlock">
-        <NAlert v-if="config.expired && config.values" type="warning" style="margin-bottom: 12px">
-          {{ t('settings.windowEnded') }}
-        </NAlert>
-        <NFormItem :label="t('settings.adminPassword')" :validation-status="unlockError ? 'error' : undefined" :feedback="unlockError ?? ''">
-          <NInput v-model:value="password" type="password" show-password-on="click" :input-props="{ autocomplete: 'current-password' }" />
-        </NFormItem>
-        <NButton type="primary" attr-type="submit" :loading="unlocking" :disabled="!password">{{ t('settings.unlock') }}</NButton>
-      </NForm>
 
       <!-- Not a credential: shown without the unlock (DEV_SCOPE_DELTA DQ15). -->
       <div class="ip" data-test="shopee-ip">
@@ -136,23 +123,41 @@ async function copyIp() {
         </NText>
       </div>
 
-      <template v-if="config.values">
-        <NForm :disabled="!config.unlocked" @submit.prevent="save">
-          <NFormItem :label="t('settings.accessToken')">
-            <NInput v-model:value="accessToken" type="password" show-password-on="click" :input-props="{ autocomplete: 'off', spellcheck: false }" />
+      <!-- The tokens: only with shopee.credentials (admins today, devs only from T11.4). -->
+      <template v-if="account.can('shopee.credentials')">
+        <NText depth="3" tag="p" style="margin-top: 0">
+          {{ t('settings.intro') }}
+        </NText>
+
+        <!-- Locked, or the window ran out while editing: ask for the password in place. -->
+        <NForm v-if="!config.unlocked" class="unlock" @submit.prevent="unlock">
+          <NAlert v-if="config.expired && config.values" type="warning" style="margin-bottom: 12px">
+            {{ t('settings.windowEnded') }}
+          </NAlert>
+          <NFormItem :label="t('settings.adminPassword')" :validation-status="unlockError ? 'error' : undefined" :feedback="unlockError ?? ''">
+            <NInput v-model:value="password" type="password" show-password-on="click" :input-props="{ autocomplete: 'current-password' }" />
           </NFormItem>
-          <NFormItem :label="t('settings.refreshToken')">
-            <NInput v-model:value="refreshToken" type="password" show-password-on="click" :input-props="{ autocomplete: 'off', spellcheck: false }" />
-          </NFormItem>
-          <NSpace justify="space-between" align="center">
-            <NText depth="3" style="font-size: 13px">{{ t('settings.saveNote') }}</NText>
-            <NSpace>
-              <NButton :disabled="!changed" @click="revert">{{ t('settings.undo') }}</NButton>
-              <NButton v-if="config.unlocked" @click="lockNow">{{ t('settings.lockNow') }}</NButton>
-              <NButton type="primary" attr-type="submit" :loading="saving" :disabled="!canSave || !config.unlocked">{{ t('settings.save') }}</NButton>
-            </NSpace>
-          </NSpace>
+          <NButton type="primary" attr-type="submit" :loading="unlocking" :disabled="!password">{{ t('settings.unlock') }}</NButton>
         </NForm>
+
+        <template v-if="config.values">
+          <NForm :disabled="!config.unlocked" @submit.prevent="save">
+            <NFormItem :label="t('settings.accessToken')">
+              <NInput v-model:value="accessToken" type="password" show-password-on="click" :input-props="{ autocomplete: 'off', spellcheck: false }" />
+            </NFormItem>
+            <NFormItem :label="t('settings.refreshToken')">
+              <NInput v-model:value="refreshToken" type="password" show-password-on="click" :input-props="{ autocomplete: 'off', spellcheck: false }" />
+            </NFormItem>
+            <NSpace justify="space-between" align="center">
+              <NText depth="3" style="font-size: 13px">{{ t('settings.saveNote') }}</NText>
+              <NSpace>
+                <NButton :disabled="!changed" @click="revert">{{ t('settings.undo') }}</NButton>
+                <NButton v-if="config.unlocked" @click="lockNow">{{ t('settings.lockNow') }}</NButton>
+                <NButton type="primary" attr-type="submit" :loading="saving" :disabled="!canSave || !config.unlocked">{{ t('settings.save') }}</NButton>
+              </NSpace>
+            </NSpace>
+          </NForm>
+        </template>
       </template>
     </NCard>
   </div>

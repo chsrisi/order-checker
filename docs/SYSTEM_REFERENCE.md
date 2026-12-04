@@ -142,7 +142,8 @@ zone unknown, and unused. `src/timezone.py` holds the business clock: one fixed
 ### 4.1 Tables
 
 **`auth.users`**: `username` PK; `password_hash` (Argon2 via passlib); `scope` (`"admin"` |
-`"client"`; plain string, no enum or constraint); `language` (T10.7: `'id'` | `'en'` | NULL,
+`"client"`, the role: see "Roles and permissions" in §5; plain string, no constraint until
+T11.3); `language` (T10.7: `'id'` | `'en'` | NULL,
 CHECK `ck_users_language`; NULL = Indonesian).
 
 **`auth.sessions`** (T6.2): one row per login. `id` PK (= the `sid` token claim);
@@ -314,6 +315,23 @@ Access TTL `ACCESS_TTL_SECONDS` (900); refresh TTL `REFRESH_TTL_SECONDS` (86400)
 session applies to the very next HTTP request (401). Endpoints that need the session use the
 `get_current_principal` dependency (`Principal(user, sid)`).
 
+**Roles and permissions** (T11.2, DEV_SCOPE_DELTA DQ1, P-47). `auth.users.scope` is the
+account's role; `src/permissions.py` maps each role to fixed permissions (`ROLE_PERMISSIONS`,
+code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`,
+`shopee.credentials`. An unknown role has none (fail closed). Every guard asks for a
+permission: `auth_service.require(perm)` (403 `account_not_allowed`, or
+`admin_cannot_work_orders` for `orders.work`); `require_admin` = `require(console)` and
+`require_operator` = `require(orders.work)` keep their names. Inline checks use
+`permissions.has(user_or_role, perm)`; the worker-only queries (`get_all_user_data`, delete,
+reset, log out everywhere, language by an admin, task assignees, login requests, device
+switches) mean "has `orders.work`". `/auth/admin` logs in only accounts with `console`.
+`broadcast(scope="admin")` reaches every socket whose role has `console`; the admin payload
+(`is_admin`) likewise. `GET /admin/me` returns the account with its `permissions`, which the
+console uses to show pages (`nav.ts` `perm`) and actions instead of role names.
+`tests/test_route_roles.py` keeps a snapshot (`tests/contracts/route_roles.json`) of every
+route's login requirement and which roles its guards let through; a new route without an entry
+fails.
+
 **Sessions** (`auth.sessions`, T6.2). Login and registration start one; refresh rotation stays
 in it (a refresh token whose session is gone, revoked or different fails with 401). Ending a
 session revokes it and deletes its refresh tokens in one transaction, then closes its sockets
@@ -323,7 +341,7 @@ revoking a device (T8.1) ends every session bound to it, and only those.
 `scripts.set_admin_password` revokes the admin's sessions. v1 clients see a 401, fail their one
 refresh and return to the login screen.
 
-**Login** (`/auth/login` any scope, `/auth/admin` admin only). Username `^[a-zA-Z0-9_]+$`,
+**Login** (`/auth/login` any scope, `/auth/admin` only roles with `console`). Username `^[a-zA-Z0-9_]+$`,
 1–64 chars; password 1–256. Unknown users still pay one Argon2 verify (timing). Wrong scope,
 unknown user and wrong password all return 401 "Incorrect username or password". Throttle:
 `LOGIN_MAX_FAILURES` (10) failed attempts per lowercased username within the window → 429
@@ -434,6 +452,9 @@ tab and per run) and the IP line on Settings → Shopee.
 ---
 
 ## 6. Authorization matrix
+
+"Operator" is a role with `orders.work`, "Admin" a role with `console` (§5, "Roles and
+permissions"). The per-route guard table is `backend/tests/contracts/route_roles.json`.
 
 | Capability | Operator | Admin |
 |---|---|---|
