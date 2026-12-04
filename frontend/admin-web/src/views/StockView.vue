@@ -18,6 +18,7 @@ import {
 } from 'naive-ui'
 import ItemCard from '../components/stock/ItemCard.vue'
 import StockChanges from '../components/stock/StockChanges.vue'
+import UnrecordedParts from '../components/stock/UnrecordedParts.vue'
 import { api, type Schemas } from '../api'
 import { withQuery } from '../api/http'
 import { saveBlob } from '../lib/download'
@@ -38,7 +39,7 @@ useOrders().start() // "needed by" on the item card
 const mobile = useIsMobile()
 const message = useMessage()
 
-const tab = ref<'stock' | 'changes'>('stock')
+const tab = ref<'stock' | 'unrecorded' | 'changes'>('stock')
 const query = ref('')
 const zero = ref(false)
 const noLocation = ref(false)
@@ -154,6 +155,9 @@ const rowProps = (row: ItemStock) => ({ style: 'cursor: pointer', onClick: () =>
               size="small"
             />
           </NSpin>
+        </NTabPane>
+        <NTabPane name="unrecorded" :tab="t('stock.tab.unrecorded')" display-directive="if">
+          <UnrecordedParts @open-item="(s) => open(s)" />
         </NTabPane>
         <NTabPane name="changes" :tab="t('stock.tab.changes')">
           <StockChanges :sku="changesSku" @open-item="(s) => open(s)" />

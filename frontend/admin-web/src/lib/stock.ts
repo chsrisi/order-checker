@@ -94,6 +94,7 @@ const REASON_VALUES = [
   'cutover_clear',
   'migration_merge',
   'task_cancel_keep',
+  'drop_empty',
 ] as const
 type Reason = (typeof REASON_VALUES)[number]
 const isReason = (value: string | null | undefined): value is Reason => (REASON_VALUES as readonly string[]).includes(value ?? '')

@@ -653,7 +653,7 @@ accepted.** As built:
   (`GET /items/find`). **Added:** the item card, and the stock **change history** (S8).
 - **v1 problems addressed:** A8 (stock info and finder in one area), A10 (one way to refresh: live
   data).
-- **Two tabs:**
+- **Three tabs** (*To record* added by T13.2):
   - **Stock:** the table, from the live `stocks_update` snapshot.
     - Columns: SKU, name, location, quantity.
     - Search over SKU, name and location. A scanned or typed **barcode** also finds its item
@@ -667,6 +667,12 @@ accepted.** As built:
       shortfall, task *…*.
     - Filters: date range, worker, reason, item.
     - The question it answers is "where did the stock go".
+  - **To record** (*Belum dicatat*, T13.2, V2_STOCK_DELTA MQ14): the parts the last 90 days of
+    orders needed that have no stock at a location, most order lines first, from
+    `GET /admin/stock/unrecorded`. Above it the coverage: *30 of 355 parts sold in the last 90
+    days have a location (8.5%)*. A row opens the item card; CSV export. It's the list for
+    recording rounds: each part is counted at its location on the scanner. Loaded when the tab
+    opens, not live.
 - **Item card:** opens from either tab. A side panel on desktop, a full page on mobile.
   - Name, SKU, supplier barcode.
   - **Each location with its quantity**, and the total.

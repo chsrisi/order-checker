@@ -1265,6 +1265,41 @@
         "title": "LanguageUpdate",
         "type": "object"
       },
+      "LocationCoverageResponse": {
+        "description": "Location coverage of the parts that sell (T13.2, V2_STOCK_DELTA MQ9, MQ14).",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "located": {
+            "description": "Of those, parts with stock at a location.",
+            "title": "Located",
+            "type": "integer"
+          },
+          "sold": {
+            "description": "Parts the orders of the window need.",
+            "title": "Sold",
+            "type": "integer"
+          },
+          "unrecorded": {
+            "description": "The other parts, most order lines first.",
+            "items": {
+              "$ref": "#/components/schemas/UnrecordedPartResponse"
+            },
+            "title": "Unrecorded",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "sold",
+          "located",
+          "unrecorded"
+        ],
+        "title": "LocationCoverageResponse",
+        "type": "object"
+      },
       "LogPage": {
         "description": "A page of the backend log, newest first (T11.5, P-54). Each entry is the log line's JSON\n(``timestamp``, ``level``, ``logger``, ``message``, ``request_id`` and any extras), masked,\nplus ``cursor``; a line that isn't JSON comes as ``{message, level, raw: true}``.",
         "properties": {
@@ -2038,7 +2073,7 @@
                 "type": "null"
               }
             ],
-            "description": "adjust_set, adjust_add, transfer_out, transfer_in, pick, pick_shortfall, pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep; null on legacy rows.",
+            "description": "adjust_set, adjust_add, transfer_out, transfer_in, pick, pick_shortfall, pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep, drop_empty; null on legacy rows.",
             "title": "Reason"
           },
           "ref_id": {
@@ -2628,6 +2663,44 @@
           "refresh_token"
         ],
         "title": "Token",
+        "type": "object"
+      },
+      "UnrecordedPartResponse": {
+        "description": "A part that sold in the window with no located stock (T13.2).",
+        "properties": {
+          "item_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when not in the catalogue.",
+            "title": "Item Name"
+          },
+          "lines": {
+            "description": "Order lines in the window that need this part.",
+            "title": "Lines",
+            "type": "integer"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "unlocated_qty": {
+            "description": "Stock recorded without a location (normally 0).",
+            "title": "Unlocated Qty",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sku",
+          "lines",
+          "unlocated_qty"
+        ],
+        "title": "UnrecordedPartResponse",
         "type": "object"
       },
       "UserAuth": {
@@ -5878,6 +5951,69 @@
           }
         ],
         "summary": "Stock change history",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/stock/unrecorded": {
+      "get": {
+        "description": "Location coverage of the parts the orders of the last `days` need (by ship-by date), resolved like the order payload: the listing's marketplace BOM, else the line's SKU, then the standard BOM down to parts. Lists the parts without stock at a location, most order lines first.",
+        "operationId": "get_unrecorded_parts_admin_stock_unrecorded_get",
+        "parameters": [
+          {
+            "description": "Window in days, by ship-by date.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "description": "Window in days, by ship-by date.",
+              "maximum": 365,
+              "minimum": 7,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationCoverageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin scope required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Parts to record",
         "tags": [
           "admin"
         ]

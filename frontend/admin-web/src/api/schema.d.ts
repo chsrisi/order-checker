@@ -796,6 +796,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/stock/unrecorded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Parts to record
+         * @description Location coverage of the parts the orders of the last `days` need (by ship-by date), resolved like the order payload: the listing's marketplace BOM, else the line's SKU, then the standard BOM down to parts. Lists the parts without stock at a location, most order lines first.
+         */
+        get: operations["get_unrecorded_parts_admin_stock_unrecorded_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/tasks": {
         parameters: {
             query?: never;
@@ -1770,6 +1790,29 @@ export interface components {
             language: "id" | "en";
         };
         /**
+         * LocationCoverageResponse
+         * @description Location coverage of the parts that sell (T13.2, V2_STOCK_DELTA MQ9, MQ14).
+         */
+        LocationCoverageResponse: {
+            /** Days */
+            days: number;
+            /**
+             * Located
+             * @description Of those, parts with stock at a location.
+             */
+            located: number;
+            /**
+             * Sold
+             * @description Parts the orders of the window need.
+             */
+            sold: number;
+            /**
+             * Unrecorded
+             * @description The other parts, most order lines first.
+             */
+            unrecorded: components["schemas"]["UnrecordedPartResponse"][];
+        };
+        /**
          * LogPage
          * @description A page of the backend log, newest first (T11.5, P-54). Each entry is the log line's JSON
          *     (``timestamp``, ``level``, ``logger``, ``message``, ``request_id`` and any extras), masked,
@@ -2074,7 +2117,7 @@ export interface components {
             order_sn?: string | null;
             /**
              * Reason
-             * @description adjust_set, adjust_add, transfer_out, transfer_in, pick, pick_shortfall, pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep; null on legacy rows.
+             * @description adjust_set, adjust_add, transfer_out, transfer_in, pick, pick_shortfall, pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep, drop_empty; null on legacy rows.
              */
             reason?: string | null;
             /** Ref Id */
@@ -2293,6 +2336,29 @@ export interface components {
              * @constant
              */
             token_type: "bearer";
+        };
+        /**
+         * UnrecordedPartResponse
+         * @description A part that sold in the window with no located stock (T13.2).
+         */
+        UnrecordedPartResponse: {
+            /**
+             * Item Name
+             * @description Null when not in the catalogue.
+             */
+            item_name?: string | null;
+            /**
+             * Lines
+             * @description Order lines in the window that need this part.
+             */
+            lines: number;
+            /** Sku */
+            sku: string;
+            /**
+             * Unlocated Qty
+             * @description Stock recorded without a location (normally 0).
+             */
+            unlocated_qty: number;
         };
         /** UserAuth */
         UserAuth: {
@@ -4132,6 +4198,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockChangeResponse"][];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_unrecorded_parts_admin_stock_unrecorded_get: {
+        parameters: {
+            query?: {
+                /** @description Window in days, by ship-by date. */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationCoverageResponse"];
                 };
             };
             /** @description Admin scope required */

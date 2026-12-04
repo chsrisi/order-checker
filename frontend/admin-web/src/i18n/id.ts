@@ -598,6 +598,7 @@ export const id = {
   'stock.reason.adjust_add': "Diterima",
   'stock.reason.adjust_set': "Dihitung",
   'stock.reason.cutover_clear': "Dikosongkan saat peralihan",
+  'stock.reason.drop_empty': "Baris kosong dihapus",
   'stock.reason.migration_merge': "Digabung oleh migrasi",
   'stock.reason.mode_merge': "Digabung (satu lokasi)",
   'stock.reason.pick': "Diambil",
@@ -611,6 +612,13 @@ export const id = {
   'stock.search': "SKU, nama, lokasi, atau barcode",
   'stock.tab.changes': "Perubahan",
   'stock.tab.stock': "Stok",
+  'stock.tab.unrecorded': "Belum dicatat",
+  'stock.unrecorded.coverage': "{located} dari {sold} barang yang terjual {days} hari terakhir punya lokasi ({pct})",
+  'stock.unrecorded.hint': "Barang yang dibutuhkan pesanan tapi belum dicatat. Hitung di lokasinya lewat scanner; yang paling sering dipesan ada di atas.",
+  'stock.unrecorded.lines': "Baris pesanan",
+  'stock.unrecorded.loadFailed': "Daftar gagal dimuat: {error}",
+  'stock.unrecorded.none': "Semua barang yang terjual sudah punya lokasi.",
+  'stock.unrecorded.unlocated': "Jml tanpa lokasi",
   'stock.zero': "Nol atau kurang",
 
   // task

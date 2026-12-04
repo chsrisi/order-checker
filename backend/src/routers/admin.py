@@ -24,6 +24,7 @@ from ..models import (
     DeleteCountResponse,
     MessageResponse,
     OutboundResponse,
+    LocationCoverageResponse,
     StockChangeResponse,
     ShopeeOrderResponse,
     User,
@@ -488,6 +489,39 @@ def get_stock_changes(
     )
     response.headers["X-Total-Count"] = str(total)
     return rows
+
+
+@router.get(
+    "/stock/unrecorded",
+    response_model=LocationCoverageResponse,
+    summary="Parts to record",
+    description=(
+        "Location coverage of the parts the orders of the last `days` need (by ship-by date), "
+        "resolved like the order payload: the listing's marketplace BOM, else the line's SKU, "
+        "then the standard BOM down to parts. Lists the parts without stock at a location, "
+        "most order lines first."
+    ),
+    responses={403: {"description": "Admin scope required"}},
+)
+def get_unrecorded_parts(
+    current_user: User = Depends(require_admin),
+    days: int = Query(90, ge=7, le=365, description="Window in days, by ship-by date."),
+):
+    cov = queries.location_coverage(days)
+    return LocationCoverageResponse(
+        days=cov.days,
+        sold=cov.sold,
+        located=cov.located,
+        unrecorded=[
+            {
+                "sku": p.sku,
+                "item_name": p.item_name,
+                "lines": p.lines,
+                "unlocated_qty": p.unlocated_qty,
+            }
+            for p in cov.unrecorded
+        ],
+    )
 
 
 @router.get(

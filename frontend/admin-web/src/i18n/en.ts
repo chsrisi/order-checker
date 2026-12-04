@@ -592,6 +592,7 @@ export const en: Dict = {
   'stock.reason.adjust_add': "Received",
   'stock.reason.adjust_set': "Counted",
   'stock.reason.cutover_clear': "Cleared at cutover",
+  'stock.reason.drop_empty': "Empty row removed",
   'stock.reason.migration_merge': "Merged by a migration",
   'stock.reason.mode_merge': "Merged (single location)",
   'stock.reason.pick': "Picked",
@@ -605,6 +606,13 @@ export const en: Dict = {
   'stock.search': "SKU, name, location or barcode",
   'stock.tab.changes': "Changes",
   'stock.tab.stock': "Stock",
+  'stock.tab.unrecorded': "To record",
+  'stock.unrecorded.coverage': "{located} of {sold} parts sold in the last {days} days have a location ({pct})",
+  'stock.unrecorded.hint': "Parts that orders need but that nobody has recorded yet. Count each at its location on the scanner; the most ordered come first.",
+  'stock.unrecorded.lines': "Order lines",
+  'stock.unrecorded.loadFailed': "Couldn't load the list: {error}",
+  'stock.unrecorded.none': "Every part sold has a location.",
+  'stock.unrecorded.unlocated': "Qty without location",
   'stock.zero': "Zero or less",
 
   // task

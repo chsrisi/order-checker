@@ -155,6 +155,12 @@
     "admin": true,
     "dev": true
   },
+  "GET /admin/stock/unrecorded": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "GET /admin/tasks": {
     "login": true,
     "client": false,

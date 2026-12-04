@@ -868,6 +868,14 @@ user deletion/reset uses code 1008. A failed send drops that socket.
   the item name and, for a `ref_type = pick_entry` row, the entry's `order_sn` while the entry
   exists. `task_id` names the task: from `ref_id` on a `ref_type = task` row (a count), or
   through the pick entry's task line (a task pick, its return, `task_cancel_keep`). Legacy rows (before T4.3) have only `message`. The console's Stock & finder reads it.
+- `GET /admin/stock/unrecorded` (`queries/stock_coverage.py`, T13.2, P-80): one recursive SQL
+  statement resolves the order lines with `ship_by` in the last `days` the way
+  `order_payload._components` does (the listing's marketplace BOM by `model_id or item_id`, else
+  the line's `model_sku or item_sku`, then standard BOMs with at least one detail down to parts)
+  and reports which parts have stock > 0 at a location. This is the location coverage of
+  V2_STOCK_DELTA MQ9; `test_stock_coverage_pg.py` checks it against the payload code on the dev
+  seed. A BOM cycle ends the expansion (the payload code instead keeps the repeated item as a
+  part).
 - `GET /admin/lookup?label=` (`queries/history.lookup_label`): orders whose SN or a tracking
   number equals the label and the scans of it, open or closed; trimmed, then exact, at
   most 10 orders and 20 scans, and the History `day` it left on. The console's History answers "did it leave?" from it.

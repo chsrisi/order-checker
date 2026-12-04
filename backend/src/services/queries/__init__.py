@@ -34,6 +34,7 @@ from .users import (
 )
 from .history import HistoryFilter, get_day, get_day_history, lookup_label
 from .stock_changes import StockChangeFilter, get_stock_changes
+from .stock_coverage import Coverage, SoldPart, location_coverage, parts_sold
 from .outbound import (
     get_outbounds_data,
     get_all_outbound_data,
@@ -101,6 +102,10 @@ __all__ = [
     "audit_since",
     "StockChangeFilter",
     "get_stock_changes",
+    "Coverage",
+    "SoldPart",
+    "location_coverage",
+    "parts_sold",
     "DeviceNotFound",
     "DeviceRevoked",
     "DeviceStatusConflict",

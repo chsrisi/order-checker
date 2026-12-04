@@ -1470,6 +1470,26 @@ class OutboundCloseResponse(BaseModel):
     orders_done: int = Field(ge=0, description="Orders marked complete.")
 
 
+class UnrecordedPartResponse(BaseModel):
+    """A part that sold in the window with no located stock (T13.2)."""
+
+    sku: str
+    item_name: Optional[str] = Field(default=None, description="Null when not in the catalogue.")
+    lines: int = Field(description="Order lines in the window that need this part.")
+    unlocated_qty: int = Field(description="Stock recorded without a location (normally 0).")
+
+
+class LocationCoverageResponse(BaseModel):
+    """Location coverage of the parts that sell (T13.2, V2_STOCK_DELTA MQ9, MQ14)."""
+
+    days: int
+    sold: int = Field(description="Parts the orders of the window need.")
+    located: int = Field(description="Of those, parts with stock at a location.")
+    unrecorded: List[UnrecordedPartResponse] = Field(
+        description="The other parts, most order lines first."
+    )
+
+
 class StockChangeResponse(BaseModel):
     """One ``warehouse.stocks_log`` row for the console (T7.13). Rows from before T4.3 have only
     ``message``; the structured fields are then null."""
@@ -1486,8 +1506,8 @@ class StockChangeResponse(BaseModel):
         default=None,
         description=(
             "adjust_set, adjust_add, transfer_out, transfer_in, pick, pick_shortfall, "
-            "pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep; null "
-            "on legacy rows."
+            "pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep, "
+            "drop_empty; null on legacy rows."
         ),
     )
     actor: Optional[str] = None
