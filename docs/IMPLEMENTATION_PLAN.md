@@ -164,7 +164,7 @@ that applies unless you say otherwise.
 | P-65 | Who may take over (T12.4, CQ3) | Any worker, after a confirm dialog naming the holder; no idle time | Only after N idle minutes |
 | P-66 | What a takeover moves (T12.4) | One transaction: the order's `owner_user` and its **order** pick entries' `owner_user` (task picks untouched) move to the new holder. Stock is unchanged. Merges by (order, SKU) are not needed because all entries move together | Leave the picks with the old holder |
 | P-67 | Who hears about it (T12.4) | `shopee_orders_update` to the old holder, the new holder and admins; the old holder's app already says the order left the list: `msg_order_gone` gains "or taken over" in both languages (the frame doesn't carry a reason). Logged to `auth.audit_log` (T11.3) as `order.take_over` with `{order_sn, from}` | A new WS frame with the reason |
-| P-68 | Console release and reassign (T12.4, CQ3) | `POST /admin/shopee/orders/{order_sn}/release` and `/reassign {username}` (`require_admin`, worker accounts only), same move as P-66 (release: owner and order picks to NULL is not allowed by `ck_pick_item_entries_owner`, so **release is refused while the order has picks**: 409 `order_has_picks`, reassign instead); audit log; frames as P-67. Orders page: Release / Reassign in the claimed order's menu | Release returns the picks to stock |
+| P-68 | Console release and reassign (T12.4, CQ3) | `POST /admin/shopee/orders/{order_sn}/release` and `/reassign {username}` (gated with `require(Perm.…)` from `src/permissions.py` (T11.x), never a scope-string check; worker accounts only), same move as P-66 (release: owner and order picks to NULL is not allowed by `ck_pick_item_entries_owner`, so **release is refused while the order has picks**: 409 `order_has_picks`, reassign instead); audit log; frames as P-67. Orders page: Release / Reassign in the claimed order's menu | Release returns the picks to stock |
 
 ---
 
@@ -1653,8 +1653,9 @@ rest of the Shopee sync refactor (SHOPEE_SYNC_REVIEW) stays parked for v3 (Delta
   old holder's pick and unassign then get `order_not_claimed`; done → 409; unknown → 404; two
   takeovers at once → one holder (PostgreSQL); release with picks → 409, without → owner NULL;
   reassign to a non-worker → 404 `worker_not_found`; frames to the three audiences; audit rows;
-  `client_v1.json` unchanged, `client_v2.json` +1 route. Android and console tests for the
-  action and the confirm.
+  `client_v1.json` unchanged, `client_v2.json` +1 route; `tests/contracts/route_roles.json`
+  regenerated for the three routes (`PYTHONPATH=. uv run python tests/test_route_roles.py
+  --write`). Android and console tests for the action and the confirm.
 - Docs: API.md, SYSTEM_REFERENCE (claims, picks, audit actions), V2_UX, console README.
 - Accept: Ruff, full pytest with PostgreSQL, Android and console checks; emulator: worker B
   takes over worker A's order with a pick, removes that pick, and A's app says the order left
