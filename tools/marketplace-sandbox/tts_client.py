@@ -20,11 +20,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-# VERIFY: hosts. Both can be overridden in the tool's .env.
+# Both can be overridden in the tool's .env. The sandbox app uses the same API host
+# (Methods and endpoints: "Domains and environments").
 DEFAULT_API_BASE = "https://open-api.tiktokglobalshop.com"
+# Confirmed by the Authorization overview (all markets).
 DEFAULT_AUTH_BASE = "https://auth.tiktok-shops.com"
+# Seller authorization link, Rest of World (Indonesia); the US uses services.us.tiktokshop.com.
+AUTHORIZE_URL = "https://services.tiktokshop.com/open/authorize"
 
-# Never part of the signature (VERIFY).
+# Never part of the signature (Sign your API request, step 2).
 _UNSIGNED = {"sign", "access_token"}
 
 _SECRET_KEYS = re.compile(
@@ -38,11 +42,11 @@ def redact(text: str) -> str:
 
 
 def sign(path: str, params: dict[str, Any], body: str, app_secret: str) -> str:
-    """The 202309 request signature (VERIFY against the Partner Center sign guide).
+    """The 202309 request signature (Sign your API request; the doc's worked example is a test).
 
     1. Drop ``sign`` and ``access_token`` from the query parameters.
     2. Sort the rest by key and join them as ``key + value`` with no separators.
-    3. Prepend the path; append the raw JSON body if there is one (not for multipart).
+    3. Prepend the path; append the body exactly as sent, if there is one (not for multipart).
     4. Wrap the string in the app secret on both sides.
     5. HMAC-SHA256 with the app secret as the key, lowercase hex.
     """
@@ -74,9 +78,10 @@ class Config:
     access_token: str = ""
     refresh_token: str = ""
     shop_cipher: str = ""
+    service_id: str = ""
 
     @classmethod
-    def from_env(cls, env_file: Path) -> "Config":
+    def from_env(cls, env_file: Path) -> Config:
         values = {
             **load_env(env_file),
             **{k: v for k, v in os.environ.items() if k.startswith("TTS_")},
@@ -94,13 +99,8 @@ class Config:
             access_token=values.get("TTS_ACCESS_TOKEN", ""),
             refresh_token=values.get("TTS_REFRESH_TOKEN", ""),
             shop_cipher=values.get("TTS_SHOP_CIPHER", ""),
+            service_id=values.get("TTS_SERVICE_ID", ""),
         )
-
-
-class ApiError(RuntimeError):
-    def __init__(self, status: int, code: Any, message: str, request_id: str | None):
-        super().__init__(f"HTTP {status}, code {code}: {message} (request_id {request_id})")
-        self.status, self.code, self.request_id = status, code, request_id
 
 
 @dataclass
@@ -113,18 +113,47 @@ class Result:
     status: int
     elapsed_ms: int
     envelope: dict[str, Any]
+    # Rate limiting: HTTP 429 / code 36009002 may carry Retry-After (Common errors).
+    retry_after: str | None = None
 
     @property
     def data(self) -> Any:
         return self.envelope.get("data")
 
 
+class ApiError(RuntimeError):
+    """A failed call. ``result`` keeps the full error envelope so it can be saved for findings."""
+
+    def __init__(self, result: Result):
+        env = result.envelope
+        super().__init__(
+            f"HTTP {result.status}, code {env.get('code')}: {env.get('message')} "
+            f"(request_id {env.get('request_id')})"
+        )
+        self.result = result
+        self.status, self.code, self.request_id = (
+            result.status,
+            env.get("code"),
+            env.get("request_id"),
+        )
+
+
+def authorize_link(service_id: str, state: str) -> str:
+    """The seller authorization link (Authorization overview, ROW). The redirect carries ``code``."""
+    return f"{AUTHORIZE_URL}?{urllib.parse.urlencode({'service_id': service_id, 'state': state})}"
+
+
 class Client:
-    def __init__(self, config: Config, timeout: float = 20.0):
+    def __init__(
+        self, config: Config, timeout: float = 20.0, bad_sign: bool = False, ts_offset: int = 0
+    ):
         self.config = config
         self.timeout = timeout
+        # Deliberately broken requests, to record the error codes (spec §5.1).
+        self.bad_sign = bad_sign
+        self.ts_offset = ts_offset
 
-    # --- auth host: app_key + app_secret in the query, no signature (VERIFY) -------------------
+    # --- auth host: GET, app_key + app_secret in the query, no signature (Authorization overview) ---
 
     def token_get(self, auth_code: str) -> Result:
         """Auth code → first token pair. Shopee has no equivalent call in our code (set up by hand)."""
@@ -159,7 +188,10 @@ class Client:
     ) -> Result:
         if not self.config.access_token:
             raise SystemExit("TTS_ACCESS_TOKEN is empty: run token-get or token-refresh first")
-        query: dict[str, Any] = {"app_key": self.config.app_key, "timestamp": int(time.time())}
+        query: dict[str, Any] = {
+            "app_key": self.config.app_key,
+            "timestamp": int(time.time()) + self.ts_offset,
+        }
         if shop_scoped:
             if not self.config.shop_cipher:
                 raise SystemExit("TTS_SHOP_CIPHER is empty: run `shops` and copy the cipher")
@@ -167,10 +199,12 @@ class Client:
         query.update(params or {})
         raw_body = json.dumps(body, separators=(",", ":")) if body is not None else ""
         query["sign"] = sign(path, query, raw_body, self.config.app_secret)
+        if self.bad_sign:
+            query["sign"] = query["sign"][::-1]
         url = f"{self.config.api_base}{path}?{urllib.parse.urlencode(query)}"
         headers = {
             "Content-Type": "application/json",
-            "x-tts-access-token": self.config.access_token,  # VERIFY: header, not query
+            "x-tts-access-token": self.config.access_token,  # header: Authorization overview
         }
         return self._send(method, path, url, raw_body or None, headers)
 
@@ -183,21 +217,18 @@ class Client:
         started = time.monotonic()
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                status, raw = resp.status, resp.read()
+                status, raw, headers = resp.status, resp.read(), resp.headers
         except urllib.error.HTTPError as e:
-            status, raw = e.code, e.read()
+            status, raw, headers = e.code, e.read(), e.headers
         elapsed = int((time.monotonic() - started) * 1000)
         try:
             envelope = json.loads(raw or b"{}")
         except json.JSONDecodeError:
             envelope = {"code": None, "message": raw[:500].decode(errors="replace")}
-        result = Result(method, path, redact(url), status, elapsed, envelope)
-        # VERIFY: success is HTTP 200 with code 0.
+        retry_after = headers.get("Retry-After") if headers else None
+        result = Result(method, path, redact(url), status, elapsed, envelope, retry_after)
+        # code 0 = success; errors also come with HTTP 401/403/404/408/429/5xx (Common errors).
+        # 36009004 covers several failures: branch on the message, never on the code alone.
         if status != 200 or envelope.get("code") not in (0, None):
-            raise ApiError(
-                status,
-                envelope.get("code"),
-                str(envelope.get("message")),
-                envelope.get("request_id"),
-            )
+            raise ApiError(result)
         return result

@@ -107,6 +107,9 @@ device.
   - Play Protect yes/no and how often
   - wedge suffix
   - any failed step, with a screenshot
+- [ ] **Feasibility, optional:** headless printing of a shipping label (Shopee, later Tokopedia /
+      TikTok Shop) without the seller dashboard; note what worked and what the printer needs
+      (MARKETPLACE_SANDBOX_SPEC §5.4).
 - [ ] **If it goes badly:** `adb uninstall com.bakingholic.orderchecker` (v1 is unaffected).
       Backend rollback: RELEASE.md §5 "v0.6.0"
 
