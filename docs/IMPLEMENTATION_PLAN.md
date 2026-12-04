@@ -1586,7 +1586,7 @@ rest of the Shopee sync refactor (SHOPEE_SYNC_REVIEW) stays parked for v3 (Delta
 **T12.1 Refresh fix and one-order lookup on a missed claim**
 - Goal: a scanned order that exists on Shopee is claimed on the first try, whatever its age and
   whether a sync is running (review R1, R2; S5).
-- Refs: CLAIM DELTA R1 (CQ1, the Delta 17 revisit, CQ8); review §1–§3; P-56, P-57, P-58.
+- Refs: CLAIM DELTA R1 (CQ1, the Delta 17 revisit), R2 (CQ8, RR5); review §1–§3; P-56, P-57, P-58.
 - Change: `shopee_cache_manager.py`: start time of the last successful sync, `mark_synced(started)`.
   `sync_shopee_orders`: note the request time for `refresh=true`, the in-lock check of P-56,
   pass the run's start to `mark_synced`. `acquire_order`: the lookup of P-57 (SN shape check,
@@ -1603,9 +1603,11 @@ rest of the Shopee sync refactor (SHOPEE_SYNC_REVIEW) stays parked for v3 (Delta
 - Docs: SYSTEM_REFERENCE §7.1 (refresh rule, the lookup), API.md (acquire: what a 404 now
   means), KNOWN_LIMITATIONS #18 (the claim path no longer misses orders outside the window),
   SHOPEE_SYNC_REVIEW banner (S5 done here).
-- Accept: Ruff, full pytest with PostgreSQL; on the server after deploy, the maintainer claims a
-  made-up SN (expect 404 and one `shopee.claim_lookup` line with `found: false`, CQ8) and, when
-  one turns up, a real order older than 2 days that the database lacks.
+- Accept: Ruff, full pytest with PostgreSQL; before the tests are final, the maintainer runs
+  `python -m scripts.shopee_order_probe` on the server (CQ8, CLAIM DELTA R2) so the "unknown SN"
+  fake matches Shopee; after deploy, the maintainer claims a made-up SN (expect 404 and one
+  `shopee.claim_lookup` line with `found: false`) and, when one turns up, a real order older
+  than 2 days that the database lacks.
 
 **T12.2 Scan queue (Picking order scan, Outbound)**
 - Goal: no scan is silently dropped or refused because the previous one is still saving (CQ2).

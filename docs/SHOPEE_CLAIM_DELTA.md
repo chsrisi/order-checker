@@ -50,3 +50,39 @@ MT67 scanner (tested on device day 1).
 | CQ7 | Should v1 keep letting admin accounts claim orders? | Yes: v1 is frozen (KNOWN_LIMITATIONS #8) and retires with Q8 | – | 📌 |
 | CQ8 | What Shopee's `get_order_detail` returns for an unknown or mistyped SN | Checked during T12.1 on the server with a made-up SN (in its Accept); any error is mapped to 404 | T12.1 | ❓ |
 | – | The rest of the sync refactor (SHOPEE_SYNC_REVIEW S2–S12) | Parked for v3 (Delta 17) | v3 | 📌 |
+
+## Round 2 (2026-12-04)
+
+The maintainer answered CQ6 and CQ7 from the server logs and operations, re-ran the review's
+404 grep (RR5), and asked for a helper script for CQ8. PRs #22–#24 are merged into `dev` (the
+Q25 review, per-worker language, step 11).
+
+### Decisions
+
+| Ref | Decision | Status |
+|---|---|---|
+| CQ6 | **The 502 on a refresh did not coincide with an access-token expiry.** KNOWN_LIMITATIONS #17 stays parked for v3; step 12 is unchanged. | ✅ |
+| CQ7 | **Ruled out:** no admin account has claimed orders in operations. v1 stays as it is (frozen). | ✅ |
+| CQ8 | **A helper script asks Shopee now**, before T12.1: `python -m scripts.shopee_order_probe` (read-only, made-up SN by default; prints the error envelope and, for real SNs, only number and status). | ✅ (answer ❓) |
+| RR5 | **The production 404s are explained:** two came from the `source_ip_undeclared` event (Dec 1–2), one was the fallback that found the order (404 → 200). No unexplained "not found" since. | ✅ |
+
+### Consequences
+
+- **R1 has not been seen in production.** T12.1 stays as planned (CQ1): it is a precaution for
+  the race and the 2-day window (R1, R2), not the fix for an observed outage.
+- **The 8 claim 409s were worker against worker** (CQ7 removes the admin-on-v1 case). T12.3's
+  holder name and T12.4's takeover address them; nothing on the server was wrong.
+- **The 502's cause is unknown.** It wasn't the token. T12.1's lookup logs its own failures with
+  the Shopee error, and the probe script shows what Shopee answers, so a repeat can be read
+  directly. Not a step 12 change.
+- **CQ8's answer** decides nothing in P-57 (any error or an empty list answers 404); it tells the
+  T12.1 tests which shape to fake for "unknown SN" and confirms the SN shape check is enough.
+- **Rebase:** `docs/shopee-claim-fixes` moves onto the merged `dev`. T12.4 uses step 11's
+  `require(Perm.…)` and regenerates `tests/contracts/route_roles.json` (plan updated).
+
+### Open questions
+
+| Ref | Question | Working default | Needed | Status |
+|---|---|---|---|---|
+| CQ8 | What `get_order_detail` returns for an unknown SN: run `docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.shopee_order_probe` on the server and paste the output | Any error or an empty `order_list` → 404 | before T12.1's tests are final | ❓ |
+| – | The rest of the sync refactor (SHOPEE_SYNC_REVIEW S2–S12) | Parked for v3 (Delta 17) | v3 | 📌 |
