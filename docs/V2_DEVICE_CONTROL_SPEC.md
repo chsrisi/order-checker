@@ -1,6 +1,6 @@
 # v2 spec: the rest of step 8 (device token, QR enrollment, device commands, device config)
 
-Status: **spec, questions open.** No code changes. Checked against `dev` at `6a21190` (PR #25
+Status: **decided 2026-12-04** (V2_DEVICE_CONTROL_DELTA round 1; DC9 waits for device day 2). No code changes. Checked against `dev` at `6a21190` (PR #25
 merged, Android 2.4.0 / versionCode 8). Covers IMPLEMENTATION_PLAN "Later in step 8": T8.2,
 T8.3, T8.4b, T8.5. Background: V2_SPEC §4A, V2_DELTA Q5 and Q9, V2_WORKER_SWITCH_SPEC/DELTA (W3,
 W5, W7), V2_SERVER_ADDRESS §4.2 and §7. Precedence once decided: delta > plan > this spec.
