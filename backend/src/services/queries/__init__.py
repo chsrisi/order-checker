@@ -53,6 +53,7 @@ from .orders import (
     active_orders_query,
     purge_recipient_data,
     local_active_order_sns,
+    ACTIVE_ORDER_STATUSES,
 )
 from .stocks import (
     update_or_move_stock,
@@ -149,6 +150,7 @@ __all__ = [
     "active_orders_query",
     "purge_recipient_data",
     "local_active_order_sns",
+    "ACTIVE_ORDER_STATUSES",
     "update_or_move_stock",
     "get_stocks_data",
     "location_policy",

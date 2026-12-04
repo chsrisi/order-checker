@@ -86,3 +86,31 @@ Q25 review, per-worker language, step 11).
 |---|---|---|---|---|
 | CQ8 | What `get_order_detail` returns for an unknown SN: run `docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.shopee_order_probe` on the server and paste the output | Any error or an empty `order_list` → 404 | before T12.1's tests are final | ❓ |
 | – | The rest of the sync refactor (SHOPEE_SYNC_REVIEW S2–S12) | Parked for v3 (Delta 17) | v3 | 📌 |
+
+## Round 3 (2026-12-04)
+
+The maintainer ran `scripts.shopee_order_probe` on the server with the made-up SN and gave the
+go-ahead for all of step 12.
+
+### Decisions
+
+| Ref | Decision | Status |
+|---|---|---|
+| CQ8 | **Shopee answers an unknown SN with an error for the whole request**: `error_not_found`, "Wrong parameters, detail: the order is not found.", `response: null`. Today's `fetch_chunk_details` turns that into 502 `shopee_fetch_failed`. T12.1's lookup reads it as "not found" (404, `shopee.claim_lookup` `found: false`), and any other error as a failure. | ✅ |
+| CQ4 | **Go-ahead for step 12** (T12.1–T12.4), replacing "T12.2–T12.4 after localization's current task". Still one task at a time, in plan order. | ✅ ⚠️ |
+
+### Consequences
+
+- **A possible cause of the 502 (CQ6).** If Shopee rejects a whole `get_order_detail` call when
+  *one* of its SNs is unknown, a single order the database holds as open but Shopee no longer
+  knows would fail its chunk of 50 on every sync: those 50 never refresh and every refresh
+  answers 502. The probe only asked for one SN, so this is unproven (CQ9). T12.1 now logs
+  Shopee's error on every failed chunk, so the next 502 shows its reason.
+- T12.1's lookup asks for one SN at a time, so CQ9 doesn't affect it.
+
+### Open questions
+
+| Ref | Question | Working default | Needed | Status |
+|---|---|---|---|---|
+| CQ9 | Does one unknown SN fail a whole detail request? Run on the server: `python -m scripts.shopee_order_probe <a real open SN> 991231ZZZZZZZZ`. If the answer is `error_not_found` with no order list, yes. | Unknown; no change until answered. If yes, the fix (retry a failed chunk without the unknown SN, or SN by SN) is a sync change outside step 12, for its own small task | before the next 502 is investigated | ❓ |
+| – | The rest of the sync refactor (SHOPEE_SYNC_REVIEW S2–S12) | Parked for v3 (Delta 17) | v3 | 📌 |

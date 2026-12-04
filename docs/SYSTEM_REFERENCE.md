@@ -514,9 +514,13 @@ which runs as admin with no requesting user, skips while the token circuit is op
 syncs still run then), and logs a failed run without stopping. Not triggered by the WebSocket `get_shopee_orders` command, which
 only reads the database.
 
-1. `refresh=true` invalidates the cache. If the cache is still valid (last full sync < 120 s
-   ago) the database is read and returned; no WS broadcast.
-2. Otherwise take `cache_mgr.lock` (re-check validity inside).
+1. Without `refresh`: if the cache is still valid (last full sync < 120 s ago) the database is
+   read and returned; no WS broadcast. `refresh=true` invalidates the cache and goes on.
+2. Take `cache_mgr.lock`. Inside it, a plain call re-checks validity; a `refresh=true` call
+   returns early only if the last **successful** sync **started** after the refresh was asked
+   (`cache_mgr.synced_since`, monotonic clock; T12.1, P-56). A sync that was already running
+   when the refresh arrived doesn't count: it may have read the order list before the
+   worker's order appeared.
 3. For each status in `READY_TO_SHIP, PROCESSED, SHIPPED, COMPLETED, CANCELLED`, page through
    `/api/v2/order/get_order_list` (`time_range_field=create_time`, window
    `SHOPEE_SYNC_WINDOW_DAYS` (2) days, `SHOPEE_PAGE_SIZE` 100). Any failed page → 502 `shopee_fetch_failed`.
@@ -542,7 +546,8 @@ only reads the database.
    claimers of the orders it completed get `shopee_orders_update` (Q81), as do
    the claimers of orders this sync took off the active list (cancelled, shipped; Q83). Logged as `outbound.auto_closed`.
 7. If any detail chunk failed: the rest is stored, the cache is **not** marked synced, 502 `shopee_fetch_failed`. Invalid Shopee tokens (refresh failed, circuit open) are 503 `shopee_reauth_required`.
-   Otherwise `mark_synced()` (also clears the circuit flag).
+   Otherwise `mark_synced(started)` (also clears the circuit flag). A failed detail request
+   logs `shopee.order_chunk.failed` with Shopee's `shopee_error` and `shopee_message`.
 8. Broadcast `shopee_orders_update` to admins and to the caller, then return the caller's view.
 
 **Transport rules (`shopee_request`).** HMAC-SHA256 signing with `PARTNER_KEY`; params
@@ -572,9 +577,23 @@ sync is not marked complete.
   "Order is already assigned to another operator". Claiming ignores `status` and `ship_by`.
   On success the sync cache is invalidated and the caller plus admins get
   `shopee_orders_update`.
+- **One-order lookup** (T12.1, P-57): when the claim finds no row, the SN looks like a Shopee
+  order number (`\d{6}[0-9A-Z]{2,26}`) and the token circuit is closed, the server takes
+  `cache_mgr.lock`, claims again (a sync may have stored it meanwhile), then asks Shopee for
+  that order alone (`fetch_chunk_details([sn])`, tracking numbers included) and stores it with
+  `sync_shopee_orders_to_db` (claimers of orders it took off the active list get
+  `shopee_orders_update`, as after a sync). It claims the order only if its status is active;
+  one already shipped or cancelled is stored but answers 404. Shopee's `error_not_found`
+  (CLAIM DELTA CQ8) or an empty answer → 404 and `shopee.claim_lookup` `found: false`; any
+  other failure (Shopee error, network, a token refresh that trips the circuit) → 404 and
+  `shopee.claim_lookup.failed` with the error, never a 502/503 on `acquire`. A stored order
+  logs `shopee.claim_lookup` `found: true` with its `order_status`. Orders outside the sync's
+  2-day window (KNOWN_LIMITATIONS #18) are therefore found on the first scan.
 - There is no unclaim endpoint. Orders lose their owner only when the user is deleted.
 - Operators therefore find orders by **scanning the order number**: the client calls acquire;
-  on 404 it calls `GET /shopee/orders?refresh=true` and retries once (contract v1).
+  on 404 it calls `GET /shopee/orders?refresh=true` and retries once (contract v1). Since the
+  lookup, that 404 means Shopee doesn't have the order (or couldn't be asked), so the retry
+  rarely changes the answer (P-58: clients unchanged).
 
 ### 7.3 Order payload (`order_payload.build_order_responses`)
 

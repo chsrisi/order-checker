@@ -91,7 +91,7 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | GET | `/stocks` | User | List inventory; `?join_warehouse=true` adds `item_name` |
 | POST | `/stocks/update` | User | Set/add/transfer inventory |
 | GET | `/shopee/orders` | User | Synchronize active orders; returns all for admins, only the caller's claimed orders for operators |
-| POST | `/shopee/orders/acquire` | User | Atomically claim an order. 404 if unknown; 409 if another operator owns it or it is already completed |
+| POST | `/shopee/orders/acquire` | User | Atomically claim an order. An order the database lacks is fetched from Shopee by its number first (T12.1). 404 if neither has it, or Shopee couldn't be asked; 409 if another operator owns it or it is already completed |
 | POST | `/shopee/reset-cache-state` | Admin | Reset sync circuit/cache |
 | GET/POST | `/pick-items` | User | List/create pick entries (POST deducts stock bin by bin; a shortfall never fails the pick; `order_sn` must be claimed by the caller and not done: 404/409) |
 | POST | `/pick-items/{id}/assign` | User | Assign quantity to a claimed, unfinished order (404/409); stock unchanged |
@@ -264,7 +264,7 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `account_not_allowed` | 403 | | The account may not use this operation |
 | `admin_cannot_work_orders` | 403 | | Admin accounts cannot claim, pick or ship orders |
 | `ws_ticket_unavailable` | 503 | | Live-update ticket service down |
-| `order_not_found` | 404 | | Order not in the database yet |
+| `order_not_found` | 404 | | Order not in the database, and Shopee doesn't have it as an open order (or couldn't be asked) |
 | `order_not_claimed` | 404 | | Order missing or claimed by someone else (picks) |
 | `order_claimed_by_other` | 409 | | Order already assigned to another operator |
 | `order_completed` | 409 | | Order already completed |

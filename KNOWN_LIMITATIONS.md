@@ -276,7 +276,10 @@ This document tracks known architectural, library, and system limitations within
   (c) orders that became ready to ship while no sync ran for more than 2 days.
   Late payment is not a cause: Shopee cancels an order unpaid after 1 day.
 - **Impact**: Such an order is not on the operators' lists, and its later statuses never reach
-  the database. Rare in practice.
+  the database. Rare in practice. **Scanning it still works** since T12.1: a claim the
+  database misses asks Shopee for that order alone and stores it (SYSTEM_REFERENCE §7.2), so
+  case (c) and new orders past the window no longer give "Order not found". Once claimed it is
+  open locally, so later syncs refresh it.
 - **Countermeasure (not applied)**: also list `RETRY_SHIP` and `IN_CANCEL`, keep `IN_CANCEL`
   orders in the local refresh set, or widen the window after a long outage (Shopee allows up
   to 15 days per list call).
