@@ -244,3 +244,31 @@ better way to find the items that matter.
 | MQ9 | Thresholds over the marketplace working set | < 50 %, 50–80 %, > 80 % | before the trial | ❓ |
 | MQ17 | Remove the 931 empty stock rows (no location, no stock)? | Yes, with a maintenance script: a dry run that counts, then `--confirm`, never touching a row with stock or a location, and logged. The Finder then shows "no stock recorded" for them, which is the truth | before planning F1 | ❓ |
 | MQ16 | How are the unused items told apart? | Not needed now: the marketplace working set leaves them out | later | 📌 |
+
+## Round 7 (2026-12-04): the marketplace BOM alone is too narrow
+
+The maintainer ran round 6's query: **119 parts** in the marketplace BOM (none assembled), **3 of
+them located** (2.5 %).
+
+### Decisions
+
+| Ref | Decision | Status |
+|---|---|---|
+| MQ9 | **The working set is the parts of what sells, the way orders resolve them** (`order_payload._components`). Each order line goes through the marketplace BOM of its listing when there is one; otherwise it goes through **the listing's own SKU**, expanded through the standard BOM. Taken over the orders of the last 90 days. Revisits round 6, which only took the marketplace BOM. 50 of the 53 located items aren't in it, so lines sold by their own SKU are left out. | ⚠️ (query to run) |
+
+### Consequences
+
+- Coverage stays very low by any measure: 4.3 % of physical items, 2.5 % of the marketplace
+  parts. The phase is **Recording** whatever the exact number.
+- The 50 located items outside the marketplace BOM are either sold by their own SKU (the
+  order-based query counts them) or not sold through Shopee at all (supplies, packaging). The
+  query separates the two.
+- The spec's §7 has the query, tested on a scratch schema: a marketplace listing with a plain
+  and an assembled part, a listing sold by its own SKU, and a SKU not in the catalogue.
+
+### Open questions
+
+| Ref | Question | Working default | Needed | Status |
+|---|---|---|---|---|
+| MQ9 | The working-set query's result, and the thresholds | < 50 %, 50–80 %, > 80 % of the parts sold in 90 days | before the trial | ❓ |
+| MQ18 | Should listings sold without a marketplace BOM get one? | Not part of this work. Worth a look when the query shows many lines resolved by SKU alone | later | 📌 |

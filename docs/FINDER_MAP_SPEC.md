@@ -282,12 +282,15 @@ Production runs `single` (MQ7). A count is a **set**; Receive is an **add**.
 
 ### 6.2 Recommended flows by phase
 
-The metric (MQ9, V2_STOCK_DELTA round 6) is the **share of the marketplace working set with
+The metric (MQ9, V2_STOCK_DELTA round 7) is the **share of the parts of what sells that have
 located stock**:
-- **Working set:** every part a Shopee listing sells, from `bom_details_marketplace`.
-- **Physical parts only:** a component that is itself assembled is expanded through the standard
-  BOM until only parts remain. Assembled items are never located themselves.
+- **What sells:** the order lines of the last 90 days, resolved the way orders are
+  (`order_payload._components`). An order line uses its listing's marketplace BOM when there is
+  one; otherwise it uses the listing's own SKU.
+- **Parts only:** an assembled item is expanded through the standard BOM until only parts remain.
+  Assembled items are never located themselves.
 - Unused items drop out on their own: nothing sells them (MQ16 can wait).
+- Measured so far: 4.3 % of physical items, 2.5 % of the marketplace BOM's 119 parts.
 
 Today it's about 5 %, the **Recording** phase. §7 has the queries. A console list of physical
 working items with no stock recorded (MQ14) would give the recording rounds their to-do list,
@@ -315,27 +318,37 @@ SELECT nullif(trim(location), '') IS NOT NULL AS has_location, stock > 0 AS in_s
 FROM warehouse.stocks GROUP BY 1, 2 ORDER BY 1, 2;"
 ```
 
-**Coverage of the marketplace working set** (MQ9): the parts the listings sell, expanded
-through the standard BOM, and how many of them have located stock. All marketplace BOM rows are
-counted, alternates (`is_not_primary_child`) included; a listing that is no longer sold still
-counts.
+**Coverage of the parts that sell** (MQ9): the order lines of the last 90 days, resolved the
+way orders are (marketplace BOM, else the listing's own SKU), expanded through the standard BOM
+to parts. `not_in_catalogue` counts SKUs on listings that match no item. Tested on a scratch
+schema with a marketplace listing (a plain part and an assembled one), a listing sold by its own
+SKU, and an unknown SKU.
 
 ```bash
-docker compose -f compose.yaml -f compose.prod.yaml exec db psql -U postgres -d bakingholic -c "
-WITH RECURSIVE sold(sku) AS (
-  SELECT component_sku FROM warehouse.bom_details_marketplace
+docker compose -f compose.yaml -f compose.prod.yaml exec -T db psql -U postgres -d bakingholic <<'SQL'
+WITH RECURSIVE lines AS (
+  SELECT coalesce(l.model_id, l.item_id) AS shopee_id,
+         coalesce(nullif(trim(l.model_sku), ''), nullif(trim(l.item_sku), '')) AS sku
+  FROM shopee.order_item_list l JOIN shopee.orders o ON o.order_sn = l.order_sn
+  WHERE o.ship_by > now() - interval '90 days'
+), seeds AS (
+  SELECT d.component_sku AS sku FROM lines JOIN warehouse.bom_details_marketplace d ON d.shopee_id = lines.shopee_id
   UNION
-  SELECT d.component_sku FROM sold
-  JOIN warehouse.bom_headers h ON h.sku = sold.sku
+  SELECT lines.sku FROM lines WHERE lines.sku IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM warehouse.bom_headers_marketplace m WHERE m.shopee_id = lines.shopee_id)
+), parts(sku) AS (
+  SELECT sku FROM seeds
+  UNION
+  SELECT d.component_sku FROM parts JOIN warehouse.bom_headers h ON h.sku = parts.sku
   JOIN warehouse.bom_details d ON d.bom_header_id = h.id
-), parts AS (
-  SELECT sku FROM sold WHERE NOT EXISTS (SELECT 1 FROM warehouse.bom_headers h WHERE h.sku = sold.sku)
 )
-SELECT (SELECT count(*) FROM sold) AS sold_skus,
-       count(*) AS physical_parts,
+SELECT count(*) AS parts_sold,
+       count(*) FILTER (WHERE i.sku IS NULL) AS not_in_catalogue,
        count(*) FILTER (WHERE EXISTS (SELECT 1 FROM warehouse.stocks s WHERE s.sku = p.sku AND s.stock > 0
                                         AND nullif(trim(s.location), '') IS NOT NULL)) AS parts_located
-FROM parts p;"
+FROM parts p LEFT JOIN warehouse.items i ON i.sku = p.sku
+WHERE NOT EXISTS (SELECT 1 FROM warehouse.bom_headers h WHERE h.sku = p.sku);
+SQL
 ```
 
 ## 8. Questions
