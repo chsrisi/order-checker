@@ -1232,6 +1232,8 @@ once the login-request work (T6.21–T6.23) is merged there.
 
 #### Later in step 8
 
+Spec with open questions: [V2_DEVICE_CONTROL_SPEC.md](V2_DEVICE_CONTROL_SPEC.md) (DC1–DC11, 2026-12-04).
+
 - **T8.2 Device credential on the update endpoints** (Q5 follow-up): approving issues a
   **device token** (random, stored hashed in `auth.devices.token_hash`, kept by the device
   encrypted with a Keystore key; moved here from T8.1 by W3). `/v2/client/*` also accepts it,
