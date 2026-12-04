@@ -1,6 +1,32 @@
 {
   "components": {
     "schemas": {
+      "AccountCreate": {
+        "description": "A new admin account (T11.3). The password rule (at least 12) is checked by the service,\nso the console and the script answer the same coded error.",
+        "properties": {
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "examples": [
+              "admin_ana"
+            ],
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "AccountCreate",
+        "type": "object"
+      },
       "AccountResponse": {
         "description": "The logged-in console account (T11.2, P-49): what it may do, so the console never\ncompares role names.",
         "properties": {
@@ -697,6 +723,80 @@
           "password"
         ],
         "title": "AdminUserCreate",
+        "type": "object"
+      },
+      "AuditEntry": {
+        "description": "One audit-log row (T11.3, P-51).",
+        "properties": {
+          "action": {
+            "examples": [
+              "account.create.admin"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "description": "Username, or `cli` for a server script.",
+            "title": "Actor",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "inputs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was asked, without secrets.",
+            "title": "Inputs"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "actor",
+          "action",
+          "ok"
+        ],
+        "title": "AuditEntry",
         "type": "object"
       },
       "BOMHeadersResponse": {
@@ -2582,6 +2682,257 @@
         "summary": "Clear every outbound scan",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/admin/dev/accounts": {
+      "get": {
+        "description": "Every account that can log in to the console (admins and devs), by name.",
+        "operationId": "list_accounts_admin_dev_accounts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UserResponse"
+                  },
+                  "title": "Response List Accounts Admin Dev Accounts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Console accounts",
+        "tags": [
+          "admin",
+          "dev"
+        ]
+      },
+      "post": {
+        "description": "A new **admin** (never a dev: those come only from `scripts.create_account`). Password at least 12 characters. 409 `username_taken`; 422 `invalid_username`, `password_too_short`. Audited.",
+        "operationId": "create_admin_admin_dev_accounts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create an admin account",
+        "tags": [
+          "admin",
+          "dev"
+        ]
+      }
+    },
+    "/admin/dev/accounts/{username}": {
+      "delete": {
+        "description": "Deletes an admin account (its sessions end). 404 `account_not_found` for anything but an admin; 409 `account_seeded` for `ADMIN_USERNAME`, `account_is_you` for yourself. Audited.",
+        "operationId": "remove_admin_admin_dev_accounts__username__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9_]+$",
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove an admin account",
+        "tags": [
+          "admin",
+          "dev"
+        ]
+      }
+    },
+    "/admin/dev/accounts/{username}/password": {
+      "post": {
+        "description": "Sets a new password and ends every session of that admin. 404 `account_not_found` for anything but an admin. Audited.",
+        "operationId": "reset_admin_password_admin_dev_accounts__username__password_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9_]+$",
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPasswordReset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reset an admin's password",
+        "tags": [
+          "admin",
+          "dev"
+        ]
+      }
+    },
+    "/admin/dev/audit": {
+      "get": {
+        "description": "Maintenance actions, newest first. Page back with `before` = the smallest `id` seen.",
+        "operationId": "read_audit_admin_dev_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntry"
+                  },
+                  "title": "Response Read Audit Admin Dev Audit Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Audit log",
+        "tags": [
+          "admin",
+          "dev"
         ]
       }
     },

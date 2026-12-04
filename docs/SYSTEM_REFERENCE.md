@@ -29,7 +29,8 @@ and the implementation plan.
 | Term | Meaning in this codebase |
 |---|---|
 | **Operator / client** | A user with `scope = "client"`, using the operator app on Android: v1 Flutter (`frontend/client`) or v2 Kotlin (`frontend/client-android`). |
-| **Admin** | A user with `scope = "admin"`, using the Flutter admin web app (`frontend/admin`). Exactly the users created by the startup seed (`ADMIN_USERNAME`); the API never creates other admins. |
+| **Admin** | A user with `scope = "admin"`, using the console (`frontend/admin-web`) or the Flutter admin web app (`frontend/admin`). The startup seed creates `ADMIN_USERNAME`; a dev creates others (T11.3). |
+| **Dev** | A user with `scope = "dev"` (T11.3): everything an admin does plus managing admin accounts and the dev tools; never works orders. Created only by `scripts.create_account`. |
 | **Order** | A Shopee order, key `order_sn` (string, starts with `YYMMDD`). Table `shopee.orders`. |
 | **Package / info** | One Shopee package of an order (`shopee.order_info`). A split order (`split_up = true`) has several. Carries tracking number, pickup code, logistics status and buyer note. |
 | **Active order** | `done = false` AND `status IN (READY_TO_SHIP, PROCESSED, RETRY_SHIP)` (`queries/orders.py: active_orders_query`). Only active orders appear in order lists. There is no ship-by cutoff (V2_ORDERS_DELTA F4): a late order stays active until the sync sees it leave those statuses. |
@@ -142,9 +143,16 @@ zone unknown, and unused. `src/timezone.py` holds the business clock: one fixed
 ### 4.1 Tables
 
 **`auth.users`**: `username` PK; `password_hash` (Argon2 via passlib); `scope` (`"admin"` |
-`"client"`, the role: see "Roles and permissions" in §5; plain string, no constraint until
+`"client"` | `"dev"`, the role: see "Roles and permissions" in §5; CHECK `ck_users_scope`,
 T11.3); `language` (T10.7: `'id'` | `'en'` | NULL,
 CHECK `ck_users_language`; NULL = Indonesian).
+
+**`auth.audit_log`** (T11.3, P-51): `id` bigint PK; `at` (indexed); `actor` (username, or `cli`
+for a server script); `action` (`account.create.admin`, `account.create.dev`,
+`account.reset.admin`, `account.reset.dev`, `account.remove.admin`, …); `target`; `inputs`
+JSONB (never a password, token or code); `ok`; `result`. Written by the service functions
+(`services/account_service.py`), so the console and the scripts leave the same rows. Kept
+indefinitely.
 
 **`auth.sessions`** (T6.2): one row per login. `id` PK (= the `sid` token claim);
 `username` FK → users (indexed); `created_at`; `expires_at` (indexed; extended to the newest
@@ -318,7 +326,11 @@ session applies to the very next HTTP request (401). Endpoints that need the ses
 **Roles and permissions** (T11.2, DEV_SCOPE_DELTA DQ1, P-47). `auth.users.scope` is the
 account's role; `src/permissions.py` maps each role to fixed permissions (`ROLE_PERMISSIONS`,
 code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`,
-`shopee.credentials`. An unknown role has none (fail closed). Every guard asks for a
+`shopee.credentials`; `dev` → the admin's plus `admins.manage`, `audit.read` (T11.3). An unknown
+role has none (fail closed). A dev is never the target of an admin's worker actions (list,
+reset, delete, log out everywhere, language, switch, login requests: they all need
+`orders.work`), and the console's Dev → Accounts acts on `admin` rows only (create, reset,
+remove; the seeded `ADMIN_USERNAME` can't be removed, nor your own account). Every guard asks for a
 permission: `auth_service.require(perm)` (403 `account_not_allowed`, or
 `admin_cannot_work_orders` for `orders.work`); `require_admin` = `require(console)` and
 `require_operator` = `require(orders.work)` keep their names. Inline checks use

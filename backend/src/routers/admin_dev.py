@@ -1,0 +1,94 @@
+"""Dev-only console endpoints (T11.3-T11.6, DEV_SCOPE_SPEC §4, P-52). Each one asks for its own
+permission; only the ``dev`` role has them."""
+
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Path, Query, Response
+
+from ..models import (
+    AccountCreate,
+    AuditEntry,
+    AdminPasswordReset,
+    User,
+    UserResponse,
+)
+from ..permissions import Perm
+from ..services import account_service, queries
+from ..services.auth_service import require
+
+dev_router = APIRouter(prefix="/dev", tags=["dev"])
+
+USERNAME = Path(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_]+$")
+_accounts = require(Perm.ADMINS_MANAGE)
+
+
+@dev_router.get(
+    "/accounts",
+    response_model=list[UserResponse],
+    summary="Console accounts",
+    description="Every account that can log in to the console (admins and devs), by name.",
+)
+async def list_accounts(current_user: User = Depends(_accounts)):
+    return await account_service.list_accounts()
+
+
+@dev_router.post(
+    "/accounts",
+    response_model=UserResponse,
+    status_code=201,
+    summary="Create an admin account",
+    description=(
+        "A new **admin** (never a dev: those come only from `scripts.create_account`). Password "
+        "at least 12 characters. 409 `username_taken`; 422 `invalid_username`, "
+        "`password_too_short`. Audited."
+    ),
+)
+async def create_admin(body: AccountCreate, current_user: User = Depends(_accounts)):
+    return await account_service.create_admin(body.username, body.password, current_user.username)
+
+
+@dev_router.post(
+    "/accounts/{username}/password",
+    status_code=204,
+    summary="Reset an admin's password",
+    description=(
+        "Sets a new password and ends every session of that admin. 404 `account_not_found` for "
+        "anything but an admin. Audited."
+    ),
+)
+async def reset_admin_password(
+    body: AdminPasswordReset,
+    username: str = USERNAME,
+    current_user: User = Depends(_accounts),
+):
+    await account_service.reset_admin_password(username, body.password, current_user.username)
+    return Response(status_code=204)
+
+
+@dev_router.delete(
+    "/accounts/{username}",
+    status_code=204,
+    summary="Remove an admin account",
+    description=(
+        "Deletes an admin account (its sessions end). 404 `account_not_found` for anything but "
+        "an admin; 409 `account_seeded` for `ADMIN_USERNAME`, `account_is_you` for yourself. "
+        "Audited."
+    ),
+)
+async def remove_admin(username: str = USERNAME, current_user: User = Depends(_accounts)):
+    await account_service.remove_admin(username, current_user.username)
+    return Response(status_code=204)
+
+
+@dev_router.get(
+    "/audit",
+    response_model=list[AuditEntry],
+    summary="Audit log",
+    description="Maintenance actions, newest first. Page back with `before` = the smallest `id` seen.",
+)
+def read_audit(
+    before: Optional[int] = Query(default=None, ge=1),
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user: User = Depends(require(Perm.AUDIT_READ)),
+):
+    return queries.list_audit(before_id=before, limit=limit)

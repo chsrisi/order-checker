@@ -62,7 +62,16 @@ def seed_admin_user(username: str, password_hash: str) -> bool:
             return False
 
 
-def delete_user_by_username(username: str, actor: str = "admin") -> bool:
+def _target_ok(user: User | None, admin_account: bool) -> bool:
+    """Workers by default; with ``admin_account`` only an ``admin`` (never a dev: T11.3, P-50)."""
+    if user is None:
+        return False
+    return user.scope == "admin" if admin_account else has(user, Perm.ORDERS_WORK)
+
+
+def delete_user_by_username(
+    username: str, actor: str = "admin", *, admin_account: bool = False
+) -> bool:
     """Delete a client account in one transaction. Its pick entries are deleted like
     ``DELETE /pick-items/{id}``: their allocated stock is restored and logged (D1.4.2) with
     ``actor`` (the deleting admin). Outbound scans and refresh tokens are deleted, and
@@ -72,7 +81,7 @@ def delete_user_by_username(username: str, actor: str = "admin") -> bool:
     name), and their task picks stay with the task, stock untouched, without an owner (T12)."""
     with get_db() as db:
         user = db.execute(select(User).filter(User.username == username)).scalars().first()
-        if not user or not has(user, Perm.ORDERS_WORK):
+        if not _target_ok(user, admin_account):
             return False
 
         # Lock order as in queries/pick_items.py: orders, entries, allocations, then stock rows
@@ -146,11 +155,14 @@ def set_user_language(username: str, language: str, *, client_only: bool) -> Use
         return user
 
 
-def set_password_and_revoke_sessions(username: str, password_hash: str) -> bool:
-    """Replace a client account's password and revoke all its sessions atomically."""
+def set_password_and_revoke_sessions(
+    username: str, password_hash: str, *, admin_account: bool = False
+) -> bool:
+    """Replace a client account's (or, with ``admin_account``, an admin's) password and revoke
+    all its sessions atomically."""
     with get_db() as db:
         user = db.execute(select(User).filter(User.username == username)).scalars().first()
-        if not user or not has(user, Perm.ORDERS_WORK):
+        if not _target_ok(user, admin_account):
             return False
         user.password_hash = password_hash
         _revoke_user_sessions(db, username)

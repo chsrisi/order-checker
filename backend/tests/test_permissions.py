@@ -17,9 +17,11 @@ def user(scope):
 
 
 def test_the_role_table():
+    admin = {Perm.CONSOLE, Perm.SHOPEE_IP, Perm.SHOPEE_CREDENTIALS}
     assert ROLE_PERMISSIONS == {
         "client": {Perm.ORDERS_WORK},
-        "admin": {Perm.CONSOLE, Perm.SHOPEE_IP, Perm.SHOPEE_CREDENTIALS},
+        "admin": admin,
+        "dev": admin | {Perm.ADMINS_MANAGE, Perm.AUDIT_READ},
     }
 
 
@@ -29,12 +31,13 @@ def test_has_takes_a_user_a_role_name_or_nothing():
     assert has(SimpleNamespace(scope="admin"), Perm.SHOPEE_IP)
     assert not has(user("admin"), Perm.ORDERS_WORK)
     assert not has(None, Perm.CONSOLE)
-    assert not has("dev", Perm.CONSOLE)  # unknown until T11.3: nothing
+    assert has("dev", Perm.CONSOLE) and not has("dev", Perm.ORDERS_WORK)
+    assert not has("nobody", Perm.CONSOLE)
 
 
 def test_roles_with():
     assert roles_with(Perm.ORDERS_WORK) == ["client"]
-    assert roles_with(Perm.CONSOLE) == ["admin"]
+    assert roles_with(Perm.CONSOLE) == ["admin", "dev"]
 
 
 @pytest.mark.parametrize(
@@ -63,6 +66,7 @@ def test_require_lets_the_role_through_and_is_named_for_its_permission():
 
 def test_admin_broadcasts_reach_every_console_role_and_only_them():
     assert _reaches("admin", "admin")
+    assert _reaches("dev", "admin")
     assert not _reaches("client", "admin")
     assert not _reaches(None, "admin")
     assert not _reaches("nobody", "admin")

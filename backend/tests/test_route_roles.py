@@ -116,16 +116,27 @@ def test_every_role_column_is_present():
 
 
 def test_an_unknown_role_gets_nothing():
-    """P-47: fail closed. Until T11.3 adds it, ``dev`` is such a role."""
+    """P-47: fail closed. A role missing from ROLE_PERMISSIONS passes only routes with no guard."""
+    from src.main import app
     from src.permissions import permissions_of
 
     assert permissions_of("nobody") == frozenset()
     assert permissions_of(None) == frozenset()
-    table = build_table()
-    guards_open = {k for k, r in table.items() if r["login"] and r["client"] and r["admin"]}
-    for key, row in table.items():
-        if key not in guards_open:
-            assert row["dev"] is False, key
+    for route in _routes(app.routes):
+        guards = _guards(route)
+        if guards:
+            assert not _allowed(guards, "nobody"), route.path
+
+
+def test_dev_is_admin_plus_the_dev_routes():
+    """DQ4: a dev does everything an admin does, never orders; only a dev reaches /admin/dev."""
+    for key, row in build_table().items():
+        if not row["login"]:
+            continue
+        if " /admin/dev/" in key:
+            assert (row["client"], row["admin"], row["dev"]) == (False, False, True), key
+        else:
+            assert row["dev"] == row["admin"], key
 
 
 if __name__ == "__main__":

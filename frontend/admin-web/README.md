@@ -69,6 +69,11 @@ fails when the committed file is stale.
   enforced in the router guard once loaded) and actions (Settings → Shopee shows the tokens only
   with `shopee.credentials`). No code compares role names; `/admin/users` and `users_update`
   already list workers only.
+- Dev (T11.3): the Dev group (`nav.ts`) holds Accounts (`views/AccountsView.vue`,
+  `admins.manage`: create, reset, remove admin accounts; actions only on `admin` rows other than
+  yourself, the server enforces the same) and Audit log (`views/AuditView.vue`, `audit.read`,
+  paged back by `before`). `stores/devAccounts.ts`. `PasswordDialog` takes `minLength` (12 for
+  console accounts). Layout decided at UX acceptance (DQ14).
 - Shopee IP (T11.1): `stores/shopeeIp.ts` loads `GET /admin/shopee-config/ip` at start and on
   every reconnect and follows `shopee_ip_update` frames; `ShopeeIpBanner.vue` in the shell warns
   while Shopee refuses the server IP. Dismiss is `sessionStorage` `oc.console.shopeeIpDismissed`

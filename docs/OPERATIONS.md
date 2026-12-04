@@ -158,6 +158,26 @@ To configure file-backed secrets for all super-sensitive credentials:
 | `ADMIN_PASSWORD` | string | `admin` | Yes | Password for the initial administrator. Fallback `admin` emits a security warning on startup. Prefer passing via Docker Secret `admin_password`. |
 | `CORS_ORIGINS` | string | `*` | No | Comma-separated list of allowed origins (e.g., `http://localhost:3000,http://example.com`). Setting to `*` disables credentialed CORS. |
 
+**More console accounts (T11.3).** The seed creates one admin. Other console accounts:
+
+- **The dev account** (above admin, in practice only the maintainer) is created only on the
+  server; the password is asked twice and never taken from the command line:
+
+  ```bash
+  docker compose -f compose.yaml -f compose.prod.yaml exec server \
+      python -m scripts.create_account <username> --role dev
+  ```
+
+  `--reset` sets a new password for an existing account of that role and ends its sessions.
+  The same script creates an admin with `--role admin`. Console passwords need at least 12
+  characters.
+- **Admin accounts**: a dev adds, resets and removes them in the console (Dev → Accounts).
+  The seeded `ADMIN_USERNAME` can be reset there but not removed.
+- Every create, reset and remove is written to `auth.audit_log` (Dev → Audit log); the script's
+  rows have actor `cli`.
+- Before deploying the migration `c3f5a7b9d1e2`, check that no other role exists:
+  `SELECT scope, count(*) FROM auth.users GROUP BY 1` (only `client`, `admin`, `dev`).
+
 ---
 
 ### 4. Application Logging (Two-Tier Architecture)

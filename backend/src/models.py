@@ -16,6 +16,7 @@ from sqlalchemy import (
     Index,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship, Mapped, mapped_column, DeclarativeBase
 from sqlalchemy.ext.associationproxy import association_proxy, AssociationProxy
 from pydantic import (
@@ -111,6 +112,7 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("language IS NULL OR language IN ('id', 'en')", name="ck_users_language"),
+        CheckConstraint("scope IN ('client', 'admin', 'dev')", name="ck_users_scope"),
         {"schema": "auth"},
     )
     username: Mapped[str] = mapped_column(String, primary_key=True, index=True)
@@ -121,6 +123,25 @@ class User(Base):
     orders: Mapped[List["ShopeeOrder"]] = relationship("ShopeeOrder", back_populates="owner")
     pies: Mapped[List["PickItemEntry"]] = relationship("PickItemEntry", back_populates="owner")
     outbounds: Mapped[List["OutboundItem"]] = relationship("OutboundItem", back_populates="owner")
+
+
+class AuditLog(Base):
+    """Maintenance actions (T11.3, DEV_SCOPE_DELTA DQ13, P-51): who did what, with which inputs
+    (never a password, token or code), and how it ended. Written by the service functions, so
+    the console and the scripts (actor ``cli``) leave the same rows. Kept indefinitely."""
+
+    __tablename__ = "audit_log"
+    __table_args__ = {"schema": "auth"}
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), index=True
+    )
+    actor: Mapped[str] = mapped_column(String)
+    action: Mapped[str] = mapped_column(String)
+    target: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    inputs: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    ok: Mapped[bool] = mapped_column(Boolean)
+    result: Mapped[Optional[str]] = mapped_column(String, nullable=True)
 
 
 class AuthSession(Base):
@@ -923,6 +944,31 @@ class AccountResponse(UserResponse):
         description="The role's permissions (`console`, `shopee.ip`, …), sorted.",
         examples=[["console", "shopee.credentials", "shopee.ip"]],
     )
+
+
+class AccountCreate(BaseModel):
+    """A new admin account (T11.3). The password rule (at least 12) is checked by the service,
+    so the console and the script answer the same coded error."""
+
+    username: str = Field(min_length=1, max_length=64, examples=["admin_ana"])
+    password: str = Field(min_length=1, max_length=256)
+
+
+class AuditEntry(BaseModel):
+    """One audit-log row (T11.3, P-51)."""
+
+    id: int
+    at: datetime
+    actor: str = Field(description="Username, or `cli` for a server script.")
+    action: str = Field(examples=["account.create.admin"])
+    target: Optional[str] = None
+    inputs: Optional[dict[str, Any]] = Field(
+        default=None, description="What was asked, without secrets."
+    )
+    ok: bool
+    result: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class LanguageUpdate(BaseModel):

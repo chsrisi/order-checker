@@ -50,6 +50,11 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | GET | `/admin/login-requests` | Admin | Pending login requests, oldest first: `id`, `username`, `match_code`, device, IP, `created_at`, `expires_at` |
 | POST | `/admin/login-requests/{id}/approve`, `/deny` | Admin | Decide. 404 expired or cancelled, 409 already decided |
 | PUT | `/admin/users/{username}/language` | Admin | Set a client account's language `{language: "id" \| "en"}` → the user `{username, scope, language}`; applies at that worker's next session start; 404 `worker_not_found` for unknown or admin accounts |
+| GET | `/admin/dev/accounts` | Dev (`admins.manage`) | Console accounts (admins and devs) by name: `[{username, scope, language}]` |
+| POST | `/admin/dev/accounts` | Dev (`admins.manage`) | Create an **admin** `{username, password}` (password ≥ 12) → 201 the account; 409 `username_taken`, 422 `invalid_username` / `password_too_short`. Audited |
+| POST | `/admin/dev/accounts/{username}/password` | Dev (`admins.manage`) | New password for an admin `{password}` → 204, its sessions end; 404 `account_not_found` for a dev or worker. Audited |
+| DELETE | `/admin/dev/accounts/{username}` | Dev (`admins.manage`) | Remove an admin → 204; 409 `account_seeded` (`ADMIN_USERNAME`), `account_is_you`; 404 `account_not_found`. Audited |
+| GET | `/admin/dev/audit?before=&limit=` | Dev (`audit.read`) | Audit log, newest first (`limit` 1–200, default 50; `before` = smallest `id` seen): `[{id, at, actor, action, target, inputs, ok, result}]` |
 | GET | `/admin/me` | Admin | Your own account: `{username, scope, language, permissions}`; `permissions` lists what the role may do (`console`, `shopee.ip`, `shopee.credentials`, sorted, T11.2). The console shows pages by these, never by role name |
 | PUT | `/admin/me/language` | Admin | Set your own language (the console account menu), same body and response |
 | POST | `/admin/users/{username}/logout` | Admin | "Log out everywhere": revoke every session of a client account, close its sockets; the password is unchanged; 404 for unknown or admin accounts |
@@ -294,6 +299,12 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `device_revoked` | 403 | | Device revoked by the admin |
 | `nonce_used` | 400 | | Signed request replayed |
 | `clock_off` | 400 | | Device clock too far from the server's |
+| `invalid_username` | 422 | | Dev: a console username may only use letters, digits and `_` (1–64) |
+| `password_too_short` | 422 | `min` | Dev: console passwords need at least `min` (12) characters |
+| `username_taken` | 409 | | Dev: the username already exists |
+| `account_not_found` | 404 | | Dev: no admin account by that name (devs and workers are never targets) |
+| `account_seeded` | 409 | | Dev: the seeded admin (`ADMIN_USERNAME`) can be reset, not removed |
+| `account_is_you` | 409 | | Dev: you can't remove your own account |
 | `polling_too_fast` | 429 | | Device state polled too often |
 | `device_not_found` | 404 | | Admin: device missing |
 | `device_is_revoked` | 409 | | Admin: device is revoked |
