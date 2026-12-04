@@ -17,6 +17,7 @@ from ..models import (
     AdminDeviceResponse,
     AdminPasswordReset,
     AdminUserCreate,
+    LanguageUpdate,
     DeleteCountResponse,
     MessageResponse,
     OutboundResponse,
@@ -99,6 +100,44 @@ async def reset_user_password(
     await auth_service.admin_reset_password(username, body.password)
     logger.info(f"Admin {current_user.username} reset the password of {username}")
     return {"message": "Password reset; all sessions revoked"}
+
+
+@router.put(
+    "/users/{username}/language",
+    response_model=UserResponse,
+    summary="Set an operator's language",
+    description=(
+        "Sets a client account's language (`id` or `en`). It applies at that worker's next "
+        "session start: the apps read the `lang` claim of the next token pair "
+        "(V2_LOCALIZATION_DELTA LQ18, LQ19)."
+    ),
+    responses={
+        403: {"description": "Admin scope required"},
+        404: {"description": "Client account not found"},
+    },
+)
+async def set_user_language(
+    body: LanguageUpdate,
+    username: str = Path(..., min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_]+$"),
+    current_user: User = Depends(require_admin),
+):
+    user = await auth_service.set_language(username, body.language, client_only=True)
+    logger.info(f"Admin {current_user.username} set the language of {username}")
+    return user
+
+
+@router.put(
+    "/me/language",
+    response_model=UserResponse,
+    summary="Set your own language",
+    description=(
+        "The console account menu (V2_LOCALIZATION_DELTA LQ17). Returned in the `lang` claim "
+        "from the next token pair on."
+    ),
+    responses={403: {"description": "Admin scope required"}},
+)
+async def set_own_language(body: LanguageUpdate, current_user: User = Depends(require_admin)):
+    return await auth_service.set_language(current_user.username, body.language, client_only=False)
 
 
 @router.get(

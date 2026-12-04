@@ -128,6 +128,19 @@ def _revoke_user_sessions(db, username: str) -> list[str]:
     return sids
 
 
+def set_user_language(username: str, language: str, *, client_only: bool) -> User | None:
+    """Set an account's language. None when the user is unknown (or an admin while
+    ``client_only``: admins only set their own, through ``/admin/me/language``)."""
+    with get_db() as db:
+        user = db.execute(select(User).filter(User.username == username)).scalars().first()
+        if not user or (client_only and user.scope == "admin"):
+            return None
+        user.language = language
+        db.commit()
+        db.refresh(user)
+        return user
+
+
 def set_password_and_revoke_sessions(username: str, password_hash: str) -> bool:
     """Replace a client account's password and revoke all its sessions atomically."""
     with get_db() as db:

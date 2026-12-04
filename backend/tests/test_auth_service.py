@@ -181,7 +181,7 @@ def test_refresh_rejects_already_used_token(monkeypatch):
 def test_get_tokens_starts_a_session_at_login(monkeypatch):
     expires = datetime.now(UTC) + timedelta(hours=1)
     created = []
-    monkeypatch.setattr(auth_service, "create_access_token", lambda u, sid: f"access:{sid}")
+    monkeypatch.setattr(auth_service, "create_access_token", lambda u, sid, **_: f"access:{sid}")
     monkeypatch.setattr(
         auth_service, "create_refresh_token", lambda u, sid: ("refresh", "jti", expires)
     )
@@ -198,7 +198,7 @@ def test_get_tokens_starts_a_session_at_login(monkeypatch):
 
 def test_get_tokens_rotation_fails_when_session_was_revoked(monkeypatch):
     expires = datetime.now(UTC) + timedelta(hours=1)
-    monkeypatch.setattr(auth_service, "create_access_token", lambda u, sid: "access")
+    monkeypatch.setattr(auth_service, "create_access_token", lambda u, sid, **_: "access")
     monkeypatch.setattr(
         auth_service, "create_refresh_token", lambda u, sid: ("refresh", "jti", expires)
     )

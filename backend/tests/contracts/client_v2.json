@@ -1843,6 +1843,49 @@
         "type": "object"
       },
       "success_200": true
+    },
+    "PUT /v2/me/language": {
+      "params": {
+        "X-Client-Version": {
+          "in": "header",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        }
+      },
+      "request": {
+        "nullable": false,
+        "properties": {
+          "language": {
+            "nullable": false,
+            "required": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "response": {
+        "nullable": false,
+        "properties": {
+          "language": {
+            "nullable": false,
+            "required": false,
+            "type": "string"
+          },
+          "scope": {
+            "nullable": false,
+            "required": true,
+            "type": "string"
+          },
+          "username": {
+            "nullable": false,
+            "required": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "success_200": true
     }
   },
   "ws_items": {

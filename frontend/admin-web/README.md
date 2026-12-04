@@ -70,12 +70,24 @@ fails when the committed file is stale.
   pick event. The stock location mode comes from `/meta` (the count form asks for a bin only in
   `multi` mode). The Dashboard shows a "Blocked tasks" banner linking to `?status=blocked`.
 
-## Language (T10.5)
+## Language (T10.5, T10.9)
 
-The console is in Indonesian by default; English is in the account menu → Bahasa / Language,
-kept per browser in `localStorage` `oc.console.language` (V2_LOCALIZATION_DELTA LQ1, LQ2). Naive
-UI's own texts and date pickers follow it (`idID` / `enUS` on `NConfigProvider`), and so does
-`<html lang>`.
+The console is in Indonesian by default. Once logged in it shows **the account's language**: the
+session store reads the access token's `lang` claim (`tokenLanguage()`; missing or unknown =
+Indonesian, P-40) on login and on `restore()`, which runs before mount, so a reload shows the
+right language without a flash. A token refresh mid-session keeps the language on screen, so a
+change made in another browser applies at the next login or reload (LQ19). The login page and
+everything after logout (or an ended session) are Indonesian (LQ16). Nothing is kept per browser:
+the old `localStorage` key `oc.console.language` is neither read nor written (LQ20). Naive UI's
+own texts and date pickers follow the language (`idID` / `enUS` on `NConfigProvider`), and so
+does `<html lang>`.
+
+- Account menu → Bahasa / Language saves to the account (`saveMyLanguage()` in
+  `lib/language.ts`, `PUT /admin/me/language`) and switches only when the server took it; a
+  failure shows `errorText(e)` and keeps the current language (P-42).
+- Workers: a Language column (a card row on mobile) sets a worker's language with
+  `PUT /admin/users/{username}/language` (`useWorkers().setLanguage`); the row shows the answer,
+  and the page notes that it applies at the worker's next login (LQ18, LQ19).
 
 - Every text the admin sees comes from `t('key', { name: value })` in `src/i18n/`. `id.ts`
   holds the keys (Indonesian, the default); `en.ts` is typed against it, so a missing or extra
@@ -99,8 +111,9 @@ UI's own texts and date pickers follow it (`idID` / `enUS` on `NConfigProvider`)
   SKUs, SNs, couriers, tags and names from the data, "Order Checker Console".
 - `lib/time.ts` (`timeAgo`, `formatShort`, `formatDay`) takes the language (default: the current
   one) and has Indonesian month names. Tests run in English (`src/test-setup.ts`);
-  `i18n/i18n.test.ts` and `time.test.ts` check Indonesian, key and placeholder parity, plurals
-  and the stored choice.
+  `i18n/i18n.test.ts` and `time.test.ts` check Indonesian, key and placeholder parity and
+  plurals; `stores/session.test.ts`, `lib/language.test.ts` and `stores/workers.test.ts` the
+  per-account language.
 
 ## Hosting
 

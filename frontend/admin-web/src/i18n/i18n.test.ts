@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { id } from './id'
 import { en } from './en'
-import { DEFAULT_LANG, LANG_KEY, readLanguage, saveLanguage, setLanguage, t, translate, useLanguage, type Key } from '.'
+import { asLang, DEFAULT_LANG, languageName, setLanguage, t, translate, useLanguage, type Key } from '.'
 import { KNOWN_STATUSES, statusLabel } from '../lib/orders'
 import { groups } from '../nav'
 
@@ -71,17 +71,20 @@ describe('language choice', () => {
     useLanguage().lang.value = 'en'
   })
 
-  it('is Indonesian by default and remembered per browser', () => {
-    localStorage.clear()
+  it('is Indonesian by default and for anything but "en" (P-40)', () => {
     expect(DEFAULT_LANG).toBe('id')
-    expect(readLanguage()).toBe('id')
-    saveLanguage('en')
-    expect(localStorage.getItem(LANG_KEY)).toBe('en')
-    expect(readLanguage()).toBe('en')
-    saveLanguage('id')
-    expect(localStorage.getItem(LANG_KEY)).toBeNull()
-    localStorage.setItem(LANG_KEY, 'fr')
-    expect(readLanguage()).toBe('id')
+    expect(asLang('en')).toBe('en')
+    for (const value of ['id', undefined, null, 'fr', 1]) expect(asLang(value)).toBe('id')
+    expect(languageName('id')).toBe('Bahasa Indonesia')
+  })
+
+  it('is not kept per browser (LQ20: the account holds it)', () => {
+    localStorage.clear()
+    localStorage.setItem('oc.console.language', 'en')
+    setLanguage('id')
+    expect(localStorage.getItem('oc.console.language')).toBe('en') // neither written nor removed
+    setLanguage('en')
+    expect(localStorage.length).toBe(1)
   })
 
   it('names the navigation in the chosen language', () => {

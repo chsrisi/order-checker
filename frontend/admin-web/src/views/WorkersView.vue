@@ -21,7 +21,7 @@ import { useDevices } from '../stores/devices'
 import { usePolling } from '../lib/usePolling'
 import { useIsMobile } from '../lib/useIsMobile'
 import { deviceName, devicesOf } from '../lib/workers'
-import { t } from '../i18n'
+import { languageName, languages, t, type Lang } from '../i18n'
 import { errorText } from '../lib/errors'
 
 const workers = useWorkers()
@@ -112,6 +112,25 @@ function onAction(key: string, name: string) {
   else if (key === 'delete') confirmDelete(name)
 }
 
+// The worker's language (T10.9, LQ18): saved to their account, shown at their next login (LQ19).
+async function changeLanguage(name: string, language: Lang) {
+  try {
+    await workers.setLanguage(name, language)
+    message.success(t('worker.language.done', { name, language: languageName(language) }))
+  } catch (e) {
+    message.error(errorText(e))
+  }
+}
+
+function languagePicker(w: Worker) {
+  const options = languages.map((l) => ({ key: l.key, label: `${w.language === l.key ? '✓ ' : ''}${l.label}` }))
+  return h(
+    NDropdown,
+    { trigger: 'click', options, onSelect: (key: Lang) => key !== w.language && changeLanguage(w.username, key) },
+    () => h(NButton, { size: 'small', quaternary: true, 'aria-label': t('worker.col.language') }, () => `${languageName(w.language)} ▾`),
+  )
+}
+
 function deviceTags(name: string) {
   const list = devicesOf(name, devices.list)
   if (!list.length) return h(NText, { depth: 3 }, () => t('worker.notSignedIn'))
@@ -125,6 +144,7 @@ function deviceTags(name: string) {
 const columns = computed<DataTableColumns<Worker>>(() => [
   { title: t('worker.col.worker'), key: 'username', render: (w) => h(NText, { strong: true }, () => w.username) },
   { title: t('worker.col.devices'), key: 'devices', render: (w) => deviceTags(w.username) },
+  { title: t('worker.col.language'), key: 'language', render: (w) => languagePicker(w) },
   {
     title: '',
     key: 'actions',
@@ -146,7 +166,7 @@ const columns = computed<DataTableColumns<Worker>>(() => [
       <NButton type="primary" @click="creating = true">{{ t('worker.new') }}</NButton>
     </div>
     <NText depth="3" tag="p" style="margin: 8px 0 12px">
-      {{ t('worker.intro') }}
+      {{ t('worker.intro') }} {{ t('worker.language.note') }}
     </NText>
 
     <NAlert v-if="workers.error" type="error">{{ workers.error }}</NAlert>
@@ -162,6 +182,10 @@ const columns = computed<DataTableColumns<Worker>>(() => [
           </NDropdown>
         </div>
         <div style="margin-top: 8px"><component :is="() => deviceTags(w.username)" /></div>
+        <div class="card-language">
+          <NText depth="3">{{ t('worker.col.language') }}</NText>
+          <component :is="() => languagePicker(w)" />
+        </div>
       </NCard>
     </div>
     <NDataTable v-else :columns="columns" :data="rows" :bordered="false" :row-key="(w: Worker) => w.username" />
@@ -191,6 +215,12 @@ const columns = computed<DataTableColumns<Worker>>(() => [
 .cards {
   display: grid;
   gap: 12px;
+}
+.card-language {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
 }
 .card-head {
   display: flex;

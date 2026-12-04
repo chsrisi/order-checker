@@ -1,8 +1,10 @@
 package com.bakingholic.orderchecker.auth
 
+import com.bakingholic.orderchecker.core.Language
 import java.util.Base64
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -13,9 +15,16 @@ data class Tokens(val access: String, val refresh: String)
 
 /**
  * The claims the app reads from its own access token, without verifying it (Q11: the server
- * verifies; the app only refreshes early and shows who is logged in).
+ * verifies; the app only refreshes early, shows who is logged in and, at session start, shows
+ * the worker's language). `lang` missing (an older server, an older token) or unknown means
+ * Indonesian (P-40).
  */
-data class AccessClaims(val subject: String?, val sessionId: String?, val expiresAtEpochSeconds: Long?) {
+data class AccessClaims(
+    val subject: String?,
+    val sessionId: String?,
+    val expiresAtEpochSeconds: Long?,
+    val language: Language = Language.DEFAULT,
+) {
     fun expiresWithin(seconds: Long, nowEpochSeconds: Long): Boolean =
         expiresAtEpochSeconds != null && expiresAtEpochSeconds - nowEpochSeconds <= seconds
 
@@ -32,6 +41,7 @@ data class AccessClaims(val subject: String?, val sessionId: String?, val expire
                     subject = obj["sub"]?.jsonPrimitive?.contentOrNull,
                     sessionId = obj["sid"]?.jsonPrimitive?.contentOrNull,
                     expiresAtEpochSeconds = obj["exp"]?.jsonPrimitive?.longOrNull,
+                    language = Language.fromTag((obj["lang"] as? JsonPrimitive)?.contentOrNull),
                 )
             }.getOrDefault(AccessClaims(null, null, null))
         }

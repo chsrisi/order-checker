@@ -1,6 +1,7 @@
 package com.bakingholic.orderchecker.auth
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.bakingholic.orderchecker.core.Language
 import java.io.File
 import java.nio.file.Files
 import javax.crypto.KeyGenerator
@@ -55,5 +56,21 @@ class TokenStoreTest {
         assertEquals(true, claims.expiresWithin(60, 950))
         assertEquals(false, claims.expiresWithin(60, 900))
         assertNull(AccessClaims.parse("garbage").subject)
+    }
+
+    @Test
+    fun theLanguageClaimIsReadAndAnythingElseIsIndonesian() {
+        fun lang(value: String?) = AccessClaims.parse(SessionManagerTest.jwt("alice", "sid-9", 1_000, lang = value))
+        assertEquals(Language.EN, lang("\"en\"").language)
+        assertEquals(Language.ID, lang("\"id\"").language)
+        assertEquals(Language.ID, lang(null).language) // missing: an older server or token (P-40)
+        assertEquals(Language.ID, lang("\"fr\"").language) // unknown
+        assertEquals(Language.ID, lang("\"EN\"").language) // the server sends lower case only
+        assertEquals(Language.ID, lang("null").language)
+        // A claim of the wrong shape doesn't cost the other claims.
+        val odd = lang("""{"x":1}""")
+        assertEquals(Language.ID, odd.language)
+        assertEquals("alice", odd.subject)
+        assertEquals(Language.ID, AccessClaims.parse("garbage").language)
     }
 }

@@ -13,8 +13,11 @@ import {
   NMenu,
   NTag,
   NText,
+  useMessage,
   type MenuOption,
 } from 'naive-ui'
+import { errorText } from '../lib/errors'
+import { saveMyLanguage } from '../lib/language'
 import { useSession } from '../stores/session'
 import { useLive } from '../stores/live'
 import { useLoginRequests } from '../stores/loginRequests'
@@ -33,6 +36,7 @@ const route = useRoute()
 const router = useRouter()
 const mobile = useIsMobile()
 const drawer = ref(false)
+const message = useMessage()
 
 const item = (page: NavPage): MenuOption => ({
   key: page.name,
@@ -73,7 +77,14 @@ const accountMenu = computed(() => [
 ])
 async function onAccount(key: string) {
   if (key.startsWith('theme:')) theme.setMode(key.slice('theme:'.length) as ThemeMode)
-  else if (key.startsWith('lang:')) language.setLanguage(key.slice('lang:'.length) as Lang)
+  else if (key.startsWith('lang:')) {
+    // Saved to the account; on failure the language stays as it was (P-42).
+    try {
+      await saveMyLanguage(key.slice('lang:'.length) as Lang)
+    } catch (e) {
+      message.error(errorText(e))
+    }
+  }
   else if (key === 'about') await router.push({ name: 'about' })
   else if (key === 'classic') window.location.href = '/'
   else {

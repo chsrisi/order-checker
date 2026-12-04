@@ -74,10 +74,27 @@ device-local; a removed name comes back on that worker's next login.
 
 ## Language (Indonesian default)
 
-The app is in **Indonesian** unless the hidden settings say **English** (Settings → Language;
-`docs/V2_LOCALIZATION_DELTA.md`). The device's system language is ignored. The choice is stored
-per device in plain `SharedPreferences` (`ui_prefs`, P-37) and applied in
-`MainActivity.attachBaseContext`; changing it recreates the screen (settings stay unlocked).
+The language belongs to the **worker** (`docs/V2_LOCALIZATION_DELTA.md` rounds 4-5, T10.8).
+The device's system language is ignored.
+
+- The server puts it in the access token's `lang` claim (`AccessClaims.language`; missing or
+  unknown = Indonesian). `SessionManager` keeps **the language on screen**
+  (`core/languageAfter`, P-41): a session start (password login, approved login request, the
+  admin's direct switch, all through `accept`) and an app restart (`restore()`, from the stored
+  token, so offline too) show the claim; a refresh keeps the language on screen (a change made
+  elsewhere waits for the next session start, LQ19). After a successful save the app refreshes
+  once, so the stored token carries the new claim and a restart keeps it. Logout, a
+  revoked device, a session the server ended and no session at start show **Indonesian**
+  (LQ16). With no worker (login, update and hidden-settings screens) it is Indonesian.
+- It is stored in plain `SharedPreferences` (`ui_prefs`/`worker_language`, P-37) before the
+  flow changes and read in `MainActivity.attachBaseContext`. When `AppViewModel.language`
+  differs from the activity's, `MainActivity` covers the screen and recreates, so Home never
+  shows in the previous worker's language; the view model and the open screen survive. The
+  pre-T10.8 hidden-settings key (`language`) is dropped on start (LQ20).
+- The worker changes it on **Device info** (Language, above Log out): `PUT /v2/me/language`,
+  shown only once saved; a failure shows the error and keeps the language (P-42). The row
+  needs `/v2/meta` `features.worker_language` (P-43; Device info fetches `/v2/meta` again if it
+  is missing, e.g. after an offline start).
 
 - `res/values/strings.xml` is Indonesian (the default, `tools:locale="id"`);
   `res/values-en/strings.xml` is English. Never add `values-in/` or `values-id/`.

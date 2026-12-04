@@ -594,6 +594,7 @@ export const en: Dict = {
   // worker
   'worker.changePassword': "Change password",
   'worker.col.devices': "Devices now",
+  'worker.col.language': "Language",
   'worker.col.worker': "Worker",
   'worker.confirmPassword': "Confirm password",
   'worker.create': "Create",
@@ -612,6 +613,8 @@ export const en: Dict = {
   'worker.deviceOffline': "{device} · offline",
   'worker.deviceOnline': "{device} · online",
   'worker.intro': "Operator accounts. Admins are not listed. \"Devices now\" shows the v2 devices each worker is signed in on.",
+  'worker.language.done': "{name}'s language: {language}. It applies at their next login.",
+  'worker.language.note': "A worker's language applies at their next login.",
   'worker.logout.confirm': "Log out everywhere",
   'worker.logout.content': "Every device they are signed in on returns to the login screen within seconds. Their password stays the same.",
   'worker.logout.done': "{name} logged out everywhere",

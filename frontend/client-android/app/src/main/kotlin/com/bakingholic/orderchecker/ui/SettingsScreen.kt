@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -27,7 +26,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.bakingholic.orderchecker.R
-import com.bakingholic.orderchecker.core.Language
 import com.bakingholic.orderchecker.net.ServerProfile
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.settings.PinGate
@@ -48,10 +46,9 @@ fun SettingsScreen(
     knownWorkers: List<String> = emptyList(),
     onForgetWorker: (String) -> Unit = {},
     onForgetAllWorkers: () -> Unit = {},
-    language: Language = Language.DEFAULT,
-    onLanguageChange: (Language) -> Unit = {},
 ) {
-    // Saveable: a language change recreates the activity and must not ask for the PIN again.
+    // Saveable: a recreate (a session ending while it is open changes the language) must not
+    // ask for the PIN again.
     var unlocked by rememberSaveable { mutableStateOf(false) }
     val saved = stringResource(R.string.settings_saved)
     Column(
@@ -88,7 +85,6 @@ fun SettingsScreen(
         var message by remember { mutableStateOf<String?>(null) }
         Text(stringResource(R.string.settings_app_version, appVersion))
         Text(deviceInfo)
-        LanguageSection(language, onLanguageChange)
         OutlinedTextField(primary, { primary = it }, label = { Text(stringResource(R.string.settings_primary)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("primary"))
         OutlinedTextField(fallback, { fallback = it }, label = { Text(stringResource(R.string.settings_fallback)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(clientId, { clientId = it }, label = { Text(stringResource(R.string.settings_client_id)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -119,25 +115,5 @@ fun SettingsScreen(
         ScannerTest(scanSuffix, onScanSuffixChange)
         KnownWorkersSection(knownWorkers, onForgetWorker, onForgetAllWorkers)
         OutlinedButton(onClick = onClose, modifier = Modifier.testTag("close_settings")) { Text(stringResource(R.string.action_close)) }
-    }
-}
-
-/** Each language named in itself, so either can be found whatever is shown now. */
-@Composable
-private fun LanguageSection(language: Language, onChange: (Language) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Language.entries.forEach { option ->
-                FilterChip(
-                    selected = option == language,
-                    onClick = { onChange(option) },
-                    label = {
-                        Text(stringResource(if (option == Language.ID) R.string.language_id else R.string.language_en))
-                    },
-                    modifier = Modifier.testTag("language_${option.name}"),
-                )
-            }
-        }
     }
 }

@@ -142,7 +142,8 @@ zone unknown, and unused. `src/timezone.py` holds the business clock: one fixed
 ### 4.1 Tables
 
 **`auth.users`**: `username` PK; `password_hash` (Argon2 via passlib); `scope` (`"admin"` |
-`"client"`; plain string, no enum or constraint).
+`"client"`; plain string, no enum or constraint); `language` (T10.7: `'id'` | `'en'` | NULL,
+CHECK `ck_users_language`; NULL = Indonesian).
 
 **`auth.sessions`** (T6.2): one row per login. `id` PK (= the `sid` token claim);
 `username` FK → users (indexed); `created_at`; `expires_at` (indexed; extended to the newest
@@ -289,7 +290,20 @@ Redis needs ≥ 6.2 (`GETDEL`). Compose ships `redis:8.8-alpine`.
 
 **Tokens.** RS256 JWTs signed by `key_mgr` with header `kid`. Claims: `sub` (username),
 `sid` (session id), `type` (`access` | `refresh`), `jti` (random hex), `iat`, `nbf`, `exp`,
-`aud`, `iss`.
+`aud`, `iss`; access tokens also `lang` (T10.7, P-40: the account's resolved language, `id`
+when unset). Every pair is minted by `auth_service.get_tokens` from the user row (login, admin
+login, refresh, an approved login request, a direct switch), so `lang` follows a change from
+the next pair on. The server never reads `lang`; the apps apply it at session start
+(V2_LOCALIZATION_DELTA LQ15, LQ19). The console (`frontend/admin-web`, T10.9) applies it on
+login and on a reload's session restore, keeps the language on screen across refreshes, returns
+to Indonesian on logout, and keeps nothing per browser (LQ16, LQ20). The Android app
+(`frontend/client-android`, T10.8) applies it when a session starts (password login, an
+approved login request, the admin's direct switch, and a restart with stored tokens, from the
+stored token's claim), before Home shows; a refresh keeps the language on screen, and a save
+from Device info is followed by one refresh so the stored claim is current; logout, a revoked
+device, a session the server ended and no session at start return to Indonesian (P-41). The worker changes it on Device
+info (`PUT /v2/me/language`, applied only once saved, P-42), shown only when `/v2/meta` has
+`features.worker_language` (P-43). The hidden settings have no language choice any more.
 `aud`/`iss` default to `api.bakingholic:<APP_ENV>` / `auth.bakingholic:<APP_ENV>`
 (overridable with `JWT_AUDIENCE`/`JWT_ISSUER`); a token from another environment is rejected.
 Verification requires all claims, checks `type`, allows `JWT_LEEWAY_SECONDS` (30) of skew.
@@ -643,7 +657,10 @@ admins get `outbound_update`. `/admin/history/outbound` lists closed scans; expo
   their task, stock untouched, with `owner_user = NULL`. Then its sockets are closed and
   `pick_item_entries`, `outbound_items` and `shopee_orders` go to admins, `stocks_update`
   to everyone.
-- All three broadcast `users_update` (`[{username, scope}]`) to admins.
+- `PUT /admin/users/{username}/language` (client accounts only, else 404 `worker_not_found`),
+  `PUT /admin/me/language` and `PUT /v2/me/language` (the caller's own) set `language`
+  (T10.7, P-39); they don't touch sessions.
+- All of these broadcast `users_update` (`[{username, scope, language}]`) to admins.
 - Admin accounts cannot be created, reset or deleted through the API.
 - Password minimum length is a dormant switch (KNOWN_LIMITATIONS #9).
 

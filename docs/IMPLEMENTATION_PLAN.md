@@ -135,6 +135,11 @@ that applies unless you say otherwise.
 | P-36 | Statuses without a maintainer label (T10.2, LQ10, **accepted**) | UNPAID *Belum bayar*, RETRY_SHIP *Kirim ulang*, TO_CONFIRM_RECEIVE *Menunggu diterima*, IN_CANCEL *Dalam pembatalan*, TO_RETURN *Pengembalian* | Shopee Seller Centre's own wording |
 | P-37 | Where the language is stored (T10.1, T10.5) | Android: plain `SharedPreferences` (read synchronously in `attachBaseContext`; DataStore is async), not a secret; console: `localStorage`, like the theme | DataStore read with `runBlocking` at start |
 | P-38 | Error code form (T10.3) | `code` is snake_case, stable, documented in API.md; optional, so an error without one is still valid; codes never reused for another meaning | Numeric codes |
+| P-39 | Endpoints for the worker's language (T10.7, LOC DELTA R4/R5) | Own choice: `PUT /v2/me/language` (operators, v2 only, version-gated; not mirrored, so `client_v1.json` stays byte-identical) and `PUT /admin/me/language` (console). An admin setting a worker's: `PUT /admin/users/{username}/language`. Body `{"language": "id" \| "en"}`; `GET /admin/users` gains `language` | One shared `/auth/me/language` mirrored at `/v2` (would add a path next to the frozen v1 auth routes) |
+| P-40 | The `lang` claim (T10.7, LQ15) | Always present on access tokens, the resolved value (`"id"` when the column is NULL). A token without it (an older server, a token minted before the deploy) means Indonesian | Only when set |
+| P-41 | Android: when the language is applied (T10.8, LQ16, LQ19) | `LanguageStore` keeps **the language on screen**, still read synchronously in `attachBaseContext` (P-37). Session start (login, approved request, direct switch) sets it from the new token's claim and recreates **before Home shows** if it changed; logout and "no session" set Indonesian. ~~`restore()` keeps it (same worker).~~ **Revised 2026-12-03 to match LQ19 (delta wins):** an app restart is a session start, so `restore()` applies the stored token's claim (no network); after a successful save the app refreshes once so the stored token carries the new claim. Refresh never changes it | Read the claim on every refresh |
+| P-42 | A save that fails (T10.8, T10.9) | Shows the error and keeps the old language. No local-only change, so the account and the screen never disagree | Apply locally and retry later |
+| P-43 | Android against an older server (T10.8) | `/v2/meta` `features.worker_language: true` (additive); without it the Device info switch is hidden and the app stays Indonesian | Show the switch and fail with the server's 404 |
 
 ---
 
@@ -1286,7 +1291,8 @@ once PR #8 is merged.
 Every user-visible string of the Android client and the Vue console in Indonesian (default) and
 English, chosen in the app. Precedence: V2_LOCALIZATION_DELTA > this plan >
 V2_LOCALIZATION_SPEC. Order: T10.1 → T10.2 → T10.3 → T10.4 (Android first, Q86); T10.5 after
-T10.2, T10.6 after T10.3 and T10.5. `client_v1.json` stays byte-identical; no new runtime
+T10.2, T10.6 after T10.3 and T10.5; T10.7 → T10.8 and T10.9 (per-worker language, LOC DELTA
+rounds 4–5; the backend ships before the Android build). `client_v1.json` stays byte-identical; no new runtime
 dependency. Each Android task ships as a normal OTA build (LQ9). The maintainer reviews the
 Indonesian text as each task's UX acceptance (LQ8).
 
@@ -1365,6 +1371,61 @@ Indonesian text as each task's UX acceptance (LQ8).
 - Tests: mapping and fallback.
 - Accept: a refused action in both languages.
 
+**T10.7 Backend: the worker's language**
+- Goal: the language is stored per account and handed out with every token pair (LQ3 revised,
+  LQ15, LQ18).
+- Refs: SPEC §7; LOC DELTA R4/R5 (LQ3, LQ15, LQ18, LQ20); P-39, P-40, P-43.
+- Change: migration adding `auth.users.language` (nullable, `CHECK (language IN ('id','en'))`,
+  no backfill, LQ20); `User.language`; `create_access_token` takes the user's resolved language
+  and adds the `lang` claim (P-40), so login, admin login, refresh, approved login requests and
+  the direct switch all carry it (all go through `get_tokens`); the three endpoints of P-39
+  (scope checks: an operator only sets their own, `/admin/*` needs admin; unknown username 404;
+  an invalid value 422); `UserResponse.language`; `features.worker_language` in `/meta` and
+  `/v2/meta` (P-43); OpenAPI exports and the console `schema.d.ts` regenerated.
+- Tests: the claim on each of the five token paths, `"id"` for NULL; the claim follows a change
+  on the next refresh; each endpoint's success, scope refusal, 404 and 422; an operator cannot
+  set another account's; `client_v1.json` byte-identical, `client_v2.json` grows only by the
+  new path and the feature flag; migration up/down in the PostgreSQL gate.
+- Docs: API.md (endpoints, claim, flag), SYSTEM_REFERENCE (auth: claims; users table),
+  OPERATIONS if the release notes need a line.
+- Accept: Ruff, full pytest with PostgreSQL, the migration gate.
+
+**T10.8 Android: language per worker**
+- Goal: each worker sees their own language from the first Home frame; nobody's language before
+  login (LQ16, LQ17, LQ19).
+- Refs: SPEC §7.3; LOC DELTA R5; P-37, P-41, P-42, P-43.
+- Change: `AccessClaims` reads `lang`; session start (password login, approved request, direct
+  switch on the state poll) applies it before Home (P-41: the view model exposes the language,
+  `MainActivity` stores it and recreates); logout, a revoked device and "no session" at start go
+  back to Indonesian; **Device info** gets Language (Indonesia / English) above Log out, saved
+  with `PUT /v2/me/language` and applied on success (P-42), shown only when the server has
+  `features.worker_language` (P-43); the hidden-settings Language section is removed (LQ16).
+- Tests: claim parsing (present, missing, unknown value → Indonesian); the session-start rule
+  on each path and on logout (pure logic, no activity); a failed save keeps the language; the
+  switch is hidden without the flag; string parity still green.
+- Docs: client-android README, V2_UX (Device info), SYSTEM_REFERENCE §12.
+- Accept: emulator against a local backend: worker A (English) and B (Indonesian) take turns on
+  one device by password, approved request and admin switch; Home never shows in the wrong
+  language; after logout the login screen is Indonesian; the change survives an app restart
+  offline. OTA build (LQ9).
+
+**T10.9 Console: language per account**
+- Goal: the console shows the logged-in admin's language; admins can set a worker's (LQ17,
+  LQ18).
+- Refs: LOC DELTA R5; P-39, P-40, P-42.
+- Change: the session store reads `lang` from the access token and sets the language on login
+  and on `restore()` (before mount, so no flash); logout and the login page use Indonesian; the
+  account menu's Language saves with `PUT /admin/me/language` and applies on success (P-42); the
+  `localStorage` key `oc.console.language` is no longer read or written (LQ20); Workers view: a
+  language column and a set-language action (`PUT /admin/users/{username}/language`), with a
+  note that it applies at the worker's next login (LQ19).
+- Tests: claim → language on login and restore, missing claim → Indonesian; logout resets it;
+  a failed save keeps it; the Workers action calls the endpoint and refreshes the row; i18n
+  parity green.
+- Docs: admin-web README (i18n section), V2_UX §2.3 note.
+- Accept: two admin accounts with different languages in two browsers; a reload keeps each
+  account's language; a worker's language set in Workers shows on their next Android login.
+
 ### Housekeeping (any time; D2.1)
 
 - **TH.1**
@@ -1417,6 +1478,7 @@ sandbox runs in parallel ([MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC
   Shopee status names and plurals. Both apps, Android first (Q86). **Specced 2026-12-01:**
   [V2_LOCALIZATION_SPEC.md](V2_LOCALIZATION_SPEC.md). **Planned 2026-12-01:** step 10
   (T10.1–T10.6); decisions in [V2_LOCALIZATION_DELTA.md](V2_LOCALIZATION_DELTA.md).
+  **Per worker (2026-12-02):** spec §7, delta rounds 4–5, T10.7–T10.9.
 - **Finder** (client and console): proposal in V2_UX §3.1 (Q84). Not now.
 - **Admin BOM view deprecation** (Q85): goes with the Flutter admin (T7.11); the BOM backend stays.
 
@@ -1635,3 +1697,6 @@ same change as the task.
 | T10.4 | built, UX acceptance open | 2026-12-01: `net/ServerError.kt` parses `detail`/`code`/`params` and maps 36 worker-facing codes (orders and picks, stock, tasks, login, login requests, device) to resources; 28 new `code_*` strings, the login and device codes reuse existing texts. `ActionResult.Failed` carries `errorCode`/`params` and its `message` falls back to `detail`; `ApiException.error` the same for login and login requests; the device poller reads `device_revoked`/`clock_off` and still the English detail for an older server. Admin-only codes are left out (they show `detail`). Tests: `ServerErrorTest` (parse, known code in both languages, unknown/no code/missing param → `detail`, every code's arguments in both files, every code in API.md), coded count refusal and alert in `OpsControllerTest`, coded revoke/clock-off in `DeviceStatePollerTest`; `Indonesian` helper beside `English`. 158 unit tests (mutation-checked), lint clean. **Emulator against a throwaway backend at T10.3:** an order claimed by another worker → "Pesanan sudah diambil pekerja lain."; a count refused by the server after the task moved shelves → "Rak salah: tugas ini menghitung rak B-02." **Not checked on the emulator:** an over-unassign (`pick_quantity_exceeded`), because the app's unassign does not let you ask for more than was picked; covered by the unit test. Ships with T10.1-T10.3 as one OTA build |
 | T10.5 | built, UX acceptance open | 2026-12-02: `src/i18n/` with `t()`, `translate()`, a reactive language ref (`localStorage` `oc.console.language`, default `id`), `id.ts` (511 keys, the source) and `en.ts` typed against it; `{ one, other }` plurals for English. Account menu → Bahasa / Language next to Theme; Naive UI `idID`/`dateIdID` and `<html lang>` follow; `index.html` defaults to `lang="id"`. Every view, component, dialog, `message.*`, table column and lib/store text moved to `t()` (nav labels are getters, column and option lists `computed` or functions: `statusOptions()`, `typeOptions()`, `reasonOptions()`, `orderStateLabel()`, `deviceStatusLabel()`). `statusLabel()` is the status table (LQ6, LQ10) with title-case fallback. `lib/time.ts` per language with Indonesian months. A button labelled just Close keeps "Close" via `common.close`; longer labels say *Tutup* ("Tutup semua 12 scan…", *Tutup sebagai sudah diambil*); Dashboard, Approve and Revoke stay English (V2_LOCALIZATION_DELTA round 3, LQ14). The logout-everywhere toast shows the console's own text instead of the server message. CSV headers stay English (LQ7). Tests: `i18n.test.ts` (key and placeholder parity, Indonesian one form, Close, plurals, live switch, stored choice, Indonesian nav, the status table), `time.test.ts` in both languages; Vitest runs in English (`src/test-setup.ts`); 100 tests, typecheck, `check:api`, build green; placeholder parity mutation-checked. **Visual check** (Playwright Firefox from the scratchpad against a throwaway backend; nothing added to the project): every page at 1366 px and 390 px in both languages; *Pengiriman keluar (n)* fits in the phone Orders tabs and as the desktop "Scan pengiriman keluar" heading (LQ13); the language switches live and survives a reload |
 | T10.6 | built, UX acceptance open | 2026-12-02: `ApiError` keeps `code` and string `params` (`readError`/`apiError` in `api/http.ts`, also for the console login); `lib/errors.ts`: `codeText(code, params)` and `errorText(e)`, used at every place the console showed a caught error (25 sites, LoginView after its 401/429 texts). An `error.<code>` entry for **every** code in API.md (55, admin and operator), Android's wording where it has one; statuses and task types in params use the console labels (`statusLabel`, task status/type, `deviceStatusLabel`). Fallback: unknown code, no code or a missing param → `status: detail` as before. Tests: `lib/errors.test.ts` (the codes equal API.md's table, placeholders only name that row's params, both languages, labels, every fallback, `readError`), both parity tests mutation-checked; 110 tests, typecheck, `check:api`, build green. **Fix found by a peer review of T10.3:** `fetch_chunk_details` raised `CodedHTTPException` without its `code`, so a failed Shopee detail chunk became a `TypeError` and a 500 instead of the documented 502. All Shopee sync errors are now coded: 502 `shopee_fetch_failed` (order list or details) and 503 `shopee_reauth_required` (circuit open, refresh failed); API.md, SYSTEM_REFERENCE §7.1 and Android (`MESSAGES`, both strings files) updated. New tests in `test_sync_completeness.py` run the real raise sites (the detail-chunk one fails on the old code); 682 pytest with PostgreSQL, Ruff check clean, Android lint and unit tests green. Accept: `/tasks?task=99999` (a coded 404) shows *Tugas tidak ditemukan.* / *Task not found.* |
+| T10.7 | done | 2026-12-02: migration `b8e2d4f6a1c3` (`auth.users.language`, nullable, CHECK `ck_users_language`, no backfill); `lang` claim on every access token from `get_tokens` (resolved, `id` for NULL; P-40); `PUT /v2/me/language` (v2 only, gated, `routers/v2/me.py`), `PUT /admin/me/language`, `PUT /admin/users/{username}/language` (client accounts only, 404 `worker_not_found`) via `auth_service.set_language`, which broadcasts `users_update`; `UserResponse.language` (resolved); `features.worker_language` in `/meta` and `/v2/meta` (P-43). `client_v1.json` unchanged; `client_v2.json` grows by `PUT /v2/me/language` only; OpenAPI exports and console `schema.d.ts` regenerated. Tests: `test_worker_language.py` (claim, default, service, routes: scope, 401, 400 without version, 422, 404, meta flag; 21), `integration/test_worker_language_pg.py` (column default, `client_only`, CHECK, password and admin login, refresh follows a change, device-bound session = approved request / direct switch). Expected updates: user payloads gain `language` (`test_admin_users`, `test_ws_contract_v1` users frame, console `devices.test.ts` fixture) |
+| T10.8 | built, acceptance open (build 7 / 2.3.0) | 2026-12-02: `AccessClaims.language` reads `lang` (missing, unknown or not a string = Indonesian, P-40). `core/languageAfter(SessionChange, shown)` is the P-41 rule; `SessionManager` applies it and exposes `language`: `accept` (password login, approved request, direct switch) shows the claim, a refresh ~~and `restore()`~~ keeps the language on screen (2026-12-03: `restore()` now applies the stored token's claim, an app restart being a session start per LQ19; `saveLanguage` refreshes once after a successful save so that claim is current; `SessionChange.Restored(claim)`; tests `anAppRestartShowsTheStoredTokensLanguage`, the save test now restarts too, `aSaveStillCountsWhenTheRefreshAfterItFails`; 180 unit tests, lint 0 errors), `clearLocal` (logout, revoked device, rejected refresh) and no session at start show Indonesian. `LanguageStore` (SharedPreferences, P-37) is written before the flow changes; `MainActivity` compares `AppViewModel.language` with its own, covers the screen and recreates (the shell stays composed, so Device info stays open). New key `worker_language`; the old hidden-settings key is dropped on start (LQ20). Device info: Language row above Log out (Indonesia / English chips), `SessionManager.saveLanguage` → `PUT /v2/me/language`, applied only on success, error line otherwise (P-42); shown only with `features.worker_language` (P-43); Device info fetches `/v2/meta` again when it is missing (an offline start). Hidden-settings Language section removed; strings `info_language`, `language_not_saved` (`settings_language` removed). Tests: claim parsing (`TokenStoreTest`), `languageAfter` per change (`LanguageTest`), per path in `SessionManagerTest` (login with and without the claim, accept, refresh keeps, restore keeps, no session, logout/revoked/ended, save ok, save failed: 500 and offline), `LoginRequesterTest` (approval), `DeviceStatePollerTest` (direct switch), `LanguageChoiceTest` (flag, error texts); 178 unit tests (mutation-checked: refresh/save/end rules), lint 0 errors. **Emulator (API 30, Small_Phone) against a throwaway local backend** (Podman PostgreSQL + Redis, `seed_dev --scenario picking`, `dev_op1` = English via the admin endpoint): password login → English Home; approved login request and admin direct switch from Indonesian `dev_op2` → English Home, frames sampled during each switch show no Home in the old language; logout → Indonesian login; Device info save → switches and stays on Device info; save with the backend down → error, language kept; restart offline keeps English. **Deviation:** P-41 suggested `MainActivity` writes the store; the session writes it instead, so the rule is unit-tested in one place. Not checked: the short AVD |
+| T10.9 | built, acceptance open | 2026-12-02: `stores/session.ts` reads the access token's `lang` (`tokenLanguage()`, missing or unknown = `id`, P-40) and sets the language on login and on `restore()` (before mount, no flash); a refresh mid-session keeps the language on screen (LQ19); logout and an ended session return to Indonesian, and the "session ended" notice is built after the switch, so the login page is all Indonesian (LQ16). `i18n/index.ts` no longer reads or writes `localStorage` `oc.console.language` (LQ20); `asLang()`, `languageName()` added, `setLanguage` kept for the live switch. Account menu → Bahasa / Language saves with `PUT /admin/me/language` (`lib/language.ts` `saveMyLanguage()`, `HttpClient.put`) and switches only on success; a failure shows `errorText(e)` and keeps the language (P-42). Workers: a Language column (desktop) / row (mobile card) with a dropdown that calls `PUT /admin/users/{username}/language` (`useWorkers().setLanguage`), replaces the row with the answer, and toasts that it applies at the worker's next login; the intro says so too (LQ18, LQ19). New strings in `id.ts`/`en.ts` (`worker.col.language`, `worker.language.done`, `worker.language.note`). Tests: `session.test.ts` (claim on login and restore, missing claim → `id`, refresh keeps it, logout and ended session → `id`), `lib/language.test.ts` (saves then switches, failed save keeps it, no-op, nothing in the browser), `stores/workers.test.ts` (endpoint and row), `i18n.test.ts` (`asLang`, nothing stored); 122 tests, typecheck, `check:api`, build green; the refresh guard, the claim, the logout reset and apply-before-save mutation-checked. No visual check yet. Accept (two admins in two browsers, a worker's language on their next Android login) open |

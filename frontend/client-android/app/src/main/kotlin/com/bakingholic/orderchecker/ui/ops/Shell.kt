@@ -1,11 +1,14 @@
 package com.bakingholic.orderchecker.ui.ops
 
+import com.bakingholic.orderchecker.core.Language
 import com.bakingholic.orderchecker.core.UiText
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -89,6 +92,10 @@ fun MainShell(
     footer: @Composable () -> Unit,
     notice: UiText? = null,
     onNoticeShown: () -> Unit = {},
+    language: Language = Language.DEFAULT,
+    languageChoice: Boolean = false,
+    onSaveLanguage: (Language, (UiText?) -> Unit) -> Unit = { _, _ -> },
+    onDeviceInfoOpen: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
     val snackbar = remember { SnackbarHostState() }
@@ -110,6 +117,7 @@ fun MainShell(
         }
     }
     BackHandler(enabled = destination != Destination.HOME) { destination = Destination.HOME }
+    LaunchedEffect(destination) { if (destination == Destination.DEVICE_INFO) onDeviceInfoOpen() }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
@@ -142,7 +150,9 @@ fun MainShell(
                         ops.selectOrder(orderSn)
                         destination = Destination.PICKING
                     })
-                    Destination.DEVICE_INFO -> DeviceInfoScreen(deviceInfo, onLogout)
+                    Destination.DEVICE_INFO -> DeviceInfoScreen(deviceInfo, onLogout) {
+                        if (languageChoice) LanguageChoice(language, onSaveLanguage)
+                    }
                     Destination.PICKING -> PickingScreen(ops, scanSuffix)
                     Destination.OUTBOUND -> OutboundScreen(ops, scanSuffix)
                     Destination.STOCK -> StockScreen(ops, scanSuffix)
@@ -205,16 +215,69 @@ private fun HomeMenu(ops: OpsController, onOpen: (Destination) -> Unit) {
 }
 
 @Composable
-private fun DeviceInfoScreen(rows: List<InfoRow>, onLogout: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun DeviceInfoScreen(rows: List<InfoRow>, onLogout: () -> Unit, beforeLogout: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 Text(row.label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.4f))
                 Text(row.value, modifier = Modifier.weight(0.6f).testTag("info_${row.key}"))
             }
         }
+        beforeLogout()
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().testTag("logout")) { Text(stringResource(R.string.action_log_out)) }
+    }
+}
+
+/**
+ * The worker's language (LQ17), each named in itself so either can be found whatever is shown
+ * now. Saved on the server first; the screen changes only once that succeeded (P-42).
+ */
+@Composable
+private fun LanguageChoice(language: Language, onSave: (Language, (UiText?) -> Unit) -> Unit) {
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<UiText?>(null) }
+    // Laid out like the rows above (label 40 %), so Log out still fits on a small screen.
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.info_language),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(0.4f),
+            )
+            FlowRow(
+                Modifier.weight(0.6f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                LanguageChips(language, saving) { option ->
+                    saving = true
+                    error = null
+                    onSave(option) { failure ->
+                        saving = false
+                        error = failure
+                    }
+                }
+                if (saving) CircularProgressIndicator(Modifier.size(24.dp))
+            }
+        }
+        error?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("language_error")) }
+    }
+}
+
+@Composable
+private fun LanguageChips(language: Language, saving: Boolean, onChoose: (Language) -> Unit) {
+    Language.entries.forEach { option ->
+        FilterChip(
+            selected = option == language,
+            enabled = !saving,
+            onClick = { if (option != language) onChoose(option) },
+            label = { Text(stringResource(if (option == Language.ID) R.string.language_id else R.string.language_en)) },
+            modifier = Modifier.noKeyFocus().testTag("language_${option.name}"),
+        )
     }
 }
 

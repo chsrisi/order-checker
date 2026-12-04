@@ -3,15 +3,16 @@ import { id, type Dict, type Entry } from './id'
 import { en } from './en'
 
 /**
- * The console's language (V2_LOCALIZATION_DELTA LQ1, LQ2, LQ5; IMPLEMENTATION_PLAN T10.5):
- * Indonesian by default, English from the account menu, kept per browser like the theme (P-37).
+ * The console's language (V2_LOCALIZATION_DELTA LQ1, LQ2, LQ5, LQ15-LQ20; IMPLEMENTATION_PLAN
+ * T10.5, T10.9): Indonesian by default and whenever nobody is logged in (the login page, after
+ * logout); once logged in, the account's language from the access token's `lang` claim. Nothing
+ * is kept per browser (LQ20): the session store sets it, the account menu saves it to the account.
  * `id.ts` holds every key; `en.ts` is typed against it, so a missing or extra key fails vue-tsc.
  */
 export type Lang = 'id' | 'en'
 export type Key = keyof Dict
 export type Params = Record<string, string | number>
 
-export const LANG_KEY = 'oc.console.language'
 export const DEFAULT_LANG: Lang = 'id'
 /** Each language named in itself, so it is found whichever language is on. */
 export const languages: Array<{ key: Lang; label: string }> = [
@@ -20,33 +21,26 @@ export const languages: Array<{ key: Lang; label: string }> = [
 ]
 const dicts: Record<Lang, Dict> = { id, en }
 
-export function readLanguage(): Lang {
-  try {
-    return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : DEFAULT_LANG
-  } catch {
-    return DEFAULT_LANG
-  }
+/** A token or server value as a language: anything but `en` (missing, unknown) is Indonesian (P-40). */
+export function asLang(value: unknown): Lang {
+  return value === 'en' ? 'en' : DEFAULT_LANG
 }
 
-export function saveLanguage(next: Lang) {
-  try {
-    if (next === DEFAULT_LANG) localStorage.removeItem(LANG_KEY)
-    else localStorage.setItem(LANG_KEY, next)
-  } catch {
-    // Storage blocked: the choice lasts until the page reloads.
-  }
+/** [key]'s name in itself ("Bahasa Indonesia", "English"). */
+export function languageName(key: Lang): string {
+  return languages.find((l) => l.key === key)?.label ?? key
 }
 
-const lang = ref<Lang>(readLanguage())
+const lang = ref<Lang>(DEFAULT_LANG)
 
-/** Shared state: App.vue applies it (Naive UI locale, `<html lang>`), the account menu changes it. */
+/** Shared state: App.vue applies it (Naive UI locale, `<html lang>`), the session store sets it. */
 export function useLanguage() {
   return { lang, setLanguage }
 }
 
+/** Switches the screen's language now; every `t()` in a template or `computed` follows. */
 export function setLanguage(next: Lang) {
   lang.value = next
-  saveLanguage(next)
 }
 
 export function currentLanguage(): Lang {

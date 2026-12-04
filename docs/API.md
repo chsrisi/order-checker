@@ -20,6 +20,11 @@ checks that the token's session is still live, so ending a session (logout, pass
 the next request and closes its WebSocket connections (code 1008). Public signing keys are at
 `GET /.well-known/jwks.json`.
 
+Access tokens also carry **`lang`**, the account's language (`id` or `en`; `id` when the account
+never chose one). The apps read it at session start and switch to it (V2_LOCALIZATION_DELTA
+rounds 4–5, P-40); the server never uses it. A token without `lang` (from an older server)
+means `id`. A change shows up in the claim from the next token pair on (login or refresh).
+
 ## HTTP endpoints
 
 | Method | Path | Scope | Purpose |
@@ -31,8 +36,8 @@ the next request and closes its WebSocket connections (code 1008). Public signin
 | POST | `/auth/logout` | Public | End the refresh token's session (its tokens stop working at once, its sockets close) |
 | POST | `/auth/ws-token` | User | Create 30-second one-use WS ticket |
 | GET | `/.well-known/jwks.json` | Public | Token verification keys |
-| GET | `/meta` | Public | `{server_version, api_version, client_contract: {min, max}, app_env, stock_location_mode, features}`. `server_version` is the backend release (SemVer); the contract version is `client_contract`, not a SemVer. `api_version` is a deprecated alias of `server_version`, removed when v1 is sunset; `client_contract` is `{min: 1, max: 2}` since v0.6.0. No secrets or hostnames. New clients read it to negotiate the contract and adapt the stock UX |
-| GET/DELETE | `/admin/users` | Admin | List/delete client users. Delete restores the stock of the user's pick entries (like `DELETE /pick-items/{id}`), deletes its scans and tokens, releases its orders and closes its WebSocket sessions |
+| GET | `/meta` | Public | `{server_version, api_version, client_contract: {min, max}, app_env, stock_location_mode, features}`. `server_version` is the backend release (SemVer); the contract version is `client_contract`, not a SemVer. `api_version` is a deprecated alias of `server_version`, removed when v1 is sunset; `client_contract` is `{min: 1, max: 2}` since v0.6.0. No secrets or hostnames. New clients read it to negotiate the contract and adapt the stock UX. `features.worker_language` (T10.7): the server has the `lang` claim and `PUT /v2/me/language` |
+| GET/DELETE | `/admin/users` | Admin | List (`{username, scope, language}`)/delete client users. Delete restores the stock of the user's pick entries (like `DELETE /pick-items/{id}`), deletes its scans and tokens, releases its orders and closes its WebSocket sessions |
 | POST | `/admin/users` | Admin | Create a client-scope operator `{username, password}`; 409 if the username exists |
 | POST | `/admin/users/{username}/password` | Admin | Reset a client password `{password}`; revokes all sessions and closes sockets; 404 for unknown or admin accounts |
 | GET | `/admin/devices` | Admin | v2 devices, most recently seen first: `id`, `status` (`pending`/`active`/`revoked`), `current_username`, `model`, `android_version`, `app_version_code`, `enrolled_at`, `last_seen_at`, `online`, `reachable` (polled from its login screen within 30 s), `assignment` (`{username, mode, admin, created_at, expires_at}` or null), `last_assignment` (`{username, mode, admin, outcome, at}`, outcome `collected`/`expired`/`replaced`/`cancelled`/`invalid`, kept 1 h). Live: WS `devices_update` |
@@ -44,6 +49,8 @@ the next request and closes its WebSocket connections (code 1008). Public signin
 | POST | `/admin/devices/{id}/revoke` | Admin | `pending`/`active` → `revoked`, final. Ends every session on that device and closes its sockets (the workers' other devices stay logged in); the device can no longer register, ask for or collect a login. Idempotent on `revoked`; 404 unknown. Returns the device |
 | GET | `/admin/login-requests` | Admin | Pending login requests, oldest first: `id`, `username`, `match_code`, device, IP, `created_at`, `expires_at` |
 | POST | `/admin/login-requests/{id}/approve`, `/deny` | Admin | Decide. 404 expired or cancelled, 409 already decided |
+| PUT | `/admin/users/{username}/language` | Admin | Set a client account's language `{language: "id" \| "en"}` → the user `{username, scope, language}`; applies at that worker's next session start; 404 `worker_not_found` for unknown or admin accounts |
+| PUT | `/admin/me/language` | Admin | Set your own language (the console account menu), same body and response |
 | POST | `/admin/users/{username}/logout` | Admin | "Log out everywhere": revoke every session of a client account, close its sockets; the password is unchanged; 404 for unknown or admin accounts |
 | GET | `/admin/history/outbound` | Admin | Closed scans, newest first, paged like order history (`limit`/`offset`, `X-Total-Count`). Optional filters (since 2026-11-24): `closed_from`/`closed_to` (close time, inclusive; ISO 8601, UTC without an offset), `day_from`/`day_to` (business days by scan time, `YYYY-MM-DD`), `q` (label, worker or tag, case-insensitive) |
 | GET | `/admin/history/shopee/orders` | Admin | Completed order history, most recently completed first. `?limit=` (1–2000, default 500) and `&offset=`; the `X-Total-Count` header gives the total. Same optional filters, `closed_from`/`closed_to` on `done_at`; `q` matches SN, worker, tracking number, pickup code, courier or buyer name (buyer names only within the retention window) |
@@ -113,6 +120,12 @@ Tasks (T9.2; only the assigned worker, admins get 403; 404 when the task is not 
 | `POST /v2/tasks/{id}/picks` `{sku, qty}` | Pick into the task → `{task_id, sku, qty, required, item_name, status}`; `status` is `done` once every line is exact. 404 unknown item; 409 not on the task, not open, or strict stock |
 | `POST /v2/tasks/{id}/picks/unassign` `{sku, qty}` | Return a picked quantity to stock (same response). 409 more than is picked |
 | `POST /v2/tasks/{id}/block` `{reason}` | Can't finish: open → blocked |
+
+The worker's own settings (T10.7; any logged-in account):
+
+| Endpoint | Purpose |
+|---|---|
+| `PUT /v2/me/language` `{language: "id" \| "en"}` | Set your own language (Device info) → `{username, scope, language}`. 422 for any other value. `GET /v2/meta` announces it with `features.worker_language: true` |
 
 Not under `/v2`: the v1 `/pick-items` operations, registration, JWKS (the v2 app does not verify tokens locally), and every
 admin operation (the admin API stays at the root).

@@ -43,6 +43,7 @@ CLIENT_V2_OPERATIONS: list[tuple[str, str]] = [
     ("post", "/v2/tasks/{task_id}/picks"),
     ("post", "/v2/tasks/{task_id}/picks/unassign"),
     ("post", "/v2/tasks/{task_id}/block"),
+    ("put", "/v2/me/language"),
 ]
 
 
