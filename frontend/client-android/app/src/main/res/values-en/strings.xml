@@ -148,6 +148,23 @@
     <string name="no_scans">No items scanned yet</string>
     <string name="finder_field">Scan or type SKU / name</string>
 
+    <!-- Finder tray (T13.4) -->
+    <string name="tray_total">Total: %1$d</string>
+    <string name="tray_no_stock">No stock recorded yet</string>
+    <string name="tray_no_stock_hint">Nobody has recorded where this item is kept or how many there are.</string>
+    <string name="tray_record">Record location</string>
+    <string name="tray_record_hint">Recording %1$s: scan its location, then the item, then count.</string>
+    <string name="tray_parts_title">Made from:</string>
+    <string name="tray_part_qty">%1$d× per item</string>
+    <string name="tray_parts_loading">Loading the parts…</string>
+    <string name="tray_parts_failed">Couldn\'t load the parts.</string>
+    <string name="tray_expand">Expand</string>
+    <string name="tray_collapse">Collapse</string>
+    <string name="finder_location_row">📍 Location %1$s · items: %2$d</string>
+    <string name="location_sheet_title">Location %1$s</string>
+    <string name="location_sheet_empty">No stock recorded here.</string>
+    <string name="err_record_for">You\'re recording %1$s, not %2$s.</string>
+
     <!-- Stockkeeping (Lokasi = where, Rak = the shelf scanned) -->
     <string name="stock_receive">Receive</string>
     <string name="stock_receive_hint">Put new stock on a shelf</string>

@@ -1,5 +1,6 @@
 package com.bakingholic.orderchecker.ops
 
+import com.bakingholic.orderchecker.api.model.ItemPartsResponse
 import com.bakingholic.orderchecker.api.model.OutboundCreate
 import com.bakingholic.orderchecker.api.model.OutboundResponse
 import com.bakingholic.orderchecker.api.model.OrderPickRequest
@@ -225,6 +226,11 @@ class OpsRepository(
     suspend fun findItems(query: String) = call(ApiRequest("GET", "/v2/items/find", query = mapOf("query" to query))) {
         json.decodeFromString(ListSerializer(WarehouseItemResponse.serializer()), it)
     }
+
+    /** An item's parts by the standard BOM (T13.3); the SKU from a find result. */
+    suspend fun itemParts(sku: String) = call(
+        ApiRequest("GET", "/v2/items/${URLEncoder.encode(sku, "UTF-8").replace("+", "%20")}/parts"),
+    ) { json.decodeFromString(ItemPartsResponse.serializer(), it) }
 
     suspend fun updateStock(sku: String, qty: Int, mode: StockCreate.Mode, location: String?, moveTo: String?) = call(
         ApiRequest(

@@ -1,39 +1,127 @@
 package com.bakingholic.orderchecker.ui.ops
 
-import androidx.compose.ui.res.stringResource
-import com.bakingholic.orderchecker.R
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.asString
+import com.bakingholic.orderchecker.ops.ItemStock
+import com.bakingholic.orderchecker.ops.StockAction
+import com.bakingholic.orderchecker.ops.StockFlow
+import com.bakingholic.orderchecker.ops.StockLock
+import com.bakingholic.orderchecker.ops.StockRow
+import com.bakingholic.orderchecker.ops.Tray
+import com.bakingholic.orderchecker.ops.itemStock
+import com.bakingholic.orderchecker.ops.itemsAt
+import com.bakingholic.orderchecker.ops.matchLocation
+import com.bakingholic.orderchecker.ops.partsStock
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.ui.scan.ScanField
 import com.bakingholic.orderchecker.ui.scan.rememberScanFieldState
 
-/** Item finder, copied from v1 (Q31): scan or type a SKU or name, see where it is. Map later (D7). */
+/**
+ * Item finder (T13.4, FINDER_MAP_SPEC §4): scan or type a SKU or name; tapping a result (or a
+ * single result) opens the tray with where the item is and how many. The tray is a panel of
+ * this screen, not a modal sheet, so the scanner keeps typing into the scan field and a new scan
+ * replaces the tray's item (P-82). A location on record gets a row of its own (P-83).
+ * *Catat lokasi* runs a Count locked to the item right here and comes back to the tray (P-84).
+ */
 @Composable
 fun FinderScreen(ops: OpsController, suffix: ScanSuffix) {
+    var recording by rememberSaveable { mutableStateOf<String?>(null) }
+    val mode by ops.stockMode.collectAsStateWithLifecycle()
+    val single = when (mode) {
+        "single" -> true
+        "multi" -> false
+        else -> null
+    }
+    val sku = recording
+    if (sku != null && single != null) {
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.tray_record_hint, sku), modifier = Modifier.testTag("finder_record_hint"))
+            key(sku) {
+                GuidedStockFlow(
+                    start = StockFlow(action = StockAction.COUNT, single = single, lock = StockLock(sku, null, blind = false, task = false)),
+                    ops = ops,
+                    suffix = suffix,
+                    onExit = { recording = null },
+                    onCompleted = { recording = null },
+                )
+            }
+        }
+        return
+    }
+    FinderSearch(ops, suffix, onRecord = { recording = it })
+}
+
+@Composable
+private fun FinderSearch(ops: OpsController, suffix: ScanSuffix, onRecord: (String) -> Unit) {
     val found by ops.found.collectAsStateWithLifecycle()
     val saving by ops.saving.collectAsStateWithLifecycle()
+    val stocks by ops.repo.stocks.collectAsStateWithLifecycle()
+    val query by ops.lastQuery.collectAsStateWithLifecycle()
+    val tray by ops.tray.collectAsStateWithLifecycle()
     val scan = rememberScanFieldState()
     RefocusOn(ops, scan)
+    val bin = if (found != null) matchLocation(stocks, query) else null
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ScanField(state = scan, suffix = suffix, label = stringResource(R.string.finder_field), enabled = !saving, onScan = { ops.find(it.value) })
-        LazyColumn {
-            items(found.orEmpty(), key = { it.sku + it.location }) { item ->
-                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            if (bin != null) {
+                item(key = "bin") {
+                    Text(
+                        stringResource(R.string.finder_location_row, bin, itemsAt(stocks, bin).size),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.fillMaxWidth().noKeyFocus().clickable { ops.openTray(Tray.Location(bin)) }
+                            .padding(vertical = 10.dp).testTag("finder_bin_row"),
+                    )
+                    HorizontalDivider()
+                }
+            }
+            items(found.orEmpty(), key = { it.sku }) { item ->
+                Column(
+                    Modifier.fillMaxWidth().noKeyFocus().clickable { ops.openTray(Tray.Item(item.sku, item.itemName)) }
+                        .padding(vertical = 8.dp).testTag("finder_result"),
+                ) {
                     Text(item.sku, fontWeight = FontWeight.SemiBold)
                     Text(item.itemName ?: stringResource(R.string.unknown_item))
                     Text("📍 ${item.location ?: stringResource(R.string.no_location)}", style = MaterialTheme.typography.titleMedium)
@@ -41,5 +129,131 @@ fun FinderScreen(ops: OpsController, suffix: ScanSuffix) {
                 HorizontalDivider()
             }
         }
+        tray?.let { current -> TrayPanel(current, stocks, ops, onRecord) }
+    }
+}
+
+@Composable
+private fun TrayPanel(tray: Tray, stocks: List<StockRow>, ops: OpsController, onRecord: (String) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val maxHeight = window * if (expanded) 0.8f else 0.5f
+    Surface(
+        tonalElevation = 3.dp,
+        shadowElevation = 6.dp,
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight).testTag("finder_tray"),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val title = when (tray) {
+                    is Tray.Item -> tray.name ?: tray.sku
+                    is Tray.Location -> stringResource(R.string.location_sheet_title, tray.location)
+                }
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                TextButton(onClick = { expanded = !expanded; ops.requestRefocus() }, modifier = Modifier.noKeyFocus()) {
+                    Text(stringResource(if (expanded) R.string.tray_collapse else R.string.tray_expand))
+                }
+                IconButton(onClick = { ops.openTray(null); ops.requestRefocus() }, modifier = Modifier.noKeyFocus().testTag("finder_tray_close")) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.action_close), modifier = Modifier.size(24.dp))
+                }
+            }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                when (tray) {
+                    is Tray.Item -> key(tray.sku) { ItemTray(itemStock(stocks, tray.sku, tray.name), stocks, ops, onRecord) }
+                    is Tray.Location -> LocationTray(itemsAt(stocks, tray.location), ops)
+                }
+            }
+        }
+    }
+}
+
+/** The state of an unrecorded item's parts lookup. */
+private sealed interface PartsState {
+    data object Loading : PartsState
+
+    data class Done(val lookup: PartsLookup) : PartsState
+}
+
+@Composable
+private fun ItemTray(stock: ItemStock, stocks: List<StockRow>, ops: OpsController, onRecord: (String) -> Unit) {
+    Text(stock.sku, style = MaterialTheme.typography.bodySmall)
+    if (!stock.unrecorded) {
+        StockLines(stock)
+        return
+    }
+    // Only an item without stock can be an assembly (MQ15), so only then ask for its parts.
+    var parts by remember { mutableStateOf<PartsState>(PartsState.Loading) }
+    LaunchedEffect(stock.sku) { parts = PartsState.Done(ops.itemParts(stock.sku)) }
+    when (val state = parts) {
+        PartsState.Loading -> Text(stringResource(R.string.tray_parts_loading), modifier = Modifier.testTag("finder_parts_loading"))
+        is PartsState.Done -> when (val lookup = state.lookup) {
+            is PartsLookup.Parts -> {
+                Text(stringResource(R.string.tray_parts_title), fontWeight = FontWeight.SemiBold)
+                partsStock(stocks, lookup.parts).forEach { part ->
+                    HorizontalDivider()
+                    Text("${part.stock.sku} · ${part.stock.name ?: stringResource(R.string.unknown_item)}", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.tray_part_qty, part.perItem), style = MaterialTheme.typography.bodySmall)
+                    if (part.stock.unrecorded) Unrecorded(part.stock.sku, onRecord, compact = true) else StockLines(part.stock)
+                }
+            }
+            PartsLookup.Plain -> Unrecorded(stock.sku, onRecord)
+            is PartsLookup.Failed -> {
+                Unrecorded(stock.sku, onRecord)
+                Text(lookup.message.asString(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("finder_parts_failed"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StockLines(stock: ItemStock) {
+    stock.locations.forEach { l ->
+        Row(Modifier.fillMaxWidth().testTag("finder_tray_location")) {
+            Text("📍 ${l.location}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text("${l.qty}", style = MaterialTheme.typography.titleMedium)
+        }
+    }
+    if (stock.unlocated != 0) {
+        Row(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.no_location), modifier = Modifier.weight(1f))
+            Text("${stock.unlocated}")
+        }
+    }
+    if (stock.locations.size + (if (stock.unlocated != 0) 1 else 0) > 1) {
+        Text(stringResource(R.string.tray_total, stock.total), fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun Unrecorded(sku: String, onRecord: (String) -> Unit, compact: Boolean = false) {
+    Text(stringResource(R.string.tray_no_stock), style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("finder_no_stock"))
+    if (!compact) Text(stringResource(R.string.tray_no_stock_hint), style = MaterialTheme.typography.bodySmall)
+    val record = { onRecord(sku) }
+    if (compact) {
+        OutlinedButton(onClick = record, modifier = Modifier.noKeyFocus().testTag("finder_record_$sku")) { Text(stringResource(R.string.tray_record)) }
+    } else {
+        Button(onClick = record, modifier = Modifier.fillMaxWidth().noKeyFocus().testTag("finder_record")) { Text(stringResource(R.string.tray_record)) }
+    }
+}
+
+@Composable
+private fun LocationTray(items: List<ItemStock>, ops: OpsController) {
+    if (items.isEmpty()) {
+        Text(stringResource(R.string.location_sheet_empty))
+        return
+    }
+    items.forEach { item ->
+        Row(
+            Modifier.fillMaxWidth().noKeyFocus().clickable { ops.openTray(Tray.Item(item.sku, item.name)) }.padding(vertical = 6.dp).testTag("finder_location_item"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(item.sku, fontWeight = FontWeight.SemiBold)
+                Text(item.name ?: stringResource(R.string.unknown_item), style = MaterialTheme.typography.bodySmall)
+            }
+            Text("${item.total}", style = MaterialTheme.typography.titleMedium)
+        }
+        HorizontalDivider()
     }
 }

@@ -768,8 +768,8 @@ accepted.** Bundle components show as one small line under the entry ("Bundle, p
 
 ### 3.1 Finder: proposal for later (V2_DELTA Delta 12, Q84)
 
-**Status (2026-11-27):** round 1 planned as T6.15d (V2_STOCK_SPEC §3.2, V2_STOCK_DELTA). This
-proposal is the starting point for its brief.
+**Status (2026-12-04): superseded by the Finder tray (§3.2, T13.4).** Kept as the original
+proposal; FINDER_MAP_SPEC §4.5 says which parts were taken (F2 bin lookup) and which wait.
 
 **What it does today** (`GET /items/find`, `queries/warehouse.py find_warehouse_items`): an exact
 SKU or supplier-barcode hit returns that item; otherwise a substring search over SKU and name,
@@ -813,6 +813,51 @@ and CSV export (A8: admins don't change stock).
 | F2 | Is a bin lookup wanted? | Yes, if counts or shelf checks are done on the scanner. |
 | F3 | Should Finder recognise order labels and SNs? | Yes, as a pointer only. It never claims or picks. |
 | F4 | Prices (`sell_price`) on the scanner? | No: operators don't need them. |
+
+### 3.2 Finder tray (T13.4, FINDER_MAP_SPEC §4, V2_STOCK_DELTA rounds 3–9)
+
+**Goal:** tap an item and see where it is and how many; when nobody has recorded it, record it
+right there. Recording is the real gap: 30 of the 355 parts sold in 90 days have a location.
+
+```
+┌ Finder ─────────────────────────────┐
+│ [ Scan atau ketik SKU / nama      ] │
+│ 📍 Lokasi 203 · barang: 4           │  ← only when the search names a location (bin lookup)
+│ SKU-0012  Ceramic mug   📍 203      │
+│ SKU-0031  Coaster set   📍 210, 203 │
+│╭───────────────────────────────────╮│
+││ Coaster set     Perbesar      ✕   ││  ← the tray, a panel of the screen
+││ SKU-0031                          ││
+││ 📍 210                        30  ││
+││ 📍 203                        12  ││
+││ Total: 42                         ││
+│╰───────────────────────────────────╯│
+└─────────────────────────────────────┘
+```
+
+- **Opening:** tap a result; a search with **one result** opens it at once (P-82; any single
+  result, since a barcode, a SKU or a unique name all mean "this one"). The tray is a panel at
+  the bottom of the screen, half its height, *Perbesar* to 80 %, ✕ to close. Not a modal sheet:
+  a sheet is its own window and would take the scanner's keys, while here **a new scan goes to
+  the scan field** and replaces the tray.
+- **Content, live from the stock snapshot:** each location with its quantity, most first; stock
+  without a location as its own line; the total when there is more than one line. Rows at 0 are
+  left out.
+- **No stock recorded:** *Stok belum dicatat*, one line on what that means, and **Catat lokasi**.
+  It runs Stockkeeping's Count locked to the item (P-84) inside the Finder: scan the location
+  (any), the item (it must be this one: *Yang dicatat …, bukan …*), the quantity, confirm. Done
+  or Back returns to the Finder with the tray, now showing the location.
+- **Assembled items** (no stock of their own, MQ15): the tray asks the server for the parts
+  (`GET /v2/items/{sku}/parts`), only when the item has no stock. *Dirakit dari:* each part with
+  how many go into one, its locations, or *Stok belum dicatat* with its own *Catat lokasi*. If
+  the parts can't load, the tray shows the plain "no stock" state with the error under it.
+- **Bin lookup** (MQ13 F2, P-83): when the search text is a location on record (exact, ignoring
+  case and spaces), a row *📍 Lokasi 203 · barang: n* tops the results; it opens the tray with
+  the items kept there and their quantities, each opening its own tray. "Not found" stays quiet
+  then.
+- The tray survives leaving the Finder and is closed on logout.
+- **Later (T13.8):** the floor map with the cluster highlighted, and labels like *L2 Cluster 3 ·
+  203*.
 
 ## 4. Questions for this round (D7)
 

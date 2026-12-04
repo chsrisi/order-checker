@@ -195,4 +195,21 @@ class StockFlowTest {
         assertEquals("This task is for 201, not 203.", start.scanLocation("203", single).error.en)
         assertEquals(StockStep.ITEM, start.scanLocation("201", single).step)
     }
+
+    // ------------------------------------------------------------------ Finder *Catat lokasi* (T13.4, P-84)
+
+    @Test
+    fun recordingAnUnrecordedItemTakesAnyLocationAndShowsTheQuantity() {
+        val lock = StockLock(sku = "SKU-0099", location = null, blind = false, task = false)
+        val start = StockFlow(StockAction.COUNT, true, lock = lock)
+        val atShelf = start.scanLocation("305", single)
+        assertEquals(StockStep.ITEM, atShelf.step)
+        assertEquals("You're recording SKU-0099, not SKU-0012.", atShelf.chooseItem(mug, single).error.en)
+        val counting = atShelf.chooseItem(StockItem("SKU-0099", "Whisk"), single)
+        assertFalse(counting.blind)
+        assertEquals(0, counting.recorded(single))
+        val plan = counting.enterQty("7", single).plan(single)!!
+        assertEquals(StockCreate.Mode.SET, plan.mode)
+        assertEquals("305", plan.location)
+    }
 }

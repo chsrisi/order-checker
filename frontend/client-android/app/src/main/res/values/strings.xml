@@ -152,6 +152,23 @@
     <string name="no_scans">Belum ada yang di-scan</string>
     <string name="finder_field">Scan atau ketik SKU / nama</string>
 
+    <!-- Finder tray (T13.4) -->
+    <string name="tray_total">Total: %1$d</string>
+    <string name="tray_no_stock">Stok belum dicatat</string>
+    <string name="tray_no_stock_hint">Belum ada yang mencatat di mana barang ini disimpan dan berapa jumlahnya.</string>
+    <string name="tray_record">Catat lokasi</string>
+    <string name="tray_record_hint">Catat %1$s: scan lokasinya, lalu barangnya, lalu hitung.</string>
+    <string name="tray_parts_title">Dirakit dari:</string>
+    <string name="tray_part_qty">%1$d× per barang</string>
+    <string name="tray_parts_loading">Memuat komponen…</string>
+    <string name="tray_parts_failed">Komponen tidak bisa dimuat.</string>
+    <string name="tray_expand">Perbesar</string>
+    <string name="tray_collapse">Perkecil</string>
+    <string name="finder_location_row">📍 Lokasi %1$s · barang: %2$d</string>
+    <string name="location_sheet_title">Lokasi %1$s</string>
+    <string name="location_sheet_empty">Tidak ada stok tercatat di sini.</string>
+    <string name="err_record_for">Yang dicatat %1$s, bukan %2$s.</string>
+
     <!-- Stockkeeping (Lokasi = where, Rak = the shelf scanned) -->
     <string name="stock_receive">Terima</string>
     <string name="stock_receive_hint">Taruh stok baru di rak</string>

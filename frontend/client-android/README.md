@@ -194,6 +194,11 @@ deletes the key: the device then registers as a new `pending` device.
   `OrderLogic` (progress, search, over-quantity), `OpsController` (actions with v1's messages;
   holds the selected order), `MainShell` (home with Orders / Stockkeeping / Finder, username →
   Device info with Log out) and the scaffold screens copied from v1.
+- Finder (T13.4, V2_UX §3.2): `ops/FinderLogic.kt` (pure: an item's locations and quantities
+  from the stock snapshot, the parts of an assembled item, bin lookup) and
+  `ui/ops/FinderScreen.kt` (results, the tray panel, *Catat lokasi* as a `GuidedStockFlow`
+  Count with `StockLock(task = false)`). The tray state lives in `OpsController.tray`; an
+  assembled item's parts come from `OpsRepository.itemParts` (`GET /v2/items/{sku}/parts`).
 - Stockkeeping (T6.15e, V2_UX §2.10): `ops/StockFlow.kt` is the guided flow as a pure state
   machine (location → item → quantity → destination → confirm; the single-mode "recorded at
   another location" choice; before → after; the large-change rule), unit-tested in both stock
