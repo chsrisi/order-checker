@@ -430,7 +430,7 @@ replaces the legacy `db_helper.py` (kept in `docs/archive/legacy/` for history).
 two doors, same checks, same report, both audited (`warehouse.import.dry_run`,
 `warehouse.import`; actor `cli` for the script):
 
-- **Console**, dev account: Dev → Import. Choose the `.xlsx` (at most 20 MB), the target and
+- **Console**, admin or dev account (DQ19): Warehouse → Import. Choose the `.xlsx` (at most 20 MB), the target and
   the mode, then **Upload and check**. That is a dry run: nothing is written. The report shows
   the sheets read, the counts per table, errors (which block) and warnings. **Apply** writes
   that same upload (kept on the server for an hour under `IMPORTS_DIR`, default

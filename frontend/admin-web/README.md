@@ -80,7 +80,8 @@ fails when the committed file is stale.
 - Logs (T11.5): Dev → Logs (`views/LogsView.vue`, `logs.read`; `stores/devLogs.ts`): filters,
   a row expands to its whole (server-masked) JSON line, "Older lines" pages by the server's
   cursor, auto-refresh every 10 s while switched on.
-- Import (T11.6): Dev → Import (`views/ImportView.vue`, `warehouse.import`;
+- Import (T11.6): Warehouse → Import (`views/ImportView.vue`, `warehouse.import`, admins and
+  devs since DQ19;
   `stores/devImport.ts`): upload = dry run, Apply posts that upload's `import_id`; a seed in
   production asks for the target's name. `http.ts` sends a `FormData` body as multipart.
 - Shopee IP (T11.1): `stores/shopeeIp.ts` loads `GET /admin/shopee-config/ip` at start and on

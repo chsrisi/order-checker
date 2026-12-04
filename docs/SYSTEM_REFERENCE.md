@@ -325,11 +325,12 @@ session applies to the very next HTTP request (401). Endpoints that need the ses
 
 **Roles and permissions** (T11.2, DEV_SCOPE_DELTA DQ1, P-47). `auth.users.scope` is the
 account's role; `src/permissions.py` maps each role to fixed permissions (`ROLE_PERMISSIONS`,
-code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`;
-`dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
+code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`,
+`warehouse.import` (DQ19); `dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
 `admins.manage`, `audit.read` (T11.3), `logs.read` (T11.5: `services/log_service.py` reads
-`$LOG_DIR/backend.log*` backwards, masked), `warehouse.import` (T11.6: `services/import_service.py`,
-Excel → warehouse tables, dry run = the apply rolled back; OPERATIONS "Importing warehouse data"). An unknown
+`$LOG_DIR/backend.log*` backwards, masked). Imports (T11.6, `warehouse.import`, admins and devs):
+`services/import_service.py`, Excel → warehouse tables, dry run = the apply rolled back;
+OPERATIONS "Importing warehouse data". An unknown
 role has none (fail closed). A dev is never the target of an admin's worker actions (list,
 reset, delete, log out everywhere, language, switch, login requests: they all need
 `orders.work`), and the console's Dev → Accounts acts on `admin` rows only (create, reset,

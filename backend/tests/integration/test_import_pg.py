@@ -347,8 +347,9 @@ def upload(client, data, target="items", mode="update"):
     )
 
 
-def test_upload_then_apply(as_role, db):
-    client = as_role("dev")
+@pytest.mark.parametrize("role", ["admin", "dev"])  # admins too since DQ19
+def test_upload_then_apply(as_role, db, role):
+    client = as_role(role)
     data = workbook(Items=[ITEMS, ["A1", "Jar", 1]])
     dry = upload(client, data)
     assert dry.status_code == 200, dry.text
@@ -378,7 +379,7 @@ def test_bad_uploads(as_role, db, monkeypatch):
     big = upload(client, workbook(Items=[ITEMS]))
     assert (big.status_code, big.json()["code"]) == (413, "import_too_large")
     assert upload(client, b"x", target="everything").status_code == 422
-    assert as_role("admin").post("/admin/dev/imports").status_code == 403
+    assert as_role("client").post("/admin/dev/imports").status_code == 403
 
 
 def test_a_production_seed_needs_the_target_typed(as_role, db, monkeypatch):

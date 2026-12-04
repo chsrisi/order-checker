@@ -1,5 +1,6 @@
-"""Dev-only console endpoints (T11.3-T11.6, DEV_SCOPE_SPEC §4, P-52). Each one asks for its own
-permission; only the ``dev`` role has them."""
+"""Console maintenance endpoints (T11.3-T11.6, DEV_SCOPE_SPEC §4, P-52). Each one asks for its
+own permission; only the ``dev`` role has them, except ``warehouse.import`` (the imports), which
+admins have too (DEV_SCOPE_DELTA DQ19)."""
 
 from typing import Literal, Optional
 

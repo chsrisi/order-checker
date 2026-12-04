@@ -89,3 +89,31 @@ Decision rounds on [DEV_SCOPE_SPEC.md](DEV_SCOPE_SPEC.md). Later rounds win; pre
 | Ref | Question | Working default | When | Status |
 |---|---|---|---|---|
 | DQ14 | Dev section layout | Decide at UX acceptance | after building | 📌 |
+
+## Round 3 (2026-12-04, after building step 11)
+
+| Ref | Decision | Status |
+|---|---|---|
+| DQ19 | `warehouse.import` goes to **admins as well**, not only the dev account: admins upload, dry-run and apply Excel imports (seed included, with the same typed confirmation outside development). | ✅ |
+
+### Consequences
+
+- Revises DQ7's "dev console action" (DEV_SCOPE_SPEC §4 placed the import under Dev): the
+  permission table now reads `admin` → `console`, `shopee.ip`, `warehouse.import`; `dev` keeps
+  everything an admin has plus `shopee.credentials`, `admins.manage`, `audit.read`,
+  `logs.read`.
+- The console page moves from Dev → Import to **Warehouse → Import** (`/warehouse/import`), so
+  an admin doesn't see a Dev group holding one page.
+- The endpoints keep their paths `/admin/dev/imports…` (console-only, not the operator
+  contract); only their guard's audience grows. The route snapshot records the two routes as
+  admin-allowed.
+- The audit log still records every import with the actor; reading it stays dev-only
+  (`audit.read`).
+
+### Open questions
+
+| Ref | Question | Working default | When | Status |
+|---|---|---|---|---|
+| DQ14 | Dev section layout | Decide at UX acceptance | after building | 📌 |
+| DQ20 | Move the import endpoints out of `/admin/dev/` (e.g. `/admin/imports`) now that admins use them? | Keep the paths (console-only, rename costs a regenerated client and nothing else) | before the step 11 PR | ❓ |
+

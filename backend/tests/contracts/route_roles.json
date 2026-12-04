@@ -266,13 +266,13 @@
   "POST /admin/dev/imports": {
     "login": true,
     "client": false,
-    "admin": false,
+    "admin": true,
     "dev": true
   },
   "POST /admin/dev/imports/{import_id}/apply": {
     "login": true,
     "client": false,
-    "admin": false,
+    "admin": true,
     "dev": true
   },
   "POST /admin/devices/{device_id}/approve": {

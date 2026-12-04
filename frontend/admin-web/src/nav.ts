@@ -53,12 +53,14 @@ export const groups: NavGroup[] = [
     page('settings', '/settings', 'nav.settings', 'shopee.ip'),
   ]),
   group('operations', 'nav.operations', [page('orders', '/orders', 'nav.orders'), page('tasks', '/tasks', 'nav.tasks')]),
-  group('warehouse', 'nav.warehouse', [page('stock', '/warehouse', 'nav.stock')]),
+  group('warehouse', 'nav.warehouse', [
+    page('stock', '/warehouse', 'nav.stock'),
+    page('import', '/warehouse/import', 'nav.import', 'warehouse.import'),
+  ]),
   // Dev only (T11.3); the layout is decided at UX acceptance (DEV_SCOPE_DELTA DQ14).
   group('dev', 'nav.dev', [
     page('accounts', '/dev/accounts', 'nav.accounts', 'admins.manage'),
     page('devShopee', '/dev/shopee', 'nav.devShopee', 'shopee.credentials'),
-    page('import', '/dev/import', 'nav.import', 'warehouse.import'),
     page('logs', '/dev/logs', 'nav.logs', 'logs.read'),
     page('audit', '/dev/audit', 'nav.audit', 'audit.read'),
   ]),

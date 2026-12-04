@@ -28,7 +28,8 @@ class Perm(StrEnum):
     """Import warehouse data from Excel (T11.6)."""
 
 
-_ADMIN = frozenset({Perm.CONSOLE, Perm.SHOPEE_IP})
+# warehouse.import: admins too (DEV_SCOPE_DELTA round 3, DQ19).
+_ADMIN = frozenset({Perm.CONSOLE, Perm.SHOPEE_IP, Perm.WAREHOUSE_IMPORT})
 
 ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
     "client": frozenset({Perm.ORDERS_WORK}),
@@ -41,7 +42,6 @@ ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
         Perm.ADMINS_MANAGE,
         Perm.AUDIT_READ,
         Perm.LOGS_READ,
-        Perm.WAREHOUSE_IMPORT,
     },
 }
 

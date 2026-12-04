@@ -92,8 +92,8 @@ describe('language choice', () => {
     expect(groups.map((g) => [g.label, g.pages.map((p) => p.label)])).toEqual([
       ['Administrasi', ['Pekerja', 'Perangkat', 'Pengaturan']],
       ['Operasional', ['Pesanan', 'Tugas']],
-      ['Gudang', ['Stok & cari barang']],
-      ['Dev', ['Akun', 'Shopee', 'Impor', 'Log', 'Log audit']],
+      ['Gudang', ['Stok & cari barang', 'Impor']],
+      ['Dev', ['Akun', 'Shopee', 'Log', 'Log audit']],
     ])
   })
 })

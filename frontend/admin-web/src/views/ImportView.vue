@@ -8,7 +8,7 @@ import { IMPORT_TARGETS, canApply, useDevImport, type ImportMode, type ImportTar
 import { t } from '../i18n'
 
 /**
- * Dev → Import (T11.6): upload a workbook = a dry run (nothing written); Apply then applies that
+ * Warehouse → Import (T11.6; admins and devs, DQ19): upload a workbook = a dry run (nothing written); Apply then applies that
  * same upload. Target names stay as the server knows them: a seed outside development asks
  * for one typed back (DQ9).
  */
