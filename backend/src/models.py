@@ -5,6 +5,7 @@ from datetime import date, datetime, UTC
 from typing import List, Optional, Union, Annotated, Any, Literal
 
 from sqlalchemy import (
+    JSON,
     CheckConstraint,
     Integer,
     String,
@@ -139,7 +140,10 @@ class AuditLog(Base):
     actor: Mapped[str] = mapped_column(String)
     action: Mapped[str] = mapped_column(String)
     target: Mapped[Optional[str]] = mapped_column(String, nullable=True)
-    inputs: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    # JSONB on PostgreSQL (the migration); plain JSON where unit tests build the schema on SQLite.
+    inputs: Mapped[Optional[dict]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
     ok: Mapped[bool] = mapped_column(Boolean)
     result: Mapped[Optional[str]] = mapped_column(String, nullable=True)
 
