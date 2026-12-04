@@ -78,7 +78,7 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | POST | `/admin/tasks/{id}/close` | Admin | Close a **blocked** pick task as done with what was picked (409 otherwise) |
 | GET | `/admin/order-tasks` | Admin | Claimed active orders not yet *Picked*, per worker (`?assigned_to=`): `{order_sn, owner_user, ship_by, status, state, done_skus, required_skus}`; read-only, derived |
 | GET | `/admin/export/scans` | Admin | CSV of every outbound scan (open and closed), newest first |
-| GET | `/admin/export/stocks` | Admin | Inventory CSV |
+| GET | `/admin/export/stocks` | Admin | Inventory CSV: `ID, SKU, Item Name, Stock, Location, Location Label`; the label comes from the warehouse layout (empty without one, T13.7) |
 | DELETE | `/admin/clear/outbound-items` | Admin | Permanently clear scan records |
 | GET | `/admin/bom/headers` | Admin | Standard and marketplace BOM roots |
 | GET | `/admin/bom/tree` | Admin | Resolve one BOM: exactly one of `sku` / `shopee_id`; `qty` ≥ 1 (422 otherwise) |

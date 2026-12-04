@@ -169,3 +169,13 @@ def test_merge_adds_locations_and_labels(layout, clusters):
 
 def test_norm_ignores_case_and_spaces():
     assert layout_data.norm("  L2   Cluster 3 ") == layout_data.norm("l2 cluster 3")
+
+
+def test_labels_by_location_exact_and_prefix(layout, clusters):
+    merged = layout_data.merge(layout, clusters)
+    labels = layout_data.LabelIndex(merged)
+    assert labels.label(" 203 ") == "L2 Cluster 1"
+    assert labels.label("101") == clusters["clusters"]["L1-rak"]["label"]
+    assert labels.label("203-2") is None and labels.label("") is None and labels.label(None) is None
+    merged["locationRule"] = "prefix"
+    assert layout_data.LabelIndex(merged).label("203-2") == "L2 Cluster 1"

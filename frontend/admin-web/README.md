@@ -39,6 +39,12 @@ fails when the committed file is stale.
 
 ## Layout
 
+- Location labels (T13.7, MQ11): `lib/locations.ts` (`displayLocation` → *L2 Cluster 1 · 203*,
+  `displayLocations` for joined strings, `labelOf`, `locationFromInput`: id first, then
+  label, else as typed) and `stores/layout.ts` (`GET /v2/layout` once, then revalidated with
+  its ETag at most every 5 minutes; none installed → ids only). Used by Stock & finder (table,
+  location picker, search by label, item card, changes), Orders (pick lines) and Tasks (detail,
+  count dialog). The stock CSV gets its `Location Label` column from the server.
 - `src/api/`: `http.ts` (fetch + refresh-once), `ws.ts` + `backoff.ts`, `schema.d.ts`
   (generated), `index.ts` (app-wide client).
 - `src/stores/`: `session.ts` (tokens, login/logout/refresh), `live.ts` (WS state and frames;

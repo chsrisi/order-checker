@@ -21,6 +21,8 @@ import WorkerSelect from './WorkerSelect.vue'
 import { countResult, entered, leaves, statusOf, type TaskDetail } from '../../lib/tasks'
 import { formatShort } from '../../lib/time'
 import { useTasks } from '../../stores/tasks'
+import { useLayout } from '../../stores/layout'
+import { displayLocation } from '../../lib/locations'
 import { t } from '../../i18n'
 import { errorText } from '../../lib/errors'
 
@@ -28,6 +30,9 @@ import { errorText } from '../../lib/errors'
 const props = defineProps<{ task: TaskDetail }>()
 
 const tasks = useTasks()
+const layout = useLayout()
+void layout.ensure()
+const show = (l: string | null | undefined) => (l ? displayLocation(l, layout.index) : null)
 const dialog = useDialog()
 const message = useMessage()
 const theme = useThemeVars()
@@ -116,7 +121,7 @@ const logColumns = computed<DataTableColumns<LogRow>>(() => [
   { title: t('task.col.when'), key: 'timestamp', render: (r) => formatShort(r.timestamp) },
   { title: t('task.col.change'), key: 'delta', align: 'right', render: (r) => (r.delta ?? 0) > 0 ? `+${r.delta}` : String(r.delta ?? 0) },
   { title: t('task.col.item'), key: 'sku' },
-  { title: t('task.col.where'), key: 'location', render: (r) => r.location ?? '—' },
+  { title: t('task.col.where'), key: 'location', render: (r) => show(r.location) ?? '—' },
   { title: t('task.col.why'), key: 'reason' },
   { title: t('task.col.by'), key: 'actor' },
 ])
@@ -143,7 +148,7 @@ const logColumns = computed<DataTableColumns<LogRow>>(() => [
     <template v-if="task.type === 'count'">
       <NDescriptions :column="1" label-placement="left" size="small" style="margin-top: 8px">
         <NDescriptionsItem :label="t('task.col.item')">{{ task.lines[0]?.sku }} {{ task.lines[0]?.item_name }}</NDescriptionsItem>
-        <NDescriptionsItem :label="t('task.col.where')">{{ task.lines[0]?.location ?? task.current_location ?? t('task.detail.noLocation') }}</NDescriptionsItem>
+        <NDescriptionsItem :label="t('task.col.where')">{{ show(task.lines[0]?.location) ?? show(task.current_location) ?? t('task.detail.noLocation') }}</NDescriptionsItem>
       </NDescriptions>
       <NAlert v-if="result" :type="task.difference === 0 ? 'success' : 'warning'" :show-icon="false" style="margin-top: 12px">
         <NText strong>{{ result }}</NText>

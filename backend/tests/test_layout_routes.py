@@ -133,3 +133,44 @@ def test_events_are_logged_and_checked(client, caplog):
     for body in bad:
         assert client().post("/v2/events", json=body, headers=V2).status_code == 422, body
     assert client().post("/v2/events", json={"name": "bin_lookup"}).status_code == 400  # gated
+
+
+def test_the_stock_csv_adds_the_label(data_dir, monkeypatch):
+    from src.services.queries import csv_export
+
+    class Row:
+        def __init__(self, id, sku, stock, location, item_name):
+            self.id, self.sku, self.stock, self.location, self.item_name = (
+                id,
+                sku,
+                stock,
+                location,
+                item_name,
+            )
+
+    class Db:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, _q):
+            class R:
+                def all(_self):
+                    return [
+                        Row(1, "A", 3, "203", "Mug"),
+                        Row(2, "B", 1, "999", None),
+                        Row(3, "C", 0, None, "X"),
+                    ]
+
+            return R()
+
+    monkeypatch.setattr(csv_export, "get_db", lambda: Db())
+    lines = csv_export.get_export_stocks_csv().splitlines()
+    assert lines[0] == "ID,SKU,Item Name,Stock,Location,Location Label"
+    assert lines[1:] == ["1,A,Mug,3,203,L2 Cluster 1", "2,B,,1,999,", "3,C,X,0,,"]
+
+    monkeypatch.setattr(config, "WAREHOUSE_DATA_DIR", str(data_dir / "nowhere"))
+    layout_service.reset_cache()
+    assert csv_export.get_export_stocks_csv().splitlines()[1] == "1,A,Mug,3,203,"

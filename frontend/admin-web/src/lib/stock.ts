@@ -43,8 +43,8 @@ export interface StockFilter {
   location: string | null
 }
 
-/** Search over SKU, name and location (case-insensitive) plus the filter chips. */
-export function filterStock(items: ItemStock[], f: StockFilter): ItemStock[] {
+/** Search over SKU, name, location and its label (case-insensitive) plus the filter chips. */
+export function filterStock(items: ItemStock[], f: StockFilter, labelOf: (location: string) => string | null = () => null): ItemStock[] {
   const q = f.q.trim().toLowerCase()
   return items.filter((item) => {
     if (f.zero && item.total > 0) return false
@@ -54,7 +54,7 @@ export function filterStock(items: ItemStock[], f: StockFilter): ItemStock[] {
     return (
       item.sku.toLowerCase().includes(q) ||
       (item.name ?? '').toLowerCase().includes(q) ||
-      item.locations.some((l) => (l.location ?? '').toLowerCase().includes(q))
+      item.locations.some((l) => (l.location ?? '').toLowerCase().includes(q) || (l.location ? (labelOf(l.location) ?? '').toLowerCase().includes(q) : false))
     )
   })
 }
@@ -105,10 +105,10 @@ export function reasonOptions(): Array<{ value: string; label: string }> {
 }
 
 /** One change as a sentence part: "picked for order 2611…", "moved to 203", "older entry". */
-export function reasonText(c: StockChange): string {
+export function reasonText(c: StockChange, show: (location: string) => string = (l) => l): string {
   // A pick belongs to an order or to a task (T9), never both.
   const ref = c.order_sn ? tr('stock.ref.order', { sn: c.order_sn }) : c.task_id != null ? tr('stock.ref.task', { id: c.task_id }) : ''
-  const here = c.location ?? tr('stock.noLocation')
+  const here = c.location ? show(c.location) : tr('stock.noLocation')
   switch (c.reason) {
     case 'adjust_add':
       return tr('stock.change.received')
@@ -117,9 +117,9 @@ export function reasonText(c: StockChange): string {
     case 'task_cancel_keep':
       return c.task_id != null ? tr('stock.change.keptOnTask', { id: c.task_id }) : tr('stock.change.keptOnCancelled')
     case 'transfer_out':
-      return c.ref_id ? tr('stock.change.movedFromTo', { from: here, to: c.ref_id }) : tr('stock.change.movedOut')
+      return c.ref_id ? tr('stock.change.movedFromTo', { from: here, to: show(c.ref_id) }) : tr('stock.change.movedOut')
     case 'transfer_in':
-      return c.ref_id ? tr('stock.change.movedFromTo', { from: c.ref_id, to: here }) : tr('stock.change.movedIn')
+      return c.ref_id ? tr('stock.change.movedFromTo', { from: show(c.ref_id), to: here }) : tr('stock.change.movedIn')
     case 'pick':
       return ref ? tr('stock.change.pickedFor', { ref }) : tr('stock.change.picked')
     case 'pick_restore':
@@ -135,10 +135,10 @@ export function reasonText(c: StockChange): string {
 }
 
 /** The reason with where it happened: "counted at 201", "moved from 201 to 203". */
-export function describeChange(c: StockChange): string {
-  const text = reasonText(c)
+export function describeChange(c: StockChange, show: (location: string) => string = (l) => l): string {
+  const text = reasonText(c, show)
   const isMove = (c.reason === 'transfer_out' || c.reason === 'transfer_in') && !!c.ref_id
-  return c.location && !isMove ? tr('stock.change.at', { text, location: c.location }) : text
+  return c.location && !isMove ? tr('stock.change.at', { text, location: show(c.location) }) : text
 }
 
 /** "40 → 36 (−4)", or the legacy message for rows without the structured fields (F7). */

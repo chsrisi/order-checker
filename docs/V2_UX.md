@@ -653,6 +653,9 @@ accepted.** As built:
   (`GET /items/find`). **Added:** the item card, and the stock **change history** (S8).
 - **v1 problems addressed:** A8 (stock info and finder in one area), A10 (one way to refresh: live
   data).
+- **Location labels** (T13.7, MQ11b): every location shows as *L2 Cluster 1 · 203* (label from
+  the warehouse layout, then the id); the search and the location picker accept the label too.
+  Without a layout the ids show as before.
 - **Three tabs** (*To record* added by T13.2):
   - **Stock:** the table, from the live `stocks_update` snapshot.
     - Columns: SKU, name, location, quantity.

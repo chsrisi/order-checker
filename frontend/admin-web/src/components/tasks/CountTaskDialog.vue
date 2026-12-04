@@ -7,6 +7,8 @@ import { binsOf, countBody, countProblem, type CountForm } from '../../lib/tasks
 import type { Schemas } from '../../api'
 import { t } from '../../i18n'
 import { errorText } from '../../lib/errors'
+import { useLayout } from '../../stores/layout'
+import { displayLocation, displayLocations } from '../../lib/locations'
 
 /** New count task (V2_UX §2.12): item, the bin in `multi` mode, the worker. Blind for the worker. */
 const props = defineProps<{ show: boolean; mode: 'single' | 'multi'; submit: (body: unknown) => Promise<void> }>()
@@ -29,7 +31,9 @@ watch(
   },
 )
 
-const bins = computed(() => binsOf(item.value?.location).map((b) => ({ label: b, value: b })))
+const layout = useLayout()
+void layout.ensure()
+const bins = computed(() => binsOf(item.value?.location).map((b) => ({ label: displayLocation(b, layout.index), value: b })))
 const problem = computed(() => countProblem(form.value, props.mode))
 
 function onPick(picked: Schemas['WarehouseItemResponse'] | null) {
@@ -74,7 +78,7 @@ async function onSubmit() {
         />
       </NFormItem>
       <NFormItem v-else :label="t('countTask.location')">
-        <NText :depth="item?.location ? 1 : 3">{{ form.sku ? (item?.location ?? t('task.detail.noLocation')) : t('countTask.chooseFirst') }}</NText>
+        <NText :depth="item?.location ? 1 : 3">{{ form.sku ? (item?.location ? displayLocations(item.location, layout.index) : t('task.detail.noLocation')) : t('countTask.chooseFirst') }}</NText>
       </NFormItem>
       <NFormItem :label="t('countTask.worker')">
         <WorkerSelect v-model:value="form.worker" />

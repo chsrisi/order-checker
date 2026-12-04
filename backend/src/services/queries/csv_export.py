@@ -57,7 +57,11 @@ def get_export_stocks_csv() -> str:
 
         output = io.StringIO()
         writer = csv.writer(output)
-        writer.writerow(["ID", "SKU", "Item Name", "Stock", "Location"])
+        # T13.7 (P-89): the readable label after the id, from the warehouse layout.
+        from ..layout_service import label_lookup
+
+        label_of = label_lookup()
+        writer.writerow(["ID", "SKU", "Item Name", "Stock", "Location", "Location Label"])
         for s in stocks:
             writer.writerow(
                 [
@@ -66,6 +70,7 @@ def get_export_stocks_csv() -> str:
                     s.item_name or "",
                     s.stock,
                     s.location or "",
+                    label_of(s.location) or "",
                 ]
             )
         return output.getvalue()

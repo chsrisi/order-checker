@@ -36,6 +36,7 @@ class LayoutInvalid(ValueError):
 class ServedLayout:
     body: bytes
     etag: str
+    labels: layout_data.LabelIndex
 
 
 _lock = threading.Lock()
@@ -70,12 +71,24 @@ def current() -> ServedLayout:
         except (ValueError, OSError) as exc:  # LayoutError and JSONDecodeError are ValueErrors
             logger.error("warehouse layout refused: %s", exc)
             raise LayoutInvalid(str(exc)) from exc
-        body = json.dumps(
-            layout_data.merge(layout, clusters), separators=(",", ":"), ensure_ascii=False
-        ).encode()
-        served = ServedLayout(body=body, etag='"' + hashlib.sha256(body).hexdigest()[:32] + '"')
+        merged = layout_data.merge(layout, clusters)
+        body = json.dumps(merged, separators=(",", ":"), ensure_ascii=False).encode()
+        served = ServedLayout(
+            body=body,
+            etag='"' + hashlib.sha256(body).hexdigest()[:32] + '"',
+            labels=layout_data.LabelIndex(merged),
+        )
         _cache = (key, served)
         return served
+
+
+def label_lookup():
+    """``location -> label or None``; labels are a convenience, so a missing or invalid layout
+    gives no labels instead of an error (T13.7)."""
+    try:
+        return current().labels.label
+    except LayoutMissing, LayoutInvalid:
+        return lambda _location: None
 
 
 def reset_cache() -> None:

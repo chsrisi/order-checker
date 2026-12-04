@@ -5,6 +5,8 @@ import { isLate, orderStateLabel, packageCoverage, pickupCode, progress, scansFo
 import { formatShort } from '../../lib/time'
 import { useOrdersBoard } from '../../stores/ordersBoard'
 import ClaimActions from './ClaimActions.vue'
+import { useLayout } from '../../stores/layout'
+import { displayLocations } from '../../lib/locations'
 import { t } from '../../i18n'
 
 /**
@@ -26,6 +28,8 @@ const props = defineProps<{
 const emit = defineEmits<{ toggleTick: [] }>()
 
 const board = useOrdersBoard()
+const layout = useLayout()
+void layout.ensure()
 const open = computed(() => board.isOpen(props.order))
 const p = computed(() => progress(props.order, props.picks))
 const code = computed(() => pickupCode(props.order))
@@ -76,7 +80,7 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
       <div v-for="line in p.lines" :key="line.sku" class="sku">
         <div>
           <div>{{ line.name }}</div>
-          <NText depth="3">{{ skuLabel(line.sku) }}<template v-if="line.location"> · {{ line.location }}</template></NText>
+          <NText depth="3">{{ skuLabel(line.sku) }}<template v-if="line.location"> · {{ displayLocations(line.location, layout.index) }}</template></NText>
         </div>
         <NTag size="small" :type="lineType[line.state]" :bordered="false">{{ line.picked }} / {{ line.required }}</NTag>
       </div>

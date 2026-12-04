@@ -26,6 +26,8 @@ import { allLocations, filterStock, type ItemStock } from '../lib/stock'
 import { useIsMobile } from '../lib/useIsMobile'
 import { useOrders } from '../stores/orders'
 import { useStock } from '../stores/stock'
+import { useLayout } from '../stores/layout'
+import { displayLocation, labelOf } from '../lib/locations'
 import { t } from '../i18n'
 import { errorText } from '../lib/errors'
 
@@ -35,6 +37,9 @@ import { errorText } from '../lib/errors'
  */
 const stock = useStock()
 stock.start()
+const layout = useLayout()
+void layout.ensure() // labels (T13.7)
+const show = (l: string) => displayLocation(l, layout.index)
 useOrders().start() // "needed by" on the item card
 const mobile = useIsMobile()
 const message = useMessage()
@@ -44,7 +49,7 @@ const query = ref('')
 const zero = ref(false)
 const noLocation = ref(false)
 const location = ref<string | null>(null)
-const locations = computed(() => allLocations(stock.rows).map((l) => ({ label: l, value: l })))
+const locations = computed(() => allLocations(stock.rows).map((l) => ({ label: show(l), value: l })))
 
 const selectedSku = ref<string | null>(null)
 const barcode = ref<string | null>(null)
@@ -57,7 +62,7 @@ const selected = computed<ItemStock | null>(() => {
 const changesSku = ref<string | null>(null)
 
 const shown = computed(() =>
-  filterStock(stock.items, { q: query.value, zero: zero.value, noLocation: noLocation.value, location: location.value }),
+  filterStock(stock.items, { q: query.value, zero: zero.value, noLocation: noLocation.value, location: location.value }, (l) => labelOf(l, layout.index)),
 )
 
 // A scanned or typed barcode finds its item through the server (supplier barcodes aren't in the
@@ -104,7 +109,7 @@ const columns = computed<DataTableColumns<ItemStock>>(() => [
   {
     title: t('stock.col.location'),
     key: 'location',
-    render: (r) => r.locations.map((l) => l.location ?? t('stock.noLocationLabel')).join(', ') || '—',
+    render: (r) => r.locations.map((l) => (l.location ? show(l.location) : t('stock.noLocationLabel'))).join(', ') || '—',
   },
   { title: t('stock.col.qty'), key: 'total', width: 80, align: 'right', render: (r) => (r.total <= 0 ? h(NText, { type: 'warning' }, () => `${r.total}`) : `${r.total}`) },
 ])
@@ -124,7 +129,7 @@ const rowProps = (row: ItemStock) => ({ style: 'cursor: pointer', onClick: () =>
             <NButton size="small" :type="noLocation ? 'primary' : 'default'" :secondary="noLocation" @click="noLocation = !noLocation">
               {{ noLocation ? '✓ ' : '' }}{{ t('stock.noLocationLabel') }}
             </NButton>
-            <NSelect v-model:value="location" :options="locations" clearable filterable size="small" :placeholder="t('stock.col.location')" style="width: 140px" />
+            <NSelect v-model:value="location" :options="locations" clearable filterable size="small" :placeholder="t('stock.col.location')" style="width: 200px" />
             <NButton size="small" @click="exportCsv">{{ t('outbound.export') }}</NButton>
           </div>
           <NText depth="3">{{ t('stock.count', { shown: shown.length, total: stock.items.length }) }}</NText>
@@ -142,7 +147,7 @@ const rowProps = (row: ItemStock) => ({ style: 'cursor: pointer', onClick: () =>
                   <NTag size="small" :type="item.total <= 0 ? 'warning' : 'default'" :bordered="false">{{ item.total }}</NTag>
                 </div>
                 <NText>{{ item.name ?? t('order.unknownItem') }}</NText>
-                <NText depth="3">{{ item.locations.map((l) => l.location ?? t('stock.noLocationLabel')).join(', ') }}</NText>
+                <NText depth="3">{{ item.locations.map((l) => (l.location ? show(l.location) : t('stock.noLocationLabel'))).join(', ') }}</NText>
               </div>
             </template>
             <NDataTable

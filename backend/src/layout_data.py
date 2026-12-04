@@ -147,3 +147,29 @@ def merge(layout: dict[str, Any], clusters: dict[str, Any]) -> dict[str, Any]:
         region["locations"] = list(entry.get("locations", [])) if entry else []
         region["label"] = entry.get("label") if entry else None
     return out
+
+
+class LabelIndex:
+    """Location → cluster label, by the layout's rule (``exact``: equal; ``prefix``: the longest
+    location value the stock location starts with), compared with :func:`norm`."""
+
+    def __init__(self, merged: dict[str, Any]):
+        self.rule = merged.get("locationRule", "exact")
+        self._entries: list[tuple[str, str]] = sorted(
+            (
+                (norm(loc), region["label"])
+                for _, region in regions(merged)
+                if region.get("kind") == "cluster" and region.get("label")
+                for loc in region.get("locations", [])
+            ),
+            key=lambda e: -len(e[0]),
+        )
+
+    def label(self, location: str | None) -> str | None:
+        if not location or not location.strip():
+            return None
+        key = norm(location)
+        for loc, label in self._entries:
+            if key == loc or (self.rule == "prefix" and key.startswith(loc)):
+                return label
+        return None
