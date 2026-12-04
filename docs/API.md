@@ -63,6 +63,8 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | POST | `/admin/users/{username}/logout` | Admin | "Log out everywhere": revoke every session of a client account, close its sockets; the password is unchanged; 404 for unknown or admin accounts |
 | GET | `/admin/history/outbound` | Admin | Closed scans, newest first, paged like order history (`limit`/`offset`, `X-Total-Count`). Optional filters (since 2026-11-24): `closed_from`/`closed_to` (close time, inclusive; ISO 8601, UTC without an offset), `day_from`/`day_to` (business days by scan time, `YYYY-MM-DD`), `q` (label, worker or tag, case-insensitive) |
 | GET | `/admin/history/shopee/orders` | Admin | Completed order history, most recently completed first. `?limit=` (1–2000, default 500) and `&offset=`; the `X-Total-Count` header gives the total. Same optional filters, `closed_from`/`closed_to` on `done_at`; `q` matches SN, worker, tracking number, pickup code, courier or buyer name (buyer names only within the retention window) |
+| POST | `/admin/shopee/orders/{order_sn}/release` | Admin | Release a claimed order (T12.4) → `{order_sn, owner_user: null, previous_owner}`. 409 `order_has_picks` while it has picks (reassign instead), `order_completed`; 404 `order_not_found`. Audit `order.release` |
+| POST | `/admin/shopee/orders/{order_sn}/reassign` | Admin | `{username}`: give the order and every pick made for it to that worker (T12.4) → `{order_sn, owner_user, previous_owner}`. Stock unchanged. 404 `order_not_found`, `worker_not_found`; 409 `order_completed`. Audit `order.reassign` |
 | GET | `/admin/history/days` | Admin | One row per business day (`BUSINESS_UTC_OFFSET`), newest first: `{day, outbound, orders_done, tags}`. A closed scan counts on the day it was **made**. `limit` 1–500 (default 50), `offset`, `day_from`/`day_to`, `q` (only days holding a matching scan or order, with their full counts); `X-Total-Count`. Replaces `/admin/history/closes` (V2_ORDERS_DELTA C2) |
 | GET | `/admin/history/days/{day}` | Admin | `{day, orders, scans}`: all of one day, unpaged |
 | GET | `/admin/lookup?label=` | Admin | Where an exact label is (V2_ORDERS_DELTA Q49): `{label, orders, scans}`, the orders whose SN or a tracking number is the label (ongoing or done; `done_at` is its close), its scans, open or closed, newest first, and `day` (the History day it left on, or null). Exact after trimming |
@@ -91,7 +93,7 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | GET | `/stocks` | User | List inventory; `?join_warehouse=true` adds `item_name` |
 | POST | `/stocks/update` | User | Set/add/transfer inventory |
 | GET | `/shopee/orders` | User | Synchronize active orders; returns all for admins, only the caller's claimed orders for operators |
-| POST | `/shopee/orders/acquire` | User | Atomically claim an order. 404 if unknown; 409 if another operator owns it or it is already completed |
+| POST | `/shopee/orders/acquire` | User | Atomically claim an order. An order the database lacks is fetched from Shopee by its number first (T12.1). 404 if neither has it, or Shopee couldn't be asked; 409 if another operator owns it or it is already completed |
 | POST | `/shopee/reset-cache-state` | Admin | Reset sync circuit/cache |
 | GET/POST | `/pick-items` | User | List/create pick entries (POST deducts stock bin by bin; a shortfall never fails the pick; `order_sn` must be claimed by the caller and not done: 404/409) |
 | POST | `/pick-items/{id}/assign` | User | Assign quantity to a claimed, unfinished order (404/409); stock unchanged |
@@ -122,6 +124,7 @@ v2 only (V2_PICKING_DELTA; admins get 403):
 |---|---|
 | `POST /v2/shopee/orders/{order_sn}/picks` `{sku, qty}` | Pick into a claimed order → `{order_sn, sku, qty, item_name}` with the resolved SKU and the line's total. 404 unknown item or order; 409 completed, not active on Shopee, or not enough stock (`STOCK_STRICT`) |
 | `POST /v2/shopee/orders/{order_sn}/picks/unassign` `{sku, qty}` | Take a quantity off the order and return it to stock. 404 not picked; 409 completed, or more than is picked |
+| `POST /v2/shopee/orders/{order_sn}/takeover` | Take the order, and every pick already made for it, from whoever holds it (T12.4; the app confirms first) → `{order_sn, owner_user, previous_owner}`. Unclaimed: claimed; already yours: nothing changes. Stock unchanged; audit `order.take_over`; the previous holder, the caller and admins get `shopee_orders_update` and `pick_item_entries_update`. 403 admin; 404 `order_not_found`; 409 `order_completed` |
 
 Tasks (T9.2; only the assigned worker, admins get 403; 404 when the task is not the caller's):
 
@@ -264,9 +267,9 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `account_not_allowed` | 403 | | The account may not use this operation |
 | `admin_cannot_work_orders` | 403 | | Admin accounts cannot claim, pick or ship orders |
 | `ws_ticket_unavailable` | 503 | | Live-update ticket service down |
-| `order_not_found` | 404 | | Order not in the database yet |
+| `order_not_found` | 404 | | Order not in the database, and Shopee doesn't have it as an open order (or couldn't be asked) |
 | `order_not_claimed` | 404 | | Order missing or claimed by someone else (picks) |
-| `order_claimed_by_other` | 409 | | Order already assigned to another operator |
+| `order_claimed_by_other` | 409 | `owner` | Order already assigned to another operator; `owner` is the holder's username (T12.3) |
 | `order_completed` | 409 | | Order already completed |
 | `order_picking_closed` | 409 | `status` | Order is no longer open on the marketplace |
 | `item_not_found` | 404 | `sku` | No item with that SKU or barcode |
@@ -290,7 +293,8 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `task_wrong_bin` | 409 | `location` | Count: scanned another bin than the task's |
 | `sku_not_on_task` | 409 | `sku` | Pick: the item is not on this task |
 | `reason_required` | 400 | | Blocking a task needs a reason |
-| `worker_not_found` | 404 | `username` (tasks) | No such worker account |
+| `worker_not_found` | 404 | `username` (tasks, order reassign) | No such worker account |
+| `order_has_picks` | 409 | `count` | Release refused: the order has picks; reassign it instead (T12.4) |
 | `count_location_not_allowed` | 400 | | Admin: single mode counts take no location |
 | `count_location_required` | 400 | | Admin: multi mode counts need a location |
 | `pick_task_empty` | 400 | | Admin: a pick task needs a line |

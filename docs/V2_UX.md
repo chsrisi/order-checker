@@ -216,6 +216,23 @@ and **List** (scan or search; expanded cards; *Picked · n* collapsed at the bot
 line selects its order and shows Remove → Unassign, which returns stock at once. Replaces the
 unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md](V2_PICKING_DELTA.md).
 
+**Scan queue: built (2026-12-04, T12.2, SHOPEE_CLAIM_DELTA CQ2).** The Picking order scan and
+Outbound no longer drop or refuse a scan while the previous one saves. Each scan gets a line
+under the field: orange *… queued* while waiting or sending (a claim not found reads
+*… : Order not found; refreshing…* instead of the old blocking dialog), gone when saved, red
+*… failed, please rescan* with the reason, kept until the same value is scanned again
+successfully or dismissed with ×. A label already scanned is grey *… already scanned* for 5 s.
+Failures are lines, not alerts, so the scanner keeps going. Order lines show in both the Order and
+Item modes; after a claim, Input switches to Item only when no other order scan is waiting.
+Logging out with scans waiting asks first. Stock, Tasks and Finder keep "Still saving".
+
+**Takeover and console release/reassign: built (2026-12-04, T12.4, CQ3).** A red order line
+held by another worker names them (*Pesanan sedang dikerjakan bob.*) and offers **Ambil alih**;
+the confirm says the order and what was picked for it move to you and stock doesn't change. The
+old holder's app says the order left their list (*… dilepas, atau diambil alih*). In the
+console, an expanded claimed order card has *Berikan ke…* + **Pindahkan** (reassign, with its
+picks) and **Lepas** (release, with a confirm; disabled while the order has picks).
+
 ### 2.4 Admin Workers (D9)
 
 - **Goal:** manage operator accounts in the console; see who is on which device.

@@ -51,8 +51,9 @@ def test_claim_owned_or_done_order_is_rejected(pg_session_factory):
         add_order(db, "260101OWNED", owner="bob")
         add_order(db, "260101DONE", done=True)
         db.commit()
-    with pytest.raises(ValueError, match="another operator"):
+    with pytest.raises(ValueError, match="another operator") as held:
         queries.acquire_order("260101OWNED", "alice")
+    assert (held.value.code, held.value.params) == ("order_claimed_by_other", {"owner": "bob"})
     with pytest.raises(ValueError, match="already completed"):
         queries.acquire_order("260101DONE", "alice")
     assert _owner(pg_session_factory, "260101OWNED") == "bob"

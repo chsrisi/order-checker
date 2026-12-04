@@ -37,7 +37,6 @@ import com.bakingholic.orderchecker.ui.scan.rememberScanFieldState
 @Composable
 fun OutboundScreen(ops: OpsController, suffix: ScanSuffix) {
     val outbounds by ops.repo.outbounds.collectAsStateWithLifecycle()
-    val saving by ops.saving.collectAsStateWithLifecycle()
     var tag by rememberSaveable { mutableStateOf<String?>(null) }
     val scan = rememberScanFieldState()
     RefocusOn(ops, scan)
@@ -48,7 +47,9 @@ fun OutboundScreen(ops: OpsController, suffix: ScanSuffix) {
     val list = rememberLazyListState()
     LaunchedEffect(shown.firstOrNull()?.id) { list.scrollToItem(0) }
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ScanField(state = scan, suffix = suffix, label = stringResource(R.string.scan_shipping_label), enabled = !saving, onScan = { ops.outbound(it.value) })
+        // Every scan is queued (T12.2), so the field never refuses one with "Still saving".
+        ScanField(state = scan, suffix = suffix, label = stringResource(R.string.scan_shipping_label), onScan = { ops.outbound(it.value) })
+        ScanQueueLines(ops.outboundQueue)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item { FilterChip(selected = tag == null, onClick = { tag = null }, label = { Text(stringResource(R.string.filter_all)) }) }
             items(tags) { t -> FilterChip(selected = tag == t, onClick = { tag = if (tag == t) null else t }, label = { Text(t) }) }

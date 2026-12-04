@@ -63,7 +63,8 @@ one-line pointer here.
 Device day 2 (T6.14 MT67 part, T6.16) is **postponed** (`docs/V2_DELTA.md` Delta 16). Next is
 localization, Indonesian by default (plan step 10; `docs/V2_LOCALIZATION_DELTA.md`). The marketplace
 sandbox and the Shopee sync refactor are **parked for v3**; v2 closes after a selection of the
-remaining features (`docs/V2_DELTA.md` Delta 17, Q87). Screens stay **rebuilt for better UX,
+remaining features (`docs/V2_DELTA.md` Delta 17, Q87). Plan step 12 (order claims,
+`docs/SHOPEE_CLAIM_DELTA.md`) is built; T12.2 and T12.4 wait for acceptance on a device. Screens stay **rebuilt for better UX,
 not ported** from Flutter (Delta 5). The maintainer's device checklist:
 `docs/V2_DEVICE_DAY_TODO.md`.
 
@@ -110,6 +111,9 @@ How v0.4/v0.5 were planned (see `docs/archive/`) and how v2 is planned
 
 ### Environment notes for agents
 
+- This machine is for development only. Production and live data are on the server. To diagnose
+  a live issue, ask the maintainer for samples or give them the commands to run there. Don't
+  treat local logs or the local database as evidence of production behaviour.
 - The Docker socket may be unavailable; rootless Podman works for the PostgreSQL test
   database (`postgres:18.4-alpine`, any `*_test` database via `TEST_DATABASE_URL`).
 - Backend tests that fail only in the main checkout (for example `test_stock_queries.py`'s

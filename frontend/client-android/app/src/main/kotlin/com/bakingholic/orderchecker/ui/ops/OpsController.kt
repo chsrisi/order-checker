@@ -9,6 +9,8 @@ import androidx.annotation.StringRes
 import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.core.UiText
 import com.bakingholic.orderchecker.ops.OpsRepository
+import com.bakingholic.orderchecker.ops.QueueOutcome
+import com.bakingholic.orderchecker.ops.ScanQueue
 import com.bakingholic.orderchecker.ops.StockItem
 import com.bakingholic.orderchecker.ops.StockPlan
 import com.bakingholic.orderchecker.api.model.TaskPickResponse
@@ -57,9 +59,14 @@ class OpsController(
     private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 8)
     val messages: SharedFlow<UiMessage> = _messages
 
-    /** A blocking progress text ("order not found, refreshing"), or null. */
-    private val _blocking = MutableStateFlow<UiText?>(null)
-    val blocking: StateFlow<UiText?> = _blocking
+    /** The Picking order scans (T12.2): claimed one at a time, in the order scanned. */
+    val orderQueue = ScanQueue(scope) { orderSn, note -> claim(orderSn, note) }
+
+    /** The Outbound label scans (T12.2). */
+    val outboundQueue = ScanQueue(scope) { label, _ -> saveOutbound(label) }
+
+    /** Scans queued or being sent on either screen; logging out would lose them (P-62). */
+    val pendingScans: Int get() = orderQueue.waiting + outboundQueue.waiting
     private val _saving = MutableStateFlow(false)
     val saving: StateFlow<Boolean> = _saving
     private val _found = MutableStateFlow<List<WarehouseItemResponse>?>(null)
@@ -136,10 +143,11 @@ class OpsController(
         }
     }
 
-    fun selectOrder(orderSn: String?) {
+    /** Selects [orderSn]; Input switches to the Item mode unless [itemMode] says otherwise. */
+    fun selectOrder(orderSn: String?, itemMode: Boolean = orderSn != null) {
         if (orderSn != _selectedOrder.value) _pendingSku.value = null
         _selectedOrder.value = orderSn
-        _itemMode.value = orderSn != null
+        _itemMode.value = itemMode && orderSn != null
     }
 
     fun setItemMode(on: Boolean) {
@@ -152,36 +160,66 @@ class OpsController(
     }
 
     fun clear() {
+        orderQueue.clear()
+        outboundQueue.clear()
         selectOrder(null)
         _found.value = null
         repo.clear()
     }
 
-    /** Order mode: claim the scanned order; on 404 sync Shopee once and retry (v1). */
+    /** Order mode: queue the scanned order number for a claim (T12.2). */
     fun acquire(orderSn: String) {
-        if (!ORDER_SN_PATTERN.matches(orderSn)) {
-            say(UiText.res(R.string.msg_invalid_sn), isError = true, alert = true)
-            return
-        }
-        launchSaving {
-            var result = repo.acquire(orderSn)
+        orderQueue.offer(orderSn.trim())
+    }
+
+    /** The wording of a failed queued scan: offline, server trouble, or what the server said. */
+    private fun queueFailure(result: ActionResult.Failed): UiText = when {
+        result.code == 0 -> UiText.res(R.string.err_offline)
+        result.code >= 500 -> UiText.res(R.string.err_server)
+        else -> result.message
+    }
+
+    /**
+     * One queued order scan: claim it; on 404 sync Shopee once and claim again (v1), shown as a
+     * note on the line instead of a blocking dialog. The order is selected; Input switches to the
+     * Item mode only when no other order scan is waiting, so the next one stays visible.
+     */
+    private suspend fun claim(orderSn: String, note: (UiText) -> Unit): QueueOutcome {
+        if (!ORDER_SN_PATTERN.matches(orderSn)) return QueueOutcome.Failed(UiText.res(R.string.msg_invalid_sn))
+        var result = repo.acquire(orderSn)
+        if (result is ActionResult.Failed && result.code == 404) {
+            note(UiText.res(R.string.msg_order_refresh))
+            val synced = repo.syncOrders()
+            result = if (synced is ActionResult.Ok) repo.acquire(orderSn) else result
             if (result is ActionResult.Failed && result.code == 404) {
-                _blocking.value = UiText.res(R.string.msg_order_refresh)
-                val synced = repo.syncOrders()
-                result = if (synced is ActionResult.Ok) repo.acquire(orderSn) else result
-                _blocking.value = null
-                if (result is ActionResult.Failed && result.code == 404) {
-                    say(UiText.res(R.string.msg_order_not_found), isError = true, alert = true)
-                    return@launchSaving
-                }
+                return QueueOutcome.Failed(UiText.res(R.string.msg_order_not_found))
             }
-            when (result) {
-                is ActionResult.Ok -> {
-                    say(R.string.msg_order_acquired)
-                    selectOrder(orderSn)
-                }
-                is ActionResult.Failed -> failed(result, R.string.fail_acquire)
+        }
+        return when (result) {
+            is ActionResult.Ok -> {
+                selectOrder(orderSn, itemMode = orderQueue.waiting <= 1) // this line still counts
+                QueueOutcome.Done
             }
+            is ActionResult.Failed -> {
+                if (result.code == 409) repo.requestSnapshots()
+                val holder = result.params["owner"].takeIf { result.errorCode == "order_claimed_by_other" }
+                QueueOutcome.Failed(queueFailure(result), heldBy = holder)
+            }
+        }
+    }
+
+    /**
+     * Takes an order another worker holds, with its picks, after the worker confirmed (T12.4).
+     * Its red line goes and the order is selected; a refusal is an alert.
+     */
+    fun takeOver(orderSn: String) = launchSaving {
+        when (val r = repo.takeOver(orderSn)) {
+            is ActionResult.Ok -> {
+                orderQueue.resolve(orderSn)
+                selectOrder(orderSn)
+                say(R.string.msg_taken_over, orderSn)
+            }
+            is ActionResult.Failed -> failed(r, R.string.fail_take_over)
         }
     }
 
@@ -210,10 +248,17 @@ class OpsController(
         }
     }
 
-    fun outbound(content: String) = launchSaving {
-        when (val r = repo.outbound(content)) {
-            is ActionResult.Ok -> say(R.string.msg_outbound_saved)
-            is ActionResult.Failed -> failed(r, R.string.fail_outbound)
+    /** Queues an outbound label (T12.2). */
+    fun outbound(content: String) {
+        outboundQueue.offer(content.trim())
+    }
+
+    /** One queued label: a label this worker already has open is recorded, so it is neutral (P-61). */
+    private suspend fun saveOutbound(label: String): QueueOutcome = when (val r = repo.outbound(label)) {
+        is ActionResult.Ok -> QueueOutcome.Done
+        is ActionResult.Failed -> when (r.errorCode) {
+            "duplicate_scan" -> QueueOutcome.Neutral(UiText.res(R.string.queue_already_scanned, label))
+            else -> QueueOutcome.Failed(queueFailure(r))
         }
     }
 

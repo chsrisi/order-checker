@@ -49,10 +49,12 @@ from .orders import (
     get_all_shopee_order_data,
     get_shopee_orders_history,
     acquire_order,
+    transfer_order,
     sync_shopee_orders_to_db,
     active_orders_query,
     purge_recipient_data,
     local_active_order_sns,
+    ACTIVE_ORDER_STATUSES,
 )
 from .stocks import (
     update_or_move_stock,
@@ -149,6 +151,8 @@ __all__ = [
     "active_orders_query",
     "purge_recipient_data",
     "local_active_order_sns",
+    "transfer_order",
+    "ACTIVE_ORDER_STATUSES",
     "update_or_move_stock",
     "get_stocks_data",
     "location_policy",

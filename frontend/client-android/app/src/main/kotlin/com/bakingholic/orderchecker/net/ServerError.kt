@@ -50,7 +50,7 @@ private val MESSAGES: Map<String, Message> = mapOf(
     // orders and picks
     "order_not_found" to Message(R.string.code_order_not_found),
     "order_not_claimed" to Message(R.string.code_order_not_claimed),
-    "order_claimed_by_other" to Message(R.string.code_order_claimed_by_other),
+    "order_claimed_by_other" to Message(R.string.code_order_claimed_by_other, "owner"),
     "order_completed" to Message(R.string.code_order_completed),
     "order_picking_closed" to Message(R.string.code_order_picking_closed, "status"),
     "admin_cannot_work_orders" to Message(R.string.code_admin_cannot_work_orders),

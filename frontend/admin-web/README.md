@@ -43,7 +43,9 @@ fails when the committed file is stale.
   (generated), `index.ts` (app-wide client).
 - `src/stores/`: `session.ts` (tokens, login/logout/refresh), `live.ts` (WS state and frames;
   `snapshot(command)` re-requests a list on every reconnect), `workers.ts`, `orders.ts`
-  (ongoing orders, picks and open scans from live frames; hand-ticks in `localStorage`).
+  (ongoing orders, picks and open scans from live frames; hand-ticks in `localStorage`;
+  `release`/`reassign` of a claimed order, T12.4, shown by `components/orders/ClaimActions.vue`
+  in an expanded claimed card).
 - `src/lib/`: tested pure helpers (`orders.ts` progress/packed/filters, `workers.ts`,
   `time.ts`) and composables (`usePaged.ts` for `X-Total-Count` history pages, `usePolling.ts`,
   `theme.ts`: account menu → Theme → System / Light / Dark, kept in `localStorage`

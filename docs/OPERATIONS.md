@@ -416,6 +416,13 @@ The v2 app has no picks without an order and does not show v1's. `python -m
 scripts.release_unassigned_picks` counts them; `--confirm` deletes them and returns their stock
 (`pick_restore`). Unlike the cutover script below, it leaves order picks alone.
 
+### Asking Shopee about one order (read-only)
+`python -m scripts.shopee_order_probe [ORDER_SN ...]` calls `get_order_detail` the way the sync
+does and prints Shopee's answer: the error envelope, and for each order only its number and
+status (no buyer data). Without an argument it asks for a made-up SN, which shows what Shopee
+answers for an unknown or mistyped order (SHOPEE_CLAIM_DELTA CQ8). It stores nothing; an expired
+access token is renewed as the server would.
+
 ### Cutover of legacy pick entries (one time)
 Entries created before the allocation table existed cannot be restored correctly. The release
 that ships it clears them once, without touching stock (`docs/RELEASE.md`, delta D5):

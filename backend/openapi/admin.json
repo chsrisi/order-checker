@@ -1351,6 +1351,57 @@
         "title": "MetaResponse",
         "type": "object"
       },
+      "OrderHolderResponse": {
+        "description": "Who holds an order after a takeover, release or reassign (T12.4).",
+        "properties": {
+          "order_sn": {
+            "title": "Order Sn",
+            "type": "string"
+          },
+          "owner_user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User"
+          },
+          "previous_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Owner"
+          }
+        },
+        "required": [
+          "order_sn"
+        ],
+        "title": "OrderHolderResponse",
+        "type": "object"
+      },
+      "OrderReassignRequest": {
+        "properties": {
+          "username": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "title": "OrderReassignRequest",
+        "type": "object"
+      },
       "OrderTaskResponse": {
         "description": "A claimed order that is not *Picked* yet, shown as a task (derived, V2_TASKS_DELTA R1.3).",
         "properties": {
@@ -5483,6 +5534,178 @@
         "tags": [
           "admin",
           "shopee configuration"
+        ]
+      }
+    },
+    "/admin/shopee/orders/{order_sn}/reassign": {
+      "post": {
+        "description": "The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.",
+        "operationId": "reassign_admin_shopee_orders__order_sn__reassign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderReassignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderHolderResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order (`order_not_found`) or worker (`worker_not_found`) not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order already completed (`order_completed`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Give a claimed order to another worker",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
+        ]
+      }
+    },
+    "/admin/shopee/orders/{order_sn}/release": {
+      "post": {
+        "description": "The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.",
+        "operationId": "release_admin_shopee_orders__order_sn__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderHolderResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order not found (`order_not_found`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order completed (`order_completed`) or has picks (`order_has_picks`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Release a claimed order",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
         ]
       }
     },

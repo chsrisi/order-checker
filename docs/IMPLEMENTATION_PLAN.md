@@ -152,6 +152,19 @@ that applies unless you say otherwise.
 | P-53 | Excel import flow (T11.6, DQ7, DQ9) | Upload (`.xlsx`, ≤ 20 MB) → stored under `data/imports/<id>.xlsx` → dry-run report with `import_id` → apply names that `import_id` (the same file, checked by hash), deleted after apply or 1 h. Seed mode in production needs `confirm=<target>`. One import at a time (Redis lock) | Upload again to apply |
 | P-54 | Log viewer reading (T11.5, DQ10) | Only `$LOG_DIR/backend.log` and `backend.log.1…N`, read from the end; ≤ 500 lines per page; filters: level (minimum), logger prefix, text, request id; non-JSON lines shown raw; masks JWTs (`eyJ…`), `shpk…`, and values of keys containing `token`, `password`, `secret`, `key` | Download the raw file |
 | P-55 | `scripts.create_account` (T11.3, DQ2) | `python -m scripts.create_account <username> --role admin\|dev [--reset]`; password from a prompt (`getpass`, twice), never argv; refuses an existing account unless `--reset`; writes the audit log | Password in an env var |
+| P-56 | Refresh that waits on a running sync (T12.1, review R1) | `cache_mgr` keeps the start time (`time.monotonic()`) of the last **successful** sync; `refresh=true` notes its request time before taking the lock and, inside it, returns early only if that sync started at or after the request. Otherwise it runs its own. In memory, like `_last_sync` (one process) | Always sync again after waiting (doubles Shopee calls when two refreshes meet) |
+| P-57 | One-order lookup on a missed claim (T12.1, S5, RR2, RR3) | In `shopee_service.acquire_order`, when the claim finds no row, the SN matches `^\d{6}` and the token circuit is closed: take `cache_mgr.lock`, re-check the row (a sync may have stored it meanwhile), `fetch_chunk_details([sn])`, store it with `sync_shopee_orders_to_db` (stale owners notified as after a sync), then claim again. An empty `order_list` → 404 as today; any Shopee failure → 404 + log `shopee.claim_lookup.failed` (never a new status on `acquire`). Log `shopee.claim_lookup` with `found` | `ON CONFLICT` upsert without the lock |
+| P-58 | Clients after T12.1 | No client change: both still refresh once on a 404, which now rarely happens | Remove the fallback in v2 |
+| P-59 | Scan queue scope (T12.2, CQ2) | Android, `OpsController`: the Picking **order** scan and **Outbound**. Not item mode (a SKU → quantity → confirm form), Stock, Tasks or Finder (a search: the latest wins). FIFO, one request at a time, so the server sees the scan order. A value already waiting is not queued again. In memory only | Queue every scanning screen |
+| P-60 | Queue lines (T12.2, CQ2) | Under the scan field, newest first, up to 5 with "+n more": orange "… queued" (also while sending), removed on success; red "… failed, please rescan" with the reason, kept until the same value succeeds or the worker taps ×. A timeout (the 20 s read timeout) or offline = failed. The order scan's 404 refresh runs inside the queue as an orange "… not found, refreshing" line; the blocking dialog goes. `saving` stays for the other screens | Red lines expire after a time |
+| P-61 | Expected 409s in the queue (T12.2) | Outbound `duplicate_scan`: a neutral grey "… already scanned" line that clears after 5 s (the label is recorded). A claim of an order you hold: success. `order_claimed_by_other`: red with the holder (T12.3) and, after T12.4, a Take over action | Every 409 red |
+| P-62 | Leaving with lines waiting (T12.2) | Logout, worker switch or leaving the screen with orange lines asks first ("n scans still sending"); a killed app loses them (documented in V2_UX) | Persist the queue |
+| P-63 | Holder name on a claim conflict (T12.3, CQ3) | `order_claimed_by_other` gains `params.owner` (the username) on v2 and `/admin`; v1's body stays byte-identical. Android and console strings: "Pesanan sedang dikerjakan {owner}." / "{owner} is working on this order." | A new code |
+| P-64 | Takeover route (T12.4, CQ3) | `POST /v2/shopee/orders/{order_sn}/takeover` (gated, operator only, v2 only): 200 with the new holder; 404 `order_not_found`; 409 `order_completed`; already yours → 200, nothing changes. An unclaimed order is claimed like `acquire` | `acquire?force=true` |
+| P-65 | Who may take over (T12.4, CQ3) | Any worker, after a confirm dialog naming the holder; no idle time | Only after N idle minutes |
+| P-66 | What a takeover moves (T12.4) | One transaction: the order's `owner_user` and its **order** pick entries' `owner_user` (task picks untouched) move to the new holder. Stock is unchanged. Merges by (order, SKU) are not needed because all entries move together | Leave the picks with the old holder |
+| P-67 | Who hears about it (T12.4) | `shopee_orders_update` to the old holder, the new holder and admins; the old holder's app already says the order left the list: `msg_order_gone` gains "or taken over" in both languages (the frame doesn't carry a reason). Logged to `auth.audit_log` (T11.3) as `order.take_over` with `{order_sn, from}` | A new WS frame with the reason |
+| P-68 | Console release and reassign (T12.4, CQ3) | `POST /admin/shopee/orders/{order_sn}/release` and `/reassign {username}` (gated with `require(Perm.…)` from `src/permissions.py` (T11.x), never a scope-string check; worker accounts only), same move as P-66 (release: owner and order picks to NULL is not allowed by `ck_pick_item_entries_owner`, so **release is refused while the order has picks**: 409 `order_has_picks`, reassign instead); audit log; frames as P-67. Orders page: Release / Reassign in the claimed order's menu | Release returns the picks to stock |
 
 ---
 
@@ -1560,6 +1573,96 @@ touch `shopee_service` in parallel: rebase over it, the hooks are in different f
 - Accept: Ruff, full pytest with PostgreSQL, console checks; the maintainer runs a dry run on
   a copy of real data before the first apply.
 
+### Step 12: order claims (SHOPEE_SYNC_REFRESH_REVIEW, SHOPEE_CLAIM_DELTA)
+
+Workers who scan an order the server doesn't have yet can get "Order not found" even after the
+app's refresh, and a claim held by someone else gives no way forward. Precedence:
+SHOPEE_CLAIM_DELTA > this plan > SHOPEE_SYNC_REFRESH_REVIEW. Order: **T12.1 now, on its own**
+(CQ4); T12.2 → T12.3 → T12.4 after localization's current task. T12.4 needs T11.3 (audit log)
+and T12.3. `client_v1.json` byte-identical throughout; `client_v2.json` grows additively. Plan
+step 11 (T11.1) hooks other functions of `shopee_service`: whichever lands second rebases. The
+rest of the Shopee sync refactor (SHOPEE_SYNC_REVIEW) stays parked for v3 (Delta 17).
+
+**T12.1 Refresh fix and one-order lookup on a missed claim**
+- Goal: a scanned order that exists on Shopee is claimed on the first try, whatever its age and
+  whether a sync is running (review R1, R2; S5).
+- Refs: CLAIM DELTA R1 (CQ1, the Delta 17 revisit), R2 (CQ8, RR5); review §1–§3; P-56, P-57, P-58.
+- Change: `shopee_cache_manager.py`: start time of the last successful sync, `mark_synced(started)`.
+  `sync_shopee_orders`: note the request time for `refresh=true`, the in-lock check of P-56,
+  pass the run's start to `mark_synced`. `acquire_order`: the lookup of P-57 (SN shape check,
+  circuit check, lock, re-check, one-SN fetch, upsert, notify stale owners, claim again; a
+  Shopee failure is logged and answers 404).
+- Tests: **first** the race repro (a `refresh=true` call that waits behind a running sync must
+  fetch: fails on today's code), then: a sync that started after the request still short-cuts;
+  a failed sync never counts. Lookup: found → stored and claimed (PostgreSQL); empty list → 404,
+  nothing stored; Shopee 502 → 404, logged, circuit untouched; circuit open → 404 without a
+  call; an SN without the shape → 404 without a call; a sync storing the same order while the
+  lookup waits → no duplicate key, one row, claim succeeds (PostgreSQL, two threads); the order
+  claimed by someone else meanwhile → 409 as today. `client_v1.json` and `client_v2.json`
+  unchanged.
+- Docs: SYSTEM_REFERENCE §7.1 (refresh rule, the lookup), API.md (acquire: what a 404 now
+  means), KNOWN_LIMITATIONS #18 (the claim path no longer misses orders outside the window),
+  SHOPEE_SYNC_REVIEW banner (S5 done here).
+- Accept: Ruff, full pytest with PostgreSQL; before the tests are final, the maintainer runs
+  `python -m scripts.shopee_order_probe` on the server (CQ8, CLAIM DELTA R2) so the "unknown SN"
+  fake matches Shopee; after deploy, the maintainer claims a made-up SN (expect 404 and one
+  `shopee.claim_lookup` line with `found: false`) and, when one turns up, a real order older
+  than 2 days that the database lacks.
+
+**T12.2 Scan queue (Picking order scan, Outbound)**
+- Goal: no scan is silently dropped or refused because the previous one is still saving (CQ2).
+- Refs: CLAIM DELTA R1 (CQ2); review §7; P-59, P-60, P-61, P-62.
+- Change: Android: a `ScanQueue` in `ops/` (pure Kotlin: states queued, sending, failed,
+  done-neutral; FIFO; no duplicate waiting values), driven by `OpsController` for `acquire` and
+  `outbound`; queue lines under the scan field on Picking (Order mode) and Outbound, with ×
+  on red lines; the order scan's 404 refresh as a queue state; the blocking dialog removed for
+  claims; `OrderScan` stops checking `saving`; leave/logout/switch confirm. Strings in both
+  languages.
+- Tests: `ScanQueueTest` (order, one at a time, no duplicate, failure kept until the same value
+  succeeds or is dismissed, timeout and offline = failed, neutral duplicate clears),
+  `OpsControllerTest` (two order scans during a slow claim both reach the server in order; an
+  outbound `duplicate_scan` is neutral; a claim 404 → refresh → claim inside the queue), the
+  leave confirm. `HardcodedTextTest`, `StringResourcesTest` green.
+- Docs: V2_UX (the scan queue, replacing "Still saving" on these screens), SYSTEM_REFERENCE
+  (Android scan handling), Android README.
+- Accept: lint, unit tests; emulator against a local backend with an artificial delay: 5 fast
+  outbound scans all recorded, a failed one stays red, rescanning clears it; device day 2
+  checklist gains "10 fast outbound scans" and "two orders back to back".
+
+**T12.3 Who holds the order**
+- Goal: a worker who scans an order someone else holds sees who (CQ3).
+- Refs: CLAIM DELTA R1 (CQ3, the 409 finding); P-63.
+- Change: `queries.acquire_order` adds `owner` to the `order_claimed_by_other` params; API.md
+  code table; Android `ServerError` mapping and `code_order_claimed_by_other` with the name (both
+  languages); console `error.order_claimed_by_other` the same.
+- Tests: v2 and `/admin` bodies carry `params.owner`; v1 body byte-identical
+  (`client_v1.json`); Android `ServerErrorTest` and console `errors.test.ts` (param parity).
+- Docs: API.md, SYSTEM_REFERENCE (claim).
+- Accept: Ruff, full pytest with PostgreSQL, Android and console checks.
+
+**T12.4 Take over a claim; console release and reassign**
+- Goal: a held order can move to the worker who has it in hand, without an admin, and admins
+  can fix claims from the console (CQ3).
+- Refs: CLAIM DELTA R1 (CQ3, takeover moves the picks); P-61, P-64–P-68.
+- Change: `queries.transfer_order(order_sn, to)` (one transaction: order and its order picks,
+  row-locked; refuses a done order) used by `POST /v2/shopee/orders/{order_sn}/takeover`,
+  `/admin/shopee/orders/{order_sn}/release` (409 `order_has_picks` while it has picks) and
+  `/reassign`; audit log entries; frames per P-67. Android: the red claim line and the alert
+  offer "Ambil alih" with a confirm naming the holder; `msg_order_gone` text. Console: Release
+  / Reassign on a claimed order. New codes in API.md and both clients.
+- Tests: takeover moves the order and only its order picks (task picks stay); stock unchanged
+  in both `STOCK_LOCATION_MODE`s; the new holder can add to and remove the earlier picks; the
+  old holder's pick and unassign then get `order_not_claimed`; done → 409; unknown → 404; two
+  takeovers at once → one holder (PostgreSQL); release with picks → 409, without → owner NULL;
+  reassign to a non-worker → 404 `worker_not_found`; frames to the three audiences; audit rows;
+  `client_v1.json` unchanged, `client_v2.json` +1 route; `tests/contracts/route_roles.json`
+  regenerated for the three routes (`PYTHONPATH=. uv run python tests/test_route_roles.py
+  --write`). Android and console tests for the action and the confirm.
+- Docs: API.md, SYSTEM_REFERENCE (claims, picks, audit actions), V2_UX, console README.
+- Accept: Ruff, full pytest with PostgreSQL, Android and console checks; emulator: worker B
+  takes over worker A's order with a pick, removes that pick, and A's app says the order left
+  the list.
+
 ### Housekeeping (any time; D2.1)
 
 - **TH.1**
@@ -1654,7 +1757,8 @@ sandbox runs in parallel ([MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC
   `auto_sync_task`); a requested sync (`GET /shopee/orders`) still runs on the request path.
   **2026-12-02:** reviewed in [SHOPEE_SYNC_REVIEW.md](SHOPEE_SYNC_REVIEW.md) (measure, one-order
   lookup on claim, incremental sync, KL #17); questions SR1–SR7 open. **Parked, v3** with the
-  marketplace work (Delta 17).
+  marketplace work (Delta 17). **2026-12-04:** S5 (one-order lookup on claim) brought forward to
+  step 12 (T12.1, SHOPEE_CLAIM_DELTA); the rest stays parked.
 - v2 stage 2: domain via Cloudflare Tunnel (maintainer runbook, V2_SERVER_ADDRESS §7). It needs
   T6.11's profile and a `compose.tunnel.yaml` + Uvicorn proxy-headers task, to be planned
   then. **Partly done:** `backend/compose.tunnel.yaml` exists (commit `7849492`); Uvicorn still
@@ -1840,3 +1944,7 @@ same change as the task.
 | T11.4 | built, acceptance open | 2026-12-04: `shopee.credentials` now dev only (admins keep `shopee.ip`): the 4 token routes flip in the route table, nothing else. `services/shopee_auth.py` (`sign` = the legacy formula, `auth_link`, `exchange_code`: stores like a save, clears the stopped sync, notes the IP, never returns tokens; codes `shopee_code_rejected`, `shopee_unreachable`, `shopee_not_configured`). `POST /admin/shopee-config/exchange` (unlock needed), `GET /admin/dev/shopee/auth-link` (redirect must be http(s)). Audit: `shopee.tokens.save`, `shopee.code_exchange` (never the code). `scripts/shopee_get_token.py` (prints only "saved"; it can't clear the server's in-memory stopped sync, documented). Console: Settings = IP only; new Dev → Shopee (`DevShopeeView.vue`): token view/save moved there plus the code card; the auth link opens in the same tab and Shopee's redirect back fills the code, which is then removed from the address bar; password label "Your password". Tests: `test_shopee_auth.py` (13), route/permission tests, `shopeeConfig.test.ts` (+2). Accept open: a real exchange against the sandbox or production; whether Shopee accepts the console URL as `redirect` (it may require the app's registered domain) |
 | T11.5 | built, acceptance open | 2026-12-04: `services/log_service.py`: reads `$LOG_DIR/backend.log` then `.1…N` backwards in 64 KiB blocks; cursor `<inode>:<offset>` so paging survives a rotation; filters level (minimum) / logger prefix / text / request id; a filtered search stops after 200 000 lines and hands back a cursor; non-JSON lines come raw. Masking: JWTs, `shpk…`, and values of fields or `name=value` / `"name": value` pairs whose name holds token, password, secret, key or sign (sign added to P-54's list: Shopee signatures). `GET /admin/dev/logs` (`logs.read`, dev). Grep of the log calls found none that writes a secret value. Console: Dev → Logs (`LogsView.vue`, `stores/devLogs.ts`). Tests: `test_log_service.py` (16: empty, rotation order and paging, cursor across a rename, block boundaries, each filter, raw lines, each mask pattern, ordinary words untouched, masked entries, endpoint dev-only and validation), `devLogs.test.ts` (2). Accept open: open it on the server |
 | T11.6 | built, acceptance open | 2026-12-04: `pandas` + `python-multipart` added (DQ8). `services/import_service.py` ports `db_helper.py`: targets `items`, `stocks`, `bom`, `bom_marketplace`, `shopee_items`, `all` (legacy aliases kept for the CLI), the legacy sheet names and column synonyms, the marketplace `Varian` rule; `run(source, target, mode, apply, actor)` returns one report (sheets, per-table read/skipped/inserted/updated/deleted, errors, warnings). Decided while building (veto welcome): **dry run = the apply rolled back** (exact counts, nothing kept); **no `--force`** anywhere, preflight errors always block (unknown SKU, detail without header, negative stock, sheet missing, items still used by a table the run does not replace); **seed replaces only the tables the workbook has sheets for** (the legacy `all` seed wiped all seven); `bom` seed needs both sheets (the legacy header-only reseed restored details by hand); stock through `apply_stock_update` (`adjust_set`, `ref_type=import`), a seed sets unnamed bins to 0, repeated rows add up; **items no longer create 0-stock rows** (a bin at 0 does not exist since T4.3); item columns converted by the model column type (the legacy sent three text columns through `int`); detail ids come from the sequence, inserted in the sheet's `ID` order (`order_payload` reads details by id); Shopee items always replaced (no key, as the legacy). Endpoints: `POST /admin/dev/imports` (multipart, dry run, file kept 1 h under `IMPORTS_DIR` with its sha256; `import_id` null when there are errors) and `POST /admin/dev/imports/{id}/apply` (`confirm` = target for a seed when `PRODUCTION_RULES`, so staging too); `warehouse.import` (dev); Redis lock `warehouse:import:lock` (15 min) for console and CLI; audited `warehouse.import(.dry_run)`. Codes `import_bad_file`, `import_too_large`, `import_busy`, `import_not_found`, `import_confirm_required`. `scripts.import_warehouse` (`--seed`, `--apply`, `--confirm`, `--sheet part=Name`, `--json`). Dockerfile creates `/app/data/imports`. Console: Dev → Import (`ImportView.vue`, `stores/devImport.ts`); `http.ts` sends `FormData` as multipart. Tests: `test_import_parse.py` (11: sheet detection, synonyms and types, skips and duplicates, the `Varian` rule both ways, stock rows per mode, bad file, conversions, CLI aliases), `integration/test_import_pg.py` (19: items update dry run vs apply, items seed and the still-used refusal, stock update/seed/errors in both modes, BOM detail replacement and order, orphans, marketplace seed, Shopee items, `all` atomic rollback, upload → apply → 404, errors keep nothing, bad/large/admin, production confirm, one at a time, CLI = console report), `devImport.test.ts` (3), `http.test.ts` (+1). Revised 2026-12-04 (DEV DELTA round 3, DQ19): `warehouse.import` also for admins; the page moved to Warehouse → Import; endpoints moved to `/admin/imports` (`routers/admin_imports.py`, DEV DELTA round 4, DQ20). Accept open: the maintainer's dry run on a copy of real data before the first apply |
+| T12.1 | done | 2026-12-04: **first** `test_claim_refresh.py::test_a_refresh_waiting_on_a_running_sync_fetches_again` (failed on the old code: the waiting refresh returned without fetching). `shopee_cache_manager`: `_last_sync_started` (monotonic), `mark_synced(started)`, `synced_since(asked)`; `sync_shopee_orders`: a refresh returns early inside the lock only after a sync that started after it was asked (P-56). `shopee_service._claim_after_lookup` (P-57): SN shape `\d{6}[0-9A-Z]{2,26}`, circuit check, lock, claim again, `fetch_chunk_details([sn])`, store, notify stale owners, claim only an **active** order (decided while building: a shipped or cancelled one is stored but answers 404, so a scan never claims an order no list shows); `ShopeeFetchFailed` keeps Shopee's error, so `error_not_found` (CQ8) logs `shopee.claim_lookup` `found: false` and other failures `shopee.claim_lookup.failed`; `shopee.order_chunk.failed` now logs `shopee_error`/`shopee_message` (for the next unexplained 502, CQ6). `queries.ACTIVE_ORDER_STATUSES` exported. Tests: `test_claim_refresh.py` (25: refresh rules, lookup found/unknown/empty/each failure/circuit/SN shape/stored meanwhile/claimed meanwhile/not active/waits on the lock, the chunk error), `integration/test_claim_lookup_pg.py` (4: stored and claimed, unknown stores nothing, a sync storing it meanwhile → one row, two workers → one holder); the lock and the refresh rule mutation-checked. 851 pytest with PostgreSQL, Ruff clean. `client_v1.json`/`client_v2.json` unchanged. Accept open: on the server, claim a made-up SN (404, one `shopee.claim_lookup` `found: false`) and, when one turns up, an order older than 2 days |
+| T12.2 | built, acceptance open (build 8 / 2.4.0) | 2026-12-04: `ops/ScanQueue.kt` (pure Kotlin: `Queued`/`Sending(note)`/`Failed`/`Neutral`; one coroutine reads a channel, so one send at a time in scan order; a value already waiting is refused; a rescan replaces its red or grey line; `dismiss` only for red/grey; neutral clears after 5 s; `clear` on logout; a throwing send = failed). `OpsController`: `orderQueue` (shape check → red without a call; claim; 404 → note *refreshing* → sync → claim; 409 also reloads the snapshots) and `outboundQueue` (`duplicate_scan` → neutral *… already scanned*), `pendingScans`; the blocking dialog and `blocking` are gone; success snackbars for these two dropped (the line going away and the list are the confirmation); `selectOrder(sn, itemMode)` so a claim switches to Item only when no other order scan waits (decided while building, so a scanned second order isn't typed into the SKU field). `ui/ops/ScanQueueLines.kt` under the Outbound field and above Input's mode content (visible in both modes); × is `noKeyFocus`. Logout from Device info asks when scans wait (`queue_logout_*`). Leaving the screen asks nothing: the queues live in the controller and keep sending (deviation from P-62); an admin's direct switch can't be asked. *"+n more"* became *Not shown: n* (lint `PluralsCandidate`). Strings `queue_*` in both languages; `msg_order_acquired`, `fail_acquire`, `msg_outbound_saved`, `fail_outbound` removed (unused). Tests: `ScanQueueTest` (8), `OpsControllerTest` +7 (two order scans during a slow claim both sent in order and the second selected; 404 → refresh → claim in the queue without a dialog; still 404 → red; held by another → red in the app's words; invalid SN → red, no call; outbound queued with a neutral duplicate and a red 500; logout clears); 195 unit tests, lint 0 errors. Accept open: emulator or device with a slow backend (V2_DEVICE_DAY_TODO E) |
+| T12.3 | done | 2026-12-04: `queries.acquire_order` tags `order_claimed_by_other` with `owner` (the holder's username); v1's body unchanged (params only on coded paths). API.md row lists `owner`. Android: `ServerError` maps it with `owner`, `code_order_claimed_by_other` = *Pesanan sedang dikerjakan %1$s.* / *%1$s is working on this order.* (a server without the param shows its `detail`); the scan queue's red line shows it. Console `error.order_claimed_by_other` the same with `{owner}`. Tests: `test_error_codes.py::test_a_claim_conflict_names_the_holder_on_v2_only` (v2 body with `params.owner`, v1 `{detail}` only), `test_orders_pg.py` (code and params from the real query), `ServerErrorTest::aClaimConflictNamesTheHolder`, `OpsControllerTest` red line names the holder; console param parity green. Backend 852 with PostgreSQL, Android 196 + lint 0 errors, console 141 |
+| T12.4 | built, acceptance open (build 8 / 2.4.0) | 2026-12-04: `queries.transfer_order(order_sn, to)` (order row locked like picks; 404 `order_not_found`; 409 `order_completed`; `to` must have `orders.work`, else 404 `worker_not_found`; moves `owner_user` and every **order** pick entry of the order, task picks untouched, stock unchanged; release with picks → 409 `order_has_picks` `{count}`); `shopee_service.take_over_order` / `release_order` / `reassign_order` (audit `order.take_over`/`order.release`/`order.reassign` with `{order_sn, from, to}`, only when the holder changes; `shopee_orders_update` + `pick_item_entries_update` to old and new holder and admins). Routes: `routers/v2/order_claims.py` `POST /v2/shopee/orders/{order_sn}/takeover` (gated, `require_operator`), `routers/admin_orders.py` `POST /admin/shopee/orders/{order_sn}/release` and `/reassign {username}` (`require_admin` = `require(Perm.CONSOLE)`); `OrderHolderResponse`, `OrderReassignRequest`. `route_roles.json` +3 (takeover client only; release/reassign admin and dev), `client_v2.json` +1 (takeover), OpenAPI exports and console `schema.d.ts` regenerated; `client_v1.json` unchanged. Android: a red claim line held by someone offers **Ambil alih** → confirm naming the holder → `takeOver` (line goes, order selected, *… is yours now*; a refusal alerts); `msg_order_gone` says *or taken over*. Console: `ClaimActions.vue` in an expanded claimed card (Give to… + Reassign; Release with a confirm, disabled while the order has picks); `orders` store `release`/`reassign`; `error.order_has_picks`. **Deviation:** the takeover is offered on the queue's red line only, since claims no longer raise an alert (T12.2). Tests: `integration/test_order_transfer_pg.py` (16, both stock modes: moves only order picks, stock unchanged, audit row, who is told; the new holder adds to and removes the earlier picks and the old one gets `order_not_claimed`; unclaimed/own; done 409 and unknown 404 for all three; two takeovers at once → one holder with the picks; release refused with picks then allowed; reassign to admin or unknown → 404; over-unassign still refused; mutation-checked), `OpsControllerTest` +3, console `stores/orders.test.ts`. 868 pytest with PostgreSQL, Ruff clean; Android 199 + lint 0 errors; console 142, typecheck, `check:api`, build. Accept open: emulator or device: worker B takes over worker A's order with a pick, removes that pick, and A's app says the order left the list; console release/reassign |

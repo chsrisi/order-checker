@@ -30,6 +30,21 @@ from .order_payload import build_order_responses
 
 logger = logging.getLogger("backend.services.shopee")
 
+# What a Shopee order number looks like (YYMMDD + letters and digits). A scan that doesn't
+# match is never sent to Shopee by the claim lookup (P-57).
+ORDER_SN_SHAPE = re.compile(r"\d{6}[0-9A-Z]{2,26}")
+# Shopee's answer for an order number it doesn't know (SHOPEE_CLAIM_DELTA CQ8).
+SHOPEE_NOT_FOUND_ERRORS = frozenset({"error_not_found"})
+
+
+class ShopeeFetchFailed(CodedHTTPException):
+    """502 ``shopee_fetch_failed`` that keeps Shopee's own error code, if it gave one."""
+
+    def __init__(self, detail: str, shopee_error: Optional[str] = None):
+        super().__init__(status_code=502, detail=detail, code="shopee_fetch_failed")
+        self.shopee_error = shopee_error
+
+
 SHOPEE_MAX_CONCURRENCY = get_config_int("SHOPEE_MAX_CONCURRENCY", 5)
 SHOPEE_MAX_RETRIES = get_config_int("SHOPEE_MAX_RETRIES", 3)
 SHOPEE_BACKOFF_DELAY = get_config_float("SHOPEE_BACKOFF_DELAY", 1.5)
@@ -383,17 +398,19 @@ async def fetch_chunk_details(
         or not isinstance(detail_resp.response, OrderListT)
         or not isinstance(detail_resp.response.order_list, list)
     ):
+        shopee_error = detail_resp.error if detail_resp else None
         logger.error(
             "shopee_order_chunk_failed",
-            extra={"event": "shopee.order_chunk.failed", "order_count": len(chunk)},
+            extra={
+                "event": "shopee.order_chunk.failed",
+                "order_count": len(chunk),
+                "shopee_error": shopee_error,
+                "shopee_message": redact(detail_resp.message) if detail_resp else None,
+            },
         )
         # F-M3: a failed chunk must not count as synced; sync_shopee_orders stores the other
         # chunks, skips mark_synced and reports 502.
-        raise CodedHTTPException(
-            status_code=502,
-            detail="Failed to fetch order details from Shopee",
-            code="shopee_fetch_failed",
-        )
+        raise ShopeeFetchFailed("Failed to fetch order details from Shopee", shopee_error)
 
     order_details_list = detail_resp.response.order_list
 
@@ -466,16 +483,19 @@ async def sync_shopee_orders(
     ``username`` is None for the background auto-sync: admins get the frame, nobody else.
     """
     start_time = time.perf_counter()
+    # P-56: a refresh needs a sync that started after it was asked. One that was already running
+    # when it arrived may have read the order list before the worker's order appeared.
+    asked = time.monotonic()
 
     if refresh:
         cache_mgr.invalidate()
-
-    if cache_mgr.is_valid():
+    elif cache_mgr.is_valid():
         return await asyncio.to_thread(_orders_visible_to, username, scope)
 
     async with cache_mgr.lock:
-        if cache_mgr.is_valid():
+        if cache_mgr.synced_since(asked) if refresh else cache_mgr.is_valid():
             return await asyncio.to_thread(_orders_visible_to, username, scope)
+        started = time.monotonic()
 
         now = int(time.time())
         time_from = now - (SHOPEE_SYNC_WINDOW_DAYS * 24 * 60 * 60)
@@ -548,7 +568,7 @@ async def sync_shopee_orders(
                     )
                     raise failures[0]
 
-            cache_mgr.mark_synced()
+            cache_mgr.mark_synced(started)
         except Exception as exc:
             # If bypass is disabled (default), re-raise the exception
             if not get_config_bool("MOCK_ORDER_BYPASS", MOCK_ORDER_BYPASS):
@@ -606,11 +626,82 @@ async def auto_sync_task(interval: Optional[float] = None) -> None:
         raise
 
 
-async def acquire_order(order_sn: str, username: str) -> None:
+async def _claim(order_sn: str, username: str) -> bool:
     try:
-        success = await asyncio.to_thread(queries.acquire_order, order_sn, username)
+        return await asyncio.to_thread(queries.acquire_order, order_sn, username)
     except ValueError as exc:
         raise DomainException.from_error(409, exc) from exc
+
+
+def _log_lookup(order_sn: str, found: bool, **extra: Any) -> None:
+    logger.info(
+        "shopee_claim_lookup",
+        extra={"event": "shopee.claim_lookup", "order_sn": order_sn, "found": found, **extra},
+    )
+
+
+async def _claim_after_lookup(order_sn: str, username: str) -> bool:
+    """P-57: the database lacks the order; ask Shopee for it alone, store it, claim it.
+
+    Runs under the sync lock, so it never races a sync storing the same order. Any Shopee
+    failure leaves the answer at 404 (logged), never a new status on ``acquire``.
+    """
+    if not ORDER_SN_SHAPE.fullmatch(order_sn):
+        return False
+    if cache_mgr.is_token_fatal():
+        logger.warning(
+            "shopee_claim_lookup_failed",
+            extra={
+                "event": "shopee.claim_lookup.failed",
+                "order_sn": order_sn,
+                "error": "circuit_open",
+            },
+        )
+        return False
+
+    async with cache_mgr.lock:
+        if await _claim(order_sn, username):  # a sync stored it while we waited
+            _log_lookup(order_sn, True, stored_by="sync")
+            return True
+        try:
+            details, tracking_map, fail_pkgs = await fetch_chunk_details([order_sn])
+        except ShopeeFetchFailed as exc:
+            if exc.shopee_error in SHOPEE_NOT_FOUND_ERRORS:
+                _log_lookup(order_sn, False)
+                return False
+            error = exc.shopee_error or exc.detail
+        except Exception as exc:  # network, 503 circuit tripped by a failed token refresh
+            error = f"{type(exc).__name__}: {redact(exc)}"
+        else:
+            error = None
+        if error is not None:
+            logger.warning(
+                "shopee_claim_lookup_failed",
+                extra={"event": "shopee.claim_lookup.failed", "order_sn": order_sn, "error": error},
+            )
+            return False
+
+        found = [d for d in details if d.order_sn == order_sn]
+        if not found:
+            _log_lookup(order_sn, False)
+            return False
+        stale = await asyncio.to_thread(
+            queries.sync_shopee_orders_to_db, [(found, tracking_map, fail_pkgs)]
+        )
+        status = found[0].order_status
+        active = status in queries.ACTIVE_ORDER_STATUSES
+        _log_lookup(order_sn, True, order_status=status)
+        # Stored either way; an order already shipped or cancelled is not claimed (it would not
+        # be on anyone's list), so the worker sees "not found" as before.
+        claimed = active and await _claim(order_sn, username)
+
+    for owner in stale:
+        await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=owner)
+    return claimed
+
+
+async def acquire_order(order_sn: str, username: str) -> None:
+    success = await _claim(order_sn, username) or await _claim_after_lookup(order_sn, username)
     if not success:
         raise DomainException(
             status_code=404,
@@ -622,3 +713,59 @@ async def acquire_order(order_sn: str, username: str) -> None:
 
     await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=username)
     await conn_mgr.broadcast(WSMessageType.SHOPEE_ORDERS, scope="admin")
+
+
+# --------------------------------------------------------------------- takeover (T12.4)
+async def _transfer(order_sn: str, to: Optional[str], actor: str, action: str) -> dict:
+    """Move an order and its picks (``queries.transfer_order``), audit it and tell the old
+    holder, the new one and admins (P-66, P-67)."""
+    try:
+        previous = await asyncio.to_thread(queries.transfer_order, order_sn, to)
+    except LookupError as exc:
+        raise DomainException.from_error(404, exc) from exc
+    except ValueError as exc:
+        raise DomainException.from_error(409, exc) from exc
+    if previous != to:
+        try:
+            await asyncio.to_thread(
+                queries.record_audit,
+                actor,
+                action,
+                target=order_sn,
+                inputs={"order_sn": order_sn, "from": previous, "to": to},
+            )
+        except Exception:  # never hide the move behind an audit failure
+            logger.exception("audit_write_failed")
+        logger.info(
+            "shopee_order_transferred",
+            extra={
+                "event": action,
+                "order_sn": order_sn,
+                "from": previous,
+                "to": to,
+                "actor": actor,
+            },
+        )
+        cache_mgr.invalidate()
+        for user in sorted({u for u in (previous, to) if u}):
+            await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=user)
+            await conn_mgr.send_to_user(WSMessageType.PICK_ITEM_ENTRIES, username=user)
+        await conn_mgr.broadcast(WSMessageType.SHOPEE_ORDERS, scope="admin")
+        await conn_mgr.broadcast(WSMessageType.PICK_ITEM_ENTRIES, scope="admin")
+    return {"order_sn": order_sn, "owner_user": to, "previous_owner": previous}
+
+
+async def take_over_order(order_sn: str, username: str) -> dict:
+    """A worker takes an order from whoever holds it, after confirming in the app (P-64, P-65).
+    An unclaimed order is simply claimed; one already theirs changes nothing."""
+    return await _transfer(order_sn, username, username, "order.take_over")
+
+
+async def release_order(order_sn: str, actor: str) -> dict:
+    """Console: the order goes back to nobody; refused while it has picks (P-68)."""
+    return await _transfer(order_sn, None, actor, "order.release")
+
+
+async def reassign_order(order_sn: str, username: str, actor: str) -> dict:
+    """Console: the order and its picks go to another worker (P-68)."""
+    return await _transfer(order_sn, username, actor, "order.reassign")

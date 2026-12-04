@@ -12,6 +12,8 @@ import com.bakingholic.orderchecker.net.ApiClient
 import com.bakingholic.orderchecker.net.ServerProfile
 import com.bakingholic.orderchecker.ops.OpsRepository
 import com.bakingholic.orderchecker.ops.OrderPick
+import com.bakingholic.orderchecker.ops.QueueState
+import com.bakingholic.orderchecker.ops.ScanQueue
 import com.bakingholic.orderchecker.ws.WsClient
 import com.bakingholic.orderchecker.ws.WsEventType
 import java.util.Base64
@@ -301,5 +303,147 @@ class OpsControllerTest {
             ).jsonArray,
         )
         assertEquals(listOf(OrderPick("261125A", "A", "Flour", 3)), repo.picks.value)
+    }
+
+    // ---------------------------------------------------------------- scan queue (T12.2)
+
+    /** Waits for the queue to settle (the calls run on OkHttp's threads). */
+    private fun ScanQueue.settled(): List<Pair<String, QueueState>> {
+        val until = System.currentTimeMillis() + 5_000
+        while (waiting > 0) {
+            check(System.currentTimeMillis() < until) { "queue still waiting: ${lines.value}" }
+            Thread.sleep(10)
+        }
+        return lines.value.map { it.value to it.state }
+    }
+
+    private fun QueueState.english(): String? = when (this) {
+        is QueueState.Failed -> reason.en
+        is QueueState.Neutral -> reason.en
+        else -> null
+    }
+
+    @Test
+    fun twoOrderScansDuringASlowClaimBothReachTheServerInOrder() {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("{}").setBodyDelay(300, TimeUnit.MILLISECONDS))
+        answer(200, "{}")
+        ops.acquire("261125A")
+        ops.acquire("261125B") // used to be dropped while the first was saving
+        assertEquals(listOf("261125B", "261125A"), ops.orderQueue.lines.value.map { it.value })
+        assertEquals(2, ops.pendingScans)
+
+        assertTrue(ops.orderQueue.settled().isEmpty())
+        assertEquals("/v2/shopee/orders/acquire?order_sn=261125A", server.takeRequest().path)
+        assertEquals("/v2/shopee/orders/acquire?order_sn=261125B", server.takeRequest().path)
+        assertEquals("261125B", ops.selectedOrder.value)
+        assertTrue(ops.itemMode.value)
+        assertTrue(messages.isEmpty())
+    }
+
+    @Test
+    fun aClaimThatIsNotFoundRefreshesAndClaimsInsideTheQueue() {
+        answer(404, """{"detail":"Order not found","code":"order_not_found"}""")
+        answer(200, "[]")
+        answer(200, "{}")
+        ops.acquire("261125A")
+
+        assertTrue(ops.orderQueue.settled().isEmpty())
+        assertEquals("/v2/shopee/orders/acquire?order_sn=261125A", server.takeRequest().path)
+        assertEquals("/v2/shopee/orders?refresh=true", server.takeRequest().path)
+        assertEquals("/v2/shopee/orders/acquire?order_sn=261125A", server.takeRequest().path)
+        assertEquals("261125A", ops.selectedOrder.value)
+        assertTrue(messages.isEmpty()) // no blocking dialog, no alert
+    }
+
+    @Test
+    fun aClaimStillNotFoundAfterTheRefreshIsRed() {
+        answer(404, """{"detail":"Order not found","code":"order_not_found"}""")
+        answer(200, "[]")
+        answer(404, """{"detail":"Order not found","code":"order_not_found"}""")
+        ops.acquire("261125A")
+
+        val (line) = ops.orderQueue.settled()
+        assertEquals("Order not found. Please check it.", line.second.english())
+        assertNull(ops.selectedOrder.value)
+    }
+
+    @Test
+    fun anOrderHeldByAnotherWorkerIsRedInTheAppsWords() {
+        answer(409, """{"detail":"server words","code":"order_claimed_by_other","params":{"owner":"bob"}}""")
+        ops.acquire("261125A")
+        val (line) = ops.orderQueue.settled()
+        assertTrue(line.second is QueueState.Failed)
+        assertEquals("bob is working on this order.", line.second.english())
+    }
+
+    @Test
+    fun aHeldOrderCanBeTakenOver() { // T12.4
+        answer(409, """{"detail":"server words","code":"order_claimed_by_other","params":{"owner":"bob"}}""")
+        ops.acquire("261125A")
+        val (line) = ops.orderQueue.settled()
+        assertEquals("bob", (line.second as QueueState.Failed).heldBy)
+        server.takeRequest()
+
+        answer(200, """{"order_sn":"261125A","owner_user":"op","previous_owner":"bob"}""")
+        ops.takeOver("261125A")
+        assertEquals("261125A is yours now.", message().plain)
+        assertEquals("/v2/shopee/orders/261125A/takeover", server.takeRequest().path)
+        assertTrue(ops.orderQueue.lines.value.isEmpty())
+        assertEquals("261125A", ops.selectedOrder.value)
+    }
+
+    @Test
+    fun aRefusedTakeoverAlertsAndKeepsTheLine() {
+        answer(409, """{"detail":"server words","code":"order_claimed_by_other","params":{"owner":"bob"}}""")
+        ops.acquire("261125A")
+        ops.orderQueue.settled()
+        answer(409, """{"detail":"Order already completed","code":"order_completed"}""")
+        ops.takeOver("261125A")
+        assertEquals(UiMessage("Order already completed.", isError = true, alert = true).english(), message().english())
+        assertEquals(1, ops.orderQueue.lines.value.size)
+        assertNull(ops.selectedOrder.value)
+    }
+
+    @Test
+    fun onlyAClaimHeldBySomeoneOffersATakeover() {
+        answer(409, """{"detail":"Order already completed","code":"order_completed"}""")
+        ops.acquire("261125A")
+        val (line) = ops.orderQueue.settled()
+        assertNull((line.second as QueueState.Failed).heldBy)
+    }
+
+    @Test
+    fun anInvalidOrderNumberIsRedWithoutACall() {
+        ops.acquire("SKU-1")
+        val (line) = ops.orderQueue.settled()
+        assertEquals("Invalid Order SN. Must start with YYMMDD.", line.second.english())
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun outboundScansAreQueuedAndADuplicateIsNeutral() {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("{}").setBodyDelay(200, TimeUnit.MILLISECONDS))
+        answer(409, """{"detail":"Duplicate scan detected","code":"duplicate_scan"}""")
+        answer(500, """{"detail":"boom"}""")
+        ops.outbound("LABEL1")
+        ops.outbound(" LABEL2 ")
+        ops.outbound("LABEL3")
+        assertEquals(3, ops.pendingScans)
+
+        val lines = ops.outboundQueue.settled()
+        assertEquals(listOf("LABEL3", "LABEL2"), lines.map { it.first })
+        assertEquals("LABEL2 already scanned", lines[1].second.english())
+        assertTrue(lines[1].second is QueueState.Neutral)
+        assertTrue(lines[0].second is QueueState.Failed)
+        assertEquals(listOf("LABEL1", "LABEL2", "LABEL3"), List(3) { server.takeRequest().body.readUtf8().substringAfter("\"content\":\"").substringBefore("\"") })
+    }
+
+    @Test
+    fun logoutForgetsTheQueues() {
+        ops.acquire("SKU-1")
+        ops.orderQueue.settled()
+        ops.clear()
+        assertTrue(ops.orderQueue.lines.value.isEmpty())
+        assertEquals(0, ops.pendingScans)
     }
 }

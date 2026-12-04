@@ -149,7 +149,8 @@ CHECK `ck_users_language`; NULL = Indonesian).
 
 **`auth.audit_log`** (T11.3, P-51): `id` bigint PK; `at` (indexed); `actor` (username, or `cli`
 for a server script); `action` (`account.create.admin`, `account.create.dev`,
-`account.reset.admin`, `account.reset.dev`, `account.remove.admin`, …); `target`; `inputs`
+`account.reset.admin`, `account.reset.dev`, `account.remove.admin`, …; `order.take_over`,
+`order.release`, `order.reassign` with `inputs` `{order_sn, from, to}`, T12.4); `target`; `inputs`
 JSONB (never a password, token or code); `ok`; `result`. Written by the service functions
 (`services/account_service.py`), so the console and the scripts leave the same rows. Kept
 indefinitely.
@@ -514,9 +515,13 @@ which runs as admin with no requesting user, skips while the token circuit is op
 syncs still run then), and logs a failed run without stopping. Not triggered by the WebSocket `get_shopee_orders` command, which
 only reads the database.
 
-1. `refresh=true` invalidates the cache. If the cache is still valid (last full sync < 120 s
-   ago) the database is read and returned; no WS broadcast.
-2. Otherwise take `cache_mgr.lock` (re-check validity inside).
+1. Without `refresh`: if the cache is still valid (last full sync < 120 s ago) the database is
+   read and returned; no WS broadcast. `refresh=true` invalidates the cache and goes on.
+2. Take `cache_mgr.lock`. Inside it, a plain call re-checks validity; a `refresh=true` call
+   returns early only if the last **successful** sync **started** after the refresh was asked
+   (`cache_mgr.synced_since`, monotonic clock; T12.1, P-56). A sync that was already running
+   when the refresh arrived doesn't count: it may have read the order list before the
+   worker's order appeared.
 3. For each status in `READY_TO_SHIP, PROCESSED, SHIPPED, COMPLETED, CANCELLED`, page through
    `/api/v2/order/get_order_list` (`time_range_field=create_time`, window
    `SHOPEE_SYNC_WINDOW_DAYS` (2) days, `SHOPEE_PAGE_SIZE` 100). Any failed page → 502 `shopee_fetch_failed`.
@@ -542,7 +547,8 @@ only reads the database.
    claimers of the orders it completed get `shopee_orders_update` (Q81), as do
    the claimers of orders this sync took off the active list (cancelled, shipped; Q83). Logged as `outbound.auto_closed`.
 7. If any detail chunk failed: the rest is stored, the cache is **not** marked synced, 502 `shopee_fetch_failed`. Invalid Shopee tokens (refresh failed, circuit open) are 503 `shopee_reauth_required`.
-   Otherwise `mark_synced()` (also clears the circuit flag).
+   Otherwise `mark_synced(started)` (also clears the circuit flag). A failed detail request
+   logs `shopee.order_chunk.failed` with Shopee's `shopee_error` and `shopee_message`.
 8. Broadcast `shopee_orders_update` to admins and to the caller, then return the caller's view.
 
 **Transport rules (`shopee_request`).** HMAC-SHA256 signing with `PARTNER_KEY`; params
@@ -569,12 +575,41 @@ sync is not marked complete.
 - `POST /shopee/orders/acquire?order_sn=` (query parameter) runs one conditional `UPDATE ...
   WHERE owner_user IS NULL OR owner_user = caller AND done = false RETURNING`. Results: 200
   (claimed, or already the caller's); 404 order unknown; 409 "Order already completed" or
-  "Order is already assigned to another operator". Claiming ignores `status` and `ship_by`.
+  "Order is already assigned to another operator" (on v2 and `/admin` with `params.owner`, the
+  holder's username, T12.3; v1's body is unchanged). Claiming ignores `status` and `ship_by`.
   On success the sync cache is invalidated and the caller plus admins get
   `shopee_orders_update`.
-- There is no unclaim endpoint. Orders lose their owner only when the user is deleted.
+- **One-order lookup** (T12.1, P-57): when the claim finds no row, the SN looks like a Shopee
+  order number (`\d{6}[0-9A-Z]{2,26}`) and the token circuit is closed, the server takes
+  `cache_mgr.lock`, claims again (a sync may have stored it meanwhile), then asks Shopee for
+  that order alone (`fetch_chunk_details([sn])`, tracking numbers included) and stores it with
+  `sync_shopee_orders_to_db` (claimers of orders it took off the active list get
+  `shopee_orders_update`, as after a sync). It claims the order only if its status is active;
+  one already shipped or cancelled is stored but answers 404. Shopee's `error_not_found`
+  (CLAIM DELTA CQ8) or an empty answer → 404 and `shopee.claim_lookup` `found: false`; any
+  other failure (Shopee error, network, a token refresh that trips the circuit) → 404 and
+  `shopee.claim_lookup.failed` with the error, never a 502/503 on `acquire`. A stored order
+  logs `shopee.claim_lookup` `found: true` with its `order_status`. Orders outside the sync's
+  2-day window (KNOWN_LIMITATIONS #18) are therefore found on the first scan.
+- **Takeover, release, reassign** (T12.4, P-64–P-68): `queries.transfer_order` locks the order
+  row (as picks do), refuses a completed order (409 `order_completed`), and moves the order's
+  `owner_user` **and every order pick entry of the order** (task picks never) to the new holder
+  in one transaction; stock and allocations don't change, and duplicate entries by SKU are
+  merged on the next pick or unassign. A worker takes an order with
+  `POST /v2/shopee/orders/{sn}/takeover` (any worker, after the app's confirm naming the holder;
+  an unclaimed order is claimed, one already theirs changes nothing). Admins
+  `POST /admin/shopee/orders/{sn}/release` (owner NULL; 409 `order_has_picks` while it has
+  picks, since a pick must have an owner) or `/reassign {username}` (worker accounts only, 404
+  `worker_not_found`). Each change is audited (`order.take_over` / `order.release` /
+  `order.reassign`) and sends `shopee_orders_update` and `pick_item_entries_update` to the old
+  and new holder and admins. Otherwise orders lose their owner only when the user is deleted.
 - Operators therefore find orders by **scanning the order number**: the client calls acquire;
-  on 404 it calls `GET /shopee/orders?refresh=true` and retries once (contract v1).
+  on 404 it calls `GET /shopee/orders?refresh=true` and retries once (contract v1). Since the
+  lookup, that 404 means Shopee doesn't have the order (or couldn't be asked), so the retry
+  rarely changes the answer (P-58: clients unchanged). The v2 app queues order scans and sends
+  them one at a time (`ops/ScanQueue`, T12.2); a failed claim is a red line under the scan
+  field, not an alert. Outbound labels are queued the same way, and its `duplicate_scan` 409 is
+  shown as neutral (the label is recorded).
 
 ### 7.3 Order payload (`order_payload.build_order_responses`)
 
@@ -934,6 +969,7 @@ committed export `backend/openapi/v2.json`.
 | `clear_open_pick_entries --confirm` | one-time T4.4 cutover: delete all order and v1 pick entries and their allocations **without** restoring stock (task picks are kept); logs `cutover_clear` |
 | `stock_merge_single [--confirm]` | merge multi-bin SKUs onto their first bin before switching to `single` (dry run without `--confirm`) |
 | `release_unassigned_picks [--confirm]` | delete pick entries without an order (v1's pool; never task picks) and **restore** their stock; counts only without `--confirm` |
+| `shopee_order_probe [ORDER_SN ...]` | read-only: ask Shopee's `get_order_detail` for the given SNs (default a made-up one) and print the error envelope and each order's number and status, never buyer data (SHOPEE_CLAIM_DELTA CQ8) |
 | `seed_dev [--reset] [--scenario picking]` | synthetic orders/items for development; refuses under production rules |
 | `ci_migration_gate.sh` | CI: upgrade from the previous release tag to head |
 

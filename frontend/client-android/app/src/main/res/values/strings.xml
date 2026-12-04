@@ -25,7 +25,7 @@
     <string name="dest_stock">Stok</string>
     <string name="dest_finder">Cari barang</string>
     <string name="chip_lan">LAN</string>
-    <string name="alert_title_error">Kesalahan / Duplikat</string>
+    <string name="alert_title_error">Kesalahan</string>
     <string name="alert_title_notice">Pemberitahuan</string>
 
     <!-- Device info -->
@@ -103,20 +103,16 @@
     <!-- Messages -->
     <string name="err_offline">Tidak dapat terhubung ke server. Periksa koneksi jaringan.</string>
     <string name="err_server">Terjadi kesalahan server.</string>
-    <string name="msg_order_gone">%1$s (%2$s) tidak ada lagi di daftar Anda: sudah selesai, dibatalkan, atau dilepas.</string>
+    <string name="msg_order_gone">%1$s (%2$s) tidak ada lagi di daftar Anda: sudah selesai, dibatalkan, dilepas, atau diambil alih.</string>
     <string name="msg_invalid_sn">SN pesanan tidak valid. Harus diawali YYMMDD.</string>
     <string name="msg_order_refresh">Pesanan tidak ditemukan; memuat ulang dari server…</string>
     <string name="msg_order_not_found">Pesanan tidak ditemukan. Mohon periksa lagi.</string>
-    <string name="msg_order_acquired">Pesanan berhasil diambil.</string>
-    <string name="fail_acquire">Gagal mengambil pesanan.</string>
     <string name="msg_no_order">Belum ada pesanan yang dipilih.</string>
     <string name="msg_scan_posted">Scan tersimpan.</string>
     <string name="fail_scan">Gagal menyimpan scan.</string>
     <string name="msg_returned">%1$d × %2$s dikembalikan ke stok.</string>
     <string name="msg_returned_done">%1$d × %2$s dikembalikan ke stok. Tugas selesai.</string>
     <string name="fail_unassign">Gagal melepas barang.</string>
-    <string name="msg_outbound_saved">Berhasil disimpan.</string>
-    <string name="fail_outbound">Gagal menyimpan.</string>
     <string name="fail_lookup">Pencarian gagal.</string>
     <string name="fail_search">Pencarian gagal.</string>
     <string name="msg_count_done">Hitungan tersimpan. Tugas selesai.</string>
@@ -288,7 +284,7 @@
     <!-- Server error codes (T10.4, docs/API.md "Error codes") -->
     <string name="code_order_not_found">Pesanan belum ada di server.</string>
     <string name="code_order_not_claimed">Pesanan tidak ada atau sedang dikerjakan pekerja lain.</string>
-    <string name="code_order_claimed_by_other">Pesanan sudah diambil pekerja lain.</string>
+    <string name="code_order_claimed_by_other">Pesanan sedang dikerjakan %1$s.</string>
     <string name="code_order_completed">Pesanan sudah selesai.</string>
     <string name="code_order_picking_closed">Pesanan berstatus %1$s di marketplace: tidak bisa diambil lagi.</string>
     <string name="code_admin_cannot_work_orders">Akun admin tidak bisa mengerjakan pesanan.</string>
@@ -316,4 +312,19 @@
     <string name="code_shopee_fetch_failed">Shopee tidak menjawab. Coba lagi sebentar lagi.</string>
     <string name="code_shopee_reauth_required">Koneksi Shopee perlu diperbarui oleh admin.</string>
     <string name="code_nonce_used">Permintaan ditolak karena sudah dipakai. Coba lagi.</string>
+    <!-- Scan queue (T12.2): Picking order scan and Outbound -->
+    <string name="queue_queued">%1$s antre</string>
+    <string name="queue_note">%1$s: %2$s</string>
+    <string name="queue_failed">%1$s gagal, mohon scan ulang</string>
+    <string name="queue_more">Tidak ditampilkan: %1$d</string>
+    <string name="queue_dismiss">Hapus baris</string>
+    <string name="queue_already_scanned">%1$s sudah di-scan</string>
+    <string name="queue_logout_title">Scan masih dikirim</string>
+    <string name="queue_logout_text">Belum terkirim: %1$d. Akan hilang jika Anda keluar.</string>
+    <!-- Takeover (T12.4) -->
+    <string name="action_take_over">Ambil alih</string>
+    <string name="take_over_title">Ambil alih %1$s?</string>
+    <string name="take_over_text">Pesanan ini sedang dikerjakan %1$s. Pesanan dan barang yang sudah diambil untuknya pindah ke Anda; stok tidak berubah.</string>
+    <string name="msg_taken_over">%1$s sekarang milik Anda.</string>
+    <string name="fail_take_over">Gagal mengambil alih pesanan.</string>
 </resources>

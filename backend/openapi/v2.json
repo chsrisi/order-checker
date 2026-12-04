@@ -589,6 +589,42 @@
         "title": "MetaResponse",
         "type": "object"
       },
+      "OrderHolderResponse": {
+        "description": "Who holds an order after a takeover, release or reassign (T12.4).",
+        "properties": {
+          "order_sn": {
+            "title": "Order Sn",
+            "type": "string"
+          },
+          "owner_user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User"
+          },
+          "previous_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Owner"
+          }
+        },
+        "required": [
+          "order_sn"
+        ],
+        "title": "OrderHolderResponse",
+        "type": "object"
+      },
       "OrderPickRequest": {
         "description": "v2: add to, or take off, one order (the order is in the path).",
         "properties": {
@@ -3509,6 +3545,124 @@
         "summary": "Remove a picked quantity from an order",
         "tags": [
           "v2 \u00b7 order picks"
+        ]
+      }
+    },
+    "/v2/shopee/orders/{order_sn}/takeover": {
+      "post": {
+        "description": "Gives the order, and every pick already made for it, to the caller, whoever held it (the app confirms first, naming the holder). An unclaimed order is claimed; one the caller already holds changes nothing. Stock does not change. Logged to the audit log as `order.take_over`; the previous holder gets `shopee_orders_update`.",
+        "operationId": "take_over_v2_shopee_orders__order_sn__takeover_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderHolderResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing or malformed X-Client-Version header"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin accounts cannot work on orders"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order not found (`order_not_found`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order already completed (`order_completed`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Take over an order",
+        "tags": [
+          "v2 \u00b7 order claims"
         ]
       }
     },
