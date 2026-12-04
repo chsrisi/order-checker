@@ -86,10 +86,14 @@ What this does to the POC:
 - A location is a cluster name (S3). With the `exact` rule, every location in use matches a
   cluster on the drawing **except `101`**: Lantai 1 has only *Rak* named (MQ12). The `A-01`-style
   bins of the POC are test fixtures only.
-- **Coverage:** `warehouse.items` has 1,319 rows, but many are non-stock or discontinued. The
-  items actually worked with are about 200 at most, so **53 recorded items is about 25 % at
-  best**. Operations also see many SKUs without a location. So **"low location usage" means
-  most working items aren't recorded at all**. §7 has the queries to break this down.
+- **Coverage:** `warehouse.items` has 1,319 rows. About 200 are unused, so about 1,100 are
+  working items. **53 recorded items is about 5 %.** Operations also see many SKUs without a
+  location. So **"low location usage" means most working items aren't recorded at all**
+  (V2_STOCK_DELTA rounds 4–5).
+- **The item list mixes assembled items and their parts:** item A with a BOM of X and Y, and A,
+  X and Y each have a row. A pick of A takes stock from X and Y (the BOM expansion), so **A itself
+  is never located**. Coverage counts parts and plain items only (MQ9, MQ15). §7 has the
+  queries.
 
 ## 3. The model: clusters, landmarks, floor
 
@@ -189,6 +193,12 @@ or as a bug. Instead the tray shows:
 A location that matches no cluster (`101` today, or a typo) shows the location as text with *not
 on the map*.
 
+**An assembled item** (a standard BOM header) has no stock of its own: picking it means finding
+its parts. Its tray lists **the parts with their locations and quantities** (the BOM is already
+in the app's order payload logic). It highlights the parts' clusters on the map, and puts
+*Catat lokasi* on each part that has no stock recorded. It never says "no stock recorded" for
+the bundle itself (MQ15).
+
 Alternatives considered:
 
 - **(b) The floor map with nothing highlighted and a banner.** It suggests a location that
@@ -265,11 +275,13 @@ Production runs `single` (MQ7). A count is a **set**; Receive is an **add**.
 
 ### 6.2 Recommended flows by phase
 
-The metric (MQ9) is the **share of working items with a stock record**. The catalogue (1,319
-rows) would understate it: non-stock and discontinued items can never be located. Working
-default for a "working item": touched in the last 90 days, by a stock change or a pick. Today:
-about 25 % at best, the **Recording** phase. §7 has the query. A console list of working items
-with no stock recorded (MQ14) would give the recording rounds their to-do list.
+The metric (MQ9) is the **share of physical working items with a stock record**:
+- **Physical:** items without a standard BOM. Assembled items are never located themselves.
+- **Working:** leaving out the ~200 unused items. How to tell them apart is open (MQ16).
+
+Today it's about 5 %, the **Recording** phase. §7 has the queries. A console list of physical
+working items with no stock recorded (MQ14) would give the recording rounds their to-do list,
+with no bundles on it.
 
 | Phase | Coverage | Flows |
 |---|---|---|
@@ -293,24 +305,20 @@ SELECT nullif(trim(location), '') IS NOT NULL AS has_location, stock > 0 AS in_s
 FROM warehouse.stocks GROUP BY 1, 2 ORDER BY 1, 2;"
 ```
 
-**Coverage of working items** (MQ9: touched in the last 90 days by a stock change or a pick):
+**Coverage of physical items** (MQ9): items without a standard BOM, and how many of them have
+located stock. The unused ones (~200) can't be told apart by a query yet (MQ16), so subtract the
+estimate by hand:
 
 ```bash
 docker compose -f compose.yaml -f compose.prod.yaml exec db psql -U postgres -d bakingholic -c "
-WITH working AS (
-  SELECT sku FROM warehouse.stocks_log WHERE timestamp > now() - interval '90 days' AND sku IS NOT NULL
-  UNION
-  SELECT sku FROM orders.pick_item_entries WHERE timestamp > now() - interval '90 days'
-)
-SELECT count(*) AS working_items,
-       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM warehouse.stocks s
-                                      WHERE s.sku = w.sku AND s.stock > 0
-                                        AND nullif(trim(s.location), '') IS NOT NULL)) AS recorded_with_location
-FROM working w JOIN warehouse.items i USING (sku);"
+SELECT count(*) AS items,
+       count(*) FILTER (WHERE h.sku IS NOT NULL) AS assembled,
+       count(*) FILTER (WHERE h.sku IS NULL) AS physical,
+       count(*) FILTER (WHERE h.sku IS NULL AND EXISTS (
+         SELECT 1 FROM warehouse.stocks s WHERE s.sku = i.sku AND s.stock > 0
+           AND nullif(trim(s.location), '') IS NOT NULL)) AS physical_located
+FROM warehouse.items i LEFT JOIN warehouse.bom_headers h ON h.sku = i.sku;"
 ```
-
-If picks are rare, 90 days of activity may still miss items that sell. Then the working set is
-better taken from the orders through the BOM, as a later refinement.
 
 ## 8. Questions
 
@@ -324,12 +332,14 @@ MQ11 in principle (ids stay, labels for display).
 | MQ3 | Is the largest unnamed region on each floor the walkable floor? Are the other unnamed regions clusters? | Confirm against the drawing. The converter then marks the largest inside region as `floor` (or `Layout.xlsx` gets a marker, e.g. the name *Lantai*) | before F2 |
 | MQ4 | Do the unnamed clusters (Lantai 1: 7, Lantai 3: 4, Lantai 4: 11) get names in `Layout.xlsx`? | Yes, before the trial. Until then they're drawn as outlines and hold no stock | before the trial |
 | MQ5 | Keep the "Kamu disini" pin and the landmarks? | Yes: they're how people find their way on a plan | before F3 |
-| MQ9 | What counts as a working item, and the thresholds | Touched in the last 90 days (stock change or pick); < 50 %, 50–80 %, > 80 % of those (§6.2, §7) | before the trial |
+| MQ9 | Coverage metric and thresholds | Physical working items (no standard BOM, not unused) with located stock; < 50 %, 50–80 %, > 80 % (§6.2, §7) | before the trial |
+| MQ15 | Is an assembled item (a BOM header) ever stocked as a finished, pre-packed item? | No: assembled at pick time; its tray shows its parts (§4.3) | before planning F1 |
+| MQ16 | How are the ~200 unused items told apart? | Nothing yet: estimate for now; a later "inactive" flag would be additive | before the trial |
 | MQ10 | Finer positions (a shelf inside a cluster) now? | No: locations stay cluster names. A later format like `203-2` maps with `prefix` (R1.3), with no app change | later |
 | MQ11a | Labels written in the data or generated from the id? | Written, with the converter's generated value as default | before F2 |
 | MQ11b | Show both (*L2 Cluster 3 · 203*) while people learn the names? | Yes | before F3 |
 | MQ11c | A typed label works as input? | Yes, turned into the id before sending | before F3 |
 | MQ11d | Console layout: open `GET /v2/layout` to admins, or an `/admin/layout` copy? | Open `/v2/layout` to admins | before F2 |
 | MQ12 | Location `101` isn't on the drawing: is it Lantai 1's *Rak*? | Yes: *Rak* gets id `101` | before F2 |
-| MQ14 | A console list of working items with no stock recorded, as the to-do for recording rounds? | Yes, in Stock & finder, from the §7 query; small and additive | before planning F1 |
+| MQ14 | A console list of physical working items with no stock recorded, as the to-do for recording rounds? | Yes, in Stock & finder, from the §7 query; parts and plain items only | before planning F1 |
 | MQ13 | Finder extras (V2_UX §3.1 F1–F4) in this round? | Only F2, through the cluster sheet (§4.5); F3, live search and recent searches later; F4 no | before planning F1 |

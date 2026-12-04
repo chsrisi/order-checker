@@ -175,3 +175,32 @@ actually worked with are assumed to be **about 200 at most** (likely fewer).
 |---|---|---|---|---|
 | MQ9 | What counts as a working item, and the thresholds | Touched in the last 90 days (stock change or pick); < 50 %, 50–80 %, > 80 % of those | before the trial | ❓ |
 | MQ14 | Should the console list the working items with no stock recorded (a to-do for recording rounds)? | Yes, in Stock & finder, from the same query; small and additive | before planning F1 | ❓ |
+
+## Round 5 (2026-12-04): working items, and BOM headers in the item list
+
+The maintainer corrected round 4: **about 200 of the 1,319 items are unused**, not 200 used.
+Production also has a quirk: the item list holds **both assembled items and their parts**. Item
+A has a BOM of X and Y, and A, X and Y are all rows.
+
+### Decisions
+
+| Ref | Decision | Status |
+|---|---|---|
+| – | **About 1,100 working items; 53 recorded; coverage about 5 %.** Still the Recording phase. Revisits round 4's "about 25 %". | ✅ ⚠️ |
+| MQ9 | **Coverage counts physical items only**, and leaves out the unused ones. An assembled item (a standard BOM header) is put together at pick time: picks expand through the BOM and take stock from the parts (`order_payload.expand_lines`, T6.17). It is never located itself. | ✅ (MQ15 open) |
+
+### Consequences
+
+- The denominator is **items without a standard BOM, minus the unused ones**. How many of the
+  1,319 are BOM headers is the next number to fetch: the spec's §7 query, updated.
+- The console list of unrecorded items (MQ14) lists **parts and plain items only**, so a
+  recording round never asks anyone to count a bundle.
+- The Finder tray for an assembled item shows its parts and their locations, not "no stock
+  recorded": picking A means finding X and Y (spec §4.3).
+
+### Open questions
+
+| Ref | Question | Working default | Needed | Status |
+|---|---|---|---|---|
+| MQ15 | Is an assembled item (a BOM header) ever stocked as a finished, pre-packed item? | No: it's assembled at pick time and never located | before planning F1 | ❓ |
+| MQ16 | How are the ~200 unused items told apart: a flag, a naming rule, or nothing yet? | Nothing yet: estimate for now; a later "inactive" flag would be additive (like Q43's disable) | before the trial | ❓ |
