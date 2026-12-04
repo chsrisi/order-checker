@@ -1,6 +1,6 @@
 # Finder tray and cluster map: reworked map spec
 
-> **Status: spec, no code changes (2026-12-04).** Checked against `dev` @ `6a21190`. Reworks
+> **Status: spec, planned as IMPLEMENTATION_PLAN step 13 (T13.1–T13.8, 2026-12-04).** Checked against `dev` @ `6a21190`. Reworks
 > [WAREHOUSE_MAP_SPEC.md](WAREHOUSE_MAP_SPEC.md) (the chat POC) after the maintainer's corrections
 > of 2026-12-04. Decisions: [V2_STOCK_DELTA.md](V2_STOCK_DELTA.md) S3–S10, R1.3 and **round 3**
 > (MQ6–MQ8 and MQ11 decided, production data), which win over this file. Plan tasks T6.15d, T6.25

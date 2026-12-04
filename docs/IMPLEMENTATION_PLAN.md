@@ -165,6 +165,19 @@ that applies unless you say otherwise.
 | P-66 | What a takeover moves (T12.4) | One transaction: the order's `owner_user` and its **order** pick entries' `owner_user` (task picks untouched) move to the new holder. Stock is unchanged. Merges by (order, SKU) are not needed because all entries move together | Leave the picks with the old holder |
 | P-67 | Who hears about it (T12.4) | `shopee_orders_update` to the old holder, the new holder and admins; the old holder's app already says the order left the list: `msg_order_gone` gains "or taken over" in both languages (the frame doesn't carry a reason). Logged to `auth.audit_log` (T11.3) as `order.take_over` with `{order_sn, from}` | A new WS frame with the reason |
 | P-68 | Console release and reassign (T12.4, CQ3) | `POST /admin/shopee/orders/{order_sn}/release` and `/reassign {username}` (gated with `require(Perm.…)` from `src/permissions.py` (T11.x), never a scope-string check; worker accounts only), same move as P-66 (release: owner and order picks to NULL is not allowed by `ck_pick_item_entries_owner`, so **release is refused while the order has picks**: 409 `order_has_picks`, reassign instead); audit log; frames as P-67. Orders page: Release / Reassign in the claimed order's menu | Release returns the picks to stock |
+| P-79 | What the empty-row script removes (T13.1, MQ17) | Only rows with `stock = 0` **and** no location (NULL or blank). A negative row, or a row with a location, is never touched and is reported. Each removed row writes a `stocks_log` row (reason `drop_empty`, before = after = 0, actor `script:stock_drop_empty`), so the stock history still shows it. Without `--confirm` it only counts | Also remove 0 rows with a location (`multi` leftovers) |
+| P-80 | The to-record list (T13.2, MQ14) | The round 7 query (V2_STOCK_DELTA, FINDER_MAP_SPEC §7) as one SQL function in `queries/stocks.py`: parts of the order lines with `ship_by` in the last 90 days, resolved like `order_payload._components`, expanded through the standard BOM, without located stock (`stock > 0` with a location). Each row: SKU, name, order lines in 90 days, current quantity without a location (normally none). Sorted by lines, most first. The header shows the coverage (30 / 355). `GET /admin/stock/unrecorded`, `require(Perm.CONSOLE)` | Reuse `order_payload._Catalog` in Python |
+| P-81 | An item's parts (T13.3, MQ15) | `GET /v2/items/{sku}/parts` (v2 only: `/v2/items/find` shares the v1 handler, so a new field there would change v1). Answer: `{sku, assembled, parts: [{sku, item_name, quantity}]}`, the standard BOM expanded to parts for **one** item (`expand_lines`); a plain item → `assembled: false, parts: []`; unknown SKU → 404 `item_not_found` | `components` on `/v2/items/find` results |
+| P-82 | The tray (T13.4, MQ1, MQ2) | A modal bottom sheet, half height, draggable to full. Opens on a result tap, and directly when the search resolved one item exactly (barcode or SKU). Shows the name, the SKU and each location with its quantity from the stock snapshot (`repo.stocks`; rows at 0 hidden), live. With no stock: *Stok belum dicatat* and *Catat lokasi*. An assembled item: its parts, each with its locations and quantity, and *Catat lokasi* on a part with no stock. A new scan replaces the tray's item | A full screen per item |
+| P-83 | Bin lookup without the map (T13.4, MQ13 F2) | When the search text equals a location in the snapshot (trimmed, ignoring case), the results start with a row *📍 203 · n barang*. It opens a location sheet: the items stored there with quantities, each opening its tray. The item results stay below (`203` may also match item names) | The location sheet replaces the search |
+| P-84 | *Catat lokasi* (T13.4) | Opens Stockkeeping's **Count** for that item: `StockLock(sku, location = null, blind = false)`, so the worker scans the location, then the item is checked against the one chosen, and the recorded quantity shows. Leaving the flow returns to the Finder with the tray open | Receive instead of Count |
+| P-85 | Labels in the data (T13.5, MQ4, MQ11a, MQ12) | `data/warehouse/cluster-locations.json` (was `room-bins.json`): per cluster id `{locations: [...], label}`. The converter adds an entry for each newly named cluster with the default label `L{floor} Cluster {n}`, `n` in reading order (top row first, left to right) after the floor's existing labels; **it never rewrites a written label**. `Rak` (Lantai 1) gets location `101`. Unnamed clusters get no entry and hold no stock | Labels generated from the id at run time |
+| P-86 | Layout validation (T13.5, MQ3, MQ11c) | The converter and the server refuse: a cell outside the grid; the same location in two clusters; a label equal to another cluster's location or id; two clusters with the same label; an entry for a cluster that isn't drawn. The largest inside region with no name on each floor becomes `kind: "floor"` | A marker in `Layout.xlsx` |
+| P-87 | The layout endpoint (T13.6, MQ11d) | `GET /v2/layout`: any logged-in worker or admin (`Perm.ORDERS_WORK` or `Perm.CONSOLE`), **not version-gated** (like `/v2/meta`: the console has no `versionCode`). ETag from the content hash, `If-None-Match` → 304. No file → 404 `layout_missing`. `WAREHOUSE_MAP` (env, default off) as `features.warehouse_map` in `/meta` | Gated, plus an `/admin/layout` copy |
+| P-88 | Trial events (T13.6, S6) | `POST /v2/events {name, props}`: `name` from a fixed list (FINDER_MAP_SPEC §5), `props` at most 8 scalar values; one `client_event` log line with the user and device; 204. Unknown name → 422. No table | A table for events |
+| P-89 | How labels show (T13.7, T13.8, MQ11b) | **`L2 Cluster 3 · 203`** wherever a location is shown, on Android and in the console, through one `displayLocation(id)` per client; no layout or an unknown id → the id alone. CSV exports keep the id column and add `location_label`. v1 apps keep showing the id | The label alone |
+| P-90 | Typed labels (T13.8, T13.7, MQ11c) | `locationFromInput(text)` per V2_STOCK_DELTA round 9: trim, ignore case, collapse spaces; an id wins, then a label, else the text as typed. Used by Stockkeeping's location step, count tasks and the console's stock search | Ids only |
+| P-91 | The map's switch (T13.8, S5) | Shown when `features.warehouse_map` is on and the device's switch is on. The switch is a per-device setting from step 8's T8.5 if it has landed by then, otherwise the hidden-settings toggle of S5. Off → the tray shows text only | Flag only |
 
 ---
 
@@ -967,9 +980,9 @@ stay possible. They are not a layout.
 
 #### Stock and map (T6.15e, T6.15d, T6.25, T6.26; V2_STOCK_SPEC, V2_STOCK_DELTA)
 
-> **2026-12-04: T6.15d, T6.25 and T6.26 are on hold** for the rework in
-> [FINDER_MAP_SPEC.md](FINDER_MAP_SPEC.md) (the Finder tray as entry point, clusters instead of
-> rooms and walls). They are re-planned after its questions (MQ1–MQ10) are answered.
+> **2026-12-04: T6.15d, T6.25 and T6.26 are superseded by step 13** (Finder tray and cluster
+> map, [FINDER_MAP_SPEC.md](FINDER_MAP_SPEC.md), V2_STOCK_DELTA rounds 3–9). Kept below as
+> history; T6.15e stays as built.
 
 Precedence: V2_STOCK_DELTA > this plan > V2_STOCK_SPEC > WAREHOUSE_MAP_SPEC. Order: T6.15e and
 T7.13 (briefs written together), then T6.15d, then T6.25 → T6.26. Designed for `single` mode
@@ -1667,6 +1680,157 @@ rest of the Shopee sync refactor (SHOPEE_SYNC_REVIEW) stays parked for v3 (Delta
   takes over worker A's order with a pick, removes that pick, and A's app says the order left
   the list.
 
+### Step 13: Finder tray and cluster map (FINDER_MAP_SPEC, V2_STOCK_DELTA rounds 3–9)
+
+Replaces T6.15d, T6.25 and T6.26 (on hold since 2026-12-04). Tapping an item in the Finder opens
+a bottom tray that says where it is: as text first (F1), then on a cluster map (F2 data, F3
+drawing). Recording locations is the real gap: **30 of the 355 parts sold in the last 90 days
+are located (8.5 %)**, so the step also gives admins the to-do list and clears the 931 empty
+stock rows. Production runs `single`. Precedence: V2_STOCK_DELTA > this plan > FINDER_MAP_SPEC >
+WAREHOUSE_MAP_SPEC.
+
+Not in this step: the Picking route (MQ6, parked until locations are used extensively), finer
+positions (MQ10), label renaming in the console and names for unnamed clusters (MQ4), per-floor
+positioning (MQ5), Finder F3/F4, live search and recent searches (MQ13).
+
+```mermaid
+flowchart LR
+  T1["T13.1 empty-row script"]
+  T2["T13.2 parts to record (console)"]
+  T3["T13.3 an item's parts (v2)"] --> T4["T13.4 Finder tray (F1)"]
+  T5["T13.5 layout data v2"] --> T6["T13.6 layout server"]
+  T6 --> T7["T13.7 console labels"]
+  T6 --> T8["T13.8 map in the tray (F3)"]
+  T4 --> T8
+```
+
+Order: **T13.1 and T13.2 first** (they help operations record now, whatever the map's fate),
+then T13.3 → T13.4, then T13.5 → T13.6 → T13.7 and T13.8. A **V2_UX brief** for the tray (T13.4)
+and the map in it (T13.8) comes before each Android task, as for every screen rebuild.
+`client_v1.json` byte-identical throughout; `client_v2.json` grows additively (T13.3, T13.6).
+No migration. **Step 8** (`feat/device-control`) regenerates the same snapshots
+(`openapi/v2.json`, `client_v2.json`, `route_roles.json`, console `schema.d.ts`) and edits the
+same docs row in PROJECT.md: whichever merges second rebases and regenerates.
+
+Planning defaults: P-79–P-91 in §2 (P-69–P-78 are taken by step 8 on `feat/device-control`).
+
+**T13.1 Remove the empty stock rows (MQ17)**
+- Goal: the 931 rows with no stock and no location stop showing as "no location" (V2_STOCK_DELTA
+  rounds 6, 8).
+- Refs: STOCK DELTA R6 (MQ17), R8, R9; P-79.
+- Change: `scripts/stock_drop_empty.py` (like `stock_merge_single`): dry run reports the rows it
+  would remove, plus the untouched negatives and located 0 rows; `--confirm` removes them in one
+  transaction with their `stocks_log` rows. `drop_empty` added to `REASONS`.
+- Tests (both `STOCK_LOCATION_MODE`s, PostgreSQL): the dry run changes nothing; only `stock = 0`
+  rows with a NULL or blank location go; a negative row, a located 0 row and a row with stock
+  stay; one log row per removed row; a second run removes nothing; v1 `/items/find` for a removed
+  item then shows no location (as before).
+- Docs: OPERATIONS (maintenance scripts), SYSTEM_REFERENCE (stock reasons).
+- Accept: Ruff, full pytest; the maintainer runs the dry run on the server (expect 931), then
+  `--confirm`, then the §7 stock-row query of FINDER_MAP_SPEC shows only located rows.
+
+**T13.2 Parts to record (console, MQ14)**
+- Goal: admins see which selling parts still have no location, most sold first: the to-do list
+  for recording rounds.
+- Refs: STOCK DELTA R7, R8, R9 (MQ9, MQ14); FINDER_MAP_SPEC §6.2, §7; P-80.
+- Change: `queries/stocks.unrecorded_parts(days=90)`; `GET /admin/stock/unrecorded` returning
+  the rows and `{sold, located}`; console Stock & finder: a tab *Belum dicatat* (*To record*)
+  with the coverage line, the table (opening the item card), CSV export; i18n both languages.
+- Tests (PostgreSQL): the round 7 cases (a marketplace listing with a plain and an assembled
+  part; a listing sold by its own SKU; an unknown SKU), plus an order older than 90 days left out,
+  a located part left out, a part at 0 with a location listed, an assembled item never listed,
+  the counts; route roles regenerated; console store test.
+- Docs: API.md (admin), console README, V2_UX §2.11.
+- Accept: Ruff, full pytest, console checks; on the server the counts match the maintainer's
+  round 8 query (355 / 30) before any recording.
+
+**T13.3 An item's parts (v2)**
+- Goal: the tray of an assembled item can show its parts (MQ15).
+- Refs: STOCK DELTA R5, R9 (MQ15); FINDER_MAP_SPEC §4.3; P-81.
+- Change: `GET /v2/items/{sku}/parts` in a v2 router (workers and admins, like
+  `/v2/items/find`; version-gated), reusing
+  `order_payload.expand_lines`; API.md; snapshots.
+- Tests: plain item; one-level and nested standard BOM (quantities multiplied); a barcode isn't
+  resolved here (the SKU comes from a find result); unknown → 404; worker and admin tokens 200;
+  `client_v1.json` unchanged, `client_v2.json` +1 route; route roles.
+- Docs: API.md, SYSTEM_REFERENCE (v2 routes).
+- Accept: Ruff, full pytest with PostgreSQL.
+
+**T13.4 Finder tray, without the map (F1)**
+- Goal: FINDER_MAP_SPEC §4.1, §4.3, §4.5 with the round 3–9 decisions: tap an item, see where it
+  is and how many; record it when nobody has.
+- Refs: STOCK DELTA R3, R9 (MQ1, MQ2, MQ13, MQ15); V2_UX §3.1; P-82, P-83, P-84.
+- Change: Android: a pure `ops/FinderLogic.kt` (tray content from the snapshot: locations with
+  quantities, the no-stock state, the parts state; the location match of P-83); the tray and the
+  location sheet in `FinderScreen`; `OpsRepository.itemParts` (T13.3); *Catat lokasi* into
+  `StockScreen` with the lock of P-84. The v1 result row stays as the list. Strings in both
+  languages. Version bump when it ships.
+- Tests: `FinderLogicTest` (one location, several (`multi`), none, rows at 0 hidden, an assembled
+  item with a located and an unrecorded part, the location row matching case and spaces, no match
+  for a partial value), the tray updating on a `stocks_update` frame, the parts call failing (the
+  tray says the parts couldn't load, the rest still shows), *Catat lokasi* starting Count locked
+  to the item; `HardcodedTextTest`, `StringResourcesTest`.
+- Docs: V2_UX brief first (§3.1 rewritten as built), client-android README.
+- Accept: lint, unit tests; emulator against a local seeded backend; your UX acceptance.
+
+**T13.5 Layout data v2 (F2)**
+- Goal: FINDER_MAP_SPEC §3: clusters, landmarks and floor; no rooms or walls; labels.
+- Refs: STOCK DELTA R3 (clusters), R9 (MQ3, MQ4, MQ11a, MQ12); R1.3 (location rule); P-85, P-86.
+- Change: `tools/warehouse-layout/layout_to_json.py` writes schema `version: 2` (`regions` with
+  kinds `cluster`/`stairs`/`lift`/`wc`/`floor`, `outlines`, the location rule) and maintains
+  `cluster-locations.json` (P-85); the validation (P-86) as a module the server reuses; the
+  committed `warehouse-layout.json` regenerated, the sample bins moved to a test fixture.
+- Tests: the converter on `Layout.xlsx` reproduces the committed JSON; floor detection (the
+  largest unnamed inside region per floor); default labels for new clusters and written labels
+  kept on a re-run; each validation refusal; `Rak` ↔ `101`.
+- Docs: `tools/warehouse-layout/README.md` (schema v2, editing labels), FINDER_MAP_SPEC banner.
+- Accept: Ruff, tests; the maintainer checks the generated labels and the floor regions on a
+  plot of each floor (the README says how).
+
+**T13.6 Layout server (F2)**
+- Goal: serve the layout and its labels; record the trial events.
+- Refs: STOCK DELTA S4–S6, R9 (MQ11d); P-87, P-88.
+- Change: `GET /v2/layout` from read-only `data/warehouse/` (layout and `cluster-locations.json`
+  merged, validated at load, cached by mtime); `WAREHOUSE_MAP` setting and
+  `features.warehouse_map`; `POST /v2/events`; compose volume; snapshots.
+- Tests: ETag and 304; a changed file gives a new ETag; an invalid file → 503
+  `layout_invalid` and a log line, the last good layout is never served half-merged; missing →
+  404; worker and admin tokens 200, none 401; flag in `/meta` (v1 `/meta` schema unchanged:
+  `features` is a free map); events: logged, unknown name 422, too many props 422;
+  `client_v1.json` unchanged.
+- Docs: OPERATIONS (volume, flag, updating the layout), API.md, SYSTEM_REFERENCE.
+- Accept: Ruff, full pytest; the maintainer deploys the data with the flag off.
+
+**T13.7 Location labels in the console**
+- Goal: admins read `L2 Cluster 3 · 203` where they read `203` today.
+- Refs: STOCK DELTA R9 (MQ11b–d); P-89, P-90.
+- Change: a `layout` store (fetch with ETag, kept for the session), `displayLocation` and
+  `locationFromInput` in `lib/`; used by Stock & finder (table, item card, to-record tab, search),
+  Tasks (count targets) and Orders (pick lines); CSV `location_label`.
+- Tests: both functions (id wins over label, unknown id shown raw, no layout → ids), the store's
+  304 path, a search by label finding the id's rows.
+- Docs: console README, V2_UX §2.11.
+- Accept: console checks; your look on the Stock page.
+
+**T13.8 The map in the tray (F3)**
+- Goal: FINDER_MAP_SPEC §4.2, §4.4 with round 9: the floor drawn with the item's cluster
+  highlighted; labels and typed labels in the app.
+- Refs: STOCK DELTA R3, R9 (MQ1, MQ5, MQ11b, MQ11c); WAREHOUSE_MAP_SPEC §7 (drawing, without the
+  route and the pin); P-89, P-90, P-91.
+- Change: Android: layout cache (ETag, kept offline); the `exact` and `prefix` matchers;
+  `displayLocation` and `locationFromInput` in `ops/`, used by every screen that shows or takes a
+  location; a Compose floor drawing (clusters, landmarks, outlines, highlight with fill, thicker
+  outline and bold label; pinch-zoom and pan); floor chips; cluster tap = the location sheet of
+  T13.4; *not on the map* for unmatched locations; events (P-88); the switch (P-91). No "Kamu
+  disini" pin, no route. *Full map* screen only if it costs little (MQ1). Version bump when it
+  ships.
+- Tests: both matchers; both label functions (the round 9 rules); cache offline and 304; flag or
+  switch off → text tray only; floor chip choice (most stock first); cluster tap lists the
+  cluster's items; events sent once per action and never blocking.
+- Docs: V2_UX brief first, client-android README.
+- Accept: lint, unit tests; emulator; then the floor **trial** on device day 2 (T6.16): do workers
+  open the map, and how often is an item unrecorded (the events).
+
 ### Housekeeping (any time; D2.1)
 
 - **TH.1**
@@ -1815,7 +1979,7 @@ Every finding in the base review maps to a task or to an explicit deferral.
 | Q9 device token (revisited: key signatures now, token in T8.2; V2_WORKER_SWITCH_DELTA W3) | T8.1, T8.2 |
 | Worker switch W1–W9 (V2_WORKER_SWITCH_DELTA), P-23–P-27 | T8.1, T8.4a, T8.6, T8.7 |
 | Tasks T1–T13 (V2_TASKS_DELTA), P-28–P-32 | T9.1–T9.4 |
-| Stock S1–S12 (V2_STOCK_DELTA) | T6.15e, T6.15d, T6.25, T6.26, T7.13 |
+| Stock S1–S12 (V2_STOCK_DELTA) | T6.15e, T6.15d, T6.25, T6.26, T7.13; rounds 3–9 (FINDER_MAP_SPEC): T13.1–T13.8 |
 | Q10, Q19, Q24 sessions, instant revocation | T6.2 |
 | Q11 no local JWKS | T6.11 |
 | Q12 Android deps, Q18 identity and signing | T6.10 |
@@ -1918,8 +2082,8 @@ same change as the task.
 | T7.11 | todo | Checked 2026-12-01: the Vue gap is closed (Stock & finder = T7.13, done; BOM page dropped, Delta 14). Waits for the v1 sunset and removal step (Delta 15); `frontend/admin/` still present |
 | T7.13 | done (UX accepted 2026-12-01, Delta 16; operations feedback to come) | 2026-11-27: `GET /admin/stock-changes` (`queries/stock_changes.py`; paged, `sku`/`actor`/`reason`/`from`/`to`, item name, `order_sn` of a pick; 4 PostgreSQL tests + router test). Console Warehouse → Stock & finder (`views/StockView.vue`, `components/stock/`, `lib/stock.ts` with tests): Stock and Changes tabs, the item card, `/orders?find=` link. Checked in Firefox at desktop and phone width against a local `single`-mode backend. Found and fixed: transfer rows read "moved from X at Y". Task links added after step 9 (`task_id` on the endpoint, *open task* → `/tasks?task=N`) |
 | T6.15e | done (UX accepted 2026-12-01, Delta 16; operations feedback to come) | 2026-11-27: guided Receive / Count / Move (`ops/StockFlow.kt`, 16 unit tests in both modes; `GuidedStockFlow` with a task lock for T9.4). Checked on the API 30 emulator against a local `single`-mode backend (seed `--stock-mode single`): count at the recorded room, an item recorded elsewhere → *Move it first* → count with the large-change warning, an unknown item inline, receive, move; the stock log shows each change. Found and fixed: the previous result line stayed visible after *Move it first*. No backend change |
-| T6.25 | todo | planned 2026-11-27 (map backend) |
-| T6.26 | todo | planned 2026-11-27 (Android map) |
+| T6.25 | superseded | by T13.5 and T13.6 (2026-12-04, FINDER_MAP_SPEC) |
+| T6.26 | superseded | by T13.8 (2026-12-04, FINDER_MAP_SPEC) |
 | T7.12 | done | Checked in headless Firefox, desktop and phone width: live card, approve, deny. Good (2026-11-27); final review pinned for the device day |
 | T8.1 | done | Approve/revoke routes; revoke ends the device's sessions only; register on a revoked device revokes the calling session (W9, test failed without it); Android logs out on that 403. No migration; `client_v1.json` and `client_v2.json` unchanged; `openapi/v2.json` only the register 403 text. Device token moved to T8.2 (W3) |
 | T8.2 | todo | |
@@ -1952,3 +2116,11 @@ same change as the task.
 | T12.2 | built, acceptance open (build 8 / 2.4.0) | 2026-12-04: `ops/ScanQueue.kt` (pure Kotlin: `Queued`/`Sending(note)`/`Failed`/`Neutral`; one coroutine reads a channel, so one send at a time in scan order; a value already waiting is refused; a rescan replaces its red or grey line; `dismiss` only for red/grey; neutral clears after 5 s; `clear` on logout; a throwing send = failed). `OpsController`: `orderQueue` (shape check → red without a call; claim; 404 → note *refreshing* → sync → claim; 409 also reloads the snapshots) and `outboundQueue` (`duplicate_scan` → neutral *… already scanned*), `pendingScans`; the blocking dialog and `blocking` are gone; success snackbars for these two dropped (the line going away and the list are the confirmation); `selectOrder(sn, itemMode)` so a claim switches to Item only when no other order scan waits (decided while building, so a scanned second order isn't typed into the SKU field). `ui/ops/ScanQueueLines.kt` under the Outbound field and above Input's mode content (visible in both modes); × is `noKeyFocus`. Logout from Device info asks when scans wait (`queue_logout_*`). Leaving the screen asks nothing: the queues live in the controller and keep sending (deviation from P-62); an admin's direct switch can't be asked. *"+n more"* became *Not shown: n* (lint `PluralsCandidate`). Strings `queue_*` in both languages; `msg_order_acquired`, `fail_acquire`, `msg_outbound_saved`, `fail_outbound` removed (unused). Tests: `ScanQueueTest` (8), `OpsControllerTest` +7 (two order scans during a slow claim both sent in order and the second selected; 404 → refresh → claim in the queue without a dialog; still 404 → red; held by another → red in the app's words; invalid SN → red, no call; outbound queued with a neutral duplicate and a red 500; logout clears); 195 unit tests, lint 0 errors. Accept open: emulator or device with a slow backend (V2_DEVICE_DAY_TODO E) |
 | T12.3 | done | 2026-12-04: `queries.acquire_order` tags `order_claimed_by_other` with `owner` (the holder's username); v1's body unchanged (params only on coded paths). API.md row lists `owner`. Android: `ServerError` maps it with `owner`, `code_order_claimed_by_other` = *Pesanan sedang dikerjakan %1$s.* / *%1$s is working on this order.* (a server without the param shows its `detail`); the scan queue's red line shows it. Console `error.order_claimed_by_other` the same with `{owner}`. Tests: `test_error_codes.py::test_a_claim_conflict_names_the_holder_on_v2_only` (v2 body with `params.owner`, v1 `{detail}` only), `test_orders_pg.py` (code and params from the real query), `ServerErrorTest::aClaimConflictNamesTheHolder`, `OpsControllerTest` red line names the holder; console param parity green. Backend 852 with PostgreSQL, Android 196 + lint 0 errors, console 141 |
 | T12.4 | built, acceptance open (build 8 / 2.4.0) | 2026-12-04: `queries.transfer_order(order_sn, to)` (order row locked like picks; 404 `order_not_found`; 409 `order_completed`; `to` must have `orders.work`, else 404 `worker_not_found`; moves `owner_user` and every **order** pick entry of the order, task picks untouched, stock unchanged; release with picks → 409 `order_has_picks` `{count}`); `shopee_service.take_over_order` / `release_order` / `reassign_order` (audit `order.take_over`/`order.release`/`order.reassign` with `{order_sn, from, to}`, only when the holder changes; `shopee_orders_update` + `pick_item_entries_update` to old and new holder and admins). Routes: `routers/v2/order_claims.py` `POST /v2/shopee/orders/{order_sn}/takeover` (gated, `require_operator`), `routers/admin_orders.py` `POST /admin/shopee/orders/{order_sn}/release` and `/reassign {username}` (`require_admin` = `require(Perm.CONSOLE)`); `OrderHolderResponse`, `OrderReassignRequest`. `route_roles.json` +3 (takeover client only; release/reassign admin and dev), `client_v2.json` +1 (takeover), OpenAPI exports and console `schema.d.ts` regenerated; `client_v1.json` unchanged. Android: a red claim line held by someone offers **Ambil alih** → confirm naming the holder → `takeOver` (line goes, order selected, *… is yours now*; a refusal alerts); `msg_order_gone` says *or taken over*. Console: `ClaimActions.vue` in an expanded claimed card (Give to… + Reassign; Release with a confirm, disabled while the order has picks); `orders` store `release`/`reassign`; `error.order_has_picks`. **Deviation:** the takeover is offered on the queue's red line only, since claims no longer raise an alert (T12.2). Tests: `integration/test_order_transfer_pg.py` (16, both stock modes: moves only order picks, stock unchanged, audit row, who is told; the new holder adds to and removes the earlier picks and the old one gets `order_not_claimed`; unclaimed/own; done 409 and unknown 404 for all three; two takeovers at once → one holder with the picks; release refused with picks then allowed; reassign to admin or unknown → 404; over-unassign still refused; mutation-checked), `OpsControllerTest` +3, console `stores/orders.test.ts`. 868 pytest with PostgreSQL, Ruff clean; Android 199 + lint 0 errors; console 142, typecheck, `check:api`, build. Accept open: emulator or device: worker B takes over worker A's order with a pick, removes that pick, and A's app says the order left the list; console release/reassign |
+| T13.1 | todo | planned 2026-12-04 (empty-row script) |
+| T13.2 | todo | planned 2026-12-04 (parts to record, console) |
+| T13.3 | todo | planned 2026-12-04 (an item's parts, v2) |
+| T13.4 | todo | planned 2026-12-04 (Finder tray F1) |
+| T13.5 | todo | planned 2026-12-04 (layout data v2) |
+| T13.6 | todo | planned 2026-12-04 (layout server) |
+| T13.7 | todo | planned 2026-12-04 (console labels) |
+| T13.8 | todo | planned 2026-12-04 (map in the tray F3) |
