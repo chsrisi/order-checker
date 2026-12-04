@@ -147,3 +147,31 @@ spec's §7 checks on production.
 | MQ12 | Location `101` isn't on the drawing: is it Lantai 1's *Rak*? | Yes: the *Rak* cluster gets id `101` | before F2 | ❓ |
 | MQ13 | Finder extras from V2_UX §3.1 (F1–F4) in this round? | Only F2 (the cluster sheet, already §4.4); F3 and recent searches later; F4 no | before planning F1 | ❓ |
 | – | The Picking route | Parked (MQ6) | after extensive location use | 📌 |
+
+## Round 4 (2026-12-04): coverage corrected
+
+The maintainer: **don't trust the 100 %.** Operations see many SKUs still without a location.
+`warehouse.items` has **1,319 rows**, including non-stock and discontinued items. The items
+actually worked with are assumed to be **about 200 at most** (likely fewer).
+
+### Decisions
+
+| Ref | Decision | Status |
+|---|---|---|
+| – | **Round 3's "100 % located" only measured stock that is recorded.** It says nothing about items never recorded. Coverage is **53 of ~200 working items, about 25 % at best** (higher if the working set is smaller): the **Recording** phase (< 50 %), as the maintainer first said. Revisits round 3's production-data reading. | ✅ ⚠️ |
+| MQ9 | **The metric counts working items, not the catalogue:** 1,319 catalogue rows would understate coverage, and the non-stock and discontinued items can never be located. Working default for "working item": touched in the last 90 days (a stock change or a pick). | ⚠️ (definition ❓) |
+
+### Consequences
+
+- The spec's §6.2 phases stand, measured against working items. Today's phase is **Recording**.
+- Two things to check, because operations see SKUs "missing a location" that the in-stock query
+  didn't show. They may be stock rows at 0 (with or without a location; the in-stock query left
+  them out), or items with no row at all. The spec's §7 has the queries.
+- No change to the `single`-mode flows: Count records location and quantity in one step.
+
+### Open questions
+
+| Ref | Question | Working default | Needed | Status |
+|---|---|---|---|---|
+| MQ9 | What counts as a working item, and the thresholds | Touched in the last 90 days (stock change or pick); < 50 %, 50–80 %, > 80 % of those | before the trial | ❓ |
+| MQ14 | Should the console list the working items with no stock recorded (a to-do for recording rounds)? | Yes, in Stock & finder, from the same query; small and additive | before planning F1 | ❓ |

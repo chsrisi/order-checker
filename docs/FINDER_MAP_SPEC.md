@@ -68,7 +68,8 @@ What this does to the POC:
 
 **Locations and stock (production, 2026-12-04):**
 - **`STOCK_LOCATION_MODE=single`** (MQ7): an item has stock in at most one location.
-- Every in-stock row has a location (**100 %** of the quantity). There is **no unlocated stock**.
+- Every in-stock row has a location (100 % of the **recorded** quantity). This says nothing
+  about items nobody has recorded: see the coverage below (V2_STOCK_DELTA round 4).
 - **53 SKUs** have stock, in 8 locations:
 
   | Location | SKUs | Quantity |
@@ -85,8 +86,10 @@ What this does to the POC:
 - A location is a cluster name (S3). With the `exact` rule, every location in use matches a
   cluster on the drawing **except `101`**: Lantai 1 has only *Rak* named (MQ12). The `A-01`-style
   bins of the POC are test fixtures only.
-- So **"low location usage" means few items are recorded at all**, not unlocated stock. The gap
-  is the catalogue items with no stock row (§7 has the query).
+- **Coverage:** `warehouse.items` has 1,319 rows, but many are non-stock or discontinued. The
+  items actually worked with are about 200 at most, so **53 recorded items is about 25 % at
+  best**. Operations also see many SKUs without a location. So **"low location usage" means
+  most working items aren't recorded at all**. §7 has the queries to break this down.
 
 ## 3. The model: clusters, landmarks, floor
 
@@ -262,9 +265,11 @@ Production runs `single` (MQ7). A count is a **set**; Receive is an **add**.
 
 ### 6.2 Recommended flows by phase
 
-The metric (MQ9) is the **share of catalogue items with a stock record**; §7 has the query. Of
-those, the share of items people actually work with (ordered or picked in the last 30 days)
-would be the better number. It needs the BOM expansion, so it's left for later.
+The metric (MQ9) is the **share of working items with a stock record**. The catalogue (1,319
+rows) would understate it: non-stock and discontinued items can never be located. Working
+default for a "working item": touched in the last 90 days, by a stock change or a pick. Today:
+about 25 % at best, the **Recording** phase. §7 has the query. A console list of working items
+with no stock recorded (MQ14) would give the recording rounds their to-do list.
 
 | Phase | Coverage | Flows |
 |---|---|---|
@@ -274,17 +279,38 @@ would be the better number. It needs the BOM expansion, so it's left for later.
 
 ## 7. Server checks
 
-Done on 2026-12-04: the stock mode (`single`), coverage by quantity (100 %) and the locations in
-use (§2). Still to run, for the MQ9 metric (adjust `-U`/`-d` if production uses other names than
-`compose.yaml`):
+Done on 2026-12-04: the stock mode (`single`), the locations in use (§2) and the catalogue size
+(1,319 items). The "100 % located" figure only covered recorded stock (V2_STOCK_DELTA round 4).
+Adjust `-U`/`-d` if production uses other names than `compose.yaml`.
+
+**Where operations' "SKUs without a location" come from**: every stock row, by whether it has a
+location and whether it holds stock (rows at 0 were left out of the first query):
 
 ```bash
 docker compose -f compose.yaml -f compose.prod.yaml exec db psql -U postgres -d bakingholic -c "
-SELECT count(*) AS items,
-       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM warehouse.stocks s WHERE s.sku = i.sku)) AS with_stock_row,
-       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM warehouse.stocks s WHERE s.sku = i.sku AND s.stock > 0)) AS in_stock
-FROM warehouse.items i;"
+SELECT nullif(trim(location), '') IS NOT NULL AS has_location, stock > 0 AS in_stock,
+       count(*) AS rows, count(DISTINCT sku) AS skus
+FROM warehouse.stocks GROUP BY 1, 2 ORDER BY 1, 2;"
 ```
+
+**Coverage of working items** (MQ9: touched in the last 90 days by a stock change or a pick):
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml exec db psql -U postgres -d bakingholic -c "
+WITH working AS (
+  SELECT sku FROM warehouse.stocks_log WHERE timestamp > now() - interval '90 days' AND sku IS NOT NULL
+  UNION
+  SELECT sku FROM orders.pick_item_entries WHERE timestamp > now() - interval '90 days'
+)
+SELECT count(*) AS working_items,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM warehouse.stocks s
+                                      WHERE s.sku = w.sku AND s.stock > 0
+                                        AND nullif(trim(s.location), '') IS NOT NULL)) AS recorded_with_location
+FROM working w JOIN warehouse.items i USING (sku);"
+```
+
+If picks are rare, 90 days of activity may still miss items that sell. Then the working set is
+better taken from the orders through the BOM, as a later refinement.
 
 ## 8. Questions
 
@@ -298,11 +324,12 @@ MQ11 in principle (ids stay, labels for display).
 | MQ3 | Is the largest unnamed region on each floor the walkable floor? Are the other unnamed regions clusters? | Confirm against the drawing. The converter then marks the largest inside region as `floor` (or `Layout.xlsx` gets a marker, e.g. the name *Lantai*) | before F2 |
 | MQ4 | Do the unnamed clusters (Lantai 1: 7, Lantai 3: 4, Lantai 4: 11) get names in `Layout.xlsx`? | Yes, before the trial. Until then they're drawn as outlines and hold no stock | before the trial |
 | MQ5 | Keep the "Kamu disini" pin and the landmarks? | Yes: they're how people find their way on a plan | before F3 |
-| MQ9 | Coverage metric and thresholds | Share of catalogue items with a stock record (§7 query); < 50 %, 50–80 %, > 80 % (§6.2) | before the trial |
+| MQ9 | What counts as a working item, and the thresholds | Touched in the last 90 days (stock change or pick); < 50 %, 50–80 %, > 80 % of those (§6.2, §7) | before the trial |
 | MQ10 | Finer positions (a shelf inside a cluster) now? | No: locations stay cluster names. A later format like `203-2` maps with `prefix` (R1.3), with no app change | later |
 | MQ11a | Labels written in the data or generated from the id? | Written, with the converter's generated value as default | before F2 |
 | MQ11b | Show both (*L2 Cluster 3 · 203*) while people learn the names? | Yes | before F3 |
 | MQ11c | A typed label works as input? | Yes, turned into the id before sending | before F3 |
 | MQ11d | Console layout: open `GET /v2/layout` to admins, or an `/admin/layout` copy? | Open `/v2/layout` to admins | before F2 |
 | MQ12 | Location `101` isn't on the drawing: is it Lantai 1's *Rak*? | Yes: *Rak* gets id `101` | before F2 |
+| MQ14 | A console list of working items with no stock recorded, as the to-do for recording rounds? | Yes, in Stock & finder, from the §7 query; small and additive | before planning F1 |
 | MQ13 | Finder extras (V2_UX §3.1 F1–F4) in this round? | Only F2, through the cluster sheet (§4.5); F3, live search and recent searches later; F4 no | before planning F1 |
