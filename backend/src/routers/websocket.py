@@ -9,6 +9,7 @@ from ..services import client_releases
 from ..services.managers import conn_mgr, ticket_mgr
 from ..services import queries
 from ..models import WSMessageType
+from ..permissions import Perm, has
 
 logger = logging.getLogger("backend.routers.websocket")
 
@@ -92,7 +93,7 @@ async def _serve(websocket: WebSocket, user) -> None:
             )
 
             if command == "get_users":
-                if user.scope != "admin":
+                if not has(user, Perm.CONSOLE):
                     await conn_mgr.send_to_session(
                         WSMessageType.ERROR,
                         websocket=websocket,

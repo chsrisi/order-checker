@@ -12,6 +12,8 @@ const props = defineProps<{
   confirmLabel: string
   askUsername?: boolean
   note?: string
+  /** Fewer characters are refused before sending (console accounts: 12, T11.3). */
+  minLength?: number
   submit: (username: string, password: string) => Promise<void>
 }>()
 const emit = defineEmits<{ 'update:show': [boolean] }>()
@@ -34,7 +36,7 @@ watch(
 )
 
 const nameError = computed(() => (props.askUsername ? usernameProblem(username.value) : null))
-const passError = computed(() => passwordProblem(password.value, confirm.value))
+const passError = computed(() => passwordProblem(password.value, confirm.value, props.minLength))
 
 async function onSubmit() {
   touched.value = true

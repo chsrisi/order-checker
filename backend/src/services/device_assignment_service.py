@@ -21,6 +21,7 @@ from fastapi.encoders import jsonable_encoder
 from redis.exceptions import RedisError
 
 from ..exceptions import DomainException
+from ..permissions import Perm, has
 from ..models import (
     AdminDeviceAssign,
     AdminDeviceAssignment,
@@ -198,7 +199,7 @@ async def assign(device_id: str, body: AdminDeviceAssign, admin: str) -> AdminDe
             status_code=409, detail="Device is not approved", code="device_not_approved"
         )
     user = await asyncio.to_thread(queries.get_user_data, body.username)
-    if user is None or user.scope != "client":
+    if user is None or not has(user, Perm.ORDERS_WORK):
         raise DomainException(
             status_code=404, detail="Client account not found", code="worker_not_found"
         )
@@ -325,7 +326,7 @@ async def _hand_over(
     """The assignment was taken (once); check it still holds, then hand it over."""
     user = await asyncio.to_thread(queries.get_user_data, a.username)
     reason = None
-    if user is None or user.scope != "client" or credential(user) != a.credential:
+    if user is None or not has(user, Perm.ORDERS_WORK) or credential(user) != a.credential:
         reason = "worker_changed"  # deleted, password reset, or made an admin meanwhile
     elif a.mode == "direct" and device.status != "active":
         reason = "device_not_approved"

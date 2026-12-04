@@ -7,6 +7,8 @@ from fastapi.responses import StreamingResponse
 from .bom import bom_router
 from .admin_shopee import shopee_config_router
 from .admin_tasks import tasks_router
+from .admin_dev import dev_router
+from .admin_imports import imports_router
 from ..models import (
     AdminDayDetailResponse,
     AdminDayResponse,
@@ -25,8 +27,10 @@ from ..models import (
     ShopeeOrderResponse,
     User,
     UserResponse,
+    AccountResponse,
 )
 from ..dependencies import require_admin
+from ..permissions import permissions_of
 from ..timezone import business_time
 from ..services import (
     auth_service,
@@ -43,6 +47,8 @@ logger = logging.getLogger("backend.routers.admin")
 router = APIRouter(prefix="/admin", tags=["admin"])
 router.include_router(bom_router)
 router.include_router(shopee_config_router)
+router.include_router(dev_router)
+router.include_router(imports_router)
 router.include_router(tasks_router)
 
 
@@ -124,6 +130,25 @@ async def set_user_language(
     user = await auth_service.set_language(username, body.language, client_only=True)
     logger.info(f"Admin {current_user.username} set the language of {username}")
     return user
+
+
+@router.get(
+    "/me",
+    response_model=AccountResponse,
+    summary="Your own account and permissions",
+    description=(
+        "Who is logged in and what their role may do (T11.2). The console shows pages and "
+        "actions by these permissions, never by role name."
+    ),
+    responses={403: {"description": "Admin scope required"}},
+)
+def read_own_account(current_user: User = Depends(require_admin)):
+    return AccountResponse(
+        username=current_user.username,
+        scope=current_user.scope,
+        language=current_user.language,
+        permissions=sorted(permissions_of(current_user.scope)),
+    )
 
 
 @router.put(

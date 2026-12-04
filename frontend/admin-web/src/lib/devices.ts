@@ -111,7 +111,7 @@ export type PickerRow = { username: string; here: boolean; elsewhere: string[] }
 export function pickerRows(workers: Worker[], devices: Device[], target: Device, query: string): PickerRow[] {
   const q = query.trim().toLowerCase()
   return workers
-    .filter((w) => w.scope !== 'admin' && (!q || w.username.toLowerCase().includes(q)))
+    .filter((w) => !q || w.username.toLowerCase().includes(q))
     .sort((a, b) => a.username.localeCompare(b.username))
     .map((w) => ({
       username: w.username,

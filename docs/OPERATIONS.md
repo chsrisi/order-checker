@@ -158,6 +158,26 @@ To configure file-backed secrets for all super-sensitive credentials:
 | `ADMIN_PASSWORD` | string | `admin` | Yes | Password for the initial administrator. Fallback `admin` emits a security warning on startup. Prefer passing via Docker Secret `admin_password`. |
 | `CORS_ORIGINS` | string | `*` | No | Comma-separated list of allowed origins (e.g., `http://localhost:3000,http://example.com`). Setting to `*` disables credentialed CORS. |
 
+**More console accounts (T11.3).** The seed creates one admin. Other console accounts:
+
+- **The dev account** (above admin, in practice only the maintainer) is created only on the
+  server; the password is asked twice and never taken from the command line:
+
+  ```bash
+  docker compose -f compose.yaml -f compose.prod.yaml exec server \
+      python -m scripts.create_account <username> --role dev
+  ```
+
+  `--reset` sets a new password for an existing account of that role and ends its sessions.
+  The same script creates an admin with `--role admin`. Console passwords need at least 12
+  characters.
+- **Admin accounts**: a dev adds, resets and removes them in the console (Dev → Accounts).
+  The seeded `ADMIN_USERNAME` can be reset there but not removed.
+- Every create, reset and remove is written to `auth.audit_log` (Dev → Audit log); the script's
+  rows have actor `cli`.
+- Before deploying the migration `c3f5a7b9d1e2`, check that no other role exists:
+  `SELECT scope, count(*) FROM auth.users GROUP BY 1` (only `client`, `admin`, `dev`).
+
 ---
 
 ### 4. Application Logging (Two-Tier Architecture)
@@ -174,6 +194,12 @@ Logging is split into a console handler (stdout / docker logs) and an optional r
 | `LOG_DIR` | string | `logs` | No | Filesystem directory where rotating file logs (`backend.log`) are stored. |
 | `LOG_MAX_BYTES` | int | `10485760` | No | Maximum file size in bytes before log rotation triggers (default: 10 MiB). |
 | `LOG_BACKUP_COUNT`| int | `5` | No | Number of rotated log backup files to retain. |
+
+**Reading the log in the console (T11.5).** The dev account has Dev → Logs: `backend.log` and
+its rotated copies, newest first, with filters (minimum level, logger prefix, text, request id),
+"Older lines" paging and a 10-second auto-refresh. The server masks JWTs, Shopee partner keys
+and the values of anything named like a token, password, secret, key or sign before sending a
+line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false` it is empty.
 
 ---
 
@@ -397,6 +423,70 @@ that ships it clears them once, without touching stock (`docs/RELEASE.md`, delta
 
 ---
 
+## Importing warehouse data
+
+Items, stock, BOMs and Shopee items come from the shop's Excel master workbook (T11.6). This
+replaces the legacy `db_helper.py` (kept in `docs/archive/legacy/` for history). One service,
+two doors, same checks, same report, both audited (`warehouse.import.dry_run`,
+`warehouse.import`; actor `cli` for the script):
+
+- **Console**, admin or dev account (DQ19): Warehouse → Import. Choose the `.xlsx` (at most 20 MB), the target and
+  the mode, then **Upload and check**. That is a dry run: nothing is written. The report shows
+  the sheets read, the counts per table, errors (which block) and warnings. **Apply** writes
+  that same upload (kept on the server for an hour under `IMPORTS_DIR`, default
+  `data/imports`, deleted once applied). A seed outside `APP_ENV=development` asks you to type
+  the target's name first.
+- **Server script**, a dry run unless `--apply`:
+
+  ```bash
+  docker compose cp master.xlsx server:/app/data/imports/master.xlsx
+  docker compose -f compose.yaml -f compose.prod.yaml exec server \
+      python -m scripts.import_warehouse data/imports/master.xlsx items [--seed] [--apply] \
+      [--confirm items] [--sheet items=MyItems] [--json]
+  ```
+
+  The legacy target names still work (`mp`, `msbarang`, `bh`, …). Exit code 1 when the report
+  has errors. Delete the copied file afterwards.
+
+Only one import runs at a time (console or script); a second one gets "Another import is
+running". Every run is one transaction, so a failure leaves the database as it was.
+
+**Targets and sheets.** Sheet names are matched without case, spaces, `_` or `-`; a workbook
+with a single sheet serves any one-sheet target whatever its name.
+
+| Target | Sheets (any of these names) | Key |
+|---|---|---|
+| `items` | `MsBarang`, `Items`, `Item`, `Barang` | `IDBrng` |
+| `stocks` | `Stocks`, `Stock`, `LocDef` | `IDBrng` (+ `LocDef`) |
+| `bom` | `BOM Header` (`bom_headers`, `BomHdr`) and `BOM Detail` (`bom_details`, `BomDtl`); details optional in update mode | `IDParent`; detail `IDParent` + `IDBB` |
+| `bom_marketplace` | `Header` (`bhm`, `mph`) and `Detail` (`bdm`, `mpd`), both required | see below |
+| `shopee_items` | `MsBarangShopee`, `Shopee`, `ShopeeItems` | none (always replaced) |
+| `all` | whichever of the above the workbook has | |
+
+Columns use the legacy names (`IDBrng`, `NmBrng`, `HargaJual`, `Stok`, `LocDef`, `QtyStdr`,
+`IDBB`, `QtyBBStdr`, `NOTPrimaryChild`, `IDshopee`, `KodeVariasi`, `IDbh`, …) or the database
+column names; the full list is the `*_COLUMNS` tables in `backend/src/services/import_service.py`.
+Rows marked `Discontinued?` are skipped (items, BOM headers, marketplace headers). Detail rows
+keep the order of their `ID` column.
+
+**Marketplace BOM key.** A header row with a `Varian` is keyed by `IDVarian`, one without by
+`IDParent` (each falls back to the other). Detail rows may point at a header by either id.
+
+**Modes.**
+- `update`: upsert by key. Standard BOM details are replaced for the parents the detail sheet
+  names; marketplace details for the headers in the sheet. Other rows stay.
+- `seed`: the tables the workbook has sheets for are replaced; the others stay. Items the sheet
+  no longer has are deleted, which is refused while stock, a BOM or a Shopee item still uses
+  them (unless that table is replaced in the same run). Stock the sheet doesn't name is set to
+  0 through the stock log.
+- Stock goes through the same code as a count in the app: logged (`adjust_set`,
+  `ref_type=import`) and following `STOCK_LOCATION_MODE` (`single`: one bin per SKU; repeated
+  rows of a SKU are added up). An items import doesn't create stock rows.
+
+**Errors that block** (fix the workbook and upload again): a sheet missing, an SKU that
+isn't an item, a detail without its header, negative stock, items still in use (seed). The
+legacy `--force` is gone.
+
 ## Data Retention
 
 Recipient data is used only for quick order matching by workers. Shopee's Data Protection
@@ -450,8 +540,22 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
 1. **In-Memory Dynamic Storage (Redis)**:
    - Live tokens are stored in Redis under `shopee:access_token` and `shopee:refresh_token`.
    - The backend automatically refreshes the `access_token` using the `refresh_token` when expired.
-   - Administrators can view and update tokens live at runtime via the protected Admin UI (`/admin/shopee-config`) without restarting the service.
+   - The dev account views and updates tokens live at runtime in the console (Dev → Shopee, behind a password unlock; `/admin/shopee-config`) without restarting the service. Admins only see the server IP (Settings).
+   - **First tokens, or after the refresh token expired** (T11.4): in Dev → Shopee, unlock, then
+     "Authorize on Shopee". The shop owner logs in and approves; Shopee comes back to that page
+     with a one-time code already filled in; press Exchange. From the server shell instead:
+     `python -m scripts.shopee_get_token <code> [--shop-id N]` (prints only "saved"; if the sync
+     had stopped after a token error, restart the server afterwards or save once from the
+     console). This replaces the old `shopee_get_token.py` helper
+     (`docs/archive/legacy/`), which printed the tokens.
    - Because tokens are dynamic, they are **omitted** from `.env.example`.
+
+   **When the server IP changes.** Shopee only accepts calls from IPs declared in the Shopee
+   Open Platform (App → IP whitelist), and the server has no static IP. When Shopee refuses the
+   current IP, every console page shows a warning banner with the IP Shopee named and since
+   when; Settings → Shopee shows it too, without the unlock. Add that IP to the whitelist; the
+   banner goes away on the next call Shopee accepts (the background sync runs every few
+   minutes, or sync from Orders). `GET /admin/shopee-config/ip` gives the same over the API.
 
 2. **Cold Start & Initial Token Seeding**:
    - On a fresh deployment where Redis is empty, the token manager checks for optional configuration fallback values:
@@ -471,6 +575,11 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
 ## Deployment & Running
 
 ### Using Docker Compose
+
+The server image (`backend/Dockerfile`) installs its Python dependencies with uv straight from
+`pyproject.toml` and `uv.lock` (`uv sync --locked --no-dev`, into `/opt/venv`); the build fails
+if `uv.lock` is out of date, so run `uv lock` after changing `pyproject.toml`. The test image
+(`Dockerfile.test`, `compose.test.yaml`) does the same with the dev group.
 
 ```bash
 cd backend

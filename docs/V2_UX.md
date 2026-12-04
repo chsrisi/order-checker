@@ -324,6 +324,9 @@ unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md]
 
 ### 2.6 Admin Settings: Shopee connection (D10)
 
+> T11.4 (DEV_SCOPE_DELTA DQ5): the tokens moved to **Dev → Shopee** (dev only), together with
+> the authorization-code exchange; Settings keeps the server IP for every console account.
+
 - **Goal:** fix the Shopee tokens after a token error without losing work to an expiry.
 - **v1 checklist** (`config_view.dart`):
   - unlock with the admin password (a short server window, `X-Config-Token`);

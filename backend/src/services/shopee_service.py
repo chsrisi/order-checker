@@ -10,7 +10,6 @@ from fastapi import HTTPException
 
 from ..exceptions import CodedHTTPException, DomainException
 
-from .redis_service import redis_mgr
 from .managers import token_mgr, cache_mgr, conn_mgr
 from ..config import get_config_value, get_config_int, get_config_float, get_config_bool
 from ..models import (
@@ -25,7 +24,8 @@ from ..models import (
     WSMessageType,
 )
 from ..timezone import SHOPEE_AUTO_SYNC_PAUSE, in_daily_window
-from . import queries
+from ..permissions import Perm, has
+from . import queries, shopee_ip
 from .order_payload import build_order_responses
 
 logger = logging.getLogger("backend.services.shopee")
@@ -91,6 +91,7 @@ async def refresh_shopee_token() -> tuple[str, str] | tuple[None, None]:
             raise RuntimeError("Shopee aiohttp session not initialized")
         async with shopee_client_session.session.post(url, json=body, headers=headers) as resp:
             ret = ShopeeTokenResponse.model_validate(await resp.json())
+            await shopee_ip.note_response(ret.error, ret.message)
 
             if ret.error:
                 logger.error(
@@ -215,29 +216,12 @@ async def shopee_request(
                         return None
 
                 ret = ShopeeResponse.model_validate(await resp.json())
+                await shopee_ip.note_response(ret.error, ret.message)
 
                 if ret.error:
                     logger.error(
                         f"[SHOPEE API ERROR] {ret.error} - {ret.message} (ReqID: {ret.request_id})"
                     )
-
-                    if ret.error == "source_ip_undeclared":
-                        if ret.message is None:
-                            raise RuntimeError("Shopee API returned an error with no message.")
-                        ip_match = re.search(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", ret.message)
-                        if ip_match:
-                            current_ip = ip_match.group(0)
-                        else:
-                            ipv6_match = re.search(
-                                r"\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b",
-                                ret.message,
-                            )
-                            current_ip = ipv6_match.group(0) if ipv6_match else "unknown"
-                        try:
-                            await redis_mgr.set("shopee:current_ip", current_ip)
-                            logger.info(f"Updated Shopee current IP in Redis: {current_ip}")
-                        except Exception as e:
-                            logger.error(f"Failed to set current IP in Redis: {e}")
 
                     # Handle Payload-level Rate Limits
                     if ret.error in ["request_limit_exceeded", "frequency_limited"]:
@@ -468,7 +452,7 @@ def _orders_visible_to(username: str, scope: str) -> list[ShopeeOrderResponse]:
     """Operators see only their own claimed orders, as on the WebSocket (A-9, F-M7)."""
     orders = (
         queries.get_all_shopee_order_data()
-        if scope == "admin"
+        if has(scope, Perm.CONSOLE)
         else queries.get_shopee_order_data(username)
     )
     return build_shopee_order_responses(orders)

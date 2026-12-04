@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from src.permissions import Perm
 from src.models import Device
 from src.services import auth_service, device_service, queries
 
@@ -51,7 +52,10 @@ async def test_password_logins_carry_the_language(users, monkeypatch):
     queries.set_user_language("alice", "en", client_only=True)
     queries.set_user_language("boss", "en", client_only=False)
     assert lang(await auth_service.login_throttled("alice", "pw")) == "en"
-    assert lang(await auth_service.login_throttled("boss", "pw", required_scope="admin")) == "en"
+    assert (
+        lang(await auth_service.login_throttled("boss", "pw", required_permission=Perm.CONSOLE))
+        == "en"
+    )
 
 
 def test_refresh_picks_up_a_change(users):

@@ -5,6 +5,7 @@ from datetime import date, datetime, UTC
 from typing import List, Optional, Union, Annotated, Any, Literal
 
 from sqlalchemy import (
+    JSON,
     CheckConstraint,
     Integer,
     String,
@@ -16,6 +17,7 @@ from sqlalchemy import (
     Index,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship, Mapped, mapped_column, DeclarativeBase
 from sqlalchemy.ext.associationproxy import association_proxy, AssociationProxy
 from pydantic import (
@@ -63,6 +65,7 @@ class WSMessageType(str, PyEnum):
     LOGIN_REQUESTS = "login_requests_update"
     DEVICES = "devices_update"  # admins only (T8.4a)
     TASKS = "tasks_update"  # v2 operator sockets and admins only, never v1 operators (T9.2)
+    SHOPEE_IP = "shopee_ip_update"  # admins only, on a change (T11.1)
     ERROR = "error"
 
 
@@ -110,16 +113,39 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("language IS NULL OR language IN ('id', 'en')", name="ck_users_language"),
+        CheckConstraint("scope IN ('client', 'admin', 'dev')", name="ck_users_scope"),
         {"schema": "auth"},
     )
     username: Mapped[str] = mapped_column(String, primary_key=True, index=True)
     password_hash: Mapped[str] = mapped_column(String)
-    scope: Mapped[str] = mapped_column(String)  # TODO: refactor to use scope based permissions
+    scope: Mapped[str] = mapped_column(String)  # the role; permissions in src/permissions.py
     language: Mapped[Optional[str]] = mapped_column(String, nullable=True)
 
     orders: Mapped[List["ShopeeOrder"]] = relationship("ShopeeOrder", back_populates="owner")
     pies: Mapped[List["PickItemEntry"]] = relationship("PickItemEntry", back_populates="owner")
     outbounds: Mapped[List["OutboundItem"]] = relationship("OutboundItem", back_populates="owner")
+
+
+class AuditLog(Base):
+    """Maintenance actions (T11.3, DEV_SCOPE_DELTA DQ13, P-51): who did what, with which inputs
+    (never a password, token or code), and how it ended. Written by the service functions, so
+    the console and the scripts (actor ``cli``) leave the same rows. Kept indefinitely."""
+
+    __tablename__ = "audit_log"
+    __table_args__ = {"schema": "auth"}
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), index=True
+    )
+    actor: Mapped[str] = mapped_column(String)
+    action: Mapped[str] = mapped_column(String)
+    target: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    # JSONB on PostgreSQL (the migration); plain JSON where unit tests build the schema on SQLite.
+    inputs: Mapped[Optional[dict]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
+    ok: Mapped[bool] = mapped_column(Boolean)
+    result: Mapped[Optional[str]] = mapped_column(String, nullable=True)
 
 
 class AuthSession(Base):
@@ -913,6 +939,42 @@ class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class AccountResponse(UserResponse):
+    """The logged-in console account (T11.2, P-49): what it may do, so the console never
+    compares role names."""
+
+    permissions: list[str] = Field(
+        default_factory=list,
+        description="The role's permissions (`console`, `shopee.ip`, …), sorted.",
+        examples=[["console", "shopee.credentials", "shopee.ip"]],
+    )
+
+
+class AccountCreate(BaseModel):
+    """A new admin account (T11.3). The password rule (at least 12) is checked by the service,
+    so the console and the script answer the same coded error."""
+
+    username: str = Field(min_length=1, max_length=64, examples=["admin_ana"])
+    password: str = Field(min_length=1, max_length=256)
+
+
+class AuditEntry(BaseModel):
+    """One audit-log row (T11.3, P-51)."""
+
+    id: int
+    at: datetime
+    actor: str = Field(description="Username, or `cli` for a server script.")
+    action: str = Field(examples=["account.create.admin"])
+    target: Optional[str] = None
+    inputs: Optional[dict[str, Any]] = Field(
+        default=None, description="What was asked, without secrets."
+    )
+    ok: bool
+    result: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class LanguageUpdate(BaseModel):
     language: Language = Field(description="`id` (Indonesian) or `en` (English).")
 
@@ -1024,6 +1086,74 @@ class ShopeeConfigUnlockRequest(BaseModel):
     password: str = Field(
         min_length=1, max_length=256, description="Current administrator password."
     )
+
+
+class ShopeeCodeExchange(BaseModel):
+    """The one-time code from Shopee's authorization redirect (T11.4)."""
+
+    code: str = Field(min_length=1, max_length=256, description="Never logged or stored.")
+    shop_id: Optional[int] = Field(
+        default=None, ge=1, description="Defaults to the configured `SHOP_ID`."
+    )
+
+
+class LogPage(BaseModel):
+    """A page of the backend log, newest first (T11.5, P-54). Each entry is the log line's JSON
+    (``timestamp``, ``level``, ``logger``, ``message``, ``request_id`` and any extras), masked,
+    plus ``cursor``; a line that isn't JSON comes as ``{message, level, raw: true}``."""
+
+    entries: list[dict[str, Any]]
+    next: Optional[str] = Field(
+        default=None, description="Pass as `before` for older lines; null at the oldest."
+    )
+
+
+class ImportCount(BaseModel):
+    read: int = Field(description="Rows in the sheet (blank rows not counted)")
+    skipped: int = Field(description="Rows without a key or marked discontinued")
+    inserted: int
+    updated: int
+    deleted: int
+
+
+class ImportIssue(BaseModel):
+    code: str = Field(
+        description=(
+            "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, "
+            "`negative_stock`, `still_referenced`. Warnings: `duplicate_rows`, "
+            "`skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`."
+        )
+    )
+    part: Optional[str] = Field(
+        description="`items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, "
+        "`mp_details`, `shopee_items`, `bom`, `bom_marketplace`, or null"
+    )
+    count: int
+    values: list[str] = Field(description="Up to 20 of the values concerned")
+
+
+class ImportReport(BaseModel):
+    """A dry run or an apply of a warehouse import (T11.6, P-53)."""
+
+    import_id: Optional[str] = None
+    target: str
+    mode: str
+    applied: bool
+    confirm_required: bool = Field(
+        default=False, description="Apply needs `confirm` = the target's name (DQ9)"
+    )
+    sheets: dict[str, str] = Field(description="Part → the sheet it was read from")
+    tables: dict[str, ImportCount]
+    errors: list[ImportIssue]
+    warnings: list[ImportIssue]
+
+
+class ImportApply(BaseModel):
+    confirm: Optional[str] = Field(default=None, max_length=32)
+
+
+class ShopeeAuthLink(BaseModel):
+    url: str
 
 
 class ShopeeConfigUpdateRequest(BaseModel):
@@ -1282,6 +1412,22 @@ class WebSocketTicketResponse(BaseModel):
 class TemporaryTokenResponse(BaseModel):
     token: str = Field(description="Short-lived token for a protected follow-up operation.")
     expires_in: int = Field(description="Token lifetime in seconds.", examples=[120])
+
+
+class ShopeeIpStatus(BaseModel):
+    """The server's IP as Shopee last saw it (T11.1, P-44). All null when Shopee never refused
+    an IP. ``undeclared_since`` is set while Shopee refuses it (the console shows a warning)."""
+
+    ip: Optional[str] = Field(
+        default=None, description="The IP Shopee last named.", examples=["203.0.113.7"]
+    )
+    undeclared_since: Optional[str] = Field(
+        default=None,
+        description="UTC time of the first refusal in the current run; null once Shopee accepts the IP again.",
+    )
+    last_seen_at: Optional[str] = Field(
+        default=None, description="UTC time Shopee last named this IP in a refusal."
+    )
 
 
 class ShopeeConfigResponse(BaseModel):

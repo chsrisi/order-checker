@@ -6,6 +6,7 @@ import jwt
 import pytest
 from fastapi import HTTPException
 
+from src.permissions import Perm
 from src.services import auth_service
 
 
@@ -95,7 +96,7 @@ def test_login_rejects_unknown_user(monkeypatch):
 def test_admin_login_rejects_client_scope(monkeypatch):
     monkeypatch.setattr(auth_service.queries, "get_user_data", lambda _: user())
     with pytest.raises(HTTPException) as exc:
-        auth_service.login_user("operator", "password", required_scope="admin")
+        auth_service.login_user("operator", "password", required_permission=Perm.CONSOLE)
     assert exc.value.status_code == 401
 
 

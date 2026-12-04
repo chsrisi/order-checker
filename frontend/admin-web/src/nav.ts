@@ -1,4 +1,5 @@
 import { t, type Key } from './i18n'
+import type { Permission } from './stores/account'
 
 /**
  * The console's navigation (V2_DELTA D7/D8): one definition for the desktop sidebar and the
@@ -13,6 +14,8 @@ export interface NavPage {
   ready: boolean
   /** Where the page lives in the classic (Flutter) admin meanwhile. */
   classic?: string
+  /** Shown only with this permission (T11.2); otherwise every console account sees it. */
+  perm?: Permission
 }
 
 export interface NavGroup {
@@ -22,10 +25,11 @@ export interface NavGroup {
   pages: NavPage[]
 }
 
-const page = (name: string, path: string, labelKey: Key): NavPage => ({
+const page = (name: string, path: string, labelKey: Key, perm?: Permission): NavPage => ({
   name,
   path,
   labelKey,
+  perm,
   ready: true,
   get label() {
     return t(labelKey)
@@ -46,10 +50,27 @@ export const groups: NavGroup[] = [
   group('administration', 'nav.administration', [
     page('workers', '/workers', 'nav.workers'),
     page('devices', '/devices', 'nav.devices'),
-    page('settings', '/settings', 'nav.settings'),
+    page('settings', '/settings', 'nav.settings', 'shopee.ip'),
   ]),
   group('operations', 'nav.operations', [page('orders', '/orders', 'nav.orders'), page('tasks', '/tasks', 'nav.tasks')]),
-  group('warehouse', 'nav.warehouse', [page('stock', '/warehouse', 'nav.stock')]),
+  group('warehouse', 'nav.warehouse', [
+    page('stock', '/warehouse', 'nav.stock'),
+    page('import', '/warehouse/import', 'nav.import', 'warehouse.import'),
+  ]),
+  // Dev only (T11.3); the layout is decided at UX acceptance (DEV_SCOPE_DELTA DQ14).
+  group('dev', 'nav.dev', [
+    page('accounts', '/dev/accounts', 'nav.accounts', 'admins.manage'),
+    page('devShopee', '/dev/shopee', 'nav.devShopee', 'shopee.credentials'),
+    page('logs', '/dev/logs', 'nav.logs', 'logs.read'),
+    page('audit', '/dev/audit', 'nav.audit', 'audit.read'),
+  ]),
 ]
 
 export const allPages: NavPage[] = [dashboard, ...groups.flatMap((g) => g.pages)]
+
+/** The groups with the pages [can] allows; empty groups are left out (T11.2). */
+export function visibleGroups(can: (perm: Permission) => boolean): NavGroup[] {
+  return groups
+    .map((g) => ({ ...g, pages: g.pages.filter((p) => !p.perm || can(p.perm)) }))
+    .filter((g) => g.pages.length > 0)
+}

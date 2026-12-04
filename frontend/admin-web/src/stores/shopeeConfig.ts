@@ -60,6 +60,21 @@ export const useShopeeConfig = defineStore('shopeeConfig', () => {
     }
   }
 
+  /**
+   * Exchanges the one-time code from Shopee's authorization redirect (T11.4); the server stores
+   * the new pair and never returns it, so the token fields reload from the server.
+   */
+  async function exchange(code: string, shopId: number | null) {
+    try {
+      await api().post('/admin/shopee-config/exchange', { code, shop_id: shopId }, headers())
+    } catch (e) {
+      onError(e)
+      throw e
+    }
+    values.value = null
+    await load()
+  }
+
   /** Ends the window now; values are dropped from memory. Best effort on the server. */
   async function lock() {
     const current = token.value
@@ -81,8 +96,14 @@ export const useShopeeConfig = defineStore('shopeeConfig', () => {
     expired.value = true
   }
 
-  return { token, expiresAt, values, expired, unlocked, unlock, load, save, lock, expire }
+  return { token, expiresAt, values, expired, unlocked, unlock, load, save, exchange, lock, expire }
 })
+
+/** The signed Shopee shop-authorization link; Shopee comes back to [redirect] with `code`. */
+export async function shopeeAuthLink(redirect: string): Promise<string> {
+  const query = new URLSearchParams({ redirect })
+  return (await api().get<Schemas['ShopeeAuthLink']>(`/admin/dev/shopee/auth-link?${query}`)).url
+}
 
 /** Whole seconds left in the unlock window, never negative. */
 export function secondsLeft(expiresAt: number | null, now: number): number {

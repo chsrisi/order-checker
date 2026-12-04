@@ -12,6 +12,7 @@ from ..models import (
     User,
 )
 from ..dependencies import get_current_user, require_admin
+from ..permissions import Perm, has
 from ..services import outbound_service, queries
 
 logger = logging.getLogger("backend.routers.outbound")
@@ -75,7 +76,7 @@ async def create_outbound(
 )
 def read_outbounds(current_user: User = Depends(get_current_user)):
     logger.info(f"User {current_user.username} fetching outbound history")
-    if current_user.scope == "admin":
+    if has(current_user, Perm.CONSOLE):
         items = queries.get_all_outbound_data()
     else:
         items = queries.get_outbounds_data(current_user.username)

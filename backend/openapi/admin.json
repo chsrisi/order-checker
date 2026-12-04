@@ -1,6 +1,76 @@
 {
   "components": {
     "schemas": {
+      "AccountCreate": {
+        "description": "A new admin account (T11.3). The password rule (at least 12) is checked by the service,\nso the console and the script answer the same coded error.",
+        "properties": {
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "examples": [
+              "admin_ana"
+            ],
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "AccountCreate",
+        "type": "object"
+      },
+      "AccountResponse": {
+        "description": "The logged-in console account (T11.2, P-49): what it may do, so the console never\ncompares role names.",
+        "properties": {
+          "language": {
+            "default": "id",
+            "description": "The account's language; `id` when it never chose one.",
+            "enum": [
+              "id",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "permissions": {
+            "description": "The role's permissions (`console`, `shopee.ip`, \u2026), sorted.",
+            "examples": [
+              [
+                "console",
+                "shopee.credentials",
+                "shopee.ip"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "scope"
+        ],
+        "title": "AccountResponse",
+        "type": "object"
+      },
       "AdminDayDetailResponse": {
         "properties": {
           "day": {
@@ -655,6 +725,80 @@
         "title": "AdminUserCreate",
         "type": "object"
       },
+      "AuditEntry": {
+        "description": "One audit-log row (T11.3, P-51).",
+        "properties": {
+          "action": {
+            "examples": [
+              "account.create.admin"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "description": "Username, or `cli` for a server script.",
+            "title": "Actor",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "inputs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was asked, without secrets.",
+            "title": "Inputs"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "actor",
+          "action",
+          "ok"
+        ],
+        "title": "AuditEntry",
+        "type": "object"
+      },
       "BOMHeadersResponse": {
         "properties": {
           "marketplace": {
@@ -805,6 +949,42 @@
         "title": "BOMStandardHeaderResponse",
         "type": "object"
       },
+      "Body_upload_import_admin_imports_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "mode": {
+            "default": "update",
+            "enum": [
+              "update",
+              "seed"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "target": {
+            "enum": [
+              "items",
+              "stocks",
+              "bom",
+              "bom_marketplace",
+              "shopee_items",
+              "all"
+            ],
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "target"
+        ],
+        "title": "Body_upload_import_admin_imports_post",
+        "type": "object"
+      },
       "ContractRange": {
         "properties": {
           "max": {
@@ -899,6 +1079,174 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "ImportApply": {
+        "properties": {
+          "confirm": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm"
+          }
+        },
+        "title": "ImportApply",
+        "type": "object"
+      },
+      "ImportCount": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "integer"
+          },
+          "inserted": {
+            "title": "Inserted",
+            "type": "integer"
+          },
+          "read": {
+            "description": "Rows in the sheet (blank rows not counted)",
+            "title": "Read",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "Rows without a key or marked discontinued",
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "read",
+          "skipped",
+          "inserted",
+          "updated",
+          "deleted"
+        ],
+        "title": "ImportCount",
+        "type": "object"
+      },
+      "ImportIssue": {
+        "properties": {
+          "code": {
+            "description": "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`. Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`.",
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, `mp_details`, `shopee_items`, `bom`, `bom_marketplace`, or null",
+            "title": "Part"
+          },
+          "values": {
+            "description": "Up to 20 of the values concerned",
+            "items": {
+              "type": "string"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "part",
+          "count",
+          "values"
+        ],
+        "title": "ImportIssue",
+        "type": "object"
+      },
+      "ImportReport": {
+        "description": "A dry run or an apply of a warehouse import (T11.6, P-53).",
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "confirm_required": {
+            "default": false,
+            "description": "Apply needs `confirm` = the target's name (DQ9)",
+            "title": "Confirm Required",
+            "type": "boolean"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ImportIssue"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "import_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Id"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "sheets": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Part \u2192 the sheet it was read from",
+            "title": "Sheets",
+            "type": "object"
+          },
+          "tables": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ImportCount"
+            },
+            "title": "Tables",
+            "type": "object"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ImportIssue"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "target",
+          "mode",
+          "applied",
+          "sheets",
+          "tables",
+          "errors",
+          "warnings"
+        ],
+        "title": "ImportReport",
+        "type": "object"
+      },
       "LanguageUpdate": {
         "properties": {
           "language": {
@@ -915,6 +1263,36 @@
           "language"
         ],
         "title": "LanguageUpdate",
+        "type": "object"
+      },
+      "LogPage": {
+        "description": "A page of the backend log, newest first (T11.5, P-54). Each entry is the log line's JSON\n(``timestamp``, ``level``, ``logger``, ``message``, ``request_id`` and any extras), masked,\nplus ``cursor``; a line that isn't JSON comes as ``{message, level, raw: true}``.",
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `before` for older lines; null at the oldest.",
+            "title": "Next"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "LogPage",
         "type": "object"
       },
       "MessageResponse": {
@@ -1120,6 +1498,49 @@
         "title": "RefreshTokenRequest",
         "type": "object"
       },
+      "ShopeeAuthLink": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "ShopeeAuthLink",
+        "type": "object"
+      },
+      "ShopeeCodeExchange": {
+        "description": "The one-time code from Shopee's authorization redirect (T11.4).",
+        "properties": {
+          "code": {
+            "description": "Never logged or stored.",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "shop_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to the configured `SHOP_ID`.",
+            "title": "Shop Id"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "ShopeeCodeExchange",
+        "type": "object"
+      },
       "ShopeeConfigResponse": {
         "properties": {
           "access_token": {
@@ -1179,6 +1600,52 @@
           "refresh_token"
         ],
         "title": "ShopeeConfigUpdateRequest",
+        "type": "object"
+      },
+      "ShopeeIpStatus": {
+        "description": "The server's IP as Shopee last saw it (T11.1, P-44). All null when Shopee never refused\nan IP. ``undeclared_since`` is set while Shopee refuses it (the console shows a warning).",
+        "properties": {
+          "ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The IP Shopee last named.",
+            "examples": [
+              "203.0.113.7"
+            ],
+            "title": "Ip"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UTC time Shopee last named this IP in a refusal.",
+            "title": "Last Seen At"
+          },
+          "undeclared_since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UTC time of the first refusal in the current run; null once Shopee accepts the IP again.",
+            "title": "Undeclared Since"
+          }
+        },
+        "title": "ShopeeIpStatus",
         "type": "object"
       },
       "ShopeeOrderInfoResponse": {
@@ -2495,6 +2962,453 @@
         ]
       }
     },
+    "/admin/dev/accounts": {
+      "get": {
+        "description": "Every account that can log in to the console (admins and devs), by name.",
+        "operationId": "list_accounts_admin_dev_accounts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UserResponse"
+                  },
+                  "title": "Response List Accounts Admin Dev Accounts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Console accounts",
+        "tags": [
+          "admin",
+          "dev"
+        ]
+      },
+      "post": {
+        "description": "A new **admin** (never a dev: those come only from `scripts.create_account`). Password at least 12 characters. 409 `username_taken`; 422 `invalid_username`, `password_too_short`. Audited.",
+        "operationId": "create_admin_admin_dev_accounts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create an admin account",
+        "tags": [
+          "admin",
+          "dev"
+        ]
+      }
+    },
+    "/admin/dev/accounts/{username}": {
+      "delete": {
+        "description": "Deletes an admin account (its sessions end). 404 `account_not_found` for anything but an admin; 409 `account_seeded` for `ADMIN_USERNAME`, `account_is_you` for yourself. Audited.",
+        "operationId": "remove_admin_admin_dev_accounts__username__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9_]+$",
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove an admin account",
+        "tags": [
+          "admin",
+          "dev"
+        ]
+      }
+    },
+    "/admin/dev/accounts/{username}/password": {
+      "post": {
+        "description": "Sets a new password and ends every session of that admin. 404 `account_not_found` for anything but an admin. Audited.",
+        "operationId": "reset_admin_password_admin_dev_accounts__username__password_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9_]+$",
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPasswordReset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reset an admin's password",
+        "tags": [
+          "admin",
+          "dev"
+        ]
+      }
+    },
+    "/admin/dev/audit": {
+      "get": {
+        "description": "Maintenance actions, newest first. Page back with `before` = the smallest `id` seen.",
+        "operationId": "read_audit_admin_dev_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntry"
+                  },
+                  "title": "Response Read Audit Admin Dev Audit Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Audit log",
+        "tags": [
+          "admin",
+          "dev"
+        ]
+      }
+    },
+    "/admin/dev/logs": {
+      "get": {
+        "description": "Lines of `backend.log` and its rotated copies, newest first, masked (T11.5). Filters: `level` (minimum), `logger` (name prefix), `q` (text), `request_id`. Page back with `before` = the previous page's `next`. Read-only; no raw download.",
+        "operationId": "read_logs_admin_dev_logs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DEBUG",
+                    "INFO",
+                    "WARNING",
+                    "ERROR",
+                    "CRITICAL"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "logger",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Logger"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "request_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Request Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "pattern": "^\\d+:\\d+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Backend log",
+        "tags": [
+          "admin",
+          "dev"
+        ]
+      }
+    },
+    "/admin/dev/shopee/auth-link": {
+      "get": {
+        "description": "Signed `/api/v2/shop/auth_partner` URL (T11.4). Shopee sends the owner back to `redirect` with `code` and `shop_id`; paste the code into the exchange. The link expires a few minutes after it is made. 503 `shopee_not_configured`.",
+        "operationId": "shopee_auth_link_admin_dev_shopee_auth_link_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "redirect",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 8,
+              "pattern": "^https?://",
+              "title": "Redirect",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopeeAuthLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Shopee shop-authorization link",
+        "tags": [
+          "admin",
+          "dev"
+        ]
+      }
+    },
     "/admin/devices": {
       "get": {
         "description": "Registered v2 operator devices, most recently seen first: status, current operator, model, Android version, app versionCode, last contact, `online` (a session of the device has an open live-update socket right now), `reachable` (it polled from its login screen within 30 s), a waiting worker switch (`assignment`) and what happened to the last one. Live updates: the admin WebSocket frame `devices_update` carries this same list.",
@@ -3652,6 +4566,114 @@
         ]
       }
     },
+    "/admin/imports": {
+      "post": {
+        "description": "Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `shopee_items`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.",
+        "operationId": "upload_import_admin_imports_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_import_admin_imports_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload a warehouse workbook (dry run)",
+        "tags": [
+          "admin",
+          "imports"
+        ]
+      }
+    },
+    "/admin/imports/{import_id}/apply": {
+      "post": {
+        "description": "Applies the file, target and mode of that upload in one transaction; the checks run again first. A seed outside development needs `confirm` = the target's name (400 `import_confirm_required`, DQ9). 404 `import_not_found` once applied or after an hour; 409 `import_busy`. Audited.",
+        "operationId": "apply_import_admin_imports__import_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{16}$",
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportApply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Apply an uploaded workbook",
+        "tags": [
+          "admin",
+          "imports"
+        ]
+      }
+    },
     "/admin/login-requests": {
       "get": {
         "description": "Operators waiting on their login screen for an admin's approval, oldest first.",
@@ -3943,6 +4965,43 @@
         ]
       }
     },
+    "/admin/me": {
+      "get": {
+        "description": "Who is logged in and what their role may do (T11.2). The console shows pages and actions by these permissions, never by role name.",
+        "operationId": "read_own_account_admin_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin scope required"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Your own account and permissions",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/me/language": {
       "put": {
         "description": "The console account menu (V2_LOCALIZATION_DELTA LQ17). Returned in the `lang` claim from the next token pair on.",
@@ -4199,6 +5258,107 @@
           }
         ],
         "summary": "Update Shopee credentials",
+        "tags": [
+          "admin",
+          "shopee configuration"
+        ]
+      }
+    },
+    "/admin/shopee-config/exchange": {
+      "post": {
+        "description": "After the shop owner authorized the app, Shopee's redirect carries a one-time `code`. This exchanges it for the first token pair and stores it like a save (T11.4). The tokens are never returned. 400 `shopee_code_rejected` (`error`), 502 `shopee_unreachable`, 503 `shopee_not_configured`. Audited.",
+        "operationId": "exchange_shopee_code_admin_shopee_config_exchange_post",
+        "parameters": [
+          {
+            "description": "Token returned by POST /admin/shopee-config/unlock.",
+            "in": "header",
+            "name": "X-Config-Token",
+            "required": true,
+            "schema": {
+              "description": "Token returned by POST /admin/shopee-config/unlock.",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "X-Config-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopeeCodeExchange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Configuration session invalid or expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Exchange a Shopee authorization code",
+        "tags": [
+          "admin",
+          "shopee configuration"
+        ]
+      }
+    },
+    "/admin/shopee-config/ip": {
+      "get": {
+        "description": "Shopee Open API only accepts declared IPs. When Shopee refuses the server's IP (`source_ip_undeclared`), `undeclared_since` is set until a later call goes through; declare `ip` in the Shopee Open Platform. No unlock needed: it is not a credential. Live updates: the admin WebSocket frame `shopee_ip_update` carries `[this object]` on every change.",
+        "operationId": "get_shopee_ip_admin_shopee_config_ip_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopeeIpStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The server's IP as Shopee sees it",
         "tags": [
           "admin",
           "shopee configuration"

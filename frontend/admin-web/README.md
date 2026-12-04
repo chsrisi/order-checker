@@ -62,8 +62,32 @@ fails when the committed file is stale.
   `src/lib/devices.ts` with tests; `src/lib/useDeviceActions.ts` runs them (Revoke asks first,
   Approve and Log out act at once); `SwitchWorkerDialog.vue` and `RenameDeviceDialog.vue` are
   rendered by the Dashboard and the Devices page; `DeviceCard.vue` is shared by both.
-  Built pages: Dashboard, Workers, Devices, Settings (Shopee connection; config token in memory
-  only), Orders (`src/components/orders/`), Warehouse → Tasks (`src/components/tasks/`).
+  Built pages: Dashboard, Workers, Devices, Settings (the server IP as Shopee last saw it),
+  Dev → Shopee (`views/DevShopeeView.vue`, T11.4: the tokens behind the unlock, config token in
+  memory only; "Authorize on Shopee" opens `GET /admin/dev/shopee/auth-link` in the same tab,
+  Shopee comes back with `?code=&shop_id=`, which fill the form and are removed from the
+  address bar; Exchange posts `/admin/shopee-config/exchange`), Orders (`src/components/orders/`), Warehouse → Tasks (`src/components/tasks/`).
+- Permissions (T11.2): `stores/account.ts` loads `GET /admin/me` at every session start
+  (`main.ts`); `account.can(perm)` decides pages (`nav.ts` `perm`, filtered by `visibleGroups`,
+  enforced in the router guard once loaded) and actions (Settings → Shopee shows the tokens only
+  with `shopee.credentials`). No code compares role names; `/admin/users` and `users_update`
+  already list workers only.
+- Dev (T11.3): the Dev group (`nav.ts`) holds Accounts (`views/AccountsView.vue`,
+  `admins.manage`: create, reset, remove admin accounts; actions only on `admin` rows other than
+  yourself, the server enforces the same) and Audit log (`views/AuditView.vue`, `audit.read`,
+  paged back by `before`). `stores/devAccounts.ts`. `PasswordDialog` takes `minLength` (12 for
+  console accounts). Layout decided at UX acceptance (DQ14).
+- Logs (T11.5): Dev → Logs (`views/LogsView.vue`, `logs.read`; `stores/devLogs.ts`): filters,
+  a row expands to its whole (server-masked) JSON line, "Older lines" pages by the server's
+  cursor, auto-refresh every 10 s while switched on.
+- Import (T11.6): Warehouse → Import (`views/ImportView.vue`, `warehouse.import`, admins and
+  devs since DQ19;
+  `stores/devImport.ts`): upload = dry run, Apply posts that upload's `import_id`; a seed in
+  production asks for the target's name. `http.ts` sends a `FormData` body as multipart.
+- Shopee IP (T11.1): `stores/shopeeIp.ts` loads `GET /admin/shopee-config/ip` at start and on
+  every reconnect and follows `shopee_ip_update` frames; `ShopeeIpBanner.vue` in the shell warns
+  while Shopee refuses the server IP. Dismiss is `sessionStorage` `oc.console.shopeeIpDismissed`
+  (the `undeclared_since` it was dismissed for), so a new refusal shows again.
 - Tasks (T9.3, V2_UX §2.12): `stores/tasks.ts` keeps the default list from `tasks_update` frames
   (filtered by worker and type in `lib/tasks.ts`); a status filter loads `/admin/tasks?status=…`
   and reloads on each frame. Claimed orders (`/admin/order-tasks`) reload 300 ms after an order or

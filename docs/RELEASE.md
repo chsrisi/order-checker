@@ -13,9 +13,9 @@ working as long as contract v1 holds.
 - [ ] **Contract v1 sign-off.** `backend/tests/contracts/client_v1.json` is unchanged, or
       every change is additive and explained in the PR (e.g. T2.14 length limits). WS frames
       still carry `data` as a list of objects, and the WS handshake still rejects with 403.
-- [ ] `backend/pyproject.toml` version bumped (SemVer); `uv lock` and
-      `uv export --format requirements.txt --no-hashes --no-dev -o requirements.txt` run (the
-      command CI uses; CI ignores `#` lines when comparing).
+- [ ] `backend/pyproject.toml` version bumped (SemVer) and `uv lock` run. The images and CI
+      install with `uv sync --locked`, which fails on a `uv.lock` out of date with
+      `pyproject.toml`; there is no `requirements.txt` any more.
 - [ ] New migrations reviewed by hand: schema-qualified, with a working `downgrade()`.
 - [ ] Docs updated: API.md, OPERATIONS.md, KNOWN_LIMITATIONS.md, this file (if the window
       needs special steps).

@@ -49,6 +49,15 @@ describe('HttpClient', () => {
     expect(fetchFn).toHaveBeenCalledWith('/x', expect.objectContaining({ body: '{"a":1}', headers: { 'Content-Type': 'application/json' } }))
   })
 
+  it('sends FormData as multipart, without a JSON content type (T11.6)', async () => {
+    const fetchFn = vi.fn(async () => json(200, { ok: true }))
+    const client = new HttpClient({ accessToken: () => 'A1', refresh: async () => false }, fetchFn)
+    const form = new FormData()
+    form.append('target', 'items')
+    await client.post('/upload', form)
+    expect(fetchFn).toHaveBeenCalledWith('/upload', expect.objectContaining({ body: form, headers: { Authorization: 'Bearer A1' } }))
+  })
+
   it('reads history pages with X-Total-Count', async () => {
     const fetchFn = vi.fn(async () => new Response('[1,2]', { status: 200, headers: { 'X-Total-Count': '9' } }))
     const client = new HttpClient({ accessToken: () => 't', refresh: async () => false }, fetchFn)

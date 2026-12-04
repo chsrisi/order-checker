@@ -166,7 +166,7 @@ production rows into fixtures.
 
 | Job | What it checks |
 |---|---|
-| `backend` | Ruff, `requirements.txt` in sync with `uv.lock` (`--no-dev`), the full pytest suite (unit + contract v1 + PostgreSQL integration) |
+| `backend` | `uv sync --locked` (fails when `uv.lock` is out of date with `pyproject.toml`), Ruff, the full pytest suite (unit + contract v1 + PostgreSQL integration) |
 | `migrations` | `backend/scripts/ci_migration_gate.sh`: empty → head, and previous `v*` tag → head |
 | `android (client-android)` | Gradle `lint`, unit tests, debug build, unsigned release build |
 | `admin-web (Vue console)` | API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |

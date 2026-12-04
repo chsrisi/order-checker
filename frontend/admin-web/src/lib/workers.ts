@@ -12,8 +12,9 @@ export function usernameProblem(value: string): string | null {
   return null
 }
 
-export function passwordProblem(password: string, confirm: string): string | null {
+export function passwordProblem(password: string, confirm: string, minLength = 1): string | null {
   if (!password) return t('worker.problem.enterPassword')
+  if (password.length < minLength) return t('worker.problem.minLength', { n: minLength })
   if (password.length > 256) return t('worker.problem.max256')
   if (password !== confirm) return t('worker.problem.mismatch')
   return null

@@ -29,7 +29,8 @@ and the implementation plan.
 | Term | Meaning in this codebase |
 |---|---|
 | **Operator / client** | A user with `scope = "client"`, using the operator app on Android: v1 Flutter (`frontend/client`) or v2 Kotlin (`frontend/client-android`). |
-| **Admin** | A user with `scope = "admin"`, using the Flutter admin web app (`frontend/admin`). Exactly the users created by the startup seed (`ADMIN_USERNAME`); the API never creates other admins. |
+| **Admin** | A user with `scope = "admin"`, using the console (`frontend/admin-web`) or the Flutter admin web app (`frontend/admin`). The startup seed creates `ADMIN_USERNAME`; a dev creates others (T11.3). |
+| **Dev** | A user with `scope = "dev"` (T11.3): everything an admin does plus managing admin accounts and the dev tools; never works orders. Created only by `scripts.create_account`. |
 | **Order** | A Shopee order, key `order_sn` (string, starts with `YYMMDD`). Table `shopee.orders`. |
 | **Package / info** | One Shopee package of an order (`shopee.order_info`). A split order (`split_up = true`) has several. Carries tracking number, pickup code, logistics status and buyer note. |
 | **Active order** | `done = false` AND `status IN (READY_TO_SHIP, PROCESSED, RETRY_SHIP)` (`queries/orders.py: active_orders_query`). Only active orders appear in order lists. There is no ship-by cutoff (V2_ORDERS_DELTA F4): a late order stays active until the sync sees it leave those statuses. |
@@ -142,8 +143,16 @@ zone unknown, and unused. `src/timezone.py` holds the business clock: one fixed
 ### 4.1 Tables
 
 **`auth.users`**: `username` PK; `password_hash` (Argon2 via passlib); `scope` (`"admin"` |
-`"client"`; plain string, no enum or constraint); `language` (T10.7: `'id'` | `'en'` | NULL,
+`"client"` | `"dev"`, the role: see "Roles and permissions" in §5; CHECK `ck_users_scope`,
+T11.3); `language` (T10.7: `'id'` | `'en'` | NULL,
 CHECK `ck_users_language`; NULL = Indonesian).
+
+**`auth.audit_log`** (T11.3, P-51): `id` bigint PK; `at` (indexed); `actor` (username, or `cli`
+for a server script); `action` (`account.create.admin`, `account.create.dev`,
+`account.reset.admin`, `account.reset.dev`, `account.remove.admin`, …); `target`; `inputs`
+JSONB (never a password, token or code); `ok`; `result`. Written by the service functions
+(`services/account_service.py`), so the console and the scripts leave the same rows. Kept
+indefinitely.
 
 **`auth.sessions`** (T6.2): one row per login. `id` PK (= the `sid` token claim);
 `username` FK → users (indexed); `created_at`; `expires_at` (indexed; extended to the newest
@@ -269,7 +278,8 @@ previous release tag.
 | Key | Value | TTL | Written by |
 |---|---|---|---|
 | `shopee:access_token`, `shopee:refresh_token` | Shopee tokens | none | admin config save, token refresh; seeded on first read from `SHOPEE_ACCESS_TOKEN` / `ACCESS_TOKEN` (and `..._REFRESH_TOKEN`) config |
-| `shopee:current_ip` | egress IP Shopee reported as undeclared | none | `shopee_request` on `source_ip_undeclared` |
+| `shopee:current_ip` | egress IP Shopee reported as undeclared (read by the unlocked token view) | none | `shopee_ip.note_response` on `source_ip_undeclared` |
+| `shopee:ip_status` | JSON `{ip, undeclared_since, last_seen_at}` (ISO UTC) | none | `shopee_ip.note_response` on every parsed Shopee answer (T11.1) |
 | `ws_token:<urlsafe32>` | JSON `{username, sid}` | `WS_TICKET_TTL_SECONDS` (30) | `POST /auth/ws-token`; consumed with `GETDEL` |
 | `cfg_token:<hex64>` | admin username | `SHOPEE_CONFIG_UNLOCK_TTL_SECONDS` (120) | `POST /admin/shopee-config/unlock` |
 | `login_fail:<lowercased username>` | failure count | `LOGIN_LOCKOUT_SECONDS` (900), reset to a full window at the locking failure | failed logins |
@@ -313,6 +323,31 @@ Access TTL `ACCESS_TTL_SECONDS` (900); refresh TTL `REFRESH_TTL_SECONDS` (86400)
 session applies to the very next HTTP request (401). Endpoints that need the session use the
 `get_current_principal` dependency (`Principal(user, sid)`).
 
+**Roles and permissions** (T11.2, DEV_SCOPE_DELTA DQ1, P-47). `auth.users.scope` is the
+account's role; `src/permissions.py` maps each role to fixed permissions (`ROLE_PERMISSIONS`,
+code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`,
+`warehouse.import` (DQ19); `dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
+`admins.manage`, `audit.read` (T11.3), `logs.read` (T11.5: `services/log_service.py` reads
+`$LOG_DIR/backend.log*` backwards, masked). Imports (T11.6, `warehouse.import`, admins and devs):
+`services/import_service.py`, Excel → warehouse tables, dry run = the apply rolled back;
+OPERATIONS "Importing warehouse data". An unknown
+role has none (fail closed). A dev is never the target of an admin's worker actions (list,
+reset, delete, log out everywhere, language, switch, login requests: they all need
+`orders.work`), and the console's Dev → Accounts acts on `admin` rows only (create, reset,
+remove; the seeded `ADMIN_USERNAME` can't be removed, nor your own account). Every guard asks for a
+permission: `auth_service.require(perm)` (403 `account_not_allowed`, or
+`admin_cannot_work_orders` for `orders.work`); `require_admin` = `require(console)` and
+`require_operator` = `require(orders.work)` keep their names. Inline checks use
+`permissions.has(user_or_role, perm)`; the worker-only queries (`get_all_user_data`, delete,
+reset, log out everywhere, language by an admin, task assignees, login requests, device
+switches) mean "has `orders.work`". `/auth/admin` logs in only accounts with `console`.
+`broadcast(scope="admin")` reaches every socket whose role has `console`; the admin payload
+(`is_admin`) likewise. `GET /admin/me` returns the account with its `permissions`, which the
+console uses to show pages (`nav.ts` `perm`) and actions instead of role names.
+`tests/test_route_roles.py` keeps a snapshot (`tests/contracts/route_roles.json`) of every
+route's login requirement and which roles its guards let through; a new route without an entry
+fails.
+
 **Sessions** (`auth.sessions`, T6.2). Login and registration start one; refresh rotation stays
 in it (a refresh token whose session is gone, revoked or different fails with 401). Ending a
 session revokes it and deletes its refresh tokens in one transaction, then closes its sockets
@@ -322,7 +357,7 @@ revoking a device (T8.1) ends every session bound to it, and only those.
 `scripts.set_admin_password` revokes the admin's sessions. v1 clients see a 401, fail their one
 refresh and return to the login screen.
 
-**Login** (`/auth/login` any scope, `/auth/admin` admin only). Username `^[a-zA-Z0-9_]+$`,
+**Login** (`/auth/login` any scope, `/auth/admin` only roles with `console`). Username `^[a-zA-Z0-9_]+$`,
 1–64 chars; password 1–256. Unknown users still pay one Argon2 verify (timing). Wrong scope,
 unknown user and wrong password all return 401 "Incorrect username or password". Throttle:
 `LOGIN_MAX_FAILURES` (10) failed attempts per lowercased username within the window → 429
@@ -416,11 +451,35 @@ admin's password (401 otherwise) and returns `{token, expires_in: 120}`. `GET`/`
 /admin/shopee-config` and `POST .../lock` require header `X-Config-Token` whose Redis value
 equals the calling admin's username (401 otherwise). `GET` returns both Shopee tokens and
 `current_ip`. `POST` stores both tokens, clears the circuit flag and invalidates the sync
-cache.
+cache. Since T11.4 these routes need `shopee.credentials`, which only the `dev` role has.
+`POST /admin/shopee-config/exchange {code, shop_id?}` (same header) exchanges the one-time code
+from Shopee's authorization redirect at `/api/v2/auth/token/get` (`services/shopee_auth.py`,
+signed `partner_id + path + timestamp` like the legacy `shopee_get_token.py`) and stores the
+pair exactly like a save; the tokens are never returned or logged. `GET
+/admin/dev/shopee/auth-link?redirect=` signs the `/api/v2/shop/auth_partner` link. The script
+`python -m scripts.shopee_get_token <code> [--shop-id N]` does the same exchange from the
+server shell; it can't clear a stopped sync in the running server's memory (save from the
+console, or restart, for that). Saves and exchanges are audited (`shopee.tokens.save`,
+`shopee.code_exchange`; never the code or the tokens).
+
+**Shopee IP status (T11.1, DEV_SCOPE_DELTA R1–R2).** Shopee Open API only accepts declared
+IPs and the server's IP isn't fixed. `services/shopee_ip.note_response(error, message)` runs on
+every parsed Shopee answer, in `shopee_request` and in `refresh_shopee_token` (the gateway 429
+path returns before parsing and says nothing). `source_ip_undeclared` stores the IP named in
+the message (IPv4 or IPv6, else `unknown`), keeps `undeclared_since` from the first refusal of
+a run and updates `last_seen_at`; any other answer (a success, a token or rate-limit error)
+clears `undeclared_since` and keeps the IP as last seen. Admins get `shopee_ip_update` only
+when the run starts, the IP changes or the run ends. Redis or socket failures are logged and
+never break the Shopee call. `GET /admin/shopee-config/ip` reads it without the unlock. The
+console shows a warning banner in the shell while `undeclared_since` is set (dismissable per
+tab and per run) and the IP line on Settings → Shopee.
 
 ---
 
 ## 6. Authorization matrix
+
+"Operator" is a role with `orders.work`, "Admin" a role with `console` (§5, "Roles and
+permissions"). The per-route guard table is `backend/tests/contracts/route_roles.json`.
 
 | Capability | Operator | Admin |
 |---|---|---|
@@ -727,6 +786,7 @@ so every event reaches v1 and v2 devices and both admins alike.
 |---|---|---|
 | user created/registered/reset/deleted | `users_update` | admins |
 | login request created, decided or cancelled | `login_requests_update` (all pending ones) | admins |
+| Shopee starts or stops refusing the server IP, or names a new one | `shopee_ip_update` (`[{ip, undeclared_since, last_seen_at}]`) | admins |
 | device approved, revoked, renamed or logged out; assignment created, replaced, cancelled, collected, expired or invalidated | `devices_update` (the whole `GET /admin/devices` list) | admins |
 | outbound scan created | `outbound_update` | admins + the scanning user |
 | period closed | `outbound_update`, `shopee_orders_update` | admins |
@@ -949,7 +1009,7 @@ on). The client does not read `GET /meta`.
 - `backend/tests/integration/*_pg.py`: run only with `TEST_DATABASE_URL` pointing at a local
   database named `*_test`; schema from `alembic upgrade head`; covers locks, stock engine
   (both modes), sync, history, retention, outbound, migrations, seed.
-- CI (`.github/workflows/ci.yml`): Ruff, `requirements.txt` ↔ `uv.lock` check, pytest with a
+- CI (`.github/workflows/ci.yml`): `uv sync --locked`, Ruff, pytest with a
   PostgreSQL service; migration gate; `flutter analyze` + `flutter test` per app.
 - Commands: TESTING.md and IMPLEMENTATION_PLAN §1.4.
 

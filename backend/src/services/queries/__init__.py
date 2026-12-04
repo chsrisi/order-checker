@@ -14,6 +14,7 @@ from .devices import (
     get_device_by_public_key,
     bind_session_to_device,
 )
+from .accounts import list_console_accounts, record_audit, list_audit, audit_since
 from .users import (
     get_user_data,
     get_all_user_data,
@@ -92,6 +93,10 @@ from .csv_export import (
 )
 
 __all__ = [
+    "list_console_accounts",
+    "record_audit",
+    "list_audit",
+    "audit_since",
     "StockChangeFilter",
     "get_stock_changes",
     "DeviceNotFound",

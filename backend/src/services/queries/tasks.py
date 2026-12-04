@@ -34,6 +34,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ...config import stock_location_mode
+from ...permissions import Perm, has
 from ...models import PickItemEntry, StocksLog, Task, TaskLine, User, WarehouseItem
 from ..order_payload import expand_lines
 from .engine import get_db
@@ -95,7 +96,7 @@ def _same_location(scanned: Optional[str], expected: Optional[str]) -> bool:
 
 def _worker(db: Session, username: str) -> User:
     user = db.get(User, username)
-    if user is None or user.scope == "admin":
+    if user is None or not has(user, Perm.ORDERS_WORK):
         raise with_code(
             LookupError(f"Worker '{username}' not found"), "worker_not_found", username=username
         )

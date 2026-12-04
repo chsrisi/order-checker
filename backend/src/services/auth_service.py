@@ -18,6 +18,7 @@ from . import queries
 from .. import config
 from ..exceptions import CodedHTTPException, DomainException
 from ..models import DEFAULT_LANGUAGE, User, WSMessageType, resolved_language
+from ..permissions import Perm, has
 from ..timezone import as_utc
 from ..config import (
     JWT_ALGORITHM,
@@ -123,23 +124,29 @@ def get_current_user(principal: Principal = Depends(get_current_principal)) -> U
     return principal.user
 
 
-def require_admin(current_user: User = Depends(get_current_user)) -> User:
-    if current_user.scope != "admin":
-        raise CodedHTTPException(
-            status_code=403, detail="Not authorized", code="account_not_allowed"
-        )
-    return current_user
+# What a refusal says, per permission; anything else is "Not authorized".
+_REFUSALS = {
+    # Contract v2: admins administer, they do not work on orders (V2_PICKING_DELTA Q69, Q75).
+    Perm.ORDERS_WORK: ("Admin accounts cannot work on orders", "admin_cannot_work_orders"),
+}
 
 
-def require_operator(current_user: User = Depends(get_current_user)) -> User:
-    """Contract v2: admins administer, they do not work on orders (V2_PICKING_DELTA Q69, Q75)."""
-    if current_user.scope == "admin":
-        raise CodedHTTPException(
-            status_code=403,
-            detail="Admin accounts cannot work on orders",
-            code="admin_cannot_work_orders",
-        )
-    return current_user
+def require(perm: Perm):
+    """A dependency that lets only accounts whose role has ``perm`` through (T11.2, P-47)."""
+
+    def guard(current_user: User = Depends(get_current_user)) -> User:
+        if not has(current_user, perm):
+            detail, code = _REFUSALS.get(perm, ("Not authorized", "account_not_allowed"))
+            raise CodedHTTPException(status_code=403, detail=detail, code=code)
+        return current_user
+
+    guard.__name__ = guard.__qualname__ = f"require_{perm.value.replace('.', '_')}"
+    return guard
+
+
+# The two guards most routes use, kept by name (P-47).
+require_admin = require(Perm.CONSOLE)
+require_operator = require(Perm.ORDERS_WORK)
 
 
 def get_password_hash(password: str) -> str:
@@ -352,7 +359,7 @@ def _dummy_hash() -> str:
 async def login_throttled(
     username: str,
     password: str,
-    required_scope: str | None = None,
+    required_permission: Perm | None = None,
     ip_address: str | None = None,
     agent: str | None = None,
 ) -> dict:
@@ -366,7 +373,7 @@ async def login_throttled(
         )
     try:
         tokens = await asyncio.to_thread(
-            login_user, username, password, required_scope, ip_address, agent
+            login_user, username, password, required_permission, ip_address, agent
         )
     except HTTPException as exc:
         if exc.status_code == status.HTTP_401_UNAUTHORIZED:
@@ -379,11 +386,11 @@ async def login_throttled(
 def login_user(
     username: str,
     password: str,
-    required_scope: str | None = None,
+    required_permission: Perm | None = None,
     ip_address: str | None = None,
     agent: str | None = None,
 ) -> dict:
-    logger.info(f"Login attempt for user: {username} (required scope: {required_scope})")
+    logger.info(f"Login attempt for user: {username} (required permission: {required_permission})")
     user = queries.get_user_data(username)
     if not user:
         logger.warning(f"Login failed: User {username} not found")
@@ -394,12 +401,12 @@ def login_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
             code="invalid_credentials",
-            headers={"WWW-Authenticate": "Bearer"} if required_scope else None,
+            headers={"WWW-Authenticate": "Bearer"} if required_permission else None,
         )
 
-    if required_scope and user.scope != required_scope:
+    if required_permission and not has(user, required_permission):
         logger.warning(
-            f"Login failed: User {username} scope '{user.scope}' does not match required '{required_scope}'"
+            f"Login failed: User {username} role '{user.scope}' lacks '{required_permission}'"
         )
         raise CodedHTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -414,7 +421,7 @@ def login_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
             code="invalid_credentials",
-            headers={"WWW-Authenticate": "Bearer"} if required_scope else None,
+            headers={"WWW-Authenticate": "Bearer"} if required_permission else None,
         )
 
     logger.info(f"User {username} logged in successfully")

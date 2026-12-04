@@ -11,6 +11,7 @@ from ..models import (
     WebSocketTicketResponse,
 )
 from ..services import auth_service
+from ..permissions import Perm
 from ..services.auth_service import Principal, get_current_principal
 from ..services.managers import ticket_mgr, key_mgr
 
@@ -72,7 +73,7 @@ async def login_client(auth: UserAuth, request: Request):
 )
 async def login_admin(auth: UserAuth, request: Request):
     return await auth_service.login_throttled(
-        auth.username, auth.password, required_scope="admin", **_client_info(request)
+        auth.username, auth.password, required_permission=Perm.CONSOLE, **_client_info(request)
     )
 
 
