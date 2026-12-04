@@ -62,8 +62,11 @@ fails when the committed file is stale.
   `src/lib/devices.ts` with tests; `src/lib/useDeviceActions.ts` runs them (Revoke asks first,
   Approve and Log out act at once); `SwitchWorkerDialog.vue` and `RenameDeviceDialog.vue` are
   rendered by the Dashboard and the Devices page; `DeviceCard.vue` is shared by both.
-  Built pages: Dashboard, Workers, Devices, Settings (Shopee connection; config token in memory
-  only; the server IP as Shopee last saw it, without the unlock), Orders (`src/components/orders/`), Warehouse → Tasks (`src/components/tasks/`).
+  Built pages: Dashboard, Workers, Devices, Settings (the server IP as Shopee last saw it),
+  Dev → Shopee (`views/DevShopeeView.vue`, T11.4: the tokens behind the unlock, config token in
+  memory only; "Authorize on Shopee" opens `GET /admin/dev/shopee/auth-link` in the same tab,
+  Shopee comes back with `?code=&shop_id=`, which fill the form and are removed from the
+  address bar; Exchange posts `/admin/shopee-config/exchange`), Orders (`src/components/orders/`), Warehouse → Tasks (`src/components/tasks/`).
 - Permissions (T11.2): `stores/account.ts` loads `GET /admin/me` at every session start
   (`main.ts`); `account.can(perm)` decides pages (`nav.ts` `perm`, filtered by `visibleGroups`,
   enforced in the router guard once loaded) and actions (Settings → Shopee shows the tokens only

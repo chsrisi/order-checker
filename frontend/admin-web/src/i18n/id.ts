@@ -105,6 +105,18 @@ export const id = {
   'dev.audit.ok': "Selesai",
   'dev.audit.refresh': "Muat ulang",
 
+  // devShopee
+  'devShopee.authorize': "Otorisasi di Shopee",
+  'devShopee.code': "Kode otorisasi",
+  'devShopee.codeIntro': "Saat token refresh sudah kedaluwarsa, pemilik toko mengotorisasi aplikasi lagi. Shopee lalu kembali ke halaman ini dengan kode sekali pakai; tukarkan di sini (buka kunci dulu). Token baru menggantikan token di atas dan tidak pernah tampil di bilah alamat.",
+  'devShopee.codeTitle': "Token baru dari kode otorisasi",
+  'devShopee.exchange': "Tukarkan",
+  'devShopee.exchangeNote': "Kode hanya sekali pakai dan kedaluwarsa dalam beberapa menit.",
+  'devShopee.exchanged': "Token Shopee baru disimpan; sinkronisasi berikutnya memakainya",
+  'devShopee.shopId': "ID toko",
+  'devShopee.shopIdDefault': "SHOP_ID server",
+  'devShopee.unlockFirst': "Buka kunci di atas dengan kata sandi Anda dulu.",
+
   // device
   'device.action.approve': "Approve",
   'device.action.cancel': "Batalkan pergantian",
@@ -216,8 +228,11 @@ export const id = {
   'error.polling_too_fast': "Perangkat terlalu sering bertanya ke server.",
   'error.quantity_not_positive': "Jumlah harus lebih dari nol.",
   'error.reason_required': "Alasan wajib diisi.",
+  'error.shopee_code_rejected': "Shopee menolak kode ini ({error}). Kode hanya sekali pakai dan cepat kedaluwarsa: otorisasi lagi lalu tempel kode yang baru.",
   'error.shopee_fetch_failed': "Shopee tidak menjawab. Coba sinkronkan lagi sebentar lagi.",
+  'error.shopee_not_configured': "Server belum punya pengaturan partner Shopee (SHOPEE_URL, PARTNER_ID, PARTNER_KEY, SHOP_ID).",
   'error.shopee_reauth_required': "Token Shopee tidak berlaku lagi. Perbarui di Pengaturan.",
+  'error.shopee_unreachable': "Shopee tidak bisa dihubungi. Coba lagi.",
   'error.sku_not_on_task': "{sku} tidak ada di tugas ini.",
   'error.source_location_empty': "Tidak ada stok di lokasi asal.",
   'error.task_close_blocked_only': "Hanya tugas yang terhambat yang bisa ditutup (status: {status}).",
@@ -313,6 +328,7 @@ export const id = {
   'nav.audit': "Log audit",
   'nav.dashboard': "Dashboard",
   'nav.dev': "Dev",
+  'nav.devShopee': "Shopee",
   'nav.devices': "Perangkat",
   'nav.operations': "Operasional",
   'nav.orders': "Pesanan",
@@ -452,10 +468,10 @@ export const id = {
 
   // settings
   'settings.accessToken': "Token akses",
-  'settings.adminPassword': "Kata sandi admin",
+  'settings.adminPassword': "Kata sandi Anda",
   'settings.copy': "Salin",
   'settings.copyFailed': "Gagal menyalin; pilih IP-nya secara manual",
-  'settings.intro': "Token akses dan token refresh yang dipakai server untuk menyinkronkan pesanan dari Shopee. Ganti setelah ada kesalahan token, lalu sinkronkan lagi dari Pesanan. Token hanya ditampilkan sebentar setelah Anda memasukkan kata sandi admin lagi.",
+  'settings.intro': "Token akses dan token refresh yang dipakai server untuk menyinkronkan pesanan dari Shopee. Ganti setelah ada kesalahan token, lalu sinkronkan lagi dari Pesanan. Token hanya ditampilkan sebentar setelah Anda memasukkan kata sandi Anda lagi.",
   'settings.ipAccepted': "Diterima",
   'settings.ipCopied': "IP disalin",
   'settings.ipLabel': "IP server yang terakhir dilihat Shopee",

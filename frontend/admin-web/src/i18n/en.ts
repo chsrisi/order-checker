@@ -99,6 +99,18 @@ export const en: Dict = {
   'dev.audit.ok': "Done",
   'dev.audit.refresh': "Refresh",
 
+  // devShopee
+  'devShopee.authorize': "Authorize on Shopee",
+  'devShopee.code': "Authorization code",
+  'devShopee.codeIntro': "When the refresh token has expired, the shop owner authorizes the app again. Shopee then comes back to this page with a one-time code; exchange it here (unlock first). The new tokens replace the ones above and are never shown in the address bar.",
+  'devShopee.codeTitle': "New tokens from an authorization code",
+  'devShopee.exchange': "Exchange",
+  'devShopee.exchangeNote': "Codes are single-use and expire within minutes.",
+  'devShopee.exchanged': "New Shopee tokens saved; the next sync uses them",
+  'devShopee.shopId': "Shop ID",
+  'devShopee.shopIdDefault': "The server's SHOP_ID",
+  'devShopee.unlockFirst': "Unlock above with your password first.",
+
   // device
   'device.action.approve': "Approve",
   'device.action.cancel': "Cancel switch",
@@ -210,8 +222,11 @@ export const en: Dict = {
   'error.polling_too_fast': "The device is asking the server too often.",
   'error.quantity_not_positive': "Quantities must be more than zero.",
   'error.reason_required': "A reason is required.",
+  'error.shopee_code_rejected': "Shopee refused the code ({error}). Codes are single-use and expire quickly: authorize again and paste the new one.",
   'error.shopee_fetch_failed': "Shopee did not answer. Try syncing again shortly.",
+  'error.shopee_not_configured': "The server has no Shopee partner settings (SHOPEE_URL, PARTNER_ID, PARTNER_KEY, SHOP_ID).",
   'error.shopee_reauth_required': "The Shopee tokens are no longer valid. Update them in Settings.",
+  'error.shopee_unreachable': "Shopee could not be reached. Try again.",
   'error.sku_not_on_task': "{sku} is not on this task.",
   'error.source_location_empty': "No stock at the source location.",
   'error.task_close_blocked_only': "Only a blocked task can be closed (status: {status}).",
@@ -307,6 +322,7 @@ export const en: Dict = {
   'nav.audit': "Audit log",
   'nav.dashboard': "Dashboard",
   'nav.dev': "Dev",
+  'nav.devShopee': "Shopee",
   'nav.devices': "Devices",
   'nav.operations': "Operations",
   'nav.orders': "Orders",
@@ -446,10 +462,10 @@ export const en: Dict = {
 
   // settings
   'settings.accessToken': "Access token",
-  'settings.adminPassword': "Admin password",
+  'settings.adminPassword': "Your password",
   'settings.copy': "Copy",
   'settings.copyFailed': "Copy failed; select the IP by hand",
-  'settings.intro': "The access and refresh tokens the server uses to sync orders from Shopee. Change them after a token error, then sync again from Orders. They are shown only for a short time after you enter your admin password again.",
+  'settings.intro': "The access and refresh tokens the server uses to sync orders from Shopee. Change them after a token error, then sync again from Orders. They are shown only for a short time after you enter your password again.",
   'settings.ipAccepted': "Accepted",
   'settings.ipCopied': "IP copied",
   'settings.ipLabel': "Server IP as Shopee last saw it",

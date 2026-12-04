@@ -1264,6 +1264,49 @@
         "title": "RefreshTokenRequest",
         "type": "object"
       },
+      "ShopeeAuthLink": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "ShopeeAuthLink",
+        "type": "object"
+      },
+      "ShopeeCodeExchange": {
+        "description": "The one-time code from Shopee's authorization redirect (T11.4).",
+        "properties": {
+          "code": {
+            "description": "Never logged or stored.",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "shop_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to the configured `SHOP_ID`.",
+            "title": "Shop Id"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "ShopeeCodeExchange",
+        "type": "object"
+      },
       "ShopeeConfigResponse": {
         "properties": {
           "access_token": {
@@ -2930,6 +2973,58 @@
           }
         ],
         "summary": "Audit log",
+        "tags": [
+          "admin",
+          "dev"
+        ]
+      }
+    },
+    "/admin/dev/shopee/auth-link": {
+      "get": {
+        "description": "Signed `/api/v2/shop/auth_partner` URL (T11.4). Shopee sends the owner back to `redirect` with `code` and `shop_id`; paste the code into the exchange. The link expires a few minutes after it is made. 503 `shopee_not_configured`.",
+        "operationId": "shopee_auth_link_admin_dev_shopee_auth_link_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "redirect",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 8,
+              "pattern": "^https?://",
+              "title": "Redirect",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopeeAuthLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Shopee shop-authorization link",
         "tags": [
           "admin",
           "dev"
@@ -4677,6 +4772,79 @@
           }
         ],
         "summary": "Update Shopee credentials",
+        "tags": [
+          "admin",
+          "shopee configuration"
+        ]
+      }
+    },
+    "/admin/shopee-config/exchange": {
+      "post": {
+        "description": "After the shop owner authorized the app, Shopee's redirect carries a one-time `code`. This exchanges it for the first token pair and stores it like a save (T11.4). The tokens are never returned. 400 `shopee_code_rejected` (`error`), 502 `shopee_unreachable`, 503 `shopee_not_configured`. Audited.",
+        "operationId": "exchange_shopee_code_admin_shopee_config_exchange_post",
+        "parameters": [
+          {
+            "description": "Token returned by POST /admin/shopee-config/unlock.",
+            "in": "header",
+            "name": "X-Config-Token",
+            "required": true,
+            "schema": {
+              "description": "Token returned by POST /admin/shopee-config/unlock.",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "X-Config-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopeeCodeExchange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Configuration session invalid or expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Exchange a Shopee authorization code",
         "tags": [
           "admin",
           "shopee configuration"

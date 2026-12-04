@@ -76,9 +76,11 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | DELETE | `/admin/clear/outbound-items` | Admin | Permanently clear scan records |
 | GET | `/admin/bom/headers` | Admin | Standard and marketplace BOM roots |
 | GET | `/admin/bom/tree` | Admin | Resolve one BOM: exactly one of `sku` / `shopee_id`; `qty` ≥ 1 (422 otherwise) |
-| POST | `/admin/shopee-config/unlock` | Admin | Create 2-minute config session |
-| GET/POST | `/admin/shopee-config` | Admin + `X-Config-Token` header | Read/update Shopee tokens (the token was a `?token=` query parameter before v0.5) |
-| POST | `/admin/shopee-config/lock` | Admin + `X-Config-Token` header | End config session |
+| POST | `/admin/shopee-config/unlock` | Dev (`shopee.credentials`, admin until T11.4) | Create 2-minute config session |
+| GET/POST | `/admin/shopee-config` | Dev + `X-Config-Token` header | Read/update Shopee tokens (the token was a `?token=` query parameter before v0.5); a save is audited (`shopee.tokens.save`) |
+| POST | `/admin/shopee-config/exchange` | Dev + `X-Config-Token` header | Exchange the one-time `code` from Shopee's authorization redirect `{code, shop_id?}` (default `SHOP_ID`) for the first token pair, stored like a save; the tokens are never returned. 400 `shopee_code_rejected` (`error`), 502 `shopee_unreachable`, 503 `shopee_not_configured`. Audited (`shopee.code_exchange`, never the code) (T11.4) |
+| GET | `/admin/dev/shopee/auth-link?redirect=` | Dev (`shopee.credentials`) | Signed `/api/v2/shop/auth_partner` URL; Shopee sends the owner back to `redirect` (`http(s)://…`) with `code` and `shop_id`. 503 `shopee_not_configured` |
+| POST | `/admin/shopee-config/lock` | Dev + `X-Config-Token` header | End config session |
 | GET | `/admin/shopee-config/ip` | Admin (no unlock) | The server IP as Shopee last saw it: `{ip, undeclared_since, last_seen_at}` (all null until Shopee first refused an IP). `undeclared_since` is set while Shopee answers `source_ip_undeclared` and cleared by the next answer with any other result (T11.1). Live: WS `shopee_ip_update` |
 | GET/POST | `/outbound` | User | List/create open scans |
 | POST | `/outbound/close` | Admin | Close scans and complete orders |
@@ -305,6 +307,9 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `account_not_found` | 404 | | Dev: no admin account by that name (devs and workers are never targets) |
 | `account_seeded` | 409 | | Dev: the seeded admin (`ADMIN_USERNAME`) can be reset, not removed |
 | `account_is_you` | 409 | | Dev: you can't remove your own account |
+| `shopee_code_rejected` | 400 | `error` | Dev: Shopee refused the authorization code (expired, used, or another shop) |
+| `shopee_unreachable` | 502 | | Dev: Shopee could not be reached for the code exchange |
+| `shopee_not_configured` | 503 | | Dev: `SHOPEE_URL`, `PARTNER_ID`, `PARTNER_KEY` or `SHOP_ID` missing on the server |
 | `polling_too_fast` | 429 | | Device state polled too often |
 | `device_not_found` | 404 | | Admin: device missing |
 | `device_is_revoked` | 409 | | Admin: device is revoked |

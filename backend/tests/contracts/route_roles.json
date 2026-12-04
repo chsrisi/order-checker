@@ -59,6 +59,12 @@
     "admin": false,
     "dev": true
   },
+  "GET /admin/dev/shopee/auth-link": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
   "GET /admin/devices": {
     "login": true,
     "client": false,
@@ -128,7 +134,7 @@
   "GET /admin/shopee-config": {
     "login": true,
     "client": false,
-    "admin": true,
+    "admin": false,
     "dev": true
   },
   "GET /admin/shopee-config/ip": {
@@ -290,19 +296,25 @@
   "POST /admin/shopee-config": {
     "login": true,
     "client": false,
-    "admin": true,
+    "admin": false,
+    "dev": true
+  },
+  "POST /admin/shopee-config/exchange": {
+    "login": true,
+    "client": false,
+    "admin": false,
     "dev": true
   },
   "POST /admin/shopee-config/lock": {
     "login": true,
     "client": false,
-    "admin": true,
+    "admin": false,
     "dev": true
   },
   "POST /admin/shopee-config/unlock": {
     "login": true,
     "client": false,
-    "admin": true,
+    "admin": false,
     "dev": true
   },
   "POST /admin/tasks/count": {

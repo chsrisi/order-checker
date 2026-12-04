@@ -128,12 +128,20 @@ def test_an_unknown_role_gets_nothing():
             assert not _allowed(guards, "nobody"), route.path
 
 
+def _dev_only(key: str) -> bool:
+    """/admin/dev (T11.3) and the Shopee tokens (T11.4, DQ5; the IP stays with admins)."""
+    path = key.split(" ", 1)[1]
+    return path.startswith("/admin/dev/") or (
+        path.startswith("/admin/shopee-config") and path != "/admin/shopee-config/ip"
+    )
+
+
 def test_dev_is_admin_plus_the_dev_routes():
-    """DQ4: a dev does everything an admin does, never orders; only a dev reaches /admin/dev."""
+    """DQ4: a dev does everything an admin does, never orders; only a dev reaches the dev routes."""
     for key, row in build_table().items():
         if not row["login"]:
             continue
-        if " /admin/dev/" in key:
+        if _dev_only(key):
             assert (row["client"], row["admin"], row["dev"]) == (False, False, True), key
         else:
             assert row["dev"] == row["admin"], key

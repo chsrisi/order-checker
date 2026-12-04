@@ -470,7 +470,14 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
 1. **In-Memory Dynamic Storage (Redis)**:
    - Live tokens are stored in Redis under `shopee:access_token` and `shopee:refresh_token`.
    - The backend automatically refreshes the `access_token` using the `refresh_token` when expired.
-   - Administrators can view and update tokens live at runtime via the protected Admin UI (`/admin/shopee-config`) without restarting the service.
+   - The dev account views and updates tokens live at runtime in the console (Dev → Shopee, behind a password unlock; `/admin/shopee-config`) without restarting the service. Admins only see the server IP (Settings).
+   - **First tokens, or after the refresh token expired** (T11.4): in Dev → Shopee, unlock, then
+     "Authorize on Shopee". The shop owner logs in and approves; Shopee comes back to that page
+     with a one-time code already filled in; press Exchange. From the server shell instead:
+     `python -m scripts.shopee_get_token <code> [--shop-id N]` (prints only "saved"; if the sync
+     had stopped after a token error, restart the server afterwards or save once from the
+     console). This replaces the old `shopee_get_token.py` helper
+     (`docs/archive/legacy/`), which printed the tokens.
    - Because tokens are dynamic, they are **omitted** from `.env.example`.
 
    **When the server IP changes.** Shopee only accepts calls from IPs declared in the Shopee

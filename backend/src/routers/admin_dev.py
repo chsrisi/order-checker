@@ -6,6 +6,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Path, Query, Response
 
 from ..models import (
+    ShopeeAuthLink,
     AccountCreate,
     AuditEntry,
     AdminPasswordReset,
@@ -13,7 +14,7 @@ from ..models import (
     UserResponse,
 )
 from ..permissions import Perm
-from ..services import account_service, queries
+from ..services import account_service, queries, shopee_auth
 from ..services.auth_service import require
 
 dev_router = APIRouter(prefix="/dev", tags=["dev"])
@@ -92,3 +93,20 @@ def read_audit(
     current_user: User = Depends(require(Perm.AUDIT_READ)),
 ):
     return queries.list_audit(before_id=before, limit=limit)
+
+
+@dev_router.get(
+    "/shopee/auth-link",
+    response_model=ShopeeAuthLink,
+    summary="Shopee shop-authorization link",
+    description=(
+        "Signed `/api/v2/shop/auth_partner` URL (T11.4). Shopee sends the owner back to "
+        "`redirect` with `code` and `shop_id`; paste the code into the exchange. The link "
+        "expires a few minutes after it is made. 503 `shopee_not_configured`."
+    ),
+)
+def shopee_auth_link(
+    redirect: str = Query(min_length=8, max_length=512, pattern=r"^https?://"),
+    current_user: User = Depends(require(Perm.SHOPEE_CREDENTIALS)),
+):
+    return {"url": shopee_auth.auth_link(redirect)}

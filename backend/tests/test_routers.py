@@ -349,6 +349,7 @@ async def test_shopee_config_unlock_and_save(monkeypatch):
 
     monkeypatch.setattr(admin_shopee.redis_mgr, "get", AsyncMock(return_value="admin"))
     monkeypatch.setattr(admin_shopee.token_mgr, "set_token", AsyncMock())
+    monkeypatch.setattr(admin_shopee.queries, "record_audit", lambda *a, **k: None)  # T11.4
     payload = ShopeeConfigUpdateRequest(access_token="access", refresh_token="refresh")
     assert (
         "saved"

@@ -325,8 +325,9 @@ session applies to the very next HTTP request (401). Endpoints that need the ses
 
 **Roles and permissions** (T11.2, DEV_SCOPE_DELTA DQ1, P-47). `auth.users.scope` is the
 account's role; `src/permissions.py` maps each role to fixed permissions (`ROLE_PERMISSIONS`,
-code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`,
-`shopee.credentials`; `dev` → the admin's plus `admins.manage`, `audit.read` (T11.3). An unknown
+code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`;
+`dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
+`admins.manage`, `audit.read` (T11.3). An unknown
 role has none (fail closed). A dev is never the target of an admin's worker actions (list,
 reset, delete, log out everywhere, language, switch, login requests: they all need
 `orders.work`), and the console's Dev → Accounts acts on `admin` rows only (create, reset,
@@ -447,7 +448,16 @@ admin's password (401 otherwise) and returns `{token, expires_in: 120}`. `GET`/`
 /admin/shopee-config` and `POST .../lock` require header `X-Config-Token` whose Redis value
 equals the calling admin's username (401 otherwise). `GET` returns both Shopee tokens and
 `current_ip`. `POST` stores both tokens, clears the circuit flag and invalidates the sync
-cache.
+cache. Since T11.4 these routes need `shopee.credentials`, which only the `dev` role has.
+`POST /admin/shopee-config/exchange {code, shop_id?}` (same header) exchanges the one-time code
+from Shopee's authorization redirect at `/api/v2/auth/token/get` (`services/shopee_auth.py`,
+signed `partner_id + path + timestamp` like the legacy `shopee_get_token.py`) and stores the
+pair exactly like a save; the tokens are never returned or logged. `GET
+/admin/dev/shopee/auth-link?redirect=` signs the `/api/v2/shop/auth_partner` link. The script
+`python -m scripts.shopee_get_token <code> [--shop-id N]` does the same exchange from the
+server shell; it can't clear a stopped sync in the running server's memory (save from the
+console, or restart, for that). Saves and exchanges are audited (`shopee.tokens.save`,
+`shopee.code_exchange`; never the code or the tokens).
 
 **Shopee IP status (T11.1, DEV_SCOPE_DELTA R1–R2).** Shopee Open API only accepts declared
 IPs and the server's IP isn't fixed. `services/shopee_ip.note_response(error, message)` runs on

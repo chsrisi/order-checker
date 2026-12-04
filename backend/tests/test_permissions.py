@@ -17,11 +17,11 @@ def user(scope):
 
 
 def test_the_role_table():
-    admin = {Perm.CONSOLE, Perm.SHOPEE_IP, Perm.SHOPEE_CREDENTIALS}
+    admin = {Perm.CONSOLE, Perm.SHOPEE_IP}
     assert ROLE_PERMISSIONS == {
         "client": {Perm.ORDERS_WORK},
         "admin": admin,
-        "dev": admin | {Perm.ADMINS_MANAGE, Perm.AUDIT_READ},
+        "dev": admin | {Perm.SHOPEE_CREDENTIALS, Perm.ADMINS_MANAGE, Perm.AUDIT_READ},
     }
 
 
@@ -58,7 +58,7 @@ def test_require_refuses_with_the_old_codes(perm, role, code):
 
 def test_require_lets_the_role_through_and_is_named_for_its_permission():
     guard = auth_service.require(Perm.SHOPEE_CREDENTIALS)
-    assert guard(current_user=user("admin")).scope == "admin"
+    assert guard(current_user=user("dev")).scope == "dev"
     assert guard.__name__ == "require_shopee_credentials"
     assert auth_service.require_admin.__name__ == "require_console"
     assert auth_service.require_operator.__name__ == "require_orders_work"
@@ -103,7 +103,7 @@ def test_admin_me_lists_the_permissions(as_role):
         "username": "u",
         "scope": "admin",
         "language": "en",
-        "permissions": ["console", "shopee.credentials", "shopee.ip"],
+        "permissions": ["console", "shopee.ip"],
     }
 
 
@@ -112,4 +112,10 @@ def test_admin_me_is_console_only(as_role):
 
 
 def test_permissions_of_is_sorted_by_the_endpoint():
-    assert sorted(permissions_of("admin")) == ["console", "shopee.credentials", "shopee.ip"]
+    assert sorted(permissions_of("dev")) == [
+        "admins.manage",
+        "audit.read",
+        "console",
+        "shopee.credentials",
+        "shopee.ip",
+    ]

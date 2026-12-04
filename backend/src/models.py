@@ -1088,6 +1088,19 @@ class ShopeeConfigUnlockRequest(BaseModel):
     )
 
 
+class ShopeeCodeExchange(BaseModel):
+    """The one-time code from Shopee's authorization redirect (T11.4)."""
+
+    code: str = Field(min_length=1, max_length=256, description="Never logged or stored.")
+    shop_id: Optional[int] = Field(
+        default=None, ge=1, description="Defaults to the configured `SHOP_ID`."
+    )
+
+
+class ShopeeAuthLink(BaseModel):
+    url: str
+
+
 class ShopeeConfigUpdateRequest(BaseModel):
     access_token: str = Field(
         min_length=1, description="Shopee access token; never returned in logs."

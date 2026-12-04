@@ -17,21 +17,21 @@ class Perm(StrEnum):
     SHOPEE_IP = "shopee.ip"
     """See the server IP as Shopee last saw it (DEV_SCOPE_DELTA DQ5)."""
     SHOPEE_CREDENTIALS = "shopee.credentials"
-    """View and change the Shopee tokens (moves to dev only in T11.4)."""
+    """View and change the Shopee tokens; exchange an auth code (dev only since T11.4, DQ5)."""
     ADMINS_MANAGE = "admins.manage"
     """Create, reset and remove admin accounts (T11.3)."""
     AUDIT_READ = "audit.read"
     """Read the audit log of maintenance actions (T11.3)."""
 
 
-_ADMIN = frozenset({Perm.CONSOLE, Perm.SHOPEE_IP, Perm.SHOPEE_CREDENTIALS})
+_ADMIN = frozenset({Perm.CONSOLE, Perm.SHOPEE_IP})
 
 ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
     "client": frozenset({Perm.ORDERS_WORK}),
     "admin": _ADMIN,
     # Above admin, in practice only the maintainer; created only by scripts.create_account
     # (DEV_SCOPE_DELTA DQ2-DQ4). Everything an admin does, never orders.
-    "dev": _ADMIN | {Perm.ADMINS_MANAGE, Perm.AUDIT_READ},
+    "dev": _ADMIN | {Perm.SHOPEE_CREDENTIALS, Perm.ADMINS_MANAGE, Perm.AUDIT_READ},
 }
 
 # The roles the database accepts (CHECK ck_users_scope, T11.3, P-48).

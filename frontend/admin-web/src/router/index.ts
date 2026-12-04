@@ -12,6 +12,7 @@ const views: Record<string, () => Promise<unknown>> = {
   stock: () => import('../views/StockView.vue'),
   tasks: () => import('../views/TasksView.vue'),
   accounts: () => import('../views/AccountsView.vue'),
+  devShopee: () => import('../views/DevShopeeView.vue'),
   audit: () => import('../views/AuditView.vue'),
 }
 

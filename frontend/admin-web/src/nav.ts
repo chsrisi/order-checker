@@ -57,6 +57,7 @@ export const groups: NavGroup[] = [
   // Dev only (T11.3); the layout is decided at UX acceptance (DEV_SCOPE_DELTA DQ14).
   group('dev', 'nav.dev', [
     page('accounts', '/dev/accounts', 'nav.accounts', 'admins.manage'),
+    page('devShopee', '/dev/shopee', 'nav.devShopee', 'shopee.credentials'),
     page('audit', '/dev/audit', 'nav.audit', 'audit.read'),
   ]),
 ]

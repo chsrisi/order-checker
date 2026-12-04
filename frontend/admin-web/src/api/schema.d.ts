@@ -168,6 +168,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/dev/shopee/auth-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shopee shop-authorization link
+         * @description Signed `/api/v2/shop/auth_partner` URL (T11.4). Shopee sends the owner back to `redirect` with `code` and `shop_id`; paste the code into the exchange. The link expires a few minutes after it is made. 503 `shopee_not_configured`.
+         */
+        get: operations["shopee_auth_link_admin_dev_shopee_auth_link_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/devices": {
         parameters: {
             query?: never;
@@ -570,6 +590,26 @@ export interface paths {
          * @description Stores new tokens in Redis and resets synchronization circuit/cache state.
          */
         post: operations["save_shopee_config_admin_shopee_config_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/shopee-config/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a Shopee authorization code
+         * @description After the shop owner authorized the app, Shopee's redirect carries a one-time `code`. This exchanges it for the first token pair and stores it like a save (T11.4). The tokens are never returned. 400 `shopee_code_rejected` (`error`), 502 `shopee_unreachable`, 503 `shopee_not_configured`. Audited.
+         */
+        post: operations["exchange_shopee_code_admin_shopee_config_exchange_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1637,6 +1677,27 @@ export interface components {
              */
             refresh_token: string;
         };
+        /** ShopeeAuthLink */
+        ShopeeAuthLink: {
+            /** Url */
+            url: string;
+        };
+        /**
+         * ShopeeCodeExchange
+         * @description The one-time code from Shopee's authorization redirect (T11.4).
+         */
+        ShopeeCodeExchange: {
+            /**
+             * Code
+             * @description Never logged or stored.
+             */
+            code: string;
+            /**
+             * Shop Id
+             * @description Defaults to the configured `SHOP_ID`.
+             */
+            shop_id?: number | null;
+        };
         /** ShopeeConfigResponse */
         ShopeeConfigResponse: {
             /** Access Token */
@@ -2349,6 +2410,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shopee_auth_link_admin_dev_shopee_auth_link_get: {
+        parameters: {
+            query: {
+                redirect: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopeeAuthLink"];
                 };
             };
             /** @description Validation Error */
@@ -3378,6 +3470,51 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ShopeeConfigUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Configuration session invalid or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exchange_shopee_code_admin_shopee_config_exchange_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token returned by POST /admin/shopee-config/unlock. */
+                "X-Config-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopeeCodeExchange"];
             };
         };
         responses: {
