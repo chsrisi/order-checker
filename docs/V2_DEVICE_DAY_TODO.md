@@ -95,6 +95,10 @@ device.
 - [x] **Revocation, v1** (open since T6.2): log the test operator into v1 on the pilot device,
       "log out everywhere" → v1 shows its login screen on its next request
 
+- [ ] **Scan queue (T12.2):** scan 10 outbound labels as fast as possible: all 10 are in the
+      list, no line stays orange. Scan two orders back to back on Picking: both are claimed, the
+      second is selected. Scan a made-up order (`991231ZZZZZZZZ`): a red line that stays until ×.
+
 ## F. Wrap up
 
 - [ ] **Operators' feedback** (pinned, V2_DELTA Delta 12): Picking and Outbound (T6.20), and

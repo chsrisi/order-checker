@@ -219,6 +219,16 @@ keeps focus (a screen can move on instead, e.g. SKU → quantity, with `refocusA
 comes back after a pop-up closes). The same value twice within 300 ms (a double fire) is dropped. To type by hand, tap
 the field or press **Type**; the keyboard opens and closes again after the submit.
 
+**Scan queue (T12.2).** On the Picking order scan and Outbound, a scan never waits for the
+previous one: `ops/ScanQueue` sends them one at a time in the order scanned and shows a line
+under the field for each (`ui/ops/ScanQueueLines`, newest first, five shown and the rest
+counted). Orange while queued or sending ("… queued"; a claim not found says it is refreshing),
+removed on success, red "… failed, please rescan" with the reason until the same value succeeds
+or the worker taps ×. An outbound label already scanned shows grey for 5 s (it is recorded).
+The same value already waiting is not queued twice. Queues live in `OpsController` (in memory):
+leaving the screen keeps them sending; logging out with scans waiting asks first; a killed app
+loses them. Other scanning screens still refuse a scan while saving ("Still saving").
+
 The suffix is set per device in the hidden settings → **Scanner**. The scanner test there
 accepts both suffixes and shows each value, its length and the key that ended it, and warns
 when the scanner sends a different suffix from the setting.

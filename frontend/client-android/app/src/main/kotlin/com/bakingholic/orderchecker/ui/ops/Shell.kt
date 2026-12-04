@@ -37,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -100,7 +101,12 @@ fun MainShell(
     var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
     val snackbar = remember { SnackbarHostState() }
     var alert by remember { mutableStateOf<UiMessage?>(null) }
-    val blocking by ops.blocking.collectAsStateWithLifecycle()
+    // Logging out with scans still queued loses them, so ask first (T12.2, P-62).
+    var unsent by remember { mutableIntStateOf(0) }
+    val logout = {
+        val waiting = ops.pendingScans
+        if (waiting > 0) unsent = waiting else onLogout()
+    }
     val strings = ResourceStrings(LocalResources.current)
 
     LaunchedEffect(ops) {
@@ -150,7 +156,7 @@ fun MainShell(
                         ops.selectOrder(orderSn)
                         destination = Destination.PICKING
                     })
-                    Destination.DEVICE_INFO -> DeviceInfoScreen(deviceInfo, onLogout) {
+                    Destination.DEVICE_INFO -> DeviceInfoScreen(deviceInfo, logout) {
                         if (languageChoice) LanguageChoice(language, onSaveLanguage)
                     }
                     Destination.PICKING -> PickingScreen(ops, scanSuffix)
@@ -172,17 +178,17 @@ fun MainShell(
             confirmButton = { TextButton(onClick = close, modifier = Modifier.testTag("alert_ok")) { Text(stringResource(R.string.action_ok)) } },
         )
     }
-    blocking?.let { text ->
+    if (unsent > 0) {
         AlertDialog(
-            onDismissRequest = { },
-            text = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator()
-                    Spacer(Modifier.width(16.dp))
-                    Text(text.asString())
+            onDismissRequest = { unsent = 0 },
+            title = { Text(stringResource(R.string.queue_logout_title)) },
+            text = { Text(stringResource(R.string.queue_logout_text, unsent)) },
+            confirmButton = {
+                TextButton(onClick = { unsent = 0; onLogout() }, modifier = Modifier.testTag("logout_anyway")) {
+                    Text(stringResource(R.string.action_log_out))
                 }
             },
-            confirmButton = { },
+            dismissButton = { TextButton(onClick = { unsent = 0 }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

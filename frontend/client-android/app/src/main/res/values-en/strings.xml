@@ -103,16 +103,12 @@
     <string name="msg_invalid_sn">Invalid Order SN. Must start with YYMMDD.</string>
     <string name="msg_order_refresh">Order not found; refreshing from the server…</string>
     <string name="msg_order_not_found">Order not found. Please check it.</string>
-    <string name="msg_order_acquired">Order acquired successfully.</string>
-    <string name="fail_acquire">Failed to acquire order.</string>
     <string name="msg_no_order">No order selected.</string>
     <string name="msg_scan_posted">Scan entry posted.</string>
     <string name="fail_scan">Failed to post scan entry.</string>
     <string name="msg_returned">Returned %1$d × %2$s to stock.</string>
     <string name="msg_returned_done">Returned %1$d × %2$s to stock. Task done.</string>
     <string name="fail_unassign">Failed to unassign.</string>
-    <string name="msg_outbound_saved">Item saved successfully.</string>
-    <string name="fail_outbound">Failed to save item.</string>
     <string name="fail_lookup">Lookup failed.</string>
     <string name="fail_search">Search failed.</string>
     <string name="msg_count_done">Count saved. Task done.</string>
@@ -312,4 +308,13 @@
     <string name="code_shopee_fetch_failed">Shopee did not answer. Try again shortly.</string>
     <string name="code_shopee_reauth_required">The Shopee connection needs the admin to renew it.</string>
     <string name="code_nonce_used">Request rejected as already used. Try again.</string>
+    <!-- Scan queue (T12.2): Picking order scan and Outbound -->
+    <string name="queue_queued">%1$s queued</string>
+    <string name="queue_note">%1$s: %2$s</string>
+    <string name="queue_failed">%1$s failed, please rescan</string>
+    <string name="queue_more">Not shown: %1$d</string>
+    <string name="queue_dismiss">Dismiss line</string>
+    <string name="queue_already_scanned">%1$s already scanned</string>
+    <string name="queue_logout_title">Scans still sending</string>
+    <string name="queue_logout_text">Not sent yet: %1$d. They will be lost if you log out.</string>
 </resources>

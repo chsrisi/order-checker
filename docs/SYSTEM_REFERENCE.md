@@ -593,7 +593,10 @@ sync is not marked complete.
 - Operators therefore find orders by **scanning the order number**: the client calls acquire;
   on 404 it calls `GET /shopee/orders?refresh=true` and retries once (contract v1). Since the
   lookup, that 404 means Shopee doesn't have the order (or couldn't be asked), so the retry
-  rarely changes the answer (P-58: clients unchanged).
+  rarely changes the answer (P-58: clients unchanged). The v2 app queues order scans and sends
+  them one at a time (`ops/ScanQueue`, T12.2); a failed claim is a red line under the scan
+  field, not an alert. Outbound labels are queued the same way, and its `duplicate_scan` 409 is
+  shown as neutral (the label is recorded).
 
 ### 7.3 Order payload (`order_payload.build_order_responses`)
 

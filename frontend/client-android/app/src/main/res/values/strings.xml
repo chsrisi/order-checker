@@ -107,16 +107,12 @@
     <string name="msg_invalid_sn">SN pesanan tidak valid. Harus diawali YYMMDD.</string>
     <string name="msg_order_refresh">Pesanan tidak ditemukan; memuat ulang dari server…</string>
     <string name="msg_order_not_found">Pesanan tidak ditemukan. Mohon periksa lagi.</string>
-    <string name="msg_order_acquired">Pesanan berhasil diambil.</string>
-    <string name="fail_acquire">Gagal mengambil pesanan.</string>
     <string name="msg_no_order">Belum ada pesanan yang dipilih.</string>
     <string name="msg_scan_posted">Scan tersimpan.</string>
     <string name="fail_scan">Gagal menyimpan scan.</string>
     <string name="msg_returned">%1$d × %2$s dikembalikan ke stok.</string>
     <string name="msg_returned_done">%1$d × %2$s dikembalikan ke stok. Tugas selesai.</string>
     <string name="fail_unassign">Gagal melepas barang.</string>
-    <string name="msg_outbound_saved">Berhasil disimpan.</string>
-    <string name="fail_outbound">Gagal menyimpan.</string>
     <string name="fail_lookup">Pencarian gagal.</string>
     <string name="fail_search">Pencarian gagal.</string>
     <string name="msg_count_done">Hitungan tersimpan. Tugas selesai.</string>
@@ -316,4 +312,13 @@
     <string name="code_shopee_fetch_failed">Shopee tidak menjawab. Coba lagi sebentar lagi.</string>
     <string name="code_shopee_reauth_required">Koneksi Shopee perlu diperbarui oleh admin.</string>
     <string name="code_nonce_used">Permintaan ditolak karena sudah dipakai. Coba lagi.</string>
+    <!-- Scan queue (T12.2): Picking order scan and Outbound -->
+    <string name="queue_queued">%1$s antre</string>
+    <string name="queue_note">%1$s: %2$s</string>
+    <string name="queue_failed">%1$s gagal, mohon scan ulang</string>
+    <string name="queue_more">Tidak ditampilkan: %1$d</string>
+    <string name="queue_dismiss">Hapus baris</string>
+    <string name="queue_already_scanned">%1$s sudah di-scan</string>
+    <string name="queue_logout_title">Scan masih dikirim</string>
+    <string name="queue_logout_text">Belum terkirim: %1$d. Akan hilang jika Anda keluar.</string>
 </resources>

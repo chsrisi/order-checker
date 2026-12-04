@@ -176,6 +176,8 @@ private fun InputTab(
                 modifier = Modifier.testTag("mode_item"),
             ) { Text(stringResource(R.string.label_item)) }
         }
+        // Order scans stay visible in both modes: a red one must not hide behind the Item mode.
+        ScanQueueLines(ops.orderQueue)
         if (!itemMode) {
             OrderScan(ops, suffix)
         } else {
@@ -192,10 +194,10 @@ private fun InputTab(
 
 @Composable
 private fun OrderScan(ops: OpsController, suffix: ScanSuffix) {
-    val saving by ops.saving.collectAsStateWithLifecycle()
     val scan = rememberScanFieldState()
     RefocusOn(ops, scan)
-    ScanField(state = scan, suffix = suffix, label = stringResource(R.string.scan_order_label), onScan = { if (!saving) ops.acquire(it.value) })
+    // Every scan is queued (T12.2): none is dropped while the previous claim is still saving.
+    ScanField(state = scan, suffix = suffix, label = stringResource(R.string.scan_order_label), onScan = { ops.acquire(it.value) })
 }
 
 /** SKU and quantity side by side (v1): the SKU scan's Enter moves on to the quantity. */
