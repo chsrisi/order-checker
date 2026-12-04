@@ -13,6 +13,8 @@ import com.bakingholic.orderchecker.ops.QueueOutcome
 import com.bakingholic.orderchecker.ops.ScanQueue
 import com.bakingholic.orderchecker.ops.StockItem
 import com.bakingholic.orderchecker.ops.StockPlan
+import com.bakingholic.orderchecker.ops.LayoutStore
+import com.bakingholic.orderchecker.ops.LocationIndex
 import com.bakingholic.orderchecker.ops.Tray
 import com.bakingholic.orderchecker.ops.matchLocation
 import com.bakingholic.orderchecker.api.model.TaskPickResponse
@@ -64,7 +66,25 @@ class OpsController(
     private val scope: CoroutineScope,
     /** `/v2/meta` `stock_location_mode` (`single` | `multi`), null until the meta is loaded. */
     val stockMode: StateFlow<String?> = MutableStateFlow(null),
+    /** The warehouse layout for labels and the map (T13.8); none in tests that don't need it. */
+    private val layouts: LayoutStore? = null,
+    /** `features.warehouse_map` and this device's switch (P-91): draw the map in the tray. */
+    val mapEnabled: StateFlow<Boolean> = MutableStateFlow(false),
 ) {
+    /** Location ids ↔ clusters and labels; empty until a layout is known. */
+    val locations: StateFlow<LocationIndex> = layouts?.index ?: MutableStateFlow(LocationIndex.EMPTY)
+
+    /** Fetches the layout when the cached one is old; screens that show locations call it. */
+    fun refreshLayout() {
+        val store = layouts ?: return
+        scope.launch { store.refresh() }
+    }
+
+    /** A trial event (P-88): sent in the background, a failure is ignored, nothing waits. */
+    fun event(name: String, vararg props: Pair<String, Any?>) {
+        scope.launch { runCatching { repo.postEvent(name, props.toMap()) } }
+    }
+
     private val _selectedOrder = MutableStateFlow<String?>(null)
     val selectedOrder: StateFlow<String?> = _selectedOrder
     private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 8)

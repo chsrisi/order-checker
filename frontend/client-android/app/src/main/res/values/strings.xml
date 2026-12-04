@@ -168,6 +168,11 @@
     <string name="location_sheet_title">Lokasi %1$s</string>
     <string name="location_sheet_empty">Tidak ada stok tercatat di sini.</string>
     <string name="err_record_for">Yang dicatat %1$s, bukan %2$s.</string>
+    <string name="settings_map">Peta gudang</string>
+    <string name="settings_map_hint">Tampilkan denah lantai di Finder, jika server mengizinkan.</string>
+    <string name="tray_not_on_map">%1$s · tidak ada di denah</string>
+    <string name="map_floor_chip">%1$s · %2$d</string>
+    <string name="map_description">Denah %1$s</string>
 
     <!-- Stockkeeping (Lokasi = where, Rak = the shelf scanned) -->
     <string name="stock_receive">Terima</string>

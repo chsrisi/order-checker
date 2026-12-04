@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,6 +47,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.core.asString
 import com.bakingholic.orderchecker.ops.ItemStock
+import com.bakingholic.orderchecker.ops.LocationIndex
+import com.bakingholic.orderchecker.ops.TrayLocation
+import com.bakingholic.orderchecker.ops.mapPlan
 import com.bakingholic.orderchecker.ops.StockAction
 import com.bakingholic.orderchecker.ops.StockFlow
 import com.bakingholic.orderchecker.ops.StockLock
@@ -100,8 +105,10 @@ private fun FinderSearch(ops: OpsController, suffix: ScanSuffix, onRecord: (Stri
     val stocks by ops.repo.stocks.collectAsStateWithLifecycle()
     val query by ops.lastQuery.collectAsStateWithLifecycle()
     val tray by ops.tray.collectAsStateWithLifecycle()
+    val index by ops.locations.collectAsStateWithLifecycle()
     val scan = rememberScanFieldState()
     RefocusOn(ops, scan)
+    LaunchedEffect(Unit) { ops.refreshLayout() }
     val bin = if (found != null) matchLocation(stocks, query) else null
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ScanField(state = scan, suffix = suffix, label = stringResource(R.string.finder_field), enabled = !saving, onScan = { ops.find(it.value) })
@@ -109,9 +116,12 @@ private fun FinderSearch(ops: OpsController, suffix: ScanSuffix, onRecord: (Stri
             if (bin != null) {
                 item(key = "bin") {
                     Text(
-                        stringResource(R.string.finder_location_row, bin, itemsAt(stocks, bin).size),
+                        stringResource(R.string.finder_location_row, index.displayLocation(bin), itemsAt(stocks, bin).size),
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.fillMaxWidth().noKeyFocus().clickable { ops.openTray(Tray.Location(bin)) }
+                        modifier = Modifier.fillMaxWidth().noKeyFocus().clickable {
+                            ops.event("bin_lookup")
+                            ops.openTray(Tray.Location(bin))
+                        }
                             .padding(vertical = 10.dp).testTag("finder_bin_row"),
                     )
                     HorizontalDivider()
@@ -124,12 +134,17 @@ private fun FinderSearch(ops: OpsController, suffix: ScanSuffix, onRecord: (Stri
                 ) {
                     Text(item.sku, fontWeight = FontWeight.SemiBold)
                     Text(item.itemName ?: stringResource(R.string.unknown_item))
-                    Text("📍 ${item.location ?: stringResource(R.string.no_location)}", style = MaterialTheme.typography.titleMedium)
+                    Text("📍 ${item.location?.let(index::displayLocations) ?: stringResource(R.string.no_location)}", style = MaterialTheme.typography.titleMedium)
                 }
                 HorizontalDivider()
             }
         }
-        tray?.let { current -> TrayPanel(current, stocks, ops, onRecord) }
+        tray?.let { current ->
+            TrayPanel(current, stocks, ops) { sku ->
+                ops.event("record_location_tapped")
+                onRecord(sku)
+            }
+        }
     }
 }
 
@@ -148,7 +163,7 @@ private fun TrayPanel(tray: Tray, stocks: List<StockRow>, ops: OpsController, on
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val title = when (tray) {
                     is Tray.Item -> tray.name ?: tray.sku
-                    is Tray.Location -> stringResource(R.string.location_sheet_title, tray.location)
+                    is Tray.Location -> stringResource(R.string.location_sheet_title, ops.locations.collectAsStateWithLifecycle().value.displayLocation(tray.location))
                 }
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 TextButton(onClick = { expanded = !expanded; ops.requestRefocus() }, modifier = Modifier.noKeyFocus()) {
@@ -161,7 +176,10 @@ private fun TrayPanel(tray: Tray, stocks: List<StockRow>, ops: OpsController, on
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (tray) {
                     is Tray.Item -> key(tray.sku) { ItemTray(itemStock(stocks, tray.sku, tray.name), stocks, ops, onRecord) }
-                    is Tray.Location -> LocationTray(itemsAt(stocks, tray.location), ops)
+                    is Tray.Location -> key(tray.location) {
+                        MapSection(listOf(TrayLocation(tray.location, 0)), ops)
+                        LocationTray(itemsAt(stocks, tray.location), ops)
+                    }
                 }
             }
         }
@@ -177,9 +195,17 @@ private sealed interface PartsState {
 
 @Composable
 private fun ItemTray(stock: ItemStock, stocks: List<StockRow>, ops: OpsController, onRecord: (String) -> Unit) {
+    val index by ops.locations.collectAsStateWithLifecycle()
+    val mapOn by ops.mapEnabled.collectAsStateWithLifecycle()
+    LaunchedEffect(stock.sku) {
+        // The trial's question (S6): is the item on the map? null = not recorded or no map.
+        val onMap = if (!mapOn || !index.hasLayout || stock.locations.isEmpty()) null else stock.locations.any { index.clusterFor(it.location) != null }
+        ops.event("finder_tray_opened", "on_map" to onMap)
+    }
     Text(stock.sku, style = MaterialTheme.typography.bodySmall)
     if (!stock.unrecorded) {
-        StockLines(stock)
+        MapSection(stock.locations, ops)
+        StockLines(stock, index, mapOn)
         return
     }
     // Only an item without stock can be an assembly (MQ15), so only then ask for its parts.
@@ -189,12 +215,14 @@ private fun ItemTray(stock: ItemStock, stocks: List<StockRow>, ops: OpsControlle
         PartsState.Loading -> Text(stringResource(R.string.tray_parts_loading), modifier = Modifier.testTag("finder_parts_loading"))
         is PartsState.Done -> when (val lookup = state.lookup) {
             is PartsLookup.Parts -> {
+                val parts = partsStock(stocks, lookup.parts)
+                MapSection(parts.flatMap { it.stock.locations }, ops)
                 Text(stringResource(R.string.tray_parts_title), fontWeight = FontWeight.SemiBold)
-                partsStock(stocks, lookup.parts).forEach { part ->
+                parts.forEach { part ->
                     HorizontalDivider()
                     Text("${part.stock.sku} · ${part.stock.name ?: stringResource(R.string.unknown_item)}", fontWeight = FontWeight.SemiBold)
                     Text(stringResource(R.string.tray_part_qty, part.perItem), style = MaterialTheme.typography.bodySmall)
-                    if (part.stock.unrecorded) Unrecorded(part.stock.sku, onRecord, compact = true) else StockLines(part.stock)
+                    if (part.stock.unrecorded) Unrecorded(part.stock.sku, onRecord, compact = true) else StockLines(part.stock, index, mapOn)
                 }
             }
             PartsLookup.Plain -> Unrecorded(stock.sku, onRecord)
@@ -207,10 +235,13 @@ private fun ItemTray(stock: ItemStock, stocks: List<StockRow>, ops: OpsControlle
 }
 
 @Composable
-private fun StockLines(stock: ItemStock) {
+private fun StockLines(stock: ItemStock, index: LocationIndex, mapOn: Boolean) {
     stock.locations.forEach { l ->
         Row(Modifier.fillMaxWidth().testTag("finder_tray_location")) {
-            Text("📍 ${l.location}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            val shown = index.displayLocation(l.location)
+            // With the map on, a location that matches no cluster says so (FINDER_MAP_SPEC §4.2).
+            val text = if (mapOn && index.hasLayout && index.clusterFor(l.location) == null) stringResource(R.string.tray_not_on_map, shown) else shown
+            Text("📍 $text", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Text("${l.qty}", style = MaterialTheme.typography.titleMedium)
         }
     }
@@ -256,4 +287,36 @@ private fun LocationTray(items: List<ItemStock>, ops: OpsController) {
         }
         HorizontalDivider()
     }
+}
+
+/** The floor map for these locations, with floor chips when they span floors (T13.8, §4.2). */
+@Composable
+private fun MapSection(locations: List<TrayLocation>, ops: OpsController) {
+    val enabled by ops.mapEnabled.collectAsStateWithLifecycle()
+    val index by ops.locations.collectAsStateWithLifecycle()
+    if (!enabled || !index.hasLayout) return
+    val plan = remember(index, locations) { mapPlan(index, locations) }
+    if (plan.floors.isEmpty()) return
+    var chosen by remember(plan.floors.map { it.first.index }) { mutableIntStateOf(plan.floors[0].first.index) }
+    if (plan.floors.size > 1) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            plan.floors.forEach { (floor, count) ->
+                FilterChip(
+                    selected = floor.index == chosen,
+                    onClick = {
+                        chosen = floor.index
+                        ops.event("map_floor_switched", "floor" to floor.index)
+                    },
+                    label = { Text(stringResource(R.string.map_floor_chip, floor.name, count)) },
+                    modifier = Modifier.noKeyFocus().testTag("map_floor_${floor.index}"),
+                )
+            }
+        }
+    }
+    val floor = plan.floors.firstOrNull { it.first.index == chosen }?.first ?: plan.floors[0].first
+    Text(floor.name, style = MaterialTheme.typography.labelMedium)
+    FloorMap(floor, plan.highlighted, onTap = { region ->
+        ops.event("cluster_tapped", "cluster" to region.id)
+        ops.openTray(Tray.Location(region.locations.first()))
+    })
 }

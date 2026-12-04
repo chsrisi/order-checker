@@ -115,6 +115,10 @@ fun GuidedStockFlow(
 ) {
     val stocks by ops.repo.stocks.collectAsStateWithLifecycle()
     val saving by ops.saving.collectAsStateWithLifecycle()
+    // Labels (T13.8, MQ11): shown as "L2 Cluster 1 · 203"; a typed label counts as its id.
+    val index by ops.locations.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { ops.refreshLayout() }
+    val show: (String) -> String = index::displayLocation
     var flow by remember { mutableStateOf(start) }
     var result by remember { mutableStateOf<UiText?>(null) }
     var changed by remember { mutableStateOf(false) }
@@ -138,7 +142,7 @@ fun GuidedStockFlow(
         if (submit != null) return submit(plan, done)
         ops.applyStock(plan) { r ->
             when (r) {
-                is ActionResult.Ok -> done(null, resultLine(plan, r.value.stock))
+                is ActionResult.Ok -> done(null, resultLine(plan, r.value.stock, show))
                 is ActionResult.Failed -> done(ops.failureText(r, R.string.fail_stock), null)
             }
         }
@@ -146,34 +150,34 @@ fun GuidedStockFlow(
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(flow.action.title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("stock_title"))
-        StepBar(flow)
+        StepBar(flow, show)
         result?.let { Text("✓ ${it.asString()}", color = Color(0xFF2E7D32), modifier = Modifier.testTag("stock_result")) }
         key(flow.step, flow.action) {
             when (flow.step) {
                 StockStep.LOCATION -> ScanStep(
-                    label = locationPrompt(flow, stocks).asString(),
+                    label = locationPrompt(flow, stocks, show).asString(),
                     error = flow.error,
                     suffix = suffix,
                     enabled = !saving,
-                    onScan = { flow = flow.scanLocation(it, stocks) },
+                    onScan = { flow = flow.scanLocation(index.fromInput(it), stocks) },
                 )
                 // "Move it first" switches action: the previous result line no longer applies.
-                StockStep.ITEM -> ItemStep(flow, stocks, suffix, saving, ops, onFlow = { next ->
+                StockStep.ITEM -> ItemStep(flow, stocks, suffix, saving, ops, show, onFlow = { next ->
                     if (next.action != flow.action) result = null
                     flow = next
                 })
                 StockStep.QUANTITY -> QuantityStep(flow, stocks, onFlow = { flow = it })
                 StockStep.DESTINATION -> {
-                    if (flow.single) Text(stringResource(R.string.moves_all, flow.qty.toString(), flow.item?.sku.orEmpty(), flow.location.toString()))
+                    if (flow.single) Text(stringResource(R.string.moves_all, flow.qty.toString(), flow.item?.sku.orEmpty(), flow.location?.let(show).toString()))
                     ScanStep(
                         label = stringResource(R.string.prompt_destination),
                         error = flow.error,
                         suffix = suffix,
                         enabled = !saving,
-                        onScan = { flow = flow.scanDestination(it, stocks) },
+                        onScan = { flow = flow.scanDestination(index.fromInput(it), stocks) },
                     )
                 }
-                StockStep.CONFIRM -> ConfirmStep(flow, stocks, saving, onConfirm = ::send)
+                StockStep.CONFIRM -> ConfirmStep(flow, stocks, saving, show, onConfirm = ::send)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -186,7 +190,7 @@ fun GuidedStockFlow(
 private val STEPS = listOf(R.string.step_location, R.string.step_item, R.string.step_quantity, R.string.step_confirm)
 
 @Composable
-private fun StepBar(flow: StockFlow) {
+private fun StepBar(flow: StockFlow, show: (String) -> String) {
     val current = when (flow.step) {
         StockStep.LOCATION -> 0
         StockStep.ITEM -> 1
@@ -198,14 +202,14 @@ private fun StepBar(flow: StockFlow) {
         names.mapIndexed { i, s -> if (i == current) "● $s" else if (i < current) "✓ $s" else "○ $s" }.joinToString("  "),
         style = MaterialTheme.typography.bodySmall,
     )
-    val path = listOfNotNull(flow.location, flow.item?.sku, flow.destination?.let { "→ $it" })
+    val path = listOfNotNull(flow.location?.let(show), flow.item?.sku, flow.destination?.let { "→ ${show(it)}" })
     if (path.isNotEmpty()) Text(path.joinToString(" › "), fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("stock_path"))
 }
 
-private fun locationPrompt(flow: StockFlow, stocks: List<StockRow>): UiText {
+private fun locationPrompt(flow: StockFlow, stocks: List<StockRow>, show: (String) -> String): UiText {
     val lock = flow.lock ?: return UiText.res(if (flow.action == StockAction.MOVE) R.string.prompt_move_from else R.string.prompt_shelf)
     val expected = lock.location ?: recordedLocations(stocks, lock.sku).firstOrNull()
-    return if (expected != null) UiText.res(R.string.prompt_confirm_at, expected) else UiText.res(R.string.prompt_shelf)
+    return if (expected != null) UiText.res(R.string.prompt_confirm_at, show(expected)) else UiText.res(R.string.prompt_shelf)
 }
 
 @Composable
@@ -222,18 +226,19 @@ private fun ItemStep(
     suffix: ScanSuffix,
     saving: Boolean,
     ops: OpsController,
+    show: (String) -> String,
     onFlow: (StockFlow) -> Unit,
 ) {
     val mismatch = flow.mismatch
     if (mismatch != null && flow.item != null) {
         val item = flow.item
         Text("${item.sku} · ${item.name ?: stringResource(R.string.unknown_item)}", fontWeight = FontWeight.SemiBold)
-        Text(stringResource(R.string.item_mismatch, item.sku, mismatch, flow.location.toString()), modifier = Modifier.testTag("stock_mismatch"))
+        Text(stringResource(R.string.item_mismatch, item.sku, show(mismatch), flow.location?.let(show).toString()), modifier = Modifier.testTag("stock_mismatch"))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onFlow(flow.useRecorded(stocks)) }, modifier = Modifier.testTag("stock_use_recorded")) { Text(stringResource(R.string.use_recorded, mismatch)) }
+            Button(onClick = { onFlow(flow.useRecorded(stocks)) }, modifier = Modifier.testTag("stock_use_recorded")) { Text(stringResource(R.string.use_recorded, show(mismatch))) }
             if (flow.action != StockAction.MOVE && flow.lock == null) {
                 OutlinedButton(onClick = { flow.moveFirst(stocks)?.let(onFlow) }, modifier = Modifier.testTag("stock_move_first")) {
-                    Text(stringResource(R.string.move_first, flow.location.toString()))
+                    Text(stringResource(R.string.move_first, flow.location?.let(show).toString()))
                 }
             }
         }
@@ -290,12 +295,12 @@ private fun QuantityStep(flow: StockFlow, stocks: List<StockRow>, onFlow: (Stock
 }
 
 @Composable
-private fun ConfirmStep(flow: StockFlow, stocks: List<StockRow>, saving: Boolean, onConfirm: (StockPlan) -> Unit) {
+private fun ConfirmStep(flow: StockFlow, stocks: List<StockRow>, saving: Boolean, show: (String) -> String, onConfirm: (StockPlan) -> Unit) {
     val plan = flow.plan(stocks) ?: return
     Text(flow.item?.name ?: stringResource(R.string.unknown_item), style = MaterialTheme.typography.titleMedium)
     if (!flow.blind) {
         plan.changes.forEach { c ->
-            Text("${c.location ?: stringResource(R.string.no_location)}: ${c.before} → ${c.after} (${signed(c.after - c.before)})", modifier = Modifier.testTag("stock_change"))
+            Text("${c.location?.let(show) ?: stringResource(R.string.no_location)}: ${c.before} → ${c.after} (${signed(c.after - c.before)})", modifier = Modifier.testTag("stock_change"))
         }
         // C9: the warning is written out, not only coloured.
         if (plan.large) Text(stringResource(R.string.large_change), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("stock_large"))
@@ -309,12 +314,12 @@ private fun ConfirmStep(flow: StockFlow, stocks: List<StockRow>, saving: Boolean
 private fun signed(n: Int) = if (n > 0) "+$n" else n.toString()
 
 /** "203 · SKU-0012: 40 → 36", with the server's final quantity for the main location. */
-internal fun resultLine(plan: StockPlan, serverStock: Int): UiText {
+internal fun resultLine(plan: StockPlan, serverStock: Int, show: (String) -> String = { it }): UiText {
     val main = if (plan.moveTo != null) plan.changes.last() else plan.changes.first()
     val head = UiText.join(
-        main.location?.let { UiText.Raw(it) } ?: UiText.res(R.string.no_location),
+        main.location?.let { UiText.Raw(show(it)) } ?: UiText.res(R.string.no_location),
         UiText.Raw("${plan.sku}: ${main.before} → $serverStock"),
         separator = " · ",
     )
-    return if (plan.moveTo != null) UiText.res(R.string.result_moved, head, plan.location.toString()) else head
+    return if (plan.moveTo != null) UiText.res(R.string.result_moved, head, plan.location?.let(show).toString()) else head
 }

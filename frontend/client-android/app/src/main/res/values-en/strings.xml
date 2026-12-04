@@ -164,6 +164,11 @@
     <string name="location_sheet_title">Location %1$s</string>
     <string name="location_sheet_empty">No stock recorded here.</string>
     <string name="err_record_for">You\'re recording %1$s, not %2$s.</string>
+    <string name="settings_map">Warehouse map</string>
+    <string name="settings_map_hint">Show the floor plan in the Finder, when the server allows it.</string>
+    <string name="tray_not_on_map">%1$s · not on the map</string>
+    <string name="map_floor_chip">%1$s · %2$d</string>
+    <string name="map_description">Floor plan of %1$s</string>
 
     <!-- Stockkeeping (Lokasi = where, Rak = the shelf scanned) -->
     <string name="stock_receive">Receive</string>

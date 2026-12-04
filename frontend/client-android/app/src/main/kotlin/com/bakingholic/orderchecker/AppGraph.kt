@@ -85,6 +85,12 @@ class AppGraph(context: Context) {
     val meta = MetaRepository(api)
     val ws = WsClient(http, session, appInfo, { profile }, { selector.order().firstOrNull() }, emit, scope)
     val ops = OpsRepository(session, ws, scope)
+
+    // The warehouse layout (T13.8), cached for offline use; kept across logins.
+    val layouts = com.bakingholic.orderchecker.ops.LayoutStore(
+        fetch = { ops.layoutJson() },
+        file = File(context.filesDir, "warehouse-layout.json"),
+    )
     val pinGate = PinGate(BuildConfig.SETTINGS_PIN)
     val scanPrefs = ScanPrefs(context.settingsStore)
 

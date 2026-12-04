@@ -509,4 +509,29 @@ class OpsControllerTest {
         }
         error("timed out")
     }
+
+    // ------------------------------------------------------------------ map trial events (T13.8)
+
+    @Test
+    fun eventsArePostedAndAFailureIsIgnored() {
+        answer(200, """{"recorded":true}""")
+        ops.event("finder_tray_opened", "on_map" to true, "floor" to 2, "none" to null)
+        val request = server.takeRequest(5, TimeUnit.SECONDS)!!
+        assertEquals("/v2/events", request.path)
+        assertEquals(
+            Json.parseToJsonElement("""{"name":"finder_tray_opened","props":{"on_map":true,"floor":2,"none":null}}"""),
+            Json.parseToJsonElement(request.body.readUtf8()),
+        )
+        answer(503, """{"detail":"down"}""")
+        ops.event("bin_lookup") // nothing thrown, no message
+        server.takeRequest(5, TimeUnit.SECONDS)
+        assertNull(messages.poll(300, TimeUnit.MILLISECONDS))
+    }
+
+    @Test
+    fun withoutALayoutStoreLocationsPassThrough() {
+        assertEquals("203", ops.locations.value.displayLocation("203"))
+        assertEquals(false, ops.mapEnabled.value)
+        ops.refreshLayout() // no store: nothing happens
+    }
 }

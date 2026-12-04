@@ -834,10 +834,12 @@ to edit and regenerate them).
 3. The map shows in the app only with `WAREHOUSE_MAP=true` (restart to change it). Labels
    show without it.
 
-Trial events (`POST /v2/events`) are log lines starting with `client_event`, one JSON object
-each (`name`, `user`, `sid`, `props`); nothing is stored in the database:
+Trial events (`POST /v2/events`) are INFO log lines whose message starts with `client_event`,
+followed by one JSON object (`name`, `user`, `sid`, `props`); nothing is stored in the
+database. The console log level defaults to WARNING, so read them from the file log
+(`LOG_DIR`, `backend.log`; the dev account's console Logs page shows it too):
 ```bash
-docker compose -f compose.yaml -f compose.prod.yaml logs server | grep client_event
+docker compose -f compose.yaml -f compose.prod.yaml exec server grep client_event logs/backend.log
 ```
 
 ## Publishing a client release

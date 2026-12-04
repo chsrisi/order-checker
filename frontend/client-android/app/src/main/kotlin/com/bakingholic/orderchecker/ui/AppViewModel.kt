@@ -75,6 +75,9 @@ fun loginAfter(login: Screen.Login, state: DeviceState): Screen.Login = when (st
  */
 fun offersLanguageChoice(meta: MetaResponse?): Boolean = meta?.features?.get("worker_language") == true
 
+/** The map shows when the server's `warehouse_map` feature and this device's switch are on (P-91). */
+fun mapShown(meta: MetaResponse?, onDevice: Boolean): Boolean = onDevice && meta?.features?.get("warehouse_map") == true
+
 /** Why the worker's language was not saved (P-42: the language on screen stays). */
 fun languageSaveError(e: Throwable): UiText = UiText.join(
     UiText.res(R.string.language_not_saved),
@@ -115,11 +118,20 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
     val homeNotice: StateFlow<UiText?> = _homeNotice
     private var registration: Job? = null
     private var loginRequest: Job? = null
+    val mapOnDevice: StateFlow<Boolean> =
+        graph.scanPrefs.mapOnDevice.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val ops = OpsController(
         graph.ops,
         viewModelScope,
         graph.meta.meta.map { it?.stockLocationMode }.stateIn(viewModelScope, SharingStarted.Eagerly, null),
+        layouts = graph.layouts,
+        mapEnabled = combine(graph.meta.meta, mapOnDevice) { meta, device -> mapShown(meta, device) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false),
     )
+
+    fun setMapOnDevice(on: Boolean) {
+        viewModelScope.launch { graph.scanPrefs.setMapOnDevice(on) }
+    }
 
     init {
         viewModelScope.launch {

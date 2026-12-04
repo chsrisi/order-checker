@@ -12,6 +12,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -46,6 +48,8 @@ fun SettingsScreen(
     knownWorkers: List<String> = emptyList(),
     onForgetWorker: (String) -> Unit = {},
     onForgetAllWorkers: () -> Unit = {},
+    mapOnDevice: Boolean = true,
+    onMapOnDeviceChange: (Boolean) -> Unit = {},
 ) {
     // Saveable: a recreate (a session ending while it is open changes the language) must not
     // ask for the PIN again.
@@ -113,6 +117,14 @@ fun SettingsScreen(
             OutlinedButton(onClick = onCheckUpdate) { Text(stringResource(R.string.settings_check_update)) }
         }
         ScannerTest(scanSuffix, onScanSuffixChange)
+        // T13.8 (P-91): this device's side of the warehouse map; the server's flag decides too.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_map), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_map_hint), style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = mapOnDevice, onCheckedChange = onMapOnDeviceChange, modifier = Modifier.testTag("settings_map"))
+        }
         KnownWorkersSection(knownWorkers, onForgetWorker, onForgetAllWorkers)
         OutlinedButton(onClick = onClose, modifier = Modifier.testTag("close_settings")) { Text(stringResource(R.string.action_close)) }
     }

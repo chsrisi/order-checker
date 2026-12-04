@@ -199,6 +199,13 @@ deletes the key: the device then registers as a new `pending` device.
   `ui/ops/FinderScreen.kt` (results, the tray panel, *Catat lokasi* as a `GuidedStockFlow`
   Count with `StockLock(task = false)`). The tray state lives in `OpsController.tray`; an
   assembled item's parts come from `OpsRepository.itemParts` (`GET /v2/items/{sku}/parts`).
+- Warehouse map and labels (T13.8): `ops/WarehouseLayout.kt` (the `/v2/layout` model,
+  `LocationIndex`: exact/prefix matching, `displayLocation`, `fromInput`; `regionAt`,
+  `mapPlan`), `ops/LayoutStore.kt` (fetched at most every 10 minutes, cached in
+  `filesDir/warehouse-layout.json` for offline; plain GET, no ETag yet because `ApiRequest` has
+  no headers), `ui/ops/FloorMap.kt` (Canvas drawing, zoom and pan, tap). Shown when
+  `features.warehouse_map` and the *Peta gudang* switch (`ScanPrefs.mapOnDevice`) are on
+  (`mapShown`). Trial events go through `OpsController.event`, fire-and-forget.
 - Stockkeeping (T6.15e, V2_UX §2.10): `ops/StockFlow.kt` is the guided flow as a pure state
   machine (location → item → quantity → destination → confirm; the single-mode "recorded at
   another location" choice; before → after; the large-change rule), unit-tested in both stock
