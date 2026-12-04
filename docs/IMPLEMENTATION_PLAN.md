@@ -1705,6 +1705,13 @@ sandbox runs in parallel ([MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC
   Its spec brings step 8 forward (device trust T8.1, device commands T8.4; Delta 13).
   **Planned 2026-11-27:** step 8 "Worker switch" (T8.1, T8.4a, T8.6, T8.7); spec and delta
   [V2_WORKER_SWITCH_SPEC.md](V2_WORKER_SWITCH_SPEC.md), [V2_WORKER_SWITCH_DELTA.md](V2_WORKER_SWITCH_DELTA.md).
+- **Operations phones as devices, camera scanning** (maintainer, 2026-12-04; after step 8).
+  An ordinary phone runs the order checker and scans with its camera through an image
+  barcode-reader library (a new runtime dependency: its own spec). The MT67's camera can use it
+  too. Step 8 prepares it: scan input in the per-device config (`wedge` | `camera`), enrollment
+  through one scan-input interface with a typed-code fallback
+  ([V2_DEVICE_CONTROL_SPEC.md](V2_DEVICE_CONTROL_SPEC.md) DC8, DC12). Open for its spec: layouts on
+  a phone screen, a phone on mobile data (needs stage 2), the library choice.
 - ~~**Edit the "previously logged in" worker list from the client's hidden settings.**~~
   **Done 2026-11-27:** Remove per name, Remove all with a confirmation (V2_UX §2.7).
   Device-local only, no backend change.

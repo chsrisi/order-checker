@@ -19,7 +19,7 @@ the release rule are in §5.
 | Update endpoints | `GET /v2/client/latest`, `GET /v2/client/apk/{version_code}`: **public**, not gated, no token | `routers/client_release.py` |
 | Updater | WorkManager check every 15 min plus a button in hidden settings; tries **every** profile address; sends `X-Client-Version` and the `CF-Access-*` headers; installs through a `PackageInstaller` session, which **asks the user to confirm** (not a device owner) | `updater/*.kt` |
 | Server profile | `ServerProfile(primary, fallback, accessClientId, accessClientSecret)` in DataStore; `AddressSelector` (switch on connection failure, probe the primary); "LAN" chip; editable only in hidden settings behind the build-time PIN (P-13) | `net/ServerProfile.kt`, `net/AddressSelector.kt`, `ui/SettingsScreen.kt` |
-| Scanner | Keyboard wedge (`ScanInput.kt`, Enter or Tab suffix). The app has **no camera permission**. Operators already scan the QR tracking code on Shopee labels at Outbound (V2_ORDERS_SPEC rule 4), so the MT67 engine probably reads QR codes | `scan/`, `AndroidManifest.xml` |
+| Scanner | Keyboard wedge (`ScanInput.kt`, Enter or Tab suffix). The app has **no camera permission**. Operators already scan the QR tracking code on Shopee labels at Outbound (V2_ORDERS_SPEC rule 4), so the MT67 engine probably reads QR codes. The MT67 **also has a camera** (maintainer, 2026-12-04) | `scan/`, `AndroidManifest.xml` |
 | Audit | `auth.audit_log` and `queries.record_audit` exist since T11.3. Device actions still log only (L2, R1.2) | `services/account_service.py` |
 | v1 | The Flutter client never calls `/v2/client/*` (`client_v1.json` has no such route). Nothing here touches contract v1 | |
 
@@ -33,6 +33,10 @@ the release rule are in §5.
 - The state poll does not run while a worker is logged in, so it cannot carry `update_now` to a
   device in use (DC6).
 - `update_now` cannot install silently: Android asks the person holding the device (DC7).
+- **Coming after step 8 (maintainer, 2026-12-04):** ordinary operations **phones** as devices,
+  scanning with the **camera** through an image barcode-reader library (a new dependency, its own
+  spec; §5 backlog of the plan). Step 8 must not assume a keyboard wedge: the device config gets
+  the scan input (DC8), and enrollment must work on a phone (DC5, DC12).
 
 ## 2. Per task
 
@@ -74,7 +78,10 @@ settings and an approve click.
 - **The QR holds no secret beyond the code:** `oc-enroll:1:<address>:<code>`, where `<address>` is
   the address the device can reach first (stage 1 and 2: the LAN address). Plain ASCII, no
   separators a wedge might mangle.
-- On the device: hidden settings (PIN) → "Enroll by QR" → a scan field. The app posts
+- On the device: hidden settings (PIN) → "Enroll by QR" → the device's scan input: the wedge
+  on the MT67 now; the camera once the camera reader exists (DC12). The code can also be **typed**
+  (short, e.g. 8 characters without look-alike letters, shown under the QR), so a device with
+  neither still enrolls. The app posts
   `POST /v2/device/enroll` (no user token) with the code, the public key, model, Android version
   and app version, signed with the device key over `oc-device:enroll:<code>`.
 - The server checks and consumes the code. It creates or updates the device as **`active`**
@@ -115,7 +122,9 @@ in photos, and typed out by a keyboard wedge into whatever field had focus.
   (tokens do not depend on the host, V2_SERVER_ADDRESS §4.2).
 - **What goes in `settings`** is the open question (DC8). Candidates seen in the code: scanner
   suffix and accept-any (`ScanPrefs`, now local), the device label, and the map switch the map
-  work adds to hidden settings.
+  work adds to hidden settings. **New:** the **scan input**, `wedge` | `camera` (only `wedge` is
+  valid until the camera reader is built; the key is there so phones need no schema change),
+  and possibly a **device kind** (`handheld` | `phone`) if layouts differ.
 
 ## 3. Questions (each with a recommendation)
 
@@ -125,15 +134,21 @@ in photos, and typed out by a keyboard wedge into whatever field had focus.
 | DC2 | How does public access close? | **A server setting**, default off, flipped by the maintainer once both devices show a token in the console. Never in the same release as the map (§5) | planning |
 | DC3 | What does the enrollment QR carry? | **Address + one-time code only**; the profile and the service token come from the server | planning |
 | DC4 | Does QR enrollment approve the device (`active`) at once? | **Yes**: the admin generated the code. Bootstrap (`pending` + approve) stays for OTA installs | planning |
-| DC5 | Where does the device scan it? | **Hidden settings** (PIN) → "Enroll by QR". A login-screen button would let anyone holding the device start it, though the code still gates it | planning |
+| DC5 | Where does the device scan it? | **Hidden settings** (PIN) → "Enroll by QR", through the device's scan input, with **typing the code** as the fallback. A login-screen button would let anyone holding the device start it, though the code still gates it. The build-time PIN works on a phone too | planning |
 | DC6 | How do commands reach a logged-in device? | **The user socket** while logged in, **the state poll** while logged out. No device-level socket (V2_SPEC §4A.4's idea) unless this proves too slow | planning |
 | DC7 | What does `update_now` do, given Android asks before installing? | **Download now, then the install prompt** when the screen is idle. Silent install would need device-owner provisioning, a separate project | planning |
-| DC8 | Which settings go in the device config besides the server profile? | Start with **server profile, scanner suffix, device label**. Add the map switch if the map work wants it per device. Anything else: name it | planning (list); details can follow |
-| DC9 | Device checks: can the MT67 scan engine read a QR from a **screen** (not paper) into the wedge? Does its Keystore do AES-GCM? | **Check on device day 2.** If the screen QR fails: print it, or a camera flow (a new permission and library: asks first) | device day 2 |
+| DC8 | Which settings go in the device config besides the server profile? | Start with **server profile, scan input (`wedge` now, `camera` later), scanner suffix, device label**. Add the map switch if the map work wants it per device. Anything else: name it | planning (list); details can follow |
+| DC9 | Device checks: can the MT67 scan engine read a QR from a **screen** (not paper) into the wedge? Does its Keystore do AES-GCM? | **Check on device day 2.** If the screen QR fails: type the code (DC5) until the camera reader exists; the MT67's camera then covers it | device day 2 |
+| DC12 | Does T8.3 wait for the camera reader, or bring it in? | **Neither: T8.3 goes through one scan-input interface** (wedge now, typed code as the fallback). The camera reader plugs into the same interface in its own step, and enrollment gains it without changes. Keeps the new dependency out of step 8 | planning |
 | DC10 | Order and releases | **T8.2 → T8.5 → T8.4b → T8.3** (T8.3 uses T8.2's token and T8.5's config). One Android release for all four, or two (T8.2+T8.5, then T8.4b+T8.3). Device-day-2 acceptance in one session with the map trial | planning |
 | DC11 | Should device actions (approve, revoke, logout, switch) move into `auth.audit_log` now that it exists? | **Yes, with T8.4b**: one audit place for every device action. Changes R1.2/L2 (log only) | planning |
 
-**Before planning:** DC1–DC8, DC10, DC11. **On device day 2:** DC9.
+**Before planning:** DC1–DC8, DC10–DC12. **On device day 2:** DC9.
+
+**Note for phones (later):** a phone may sit on mobile data, not the warehouse Wi-Fi. It then
+reaches only `api.<domain>` (stage 2), so the enrollment QR's `<address>` must be one the
+device can reach (the console could offer LAN or domain). Not needed while only MT67s on the
+warehouse Wi-Fi enroll.
 
 ## 4. Contracts and migrations
 
