@@ -292,6 +292,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/devices/{device_id}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the settings pushed to a device
+         * @description Replaces the device's pushed settings (T8.5, P-73): `server_profile` (addresses; the Cloudflare service token comes from the server's settings), `scan_input` (only `wedge`), `scan_suffix`. A key left out or null is not pushed. The device fetches them at its next register or login-screen poll, or on `refresh_config`.
+         */
+        put: operations["set_device_config_admin_devices__device_id__config_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/devices/{device_id}/logout": {
         parameters: {
             query?: never;
@@ -1364,6 +1384,8 @@ export interface components {
             app_version_code?: number | null;
             /** @description A worker switch waiting for the device to collect it. */
             assignment?: components["schemas"]["AdminDeviceAssignment"] | null;
+            /** @description Settings pushed to this device (T8.5); null: nothing pushed. */
+            config?: components["schemas"]["DeviceConfigSettings"] | null;
             /** Current Username */
             current_username?: string | null;
             /**
@@ -1656,6 +1678,40 @@ export interface components {
             deleted: number;
             /** Message */
             message: string;
+        };
+        /**
+         * DeviceConfigSettings
+         * @description What the console can set per device (T8.5, P-73). A key left out (or null) is not
+         *     pushed: the app keeps its own value.
+         */
+        DeviceConfigSettings: {
+            /**
+             * Scan Input
+             * @description How the device scans. Only `wedge` (a keyboard-wedge scanner) until the camera reader exists (V2_DEVICE_CONTROL_DELTA DC8, DC12).
+             */
+            scan_input?: "wedge" | null;
+            /**
+             * Scan Suffix
+             * @description The key the wedge scanner sends after each barcode.
+             */
+            scan_suffix?: ("enter" | "tab") | null;
+            server_profile?: components["schemas"]["DeviceServerAddresses"] | null;
+        };
+        /**
+         * DeviceServerAddresses
+         * @description The addresses of a pushed server profile (V2_SERVER_ADDRESS §4.2).
+         */
+        DeviceServerAddresses: {
+            /**
+             * Fallback
+             * @example http://192.168.1.50:8000
+             */
+            fallback?: string | null;
+            /**
+             * Primary
+             * @example https://api.example.com
+             */
+            primary: string;
         };
         /**
          * ErrorBody
@@ -2990,6 +3046,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_device_config_admin_devices__device_id__config_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceConfigSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDeviceResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Device not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

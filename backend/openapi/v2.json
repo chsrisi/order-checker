@@ -95,6 +95,70 @@
         "title": "ContractRange",
         "type": "object"
       },
+      "DeviceConfigResponse": {
+        "description": "The device's pushed settings (T8.5). Keys that are null are not pushed.",
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device's name in the console.",
+            "title": "Label"
+          },
+          "scan_input": {
+            "anyOf": [
+              {
+                "const": "wedge",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Input"
+          },
+          "scan_suffix": {
+            "anyOf": [
+              {
+                "enum": [
+                  "enter",
+                  "tab"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Suffix"
+          },
+          "server_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceServerProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "description": "Version of this device's config (T8.5, P-75). When it differs from the one the app applied, fetch `GET /v2/device/config`.",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "DeviceConfigResponse",
+        "type": "object"
+      },
       "DeviceLogoutReason": {
         "properties": {
           "kind": {
@@ -194,6 +258,18 @@
             ],
             "title": "App Version Code"
           },
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of this device's config (T8.5, P-75). When it differs from the one the app applied, fetch `GET /v2/device/config`.",
+            "title": "Config Version"
+          },
           "current_username": {
             "anyOf": [
               {
@@ -271,6 +347,64 @@
           "enrolled_at"
         ],
         "title": "DeviceRegisterResponse",
+        "type": "object"
+      },
+      "DeviceServerProfile": {
+        "properties": {
+          "access_client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cloudflare Access service token id, from the server's settings.",
+            "title": "Access Client Id"
+          },
+          "access_client_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cloudflare Access service token secret, from the server's settings.",
+            "title": "Access Client Secret"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^https?://[^\\s/?#]+(:[0-9]+)?/?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "http://192.168.1.50:8000"
+            ],
+            "title": "Fallback"
+          },
+          "primary": {
+            "examples": [
+              "https://api.example.com"
+            ],
+            "maxLength": 200,
+            "pattern": "^https?://[^\\s/?#]+(:[0-9]+)?/?$",
+            "title": "Primary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "primary"
+        ],
+        "title": "DeviceServerProfile",
         "type": "object"
       },
       "DeviceStateAssignment": {
@@ -356,6 +490,18 @@
               }
             ],
             "description": "A worker switch by the admin, handed over once."
+          },
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of this device's config (T8.5, P-75). When it differs from the one the app applied, fetch `GET /v2/device/config`.",
+            "title": "Config Version"
           },
           "device_token": {
             "anyOf": [
@@ -2641,6 +2787,107 @@
         "summary": "Newest operator-app release",
         "tags": [
           "v2 \u00b7 client release"
+        ]
+      }
+    },
+    "/v2/device/config": {
+      "get": {
+        "description": "No user token: the device's update token in `X-Device-Token` (T8.2), always required. The settings the console set for this device (T8.5); a null key is not pushed and the app keeps its own value. Fetch it when `config_version` in the register or state answer differs from the applied one. Apply a new `server_profile` only after its primary (or fallback) answers `GET /v2/meta`.",
+        "operationId": "device_config_v2_device_config_get",
+        "parameters": [
+          {
+            "description": "The device's update token.",
+            "in": "header",
+            "name": "X-Device-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The device's update token.",
+              "title": "X-Device-Token"
+            }
+          },
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceConfigResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing or malformed X-Client-Version header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`device_token_required`: no valid update token"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          }
+        },
+        "summary": "This device's pushed settings",
+        "tags": [
+          "v2 \u00b7 device"
         ]
       }
     },

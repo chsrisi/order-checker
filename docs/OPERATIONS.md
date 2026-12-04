@@ -220,6 +220,8 @@ line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false`
 | `LOGIN_REQUEST_RATE_WINDOW_SECONDS` | int | `600` | No | Window of the limit above. |
 | `LOGIN_REQUEST_MAX_PENDING` | int | `20` | No | Pending login requests overall. Audit: log events `auth.login_request.*`. |
 | `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN` | bool | `false` | No | When true, the update endpoints answer only to an approved device's update token (T8.2, V2_DEVICE_CONTROL_DELTA DC2). Turn it on only after every device in use shows "Update token: yes" (see "Closing public update access"). |
+| `DEVICE_ACCESS_CLIENT_ID` | string | — | No | Cloudflare Access service-token id added to a server profile pushed to a device (T8.5, P-74). Set with the secret at stage 2 (V2_SERVER_ADDRESS §7); empty: the devices keep the token typed in their hidden settings. |
+| `DEVICE_ACCESS_CLIENT_SECRET` | string | — | No | Its secret. Never stored per device; sent only in `GET /v2/device/config` to a device with a valid update token. |
 | `DEVICE_ASSIGNMENT_TTL_SECONDS` | int | `600` | No | How long a worker switch from the console waits for the scanner to collect it (V2_WORKER_SWITCH_DELTA W4). Audit: log events `device.logout`, `device.assignment.*`, `device.approved`, `device.revoked`. |
 | `ACCESS_TTL_SECONDS` | int | `900` | No | Lifetime of issued JWT access tokens in seconds (default: 15 minutes). |
 | `REFRESH_TTL_SECONDS` | int | `86400` | No | Lifetime of issued refresh tokens in seconds (default: 24 hours). |

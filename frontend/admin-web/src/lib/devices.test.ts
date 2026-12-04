@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Schemas } from '../api'
-import { actionsFor, formatLeft, pickerRows, presence, switchState, switchSummary, updateTokenText } from './devices'
+import { actionsFor, formatLeft, pickerRows, presence, switchState, switchSummary, updateTokenText, configBody, configForm } from './devices'
 
 type Device = Schemas['AdminDeviceResponse']
 const NOW = new Date(Date.UTC(2026, 10, 27, 10, 0, 0))
@@ -41,15 +41,15 @@ describe('actions per status (V2_UX §2.8)', () => {
   const keys = (d: Device) => ({ primary: actionsFor(d).primary, menu: actionsFor(d).menu.map((m) => m.key) })
 
   it('pending: approve first; switch, rename, revoke in the menu', () => {
-    expect(keys(device({ status: 'pending' }))).toEqual({ primary: 'approve', menu: ['switch', 'rename', 'revoke'] })
+    expect(keys(device({ status: 'pending' }))).toEqual({ primary: 'approve', menu: ['switch', 'rename', 'settings', 'revoke'] })
   })
 
   it('active: switch first; log out, rename, revoke in the menu', () => {
-    expect(keys(device())).toEqual({ primary: 'switch', menu: ['logout', 'rename', 'revoke'] })
+    expect(keys(device())).toEqual({ primary: 'switch', menu: ['logout', 'rename', 'settings', 'revoke'] })
   })
 
   it('a waiting switch puts Cancel first and keeps Switch to replace it', () => {
-    expect(keys(device({ assignment: waiting() }))).toEqual({ primary: 'cancel', menu: ['switch', 'logout', 'rename', 'revoke'] })
+    expect(keys(device({ assignment: waiting() }))).toEqual({ primary: 'cancel', menu: ['switch', 'logout', 'rename', 'settings', 'revoke'] })
   })
 
   it('revoked: nothing', () => {
@@ -118,5 +118,31 @@ describe('updateTokenText (T8.2, P-72)', () => {
   })
   it('says nothing for a revoked device', () => {
     expect(updateTokenText(device({ status: 'revoked', has_update_token: false }))).toBeNull()
+  })
+})
+
+describe('device settings form (T8.5, P-73)', () => {
+  const empty = { primary: '', fallback: '', scanInput: 'default' as const, scanSuffix: 'default' as const }
+
+  it('reads nothing pushed as defaults', () => {
+    expect(configForm(device())).toEqual(empty)
+  })
+  it('reads what is pushed', () => {
+    const d = device({ config: { server_profile: { primary: 'https://api.example.com', fallback: null }, scan_suffix: 'tab' } })
+    expect(configForm(d)).toEqual({ ...empty, primary: 'https://api.example.com', scanSuffix: 'tab' })
+  })
+  it('leaves defaults and empty fields out of the body', () => {
+    expect(configBody(empty)).toEqual({ body: {} })
+    expect(configBody({ ...empty, primary: ' https://api.example.com ', scanInput: 'wedge', scanSuffix: 'enter' })).toEqual({
+      body: { server_profile: { primary: 'https://api.example.com', fallback: null }, scan_input: 'wedge', scan_suffix: 'enter' },
+    })
+    expect(configBody({ ...empty, primary: 'https://a.example.com', fallback: 'http://192.168.1.50:8000' })).toEqual({
+      body: { server_profile: { primary: 'https://a.example.com', fallback: 'http://192.168.1.50:8000' } },
+    })
+  })
+  it('refuses a fallback alone and addresses that are not http(s) hosts', () => {
+    expect(configBody({ ...empty, fallback: 'http://192.168.1.50:8000' })).toEqual({ error: 'device.settings.needPrimary' })
+    expect(configBody({ ...empty, primary: 'ftp://x' })).toEqual({ error: 'device.settings.badAddress' })
+    expect(configBody({ ...empty, primary: 'https://a.example.com/path' })).toEqual({ error: 'device.settings.badAddress' })
   })
 })

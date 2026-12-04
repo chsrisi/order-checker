@@ -5,6 +5,16 @@ import androidx.annotation.StringRes
 import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.core.UiText
 
+/** Where scans come from (T8.5, V2_DEVICE_CONTROL_DELTA DC8/DC12). The camera comes later. */
+enum class ScanInputKind {
+    WEDGE,
+    ;
+
+    companion object {
+        fun parse(raw: String?): ScanInputKind = entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: WEDGE
+    }
+}
+
 /** The key a keyboard-wedge scanner sends after each barcode (T6.15a; the MT67 default is Enter). Key names, not translated. */
 enum class ScanSuffix(val label: String) {
     ENTER("Enter"),

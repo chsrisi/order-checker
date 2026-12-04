@@ -20,7 +20,7 @@ from cryptography.hazmat.primitives.serialization import load_der_public_key
 
 from ..exceptions import DomainException
 from ..models import Device, DeviceRegisterRequest, DeviceRegisterResponse, User
-from . import auth_service, queries
+from . import auth_service, device_config_service, queries
 from .managers import conn_mgr
 
 logger = logging.getLogger("backend.services.device_service")
@@ -85,6 +85,7 @@ async def register(body: DeviceRegisterRequest, username: str, sid: str) -> Devi
         },
     )
     answer = DeviceRegisterResponse.model_validate(device)
+    answer.config_version = device_config_service.version(device)
     if body.needs_token:
         answer.device_token = await issue_token(device.id)
     return answer

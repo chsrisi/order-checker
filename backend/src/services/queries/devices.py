@@ -212,6 +212,19 @@ def get_device_by_token(token: str) -> Optional[Device]:
         return device
 
 
+def set_device_config(device_id: str, config: Optional[dict]) -> Optional[Device]:
+    """Replace the device's pushed settings (T8.5). None when the device is unknown."""
+    with get_db() as db:
+        device = db.get(Device, device_id)
+        if device is None:
+            return None
+        device.config = config
+        db.commit()
+        db.refresh(device)
+        db.expunge(device)
+        return device
+
+
 def list_devices() -> List[Device]:
     with get_db() as db:
         devices = (

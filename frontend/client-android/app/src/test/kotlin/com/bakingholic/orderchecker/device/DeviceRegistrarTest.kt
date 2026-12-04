@@ -67,12 +67,13 @@ class DeviceRegistrarTest {
     private val events = mutableListOf<AppEvent>()
 
     private val updateTokens = InMemoryUpdateTokenStore()
+    private val configVersions = mutableListOf<String?>()
 
     private fun registrar(): DeviceRegistrar {
         val profile = ServerProfile(server.url("/").toString().trimEnd('/'))
         val api = ApiClient(OkHttpClient(), AppInfo(5, "2.0.4"), { profile }, AddressSelector())
         val session = SessionManager(api, tokens, onEvent = { events += it })
-        return DeviceRegistrar(session, keys, AppInfo(5, "2.0.4"), "Newland MT67", "11", store, updateTokens)
+        return DeviceRegistrar(session, keys, AppInfo(5, "2.0.4"), "Newland MT67", "11", store, updateTokens, { configVersions += it })
     }
 
     private val deviceJson = """{"id":"dev-1","status":"pending","enrolled_at":"2026-11-22T10:00:00"}"""
@@ -168,5 +169,12 @@ class DeviceRegistrarTest {
         server.enqueue(MockResponse().setResponseCode(403).setBody("""{"detail":"Device revoked","code":"device_revoked"}"""))
         assertTrue(registrar().registerOnce())
         assertNull(updateTokens.load())
+    }
+
+    @Test
+    fun registrationPassesTheConfigVersionOn() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"id":"dev-1","status":"active","enrolled_at":"2026-11-22T10:00:00","config_version":"abc123"}"""))
+        assertTrue(registrar().registerOnce())
+        assertEquals(listOf<String?>("abc123"), configVersions)
     }
 }

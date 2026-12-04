@@ -29,6 +29,7 @@ from ..models import (
     AdminDeviceResponse,
     AdminDeviceUpdate,
     Device,
+    DeviceConfigSettings,
     DeviceLogoutReason,
     DeviceStateAssignment,
     DeviceStateRequest,
@@ -36,6 +37,7 @@ from ..models import (
     WSMessageType,
 )
 from . import queries
+from . import device_config_service
 from .device_service import issue_token, start_bound_session, verify_signature
 from .login_request_service import credential
 from .managers import conn_mgr
@@ -159,6 +161,16 @@ async def rename(device_id: str, body: AdminDeviceUpdate, admin: str) -> AdminDe
     if device is None:
         raise DomainException(status_code=404, detail="Device not found", code="device_not_found")
     _log("renamed", device_id, admin=admin, label=body.label)
+    await announce()
+    return await admin_device(device_id)
+
+
+async def set_config(
+    device_id: str, settings: DeviceConfigSettings, admin: str
+) -> AdminDeviceResponse:
+    """Replace the settings pushed to the device (T8.5). The app sees a new `config_version` at
+    its next register or state poll."""
+    await device_config_service.set_settings(device_id, settings, admin)
     await announce()
     return await admin_device(device_id)
 
@@ -321,6 +333,7 @@ async def state(body: DeviceStateRequest, ip_address: str | None) -> DeviceState
             else None
         ),
         device_token=await issue_token(device.id) if body.needs_token else None,
+        config_version=device_config_service.version(device),
     )
 
 

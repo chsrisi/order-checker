@@ -12,6 +12,7 @@ import { useDeviceActions } from '../lib/useDeviceActions'
 import DeviceCard from '../components/DeviceCard.vue'
 import SwitchWorkerDialog from '../components/SwitchWorkerDialog.vue'
 import RenameDeviceDialog from '../components/RenameDeviceDialog.vue'
+import DeviceSettingsDialog from '../components/DeviceSettingsDialog.vue'
 import { useIsMobile } from '../lib/useIsMobile'
 import { t } from '../i18n'
 
@@ -20,7 +21,7 @@ const workers = useWorkers()
 const session = useSession()
 const mobile = useIsMobile()
 const now = useNow()
-const { act, switching, renaming, submitSwitch, submitRename } = useDeviceActions()
+const { act, switching, renaming, configuring, submitSwitch, submitRename, submitConfig } = useDeviceActions()
 usePolling(() => devices.load(), 30_000) // fallback; devices_update is the live path
 
 const showRevoked = ref(false)
@@ -98,5 +99,6 @@ const columns = computed<DataTableColumns<Device>>(() => [
 
     <SwitchWorkerDialog :device="switching" :devices="devices.list" :workers="workers.list" :submit="submitSwitch" @close="switching = null" />
     <RenameDeviceDialog :device="renaming" :submit="submitRename" @close="renaming = null" />
+    <DeviceSettingsDialog :device="configuring" :submit="submitConfig" @close="configuring = null" />
   </div>
 </template>

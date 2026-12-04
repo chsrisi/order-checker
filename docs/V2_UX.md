@@ -515,6 +515,15 @@ Mobile card                          Switch worker… (MT67-1)
 - The Dashboard hides revoked devices; the Devices page has "Show revoked (n)".
 - Rename… is also on `pending` devices; a revoked device has no actions.
 
+**Device settings (T8.5, 2026-12-05).** The ⋯ menu of a pending or active device has
+*Device settings…*: server address and fallback, scan input (*Device decides* / *Scanner
+(keyboard)*) and scanner suffix (*Device decides* / Enter / Tab). Empty or *Device decides* is
+not pushed, and the device keeps its own setting. The dialog checks the addresses (http(s), no
+path; a fallback needs a primary) and says that the device moves only after the new address
+answers, with nobody logged out. The device picks the settings up at its next login or
+login-screen poll (or at once with *Reload settings* from T8.4b). The camera choice appears once
+the camera reader exists (DC12).
+
 ### 2.9 Client Tasks (T9.4, 2026-11-27)
 
 - **Goal:** the worker sees what to do next (tasks from the admin and their claimed orders) and

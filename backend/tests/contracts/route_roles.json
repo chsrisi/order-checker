@@ -221,6 +221,12 @@
     "admin": false,
     "dev": false
   },
+  "GET /v2/device/config": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
   "GET /v2/items/find": {
     "login": true,
     "client": true,
@@ -592,6 +598,12 @@
     "client": true,
     "admin": false,
     "dev": false
+  },
+  "PUT /admin/devices/{device_id}/config": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
   },
   "PUT /admin/me/language": {
     "login": true,

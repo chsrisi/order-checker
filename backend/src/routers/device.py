@@ -3,15 +3,18 @@ body reports the app version, and an outdated app must still be identifiable."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Header, Request
 
 from ..models import (
+    DeviceConfigResponse,
     DeviceRegisterRequest,
     DeviceRegisterResponse,
     DeviceStateRequest,
     DeviceStateResponse,
 )
-from ..services import device_assignment_service, device_service
+from ..services import device_assignment_service, device_config_service, device_service
 from ..services.auth_service import Principal, get_current_principal
 from .v2 import GATE_RESPONSES, require_client_version
 
@@ -68,3 +71,28 @@ async def device_state(body: DeviceStateRequest, request: Request):
     return await device_assignment_service.state(
         body, request.client.host if request.client else None
     )
+
+
+@router.get(
+    "/config",
+    response_model=DeviceConfigResponse,
+    summary="This device's pushed settings",
+    description=(
+        "No user token: the device's update token in `X-Device-Token` (T8.2), always required. "
+        "The settings the console set for this device (T8.5); a null key is not pushed and the "
+        "app keeps its own value. Fetch it when `config_version` in the register or state "
+        "answer differs from the applied one. Apply a new `server_profile` only after its "
+        "primary (or fallback) answers `GET /v2/meta`."
+    ),
+    dependencies=[Depends(require_client_version)],
+    responses={
+        **GATE_RESPONSES,
+        401: {"description": "`device_token_required`: no valid update token"},
+    },
+)
+async def device_config(
+    x_device_token: Optional[str] = Header(
+        None, alias="X-Device-Token", max_length=256, description="The device's update token."
+    ),
+):
+    return await device_config_service.for_token(x_device_token)

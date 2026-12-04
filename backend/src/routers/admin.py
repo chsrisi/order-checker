@@ -18,6 +18,7 @@ from ..models import (
     AdminDeviceAssign,
     AdminDeviceUpdate,
     AdminDeviceResponse,
+    DeviceConfigSettings,
     AdminPasswordReset,
     AdminUserCreate,
     LanguageUpdate,
@@ -247,6 +248,29 @@ async def update_device(
     current_user: User = Depends(require_admin),
 ):
     return await device_assignment_service.rename(device_id, body, current_user.username or "")
+
+
+@router.put(
+    "/devices/{device_id}/config",
+    response_model=AdminDeviceResponse,
+    summary="Set the settings pushed to a device",
+    description=(
+        "Replaces the device's pushed settings (T8.5, P-73): `server_profile` (addresses; the "
+        "Cloudflare service token comes from the server's settings), `scan_input` (only "
+        "`wedge`), `scan_suffix`. A key left out or null is not pushed. The device fetches "
+        "them at its next register or login-screen poll, or on `refresh_config`."
+    ),
+    responses={
+        403: {"description": "Admin scope required"},
+        404: {"description": "Device not found"},
+    },
+)
+async def set_device_config(
+    body: DeviceConfigSettings,
+    device_id: str = DeviceId,
+    current_user: User = Depends(require_admin),
+):
+    return await device_assignment_service.set_config(device_id, body, current_user.username or "")
 
 
 @router.post(

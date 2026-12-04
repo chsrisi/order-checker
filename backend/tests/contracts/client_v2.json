@@ -933,6 +933,11 @@
             "required": false,
             "type": "integer"
           },
+          "config_version": {
+            "nullable": true,
+            "required": false,
+            "type": "string"
+          },
           "current_username": {
             "nullable": true,
             "required": false,
@@ -1061,6 +1066,11 @@
             },
             "required": false,
             "type": "object"
+          },
+          "config_version": {
+            "nullable": true,
+            "required": false,
+            "type": "string"
           },
           "device_token": {
             "nullable": true,

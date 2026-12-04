@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { useDialog, useMessage } from 'naive-ui'
 import { useDevices, type Device } from '../stores/devices'
 import { useWorkers } from '../stores/workers'
-import { deviceName, type DeviceAction, type SwitchMode } from './devices'
+import { deviceName, type DeviceAction, type DeviceConfigBody, type SwitchMode } from './devices'
 import { t } from '../i18n'
 import { errorText } from './errors'
 
@@ -17,6 +17,7 @@ export function useDeviceActions() {
   const message = useMessage()
   const switching = ref<Device | null>(null)
   const renaming = ref<Device | null>(null)
+  const configuring = ref<Device | null>(null)
 
   async function attempt(fn: () => Promise<unknown>, done: string) {
     try {
@@ -47,6 +48,9 @@ export function useDeviceActions() {
       case 'rename':
         renaming.value = d
         return
+      case 'settings':
+        configuring.value = d
+        return
       case 'revoke':
         dialog.error({
           title: t('device.revoke.title', { name }),
@@ -70,5 +74,11 @@ export function useDeviceActions() {
     message.success(label.trim() ? t('device.done.renamed', { label: label.trim() }) : t('device.done.nameCleared'))
   }
 
-  return { act, switching, renaming, submitSwitch, submitRename }
+  async function submitConfig(body: DeviceConfigBody) {
+    const d = configuring.value!
+    await devices.setConfig(d.id, body)
+    message.success(t('device.done.settingsSaved', { name: deviceName(d) }))
+  }
+
+  return { act, switching, renaming, configuring, submitSwitch, submitRename, submitConfig }
 }

@@ -195,6 +195,10 @@ class Device(Base):
     public_key: Mapped[str] = mapped_column(String, unique=True)
     status: Mapped[str] = mapped_column(String, default="pending")
     token_hash: Mapped[Optional[str]] = mapped_column(String)
+    # Settings pushed to the app (T8.5, P-73): only the keys set for this device.
+    config: Mapped[Optional[dict]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
     # The operator who last registered or used it. ("current_user" is reserved in SQL.)
     current_username: Mapped[Optional[str]] = mapped_column(
         ForeignKey("auth.users.username", ondelete="SET NULL")
@@ -248,8 +252,65 @@ DEVICE_TOKEN_DESCRIPTION = (
 )
 
 
+CONFIG_VERSION_DESCRIPTION = (
+    "Version of this device's config (T8.5, P-75). When it differs from the one the app "
+    "applied, fetch `GET /v2/device/config`."
+)
+
+
 class DeviceRegisterResponse(DeviceResponse):
     device_token: Optional[str] = Field(None, description=DEVICE_TOKEN_DESCRIPTION)
+    config_version: Optional[str] = Field(None, description=CONFIG_VERSION_DESCRIPTION)
+
+
+ADDRESS_PATTERN = r"^https?://[^\s/?#]+(:[0-9]+)?/?$"
+
+
+class DeviceServerAddresses(BaseModel):
+    """The addresses of a pushed server profile (V2_SERVER_ADDRESS §4.2)."""
+
+    primary: str = Field(
+        max_length=200, pattern=ADDRESS_PATTERN, examples=["https://api.example.com"]
+    )
+    fallback: Optional[str] = Field(
+        None, max_length=200, pattern=ADDRESS_PATTERN, examples=["http://192.168.1.50:8000"]
+    )
+
+
+class DeviceConfigSettings(BaseModel):
+    """What the console can set per device (T8.5, P-73). A key left out (or null) is not
+    pushed: the app keeps its own value."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    server_profile: Optional[DeviceServerAddresses] = None
+    scan_input: Optional[Literal["wedge"]] = Field(
+        None,
+        description="How the device scans. Only `wedge` (a keyboard-wedge scanner) until the "
+        "camera reader exists (V2_DEVICE_CONTROL_DELTA DC8, DC12).",
+    )
+    scan_suffix: Optional[Literal["enter", "tab"]] = Field(
+        None, description="The key the wedge scanner sends after each barcode."
+    )
+
+
+class DeviceServerProfile(DeviceServerAddresses):
+    access_client_id: Optional[str] = Field(
+        None, description="Cloudflare Access service token id, from the server's settings."
+    )
+    access_client_secret: Optional[str] = Field(
+        None, description="Cloudflare Access service token secret, from the server's settings."
+    )
+
+
+class DeviceConfigResponse(BaseModel):
+    """The device's pushed settings (T8.5). Keys that are null are not pushed."""
+
+    version: str = Field(description=CONFIG_VERSION_DESCRIPTION)
+    label: Optional[str] = Field(None, description="The device's name in the console.")
+    server_profile: Optional[DeviceServerProfile] = None
+    scan_input: Optional[Literal["wedge"]] = None
+    scan_suffix: Optional[Literal["enter", "tab"]] = None
 
 
 DEVICE_ASSIGN_MODES = ("direct", "preselect")
@@ -284,6 +345,9 @@ class AdminDeviceResponse(DeviceResponse):
     device would otherwise look stale."""
 
     online: bool = False
+    config: Optional[DeviceConfigSettings] = Field(
+        None, description="Settings pushed to this device (T8.5); null: nothing pushed."
+    )
     has_update_token: bool = Field(
         False,
         description="The device holds an update token (T8.2, P-72). Public update access can "
@@ -882,6 +946,7 @@ class DeviceStateResponse(BaseModel):
         description="Why the device was last logged out by the admin, given once (W8).",
     )
     device_token: Optional[str] = Field(None, description=DEVICE_TOKEN_DESCRIPTION)
+    config_version: Optional[str] = Field(None, description=CONFIG_VERSION_DESCRIPTION)
 
 
 class LoginRequestProof(BaseModel):

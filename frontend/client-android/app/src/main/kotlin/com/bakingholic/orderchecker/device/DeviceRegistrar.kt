@@ -56,6 +56,8 @@ class DeviceRegistrar(
     private val androidVersion: String,
     private val store: RegistrationStore,
     private val updateTokens: UpdateTokenStore = InMemoryUpdateTokenStore(),
+    /** Called with `config_version` after each registration (T8.5). */
+    private val onConfigVersion: suspend (String?) -> Unit = {},
     private val backoff: Backoff = Backoff(baseMillis = 5_000, capMillis = 5 * 60_000L),
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -106,6 +108,7 @@ class DeviceRegistrar(
                 device.deviceToken?.let { updateTokens.save(it) }
                 store.save(RegistrationRecord(device.id, device.status, sid))
                 _status.value = DeviceStatus.Registered(device.id, device.status)
+                runCatching { onConfigVersion(device.configVersion) }
                 true
             }
             response.code == 403 -> {

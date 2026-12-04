@@ -1,14 +1,14 @@
 import type { Schemas } from '../api'
 import { parseUtc } from './time'
 import { deviceName } from './workers'
-import { t } from '../i18n'
+import { t, type Key } from '../i18n'
 
 /** Device actions and the worker switch in the console (T8.6, V2_UX §2.8). */
 
 type Device = Schemas['AdminDeviceResponse']
 type Worker = Schemas['UserResponse']
 export type SwitchMode = 'direct' | 'preselect'
-export type DeviceAction = 'approve' | 'switch' | 'cancel' | 'logout' | 'rename' | 'revoke'
+export type DeviceAction = 'approve' | 'switch' | 'cancel' | 'logout' | 'rename' | 'settings' | 'revoke'
 
 /** How long a collected switch stays on the card; failures stay longer (P-26 brief, point 4). */
 export const COLLECTED_SHOWN_MS = 60_000
@@ -42,6 +42,7 @@ const LABELS = {
   cancel: 'device.action.cancel',
   logout: 'device.action.logout',
   rename: 'device.action.rename',
+  settings: 'device.action.settings',
   revoke: 'device.action.revoke',
 } as const satisfies Record<DeviceAction, string>
 
@@ -51,11 +52,11 @@ export function actionsFor(d: Device): { primary: DeviceAction | null; menu: { k
   if (d.status === 'revoked') return { primary: null, menu: [] }
   const waiting = d.assignment != null
   if (d.status === 'pending') {
-    return { primary: waiting ? 'cancel' : 'approve', menu: [waiting ? 'approve' : 'switch', 'rename', 'revoke'].map((k) => item(k as DeviceAction)) }
+    return { primary: waiting ? 'cancel' : 'approve', menu: [waiting ? 'approve' : 'switch', 'rename', 'settings', 'revoke'].map((k) => item(k as DeviceAction)) }
   }
   return {
     primary: waiting ? 'cancel' : 'switch',
-    menu: [...(waiting ? (['switch'] as const) : []), 'logout', 'rename', 'revoke'].map((k) => item(k as DeviceAction)),
+    menu: [...(waiting ? (['switch'] as const) : []), 'logout', 'rename', 'settings', 'revoke'].map((k) => item(k as DeviceAction)),
   }
 }
 
@@ -142,4 +143,34 @@ export function switchSummary(target: Device, username: string | null, mode: Swi
 /** Direct needs an approved device (W2). */
 export function directAllowed(d: Device): boolean {
   return d.status === 'active'
+}
+
+/** The settings pushed to a device (T8.5, P-73), as the console's form edits them. Empty or
+ * "default" means "not pushed": the device keeps its own value. */
+export type DeviceConfigBody = Schemas['DeviceConfigSettings']
+export type ConfigForm = { primary: string; fallback: string; scanInput: 'default' | 'wedge'; scanSuffix: 'default' | 'enter' | 'tab' }
+
+const ADDRESS = /^https?:\/\/[^\s/?#]+\/?$/
+
+export function configForm(d: Device): ConfigForm {
+  const c = d.config
+  return {
+    primary: c?.server_profile?.primary ?? '',
+    fallback: c?.server_profile?.fallback ?? '',
+    scanInput: c?.scan_input ?? 'default',
+    scanSuffix: c?.scan_suffix ?? 'default',
+  }
+}
+
+/** The PUT body, or an error key: the fallback needs a primary, addresses are http(s) without a path. */
+export function configBody(f: ConfigForm): { body: DeviceConfigBody } | { error: Key } {
+  const primary = f.primary.trim()
+  const fallback = f.fallback.trim()
+  if (fallback && !primary) return { error: 'device.settings.needPrimary' }
+  for (const a of [primary, fallback]) if (a && !ADDRESS.test(a)) return { error: 'device.settings.badAddress' }
+  const body: DeviceConfigBody = {}
+  if (primary) body.server_profile = { primary, fallback: fallback || null }
+  if (f.scanInput !== 'default') body.scan_input = f.scanInput
+  if (f.scanSuffix !== 'default') body.scan_suffix = f.scanSuffix
+  return { body }
 }

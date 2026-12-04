@@ -66,6 +66,8 @@ class DeviceStatePoller(
     private val registrations: RegistrationStore,
     val pollMillis: Long = 5_000,
     private val updateTokens: UpdateTokenStore = InMemoryUpdateTokenStore(),
+    /** Called with `config_version` after each answered poll (T8.5). */
+    private val onConfigVersion: suspend (String?) -> Unit = {},
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -111,6 +113,7 @@ class DeviceStatePoller(
                 response.isSuccessful -> {
                     val state = json.decodeFromString(DeviceStateResponse.serializer(), response.body)
                     state.deviceToken?.let { updateTokens.save(it) } // T8.2
+                    runCatching { onConfigVersion(state.configVersion) } // T8.5
                     handle(state, caller.isActive)
                 }
                 else -> {

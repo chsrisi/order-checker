@@ -7,6 +7,7 @@ import LoginRequests from '../components/LoginRequests.vue'
 import DeviceCard from '../components/DeviceCard.vue'
 import SwitchWorkerDialog from '../components/SwitchWorkerDialog.vue'
 import RenameDeviceDialog from '../components/RenameDeviceDialog.vue'
+import DeviceSettingsDialog from '../components/DeviceSettingsDialog.vue'
 import { useDevices } from '../stores/devices'
 import { useWorkers } from '../stores/workers'
 import { useSession } from '../stores/session'
@@ -20,7 +21,7 @@ const workers = useWorkers()
 const session = useSession()
 const router = useRouter()
 const now = useNow()
-const { act, switching, renaming, submitSwitch, submitRename } = useDeviceActions()
+const { act, switching, renaming, configuring, submitSwitch, submitRename, submitConfig } = useDeviceActions()
 usePolling(() => devices.load(), 30_000) // fallback; devices_update is the live path
 
 // Blocked tasks wait for an admin (V2_UX §2.12, UX-T2); the count follows `tasks_update`.
@@ -58,6 +59,7 @@ const shortcuts: Array<{ labelKey: Key; to: string }> = [
     </NGrid>
     <SwitchWorkerDialog :device="switching" :devices="devices.list" :workers="workers.list" :submit="submitSwitch" @close="switching = null" />
     <RenameDeviceDialog :device="renaming" :submit="submitRename" @close="renaming = null" />
+    <DeviceSettingsDialog :device="configuring" :submit="submitConfig" @close="configuring = null" />
 
     <NH2 style="margin: 24px 0 12px">{{ t('dashboard.goTo') }}</NH2>
     <NGrid cols="2 m:4" responsive="screen" :x-gap="12" :y-gap="12">

@@ -1,5 +1,11 @@
 package com.bakingholic.orderchecker
 
+import com.bakingholic.orderchecker.device.ConfigTarget
+import com.bakingholic.orderchecker.device.DataStoreConfigVersionStore
+import com.bakingholic.orderchecker.device.DeviceConfigSync
+import com.bakingholic.orderchecker.net.probeProfile
+import com.bakingholic.orderchecker.scan.ScanInputKind
+import com.bakingholic.orderchecker.scan.ScanSuffix
 import android.content.Context
 import android.os.Build
 import com.bakingholic.orderchecker.device.DataStoreRegistrationStore
@@ -105,10 +111,35 @@ class AppGraph(context: Context) {
         androidVersion = Build.VERSION.RELEASE,
         store = registrations,
         updateTokens = updateTokens,
+        onConfigVersion = { configSync.onVersion(it) },
     )
 
     // Worker switch from the console (T8.7): polled from the login screen.
-    val deviceState = DeviceStatePoller(api, session, deviceKeys, registrations, updateTokens = updateTokens)
+    val deviceState = DeviceStatePoller(
+        api,
+        session,
+        deviceKeys,
+        registrations,
+        updateTokens = updateTokens,
+        onConfigVersion = { configSync.onVersion(it) },
+    )
+
+    // Settings pushed from the console (T8.5): fetched with the update token.
+    val configSync = DeviceConfigSync(
+        api,
+        updateTokens,
+        DataStoreConfigVersionStore(context.settingsStore),
+        object : ConfigTarget {
+            override suspend fun profile() = profile
+
+            override suspend fun saveProfile(profile: ServerProfile) = profileStore.save(profile)
+
+            override suspend fun setScanSuffix(suffix: ScanSuffix) = scanPrefs.setSuffix(suffix)
+
+            override suspend fun setScanInput(input: ScanInputKind) = scanPrefs.setInput(input)
+        },
+        probe = { probeProfile(http, appInfo, it) },
+    )
 
     // OTA updater (T6.12): independent of the login state.
     val updates = UpdateManager(
@@ -124,6 +155,7 @@ class AppGraph(context: Context) {
         // Every session, restored ones included, feeds the login picker.
         scope.launch { session.user.filterNotNull().collect { knownWorkers.remember(it) } }
         scope.launch { updates.clearDownloads() }
+        scope.launch { configSync.sync() } // T8.5: once at start; later on a new config_version
         context.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) = ws.kick()

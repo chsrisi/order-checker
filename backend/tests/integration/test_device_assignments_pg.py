@@ -162,11 +162,12 @@ def test_direct_switch_logs_the_old_worker_out_and_the_new_one_in(client, env):
     assert client.get("/v2/items/find?query=zz", headers=headers).status_code != 401
 
     # Handed over once; the reason too.
-    assert poll(client, env).json() == {
-        "assignment": None,
-        "logout_reason": None,
-        "device_token": None,
-    }
+    answer = poll(client, env).json()
+    assert (answer["assignment"], answer["logout_reason"], answer["device_token"]) == (
+        None,
+        None,
+        None,
+    )
     row = device_row(client, env)
     assert row["assignment"] is None
     assert (row["last_assignment"]["outcome"], row["last_assignment"]["username"]) == (
@@ -365,11 +366,8 @@ def test_logout_this_device(client, env):
     assert [s.id for s in live(env, "alice")] == [other]
     env.closed.assert_any_await(sid)
     state = poll(client, env).json()
-    assert state == {
-        "assignment": None,
-        "logout_reason": {"kind": "logout", "username": None},
-        "device_token": None,
-    }
+    assert state["assignment"] is None
+    assert state["logout_reason"] == {"kind": "logout", "username": None}
     assert device_row(client, env)["last_assignment"]["outcome"] == "cancelled"
 
 

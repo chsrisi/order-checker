@@ -51,12 +51,13 @@ class DeviceStatePollerTest {
 
     private lateinit var session: SessionManager
     private val updateTokens = InMemoryUpdateTokenStore()
+    private val configVersions = mutableListOf<String?>()
 
     private fun poller(pollMillis: Long = 5_000, now: Long = 1_764_000_000_000): DeviceStatePoller {
         val profile = ServerProfile(server.url("/").toString().trimEnd('/'))
         val api = ApiClient(OkHttpClient(), AppInfo(5, "2.0.4"), { profile }, AddressSelector())
         session = SessionManager(api, tokens)
-        return DeviceStatePoller(api, session, keys, registrations, pollMillis, updateTokens) { now }
+        return DeviceStatePoller(api, session, keys, registrations, pollMillis, updateTokens, { configVersions += it }) { now }
     }
 
     @Test
@@ -231,5 +232,13 @@ class DeviceStatePollerTest {
         server.enqueue(MockResponse().setResponseCode(403).setBody("""{"detail":"Device revoked","code":"device_revoked"}"""))
         assertTrue(poller().pollOnce() is DeviceState.Revoked)
         assertNull(updateTokens.load())
+    }
+
+    @Test
+    fun aPollPassesTheConfigVersionOn() = runBlocking {
+        updateTokens.save("tok")
+        server.enqueue(MockResponse().setBody("""{"assignment":null,"logout_reason":null,"config_version":"abc123"}"""))
+        poller().pollOnce()
+        assertEquals(listOf<String?>("abc123"), configVersions)
     }
 }

@@ -221,6 +221,11 @@ CLIENT_RELEASES_DIR = get_config_value("CLIENT_RELEASES_DIR", "data/releases/cli
 # update token in the console.
 CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN = get_config_bool("CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN", False)
 
+# T8.5 (P-74): the Cloudflare Access service token added to a pushed server profile. Not stored
+# per device; empty until stage 2 (V2_SERVER_ADDRESS §7).
+DEVICE_ACCESS_CLIENT_ID = get_config_value("DEVICE_ACCESS_CLIENT_ID")
+DEVICE_ACCESS_CLIENT_SECRET = get_config_value("DEVICE_ACCESS_CLIENT_SECRET")
+
 
 def read_project_version(pyproject: Path | None = None) -> str:
     path = pyproject or Path(__file__).resolve().parents[1] / "pyproject.toml"

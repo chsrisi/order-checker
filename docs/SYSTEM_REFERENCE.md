@@ -165,7 +165,9 @@ the refresh-cleanup task once `expires_at` passed, and with the user.
 **`auth.devices`** (T6.6): `id` PK (uuid hex); `public_key` UNIQUE (base64 DER SPKI, P-256);
 `status` `pending`|`active`|`revoked` (CHECK); `label`, `model`, `android_version`,
 `app_version_code`; `token_hash` (SHA-256 hex of the device's update token, T8.2: written when
-an `active` device asks with `needs_token`, replaced on each new issue, cleared on revoke); `current_username` FK → users
+an `active` device asks with `needs_token`, replaced on each new issue, cleared on revoke);
+`config` JSONB nullable (T8.5: the settings pushed to the app, only the keys set:
+`server_profile` `{primary, fallback}`, `scan_input`, `scan_suffix`); `current_username` FK → users
 `ON DELETE SET NULL` (the SQL word `current_user` is reserved); `enrolled_at`, `last_seen_at`.
 `auth.sessions.device_id` FK → devices `ON DELETE SET NULL` (indexed, NULL for v1 and admin).
 
@@ -270,6 +272,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `e5b8f3a1c2d4` | `auth.devices`, `sessions.device_id` (additive) |
 | `f6c9a4b2d3e5` | app-written timestamps become `timestamptz` (values kept as UTC) |
 | `a7d1c3e5f2b4` | `orders.tasks`, `orders.task_lines`, `pick_item_entries.task_line_id`; `owner_user` nullable for task picks only (CHECK). Downgrade deletes task picks without returning stock |
+| `d7e9a1c3b5f2` | `auth.devices.config` JSONB nullable (T8.5, additive; downgrade drops the pushed settings, the apps keep what they applied) |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -949,6 +952,14 @@ committed export `backend/openapi/v2.json`.
   (`orderchecker-<code>.apk`, `latest.json`), written only by `scripts.publish_client_release`
   (higher versionCode required, SHA-256 checked after copy, metadata replaced atomically last);
   compose mounts `RELEASES_VOLUME` read-only.
+- Device config (T8.5, `services/device_config_service.py`): `PUT /admin/devices/{id}/config`
+  stores the settings (validated by `DeviceConfigSettings`, only set keys kept);
+  `GET /v2/device/config` answers them to the device holding a valid update token (always
+  required), adding `DEVICE_ACCESS_CLIENT_ID`/`_SECRET` to a pushed profile at answer time (never
+  stored per device). `version` = first 12 hex of SHA-256 over the canonical answer (label
+  included); register and state answers carry it as `config_version`. The app
+  (`device/DeviceConfigSync.kt`) fetches at start and when the version changes, applies scan
+  keys at once and a profile only after `probeProfile` reached one of its addresses.
 - Devices (T6.6, `routers/device.py`, `services/device_service.py`, `queries/devices.py`):
   `POST /v2/device/register` verifies an ECDSA P-256 signature over the caller's `sid`
   (`cryptography`), upserts by public key (new → `pending`, `revoked` → 403 and the calling

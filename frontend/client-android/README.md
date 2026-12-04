@@ -194,7 +194,12 @@ deletes the key: the device then registers as a new `pending` device.
 - `api/model/` (generated, `build/generated/openapi`): models from `backend/openapi/v2.json`.
   Regenerated on every build; never edit or commit them.
 - `updater/`: update policy, APK verification, download, PackageInstaller, periodic worker.
-- `device/`: Keystore device key, registration with retry, the update token store.
+- `device/`: Keystore device key, registration with retry, the update token store, and
+  `DeviceConfigSync` (T8.5): settings pushed from the console, fetched with the update token at
+  start and whenever a register or poll answer carries a new `config_version`. Scan suffix and
+  scan input apply at once; a pushed server profile only after `net/probeProfile` reached one of
+  its addresses (otherwise the old profile stays), and never logs anyone out. A service token
+  the server doesn't send keeps the one typed in hidden settings.
 - `scan/` + `ui/scan/`: the wedge scan input (T6.15a): `ScanField`, suffix setting, scanner test.
 - `ops/` + `ui/ops/`: the logged-in app (V2_UX §2.2): `OpsRepository` (orders, picks, outbound
   history and stock from `/v2/ws` snapshots, requested on every connect; actions over `/v2`),

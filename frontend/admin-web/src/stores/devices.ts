@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { api, type Schemas } from '../api'
-import type { SwitchMode } from '../lib/devices'
+import type { DeviceConfigBody, SwitchMode } from '../lib/devices'
 import { useLive } from './live'
 import { errorText } from '../lib/errors'
 
@@ -73,5 +73,9 @@ export const useDevices = defineStore('devices', () => {
     replace(await api().patch<Device>(path(id), { label }))
   }
 
-  return { list, error, loadedAt, load, approve, revoke, logout, assign, cancel, rename }
+  async function setConfig(id: string, body: DeviceConfigBody) {
+    replace(await api().put<Device>(`${path(id)}/config`, body))
+  }
+
+  return { list, error, loadedAt, load, approve, revoke, logout, assign, cancel, rename, setConfig }
 })
