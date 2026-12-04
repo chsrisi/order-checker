@@ -1097,6 +1097,17 @@ class ShopeeCodeExchange(BaseModel):
     )
 
 
+class LogPage(BaseModel):
+    """A page of the backend log, newest first (T11.5, P-54). Each entry is the log line's JSON
+    (``timestamp``, ``level``, ``logger``, ``message``, ``request_id`` and any extras), masked,
+    plus ``cursor``; a line that isn't JSON comes as ``{message, level, raw: true}``."""
+
+    entries: list[dict[str, Any]]
+    next: Optional[str] = Field(
+        default=None, description="Pass as `before` for older lines; null at the oldest."
+    )
+
+
 class ShopeeAuthLink(BaseModel):
     url: str
 

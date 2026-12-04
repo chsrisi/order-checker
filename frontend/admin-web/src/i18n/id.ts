@@ -105,6 +105,20 @@ export const id = {
   'dev.audit.ok': "Selesai",
   'dev.audit.refresh': "Muat ulang",
 
+  // devLogs
+  'devLogs.auto': "Muat ulang otomatis (10 dtk)",
+  'devLogs.col.level': "Level",
+  'devLogs.col.logger': "Logger",
+  'devLogs.col.message': "Pesan",
+  'devLogs.col.time': "Waktu",
+  'devLogs.level': "Level minimal",
+  'devLogs.logger': "Logger diawali",
+  'devLogs.note': "backend.log dan salinan rotasinya, terbaru dulu. Token, kata sandi, dan kunci disamarkan oleh server. Buka baris untuk melihat isi lengkapnya.",
+  'devLogs.older': "Baris lebih lama",
+  'devLogs.requestId': "Request id",
+  'devLogs.search': "Cari",
+  'devLogs.text': "Teks",
+
   // devShopee
   'devShopee.authorize': "Otorisasi di Shopee",
   'devShopee.code': "Kode otorisasi",
@@ -330,6 +344,7 @@ export const id = {
   'nav.dev': "Dev",
   'nav.devShopee': "Shopee",
   'nav.devices': "Perangkat",
+  'nav.logs': "Log",
   'nav.operations': "Operasional",
   'nav.orders': "Pesanan",
   'nav.server': "Server",

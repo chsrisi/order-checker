@@ -195,6 +195,12 @@ Logging is split into a console handler (stdout / docker logs) and an optional r
 | `LOG_MAX_BYTES` | int | `10485760` | No | Maximum file size in bytes before log rotation triggers (default: 10 MiB). |
 | `LOG_BACKUP_COUNT`| int | `5` | No | Number of rotated log backup files to retain. |
 
+**Reading the log in the console (T11.5).** The dev account has Dev → Logs: `backend.log` and
+its rotated copies, newest first, with filters (minimum level, logger prefix, text, request id),
+"Older lines" paging and a 10-second auto-refresh. The server masks JWTs, Shopee partner keys
+and the values of anything named like a token, password, secret, key or sign before sending a
+line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false` it is empty.
+
 ---
 
 ### 5. Application Versioning, Security & JWT Key Management

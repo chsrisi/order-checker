@@ -168,6 +168,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/dev/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Backend log
+         * @description Lines of `backend.log` and its rotated copies, newest first, masked (T11.5). Filters: `level` (minimum), `logger` (name prefix), `q` (text), `request_id`. Page back with `before` = the previous page's `next`. Read-only; no raw download.
+         */
+        get: operations["read_logs_admin_dev_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/dev/shopee/auth-link": {
         parameters: {
             query?: never;
@@ -1574,6 +1594,23 @@ export interface components {
              */
             language: "id" | "en";
         };
+        /**
+         * LogPage
+         * @description A page of the backend log, newest first (T11.5, P-54). Each entry is the log line's JSON
+         *     (``timestamp``, ``level``, ``logger``, ``message``, ``request_id`` and any extras), masked,
+         *     plus ``cursor``; a line that isn't JSON comes as ``{message, level, raw: true}``.
+         */
+        LogPage: {
+            /** Entries */
+            entries: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Next
+             * @description Pass as `before` for older lines; null at the oldest.
+             */
+            next?: string | null;
+        };
         /** MessageResponse */
         MessageResponse: {
             /** Message */
@@ -2410,6 +2447,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_logs_admin_dev_logs_get: {
+        parameters: {
+            query?: {
+                level?: ("DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL") | null;
+                logger?: string | null;
+                q?: string | null;
+                request_id?: string | null;
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogPage"];
                 };
             };
             /** @description Validation Error */

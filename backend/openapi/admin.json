@@ -1061,6 +1061,36 @@
         "title": "LanguageUpdate",
         "type": "object"
       },
+      "LogPage": {
+        "description": "A page of the backend log, newest first (T11.5, P-54). Each entry is the log line's JSON\n(``timestamp``, ``level``, ``logger``, ``message``, ``request_id`` and any extras), masked,\nplus ``cursor``; a line that isn't JSON comes as ``{message, level, raw: true}``.",
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `before` for older lines; null at the oldest.",
+            "title": "Next"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "LogPage",
+        "type": "object"
+      },
       "MessageResponse": {
         "properties": {
           "message": {
@@ -2973,6 +3003,150 @@
           }
         ],
         "summary": "Audit log",
+        "tags": [
+          "admin",
+          "dev"
+        ]
+      }
+    },
+    "/admin/dev/logs": {
+      "get": {
+        "description": "Lines of `backend.log` and its rotated copies, newest first, masked (T11.5). Filters: `level` (minimum), `logger` (name prefix), `q` (text), `request_id`. Page back with `before` = the previous page's `next`. Read-only; no raw download.",
+        "operationId": "read_logs_admin_dev_logs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DEBUG",
+                    "INFO",
+                    "WARNING",
+                    "ERROR",
+                    "CRITICAL"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "logger",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Logger"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "request_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Request Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "pattern": "^\\d+:\\d+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Backend log",
         "tags": [
           "admin",
           "dev"

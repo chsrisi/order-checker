@@ -99,6 +99,20 @@ export const en: Dict = {
   'dev.audit.ok': "Done",
   'dev.audit.refresh': "Refresh",
 
+  // devLogs
+  'devLogs.auto': "Auto-refresh (10 s)",
+  'devLogs.col.level': "Level",
+  'devLogs.col.logger': "Logger",
+  'devLogs.col.message': "Message",
+  'devLogs.col.time': "Time",
+  'devLogs.level': "Minimum level",
+  'devLogs.logger': "Logger starts with",
+  'devLogs.note': "backend.log and its rotated copies, newest first. Tokens, passwords and keys are masked by the server. Open a row for the full line.",
+  'devLogs.older': "Older lines",
+  'devLogs.requestId': "Request id",
+  'devLogs.search': "Search",
+  'devLogs.text': "Text",
+
   // devShopee
   'devShopee.authorize': "Authorize on Shopee",
   'devShopee.code': "Authorization code",
@@ -324,6 +338,7 @@ export const en: Dict = {
   'nav.dev': "Dev",
   'nav.devShopee': "Shopee",
   'nav.devices': "Devices",
+  'nav.logs': "Logs",
   'nav.operations': "Operations",
   'nav.orders': "Orders",
   'nav.server': "Server",

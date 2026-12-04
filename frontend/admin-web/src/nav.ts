@@ -58,6 +58,7 @@ export const groups: NavGroup[] = [
   group('dev', 'nav.dev', [
     page('accounts', '/dev/accounts', 'nav.accounts', 'admins.manage'),
     page('devShopee', '/dev/shopee', 'nav.devShopee', 'shopee.credentials'),
+    page('logs', '/dev/logs', 'nav.logs', 'logs.read'),
     page('audit', '/dev/audit', 'nav.audit', 'audit.read'),
   ]),
 ]

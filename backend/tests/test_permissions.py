@@ -21,7 +21,8 @@ def test_the_role_table():
     assert ROLE_PERMISSIONS == {
         "client": {Perm.ORDERS_WORK},
         "admin": admin,
-        "dev": admin | {Perm.SHOPEE_CREDENTIALS, Perm.ADMINS_MANAGE, Perm.AUDIT_READ},
+        "dev": admin
+        | {Perm.SHOPEE_CREDENTIALS, Perm.ADMINS_MANAGE, Perm.AUDIT_READ, Perm.LOGS_READ},
     }
 
 
@@ -116,6 +117,7 @@ def test_permissions_of_is_sorted_by_the_endpoint():
         "admins.manage",
         "audit.read",
         "console",
+        "logs.read",
         "shopee.credentials",
         "shopee.ip",
     ]

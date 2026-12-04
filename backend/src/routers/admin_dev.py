@@ -1,11 +1,12 @@
 """Dev-only console endpoints (T11.3-T11.6, DEV_SCOPE_SPEC §4, P-52). Each one asks for its own
 permission; only the ``dev`` role has them."""
 
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Path, Query, Response
 
 from ..models import (
+    LogPage,
     ShopeeAuthLink,
     AccountCreate,
     AuditEntry,
@@ -14,7 +15,7 @@ from ..models import (
     UserResponse,
 )
 from ..permissions import Perm
-from ..services import account_service, queries, shopee_auth
+from ..services import account_service, log_service, queries, shopee_auth
 from ..services.auth_service import require
 
 dev_router = APIRouter(prefix="/dev", tags=["dev"])
@@ -110,3 +111,26 @@ def shopee_auth_link(
     current_user: User = Depends(require(Perm.SHOPEE_CREDENTIALS)),
 ):
     return {"url": shopee_auth.auth_link(redirect)}
+
+
+@dev_router.get(
+    "/logs",
+    response_model=LogPage,
+    summary="Backend log",
+    description=(
+        "Lines of `backend.log` and its rotated copies, newest first, masked (T11.5). Filters: "
+        "`level` (minimum), `logger` (name prefix), `q` (text), `request_id`. Page back with "
+        "`before` = the previous page's `next`. Read-only; no raw download."
+    ),
+)
+def read_logs(
+    level: Optional[Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]] = None,
+    logger: Optional[str] = Query(default=None, max_length=200),
+    q: Optional[str] = Query(default=None, max_length=200),
+    request_id: Optional[str] = Query(default=None, max_length=100),
+    before: Optional[str] = Query(default=None, max_length=64, pattern=r"^\d+:\d+$"),
+    limit: int = Query(default=200, ge=1, le=log_service.MAX_LIMIT),
+    current_user: User = Depends(require(Perm.LOGS_READ)),
+):
+    filters = log_service.Filters(level, logger or None, q or None, request_id or None)
+    return log_service.read(filters, before, limit)

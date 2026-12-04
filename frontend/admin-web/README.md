@@ -77,6 +77,9 @@ fails when the committed file is stale.
   yourself, the server enforces the same) and Audit log (`views/AuditView.vue`, `audit.read`,
   paged back by `before`). `stores/devAccounts.ts`. `PasswordDialog` takes `minLength` (12 for
   console accounts). Layout decided at UX acceptance (DQ14).
+- Logs (T11.5): Dev → Logs (`views/LogsView.vue`, `logs.read`; `stores/devLogs.ts`): filters,
+  a row expands to its whole (server-masked) JSON line, "Older lines" pages by the server's
+  cursor, auto-refresh every 10 s while switched on.
 - Shopee IP (T11.1): `stores/shopeeIp.ts` loads `GET /admin/shopee-config/ip` at start and on
   every reconnect and follows `shopee_ip_update` frames; `ShopeeIpBanner.vue` in the shell warns
   while Shopee refuses the server IP. Dismiss is `sessionStorage` `oc.console.shopeeIpDismissed`

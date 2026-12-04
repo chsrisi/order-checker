@@ -59,6 +59,12 @@
     "admin": false,
     "dev": true
   },
+  "GET /admin/dev/logs": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
   "GET /admin/dev/shopee/auth-link": {
     "login": true,
     "client": false,
