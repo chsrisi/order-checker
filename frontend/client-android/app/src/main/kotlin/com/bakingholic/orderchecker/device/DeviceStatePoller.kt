@@ -2,6 +2,7 @@ package com.bakingholic.orderchecker.device
 
 import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.core.UiText
+import com.bakingholic.orderchecker.api.model.DeviceCommand
 import com.bakingholic.orderchecker.api.model.DeviceLogoutReason
 import com.bakingholic.orderchecker.api.model.DeviceStateAssignment
 import com.bakingholic.orderchecker.api.model.DeviceStateRequest
@@ -68,6 +69,8 @@ class DeviceStatePoller(
     private val updateTokens: UpdateTokenStore = InMemoryUpdateTokenStore(),
     /** Called with `config_version` after each answered poll (T8.5). */
     private val onConfigVersion: suspend (String?) -> Unit = {},
+    /** Called with the waiting commands after each answered poll (T8.4b); must not block. */
+    private val onCommands: (List<DeviceCommand>) -> Unit = {},
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -114,6 +117,7 @@ class DeviceStatePoller(
                     val state = json.decodeFromString(DeviceStateResponse.serializer(), response.body)
                     state.deviceToken?.let { updateTokens.save(it) } // T8.2
                     runCatching { onConfigVersion(state.configVersion) } // T8.5
+                    state.commands?.takeIf { it.isNotEmpty() }?.let { runCatching { onCommands(it) } } // T8.4b
                     handle(state, caller.isActive)
                 }
                 else -> {

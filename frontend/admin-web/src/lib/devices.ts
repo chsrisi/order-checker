@@ -8,7 +8,7 @@ import { t, type Key } from '../i18n'
 type Device = Schemas['AdminDeviceResponse']
 type Worker = Schemas['UserResponse']
 export type SwitchMode = 'direct' | 'preselect'
-export type DeviceAction = 'approve' | 'switch' | 'cancel' | 'logout' | 'rename' | 'settings' | 'revoke'
+export type DeviceAction = 'approve' | 'switch' | 'cancel' | 'logout' | 'rename' | 'settings' | 'updateNow' | 'reloadConfig' | 'revoke'
 
 /** How long a collected switch stays on the card; failures stay longer (P-26 brief, point 4). */
 export const COLLECTED_SHOWN_MS = 60_000
@@ -43,6 +43,8 @@ const LABELS = {
   logout: 'device.action.logout',
   rename: 'device.action.rename',
   settings: 'device.action.settings',
+  updateNow: 'device.action.updateNow',
+  reloadConfig: 'device.action.reloadConfig',
   revoke: 'device.action.revoke',
 } as const satisfies Record<DeviceAction, string>
 
@@ -52,11 +54,11 @@ export function actionsFor(d: Device): { primary: DeviceAction | null; menu: { k
   if (d.status === 'revoked') return { primary: null, menu: [] }
   const waiting = d.assignment != null
   if (d.status === 'pending') {
-    return { primary: waiting ? 'cancel' : 'approve', menu: [waiting ? 'approve' : 'switch', 'rename', 'settings', 'revoke'].map((k) => item(k as DeviceAction)) }
+    return { primary: waiting ? 'cancel' : 'approve', menu: [waiting ? 'approve' : 'switch', 'rename', 'settings', 'updateNow', 'revoke'].map((k) => item(k as DeviceAction)) }
   }
   return {
     primary: waiting ? 'cancel' : 'switch',
-    menu: [...(waiting ? (['switch'] as const) : []), 'logout', 'rename', 'settings', 'revoke'].map((k) => item(k as DeviceAction)),
+    menu: [...(waiting ? (['switch'] as const) : []), 'logout', 'rename', 'settings', 'updateNow', 'reloadConfig', 'revoke'].map((k) => item(k as DeviceAction)),
   }
 }
 
@@ -173,4 +175,32 @@ export function configBody(f: ConfigForm): { body: DeviceConfigBody } | { error:
   if (f.scanInput !== 'default') body.scan_input = f.scanInput
   if (f.scanSuffix !== 'default') body.scan_suffix = f.scanSuffix
   return { body }
+}
+
+export type CommandKind = 'update_now' | 'refresh_config'
+export type CommandState = { kind: 'waiting' | 'done' | 'failed'; text: string }
+
+const COMMAND_KEYS = { update_now: 'device.command.updateNow', refresh_config: 'device.command.reloadConfig' } as const
+
+/**
+ * The device's waiting commands, or how the last one ended while it is worth showing (T8.4b):
+ * "Update now: waiting for the device", "… done (up_to_date)", "… failed (…)". A cancel is the
+ * admin's own doing and is not shown.
+ */
+export function commandStates(d: Device, now: Date): CommandState[] {
+  const waiting = (d.commands ?? []).map((c) => ({
+    kind: 'waiting' as const,
+    text: t('device.command.waiting', { command: t(COMMAND_KEYS[c.kind]) }),
+  }))
+  const last = d.last_command
+  if (!last || last.outcome === 'cancelled' || waiting.length) return waiting
+  const age = now.getTime() - parseUtc(last.at).getTime()
+  if (age > (last.outcome === 'done' ? COLLECTED_SHOWN_MS : FAILURE_SHOWN_MS)) return []
+  const command = t(COMMAND_KEYS[last.kind])
+  const detail = last.detail ? ` (${last.detail})` : ''
+  return [
+    last.outcome === 'done'
+      ? { kind: 'done', text: t('device.command.done', { command }) + detail }
+      : { kind: 'failed', text: t('device.command.failed', { command }) + detail },
+  ]
 }

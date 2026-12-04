@@ -199,7 +199,11 @@ deletes the key: the device then registers as a new `pending` device.
   start and whenever a register or poll answer carries a new `config_version`. Scan suffix and
   scan input apply at once; a pushed server profile only after `net/probeProfile` reached one of
   its addresses (otherwise the old profile stays), and never logs anyone out. A service token
-  the server doesn't send keeps the one typed in hidden settings.
+  the server doesn't send keeps the one typed in hidden settings. `DeviceCommandRunner` (T8.4b)
+  runs *Update now* and *Reload settings* from the console: from a `device_command` socket
+  frame or the login-screen poll, each id once; an update waits until no scan is queued or
+  sending (`AppViewModel` sets `busy`), is acknowledged (signed `/v2/device/ack`) and then
+  shows Android's install prompt.
 - `scan/` + `ui/scan/`: the wedge scan input (T6.15a): `ScanField`, suffix setting, scanner test.
 - `ops/` + `ui/ops/`: the logged-in app (V2_UX §2.2): `OpsRepository` (orders, picks, outbound
   history and stock from `/v2/ws` snapshots, requested on every connect; actions over `/v2`),

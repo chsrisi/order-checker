@@ -17,6 +17,12 @@
     "admin": true,
     "dev": true
   },
+  "DELETE /admin/devices/{device_id}/commands/{kind}": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "DELETE /admin/users": {
     "login": true,
     "client": false,
@@ -281,6 +287,12 @@
     "admin": true,
     "dev": true
   },
+  "POST /admin/devices/{device_id}/commands": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "POST /admin/devices/{device_id}/logout": {
     "login": true,
     "client": false,
@@ -526,6 +538,12 @@
     "client": true,
     "admin": true,
     "dev": true
+  },
+  "POST /v2/device/ack": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
   },
   "POST /v2/device/register": {
     "login": true,

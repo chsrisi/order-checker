@@ -19,7 +19,7 @@ from fake_redis import FakeRedis
 from src import config
 from src.models import AuthSession, Device, DeviceStateRequest, WSMessageType
 from src.services import auth_service, device_assignment_service as service, queries
-from src.services.managers import conn_mgr, device_assignment_manager
+from src.services.managers import conn_mgr, device_assignment_manager, device_command_manager
 
 from .factories import add_user
 from .test_devices_pg import keypair, sign
@@ -36,6 +36,7 @@ def nonce(at: float | None = None) -> str:
 def redis(monkeypatch):
     fake = FakeRedis()
     monkeypatch.setattr(device_assignment_manager, "redis_mgr", fake)
+    monkeypatch.setattr(device_command_manager, "redis_mgr", fake)
     return fake
 
 

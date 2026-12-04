@@ -253,6 +253,26 @@ def device_ids_for_sessions(sids: Iterable[str]) -> set[str]:
         return {row[0] for row in rows}
 
 
+def session_ids_of_device(device_id: str) -> set[str]:
+    """Live (not revoked) sessions bound to the device (T8.4b: where commands go)."""
+    with get_db() as db:
+        rows = db.execute(
+            select(AuthSession.id).where(
+                AuthSession.device_id == device_id, AuthSession.revoked_at.is_(None)
+            )
+        )
+        return {row[0] for row in rows}
+
+
+def device_id_of_session(sid: str) -> Optional[str]:
+    with get_db() as db:
+        return db.execute(
+            select(AuthSession.device_id).where(
+                AuthSession.id == sid, AuthSession.revoked_at.is_(None)
+            )
+        ).scalar_one_or_none()
+
+
 def get_device(device_id: str) -> Optional[Device]:
     with get_db() as db:
         device = db.get(Device, device_id)

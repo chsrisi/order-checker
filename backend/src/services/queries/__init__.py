@@ -17,6 +17,8 @@ from .devices import (
     issue_device_token,
     get_device_by_token,
     set_device_config,
+    session_ids_of_device,
+    device_id_of_session,
 )
 from .accounts import list_console_accounts, record_audit, list_audit, audit_since
 from .users import (
@@ -122,6 +124,8 @@ __all__ = [
     "issue_device_token",
     "get_device_by_token",
     "set_device_config",
+    "session_ids_of_device",
+    "device_id_of_session",
     "get_db",
     "SessionLocal",
     "get_user_data",

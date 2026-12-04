@@ -20,7 +20,7 @@ from cryptography.hazmat.primitives.serialization import load_der_public_key
 
 from ..exceptions import DomainException
 from ..models import Device, DeviceRegisterRequest, DeviceRegisterResponse, User
-from . import auth_service, device_config_service, queries
+from . import auth_service, device_audit, device_config_service, queries
 from .managers import conn_mgr
 
 logger = logging.getLogger("backend.services.device_service")
@@ -133,6 +133,13 @@ async def set_status(device_id: str, status: str, admin: str) -> Device:
             "sessions_revoked": len(sids),
         },
     )
+    if changed:
+        await device_audit.record(
+            admin,
+            "device.approve" if status == "active" else "device.revoke",
+            device.id,
+            {"worker": device.current_username, "sessions_revoked": len(sids)},
+        )
     return device
 
 

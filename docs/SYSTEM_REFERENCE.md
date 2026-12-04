@@ -150,7 +150,12 @@ CHECK `ck_users_language`; NULL = Indonesian).
 **`auth.audit_log`** (T11.3, P-51): `id` bigint PK; `at` (indexed); `actor` (username, or `cli`
 for a server script); `action` (`account.create.admin`, `account.create.dev`,
 `account.reset.admin`, `account.reset.dev`, `account.remove.admin`, …; `order.take_over`,
-`order.release`, `order.reassign` with `inputs` `{order_sn, from, to}`, T12.4); `target`; `inputs`
+`order.release`, `order.reassign` with `inputs` `{order_sn, from, to}`, T12.4; device actions
+since T8.4b (`services/device_audit.py`, DC11), target = device id: `device.approve`,
+`device.revoke`, `device.rename`, `device.config`, `device.assign`, `device.assign_cancel`,
+`device.logout`, `device.command`, `device.command_cancel`, and `device.command_ack` with actor
+`device:<id>`, `ok` false for a failed command, `result` its detail; login requests stay
+log-only); `target`; `inputs`
 JSONB (never a password, token or code); `ok`; `result`. Written by the service functions
 (`services/account_service.py`), so the console and the scripts leave the same rows. Kept
 indefinitely.
@@ -295,7 +300,9 @@ previous release tag.
 | `device_assign_index` | sorted set of the assignments' JSON by expiry | none (members removed on collect, cancel, replace, expiry) | admins; the expiry sweeper |
 | `device_assign_last:<device>` | last assignment's outcome (JSON) | 3600 s | admin actions, polls, sweeper |
 | `device_logout_reason:<device>` | `{kind: logout\|switch, admin, username}` | 24 h; read once (`GETDEL`) | admin logout or switch that ended a session |
-| `device_state_rate:<device>`, `device_state_nonce:<device>:<nonce>`, `device_seen:<device>` | poll limit, seen nonces, "reachable" | 2 s; 600 s; 30 s | device state polls |
+| `device_state_rate:<device>`, `device_state_nonce:<device>:<nonce>`, `device_seen:<device>` | poll limit, seen nonces (polls and acks), "reachable" | 2 s; 600 s; 30 s | device state polls |
+| `device_cmd:<device>:<kind>` | a waiting command (JSON), one per kind, until acked | `DEVICE_COMMAND_TTL_SECONDS` (86400) | admin commands (T8.4b), acks |
+| `device_cmd_last:<device>` | how the last command ended (JSON) | 3600 s | acks, cancels |
 
 Redis needs ≥ 6.2 (`GETDEL`). Compose ships `redis:8.8-alpine`.
 
@@ -952,6 +959,14 @@ committed export `backend/openapi/v2.json`.
   (`orderchecker-<code>.apk`, `latest.json`), written only by `scripts.publish_client_release`
   (higher versionCode required, SHA-256 checked after copy, metadata replaced atomically last);
   compose mounts `RELEASES_VOLUME` read-only.
+- Device commands (T8.4b, `services/device_command_service.py`,
+  `managers/device_command_manager.py`): `update_now` and `refresh_config` wait in Redis until the
+  device acks them; delivered by `conn_mgr.send_to_sessions` to the v2 sockets of the device's
+  live sessions (`queries.session_ids_of_device`), on a v2 socket's connect
+  (`routers/websocket.py` `_deliver_device_commands`), and in every state answer. The ack is
+  signed like the poll and shares its nonce store. The app (`device/DeviceCommandRunner.kt`)
+  skips ids it handled, waits for an idle scan queue before an update, and acks before the
+  install starts.
 - Device config (T8.5, `services/device_config_service.py`): `PUT /admin/devices/{id}/config`
   stores the settings (validated by `DeviceConfigSettings`, only set keys kept);
   `GET /v2/device/config` answers them to the device holding a valid update token (always

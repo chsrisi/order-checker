@@ -7,7 +7,7 @@ import { useSession } from '../stores/session'
 import { usePolling } from '../lib/usePolling'
 import { useNow } from '../lib/useNow'
 import { timeAgo } from '../lib/time'
-import { actionLabel, actionsFor, deviceName, deviceStatusLabel, presence, switchState, updateTokenText, type DeviceAction } from '../lib/devices'
+import { actionLabel, actionsFor, deviceName, deviceStatusLabel, presence, switchState, updateTokenText, commandStates, type DeviceAction } from '../lib/devices'
 import { useDeviceActions } from '../lib/useDeviceActions'
 import DeviceCard from '../components/DeviceCard.vue'
 import SwitchWorkerDialog from '../components/SwitchWorkerDialog.vue'
@@ -34,6 +34,9 @@ function statusCell(d: Device) {
   return h('div', { style: 'display:grid;gap:2px' }, [
     h(NText, { type: here.kind === 'online' ? 'success' : here.kind === 'reachable' ? 'info' : 'default', depth: here.kind === 'offline' ? 3 : undefined }, () => here.text),
     sw ? h(NText, { type: sw.kind === 'collected' ? 'success' : sw.kind === 'waiting' ? 'info' : 'warning' }, () => sw.text) : null,
+    ...commandStates(d, now.value).map((c) =>
+      h(NText, { type: c.kind === 'done' ? 'success' : c.kind === 'waiting' ? 'info' : 'warning', 'data-test': 'command-state' }, () => c.text),
+    ),
   ])
 }
 

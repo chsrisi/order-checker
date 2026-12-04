@@ -95,6 +95,105 @@
         "title": "ContractRange",
         "type": "object"
       },
+      "DeviceAckRequest": {
+        "description": "A signature by the device key over\n``oc-device:ack:<device_id>:<command_id>:<nonce>``.",
+        "properties": {
+          "command_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short and without secrets, e.g. `up_to_date`, `installing 9`, `profile_unreachable`.",
+            "title": "Detail"
+          },
+          "device_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "nonce": {
+            "description": "As for `/v2/device/state`.",
+            "pattern": "^[0-9]{10}-[A-Za-z0-9_]{8,48}$",
+            "title": "Nonce",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "done",
+              "failed"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "signature": {
+            "description": "Base64 DER ECDSA signature (SHA-256) over the UTF-8 string `oc-device:ack:<device_id>:<command_id>:<nonce>`.",
+            "maxLength": 512,
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "command_id",
+          "result",
+          "nonce",
+          "signature"
+        ],
+        "title": "DeviceAckRequest",
+        "type": "object"
+      },
+      "DeviceAckResponse": {
+        "properties": {
+          "acknowledged": {
+            "description": "False when the command was gone already (acked, replaced, cancelled or expired); nothing to do either way.",
+            "title": "Acknowledged",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "acknowledged"
+        ],
+        "title": "DeviceAckResponse",
+        "type": "object"
+      },
+      "DeviceCommand": {
+        "description": "A command for the device (T8.4b, P-77). Delivered until acknowledged; ignore an `id`\nalready handled.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`update_now`: check for an update now and offer to install it. `refresh_config`: fetch `GET /v2/device/config` again.",
+            "enum": [
+              "update_now",
+              "refresh_config"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "DeviceCommand",
+        "type": "object"
+      },
       "DeviceConfigResponse": {
         "description": "The device's pushed settings (T8.5). Keys that are null are not pushed.",
         "properties": {
@@ -490,6 +589,14 @@
               }
             ],
             "description": "A worker switch by the admin, handed over once."
+          },
+          "commands": {
+            "description": "Commands waiting for this device (T8.4b), until acknowledged.",
+            "items": {
+              "$ref": "#/components/schemas/DeviceCommand"
+            },
+            "title": "Commands",
+            "type": "array"
           },
           "config_version": {
             "anyOf": [
@@ -2787,6 +2894,108 @@
         "summary": "Newest operator-app release",
         "tags": [
           "v2 \u00b7 client release"
+        ]
+      }
+    },
+    "/v2/device/ack": {
+      "post": {
+        "description": "No user token: signed with the registered device key over `oc-device:ack:<device_id>:<command_id>:<nonce>` (T8.4b). Removes the command, so it is not delivered again. `acknowledged: false` when it was gone already.",
+        "operationId": "device_ack_v2_device_ack_post",
+        "parameters": [
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceAckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceAckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad signature, nonce reused or more than 5 minutes off"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Device not registered, or revoked"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Redis unavailable"
+          }
+        },
+        "summary": "Report how a command ended",
+        "tags": [
+          "v2 \u00b7 device"
         ]
       }
     },

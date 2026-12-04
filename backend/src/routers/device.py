@@ -8,6 +8,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, Request
 
 from ..models import (
+    DeviceAckRequest,
+    DeviceAckResponse,
     DeviceConfigResponse,
     DeviceRegisterRequest,
     DeviceRegisterResponse,
@@ -96,3 +98,24 @@ async def device_config(
     ),
 ):
     return await device_config_service.for_token(x_device_token)
+
+
+@router.post(
+    "/ack",
+    response_model=DeviceAckResponse,
+    summary="Report how a command ended",
+    description=(
+        "No user token: signed with the registered device key over "
+        "`oc-device:ack:<device_id>:<command_id>:<nonce>` (T8.4b). Removes the command, so it "
+        "is not delivered again. `acknowledged: false` when it was gone already."
+    ),
+    dependencies=[Depends(require_client_version)],
+    responses={
+        **GATE_RESPONSES,
+        400: {"description": "Bad signature, nonce reused or more than 5 minutes off"},
+        403: {"description": "Device not registered, or revoked"},
+        503: {"description": "Redis unavailable"},
+    },
+)
+async def device_ack(body: DeviceAckRequest):
+    return await device_assignment_service.acknowledge(body)

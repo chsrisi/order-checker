@@ -51,6 +51,10 @@ export function useDeviceActions() {
       case 'settings':
         configuring.value = d
         return
+      case 'updateNow':
+        return attempt(() => devices.command(d.id, 'update_now'), t('device.done.commandSent', { name }))
+      case 'reloadConfig':
+        return attempt(() => devices.command(d.id, 'refresh_config'), t('device.done.commandSent', { name }))
       case 'revoke':
         dialog.error({
           title: t('device.revoke.title', { name }),

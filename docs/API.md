@@ -40,7 +40,9 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | GET/DELETE | `/admin/users` | Admin | List (`{username, scope, language}`)/delete client users. Delete restores the stock of the user's pick entries (like `DELETE /pick-items/{id}`), deletes its scans and tokens, releases its orders and closes its WebSocket sessions |
 | POST | `/admin/users` | Admin | Create a client-scope operator `{username, password}`; 409 if the username exists |
 | POST | `/admin/users/{username}/password` | Admin | Reset a client password `{password}`; revokes all sessions and closes sockets; 404 for unknown or admin accounts |
-| GET | `/admin/devices` | Admin | v2 devices, most recently seen first: `id`, `status` (`pending`/`active`/`revoked`), `current_username`, `model`, `android_version`, `app_version_code`, `enrolled_at`, `last_seen_at`, `online`, `reachable` (polled from its login screen within 30 s), `assignment` (`{username, mode, admin, created_at, expires_at}` or null), `last_assignment` (`{username, mode, admin, outcome, at}`, outcome `collected`/`expired`/`replaced`/`cancelled`/`invalid`, kept 1 h), `has_update_token` (T8.2), `config` (the pushed settings, T8.5, or null). Live: WS `devices_update` |
+| GET | `/admin/devices` | Admin | v2 devices, most recently seen first: `id`, `status` (`pending`/`active`/`revoked`), `current_username`, `model`, `android_version`, `app_version_code`, `enrolled_at`, `last_seen_at`, `online`, `reachable` (polled from its login screen within 30 s), `assignment` (`{username, mode, admin, created_at, expires_at}` or null), `last_assignment` (`{username, mode, admin, outcome, at}`, outcome `collected`/`expired`/`replaced`/`cancelled`/`invalid`, kept 1 h), `has_update_token` (T8.2), `config` (the pushed settings, T8.5, or null), `commands` (waiting, `[{id, kind, admin, created_at, expires_at}]`, T8.4b), `last_command` (`{id, kind, admin, outcome: done\|failed\|cancelled, detail, at}`, kept 1 h). Live: WS `devices_update` |
+| POST | `/admin/devices/{id}/commands` | Admin | `{kind: "update_now"\|"refresh_config"}` (T8.4b). Replaces a waiting command of that kind; sent to the device's open v2 sockets at once, else in its next state poll; waits up to `DEVICE_COMMAND_TTL_SECONDS` (24 h) for the device's ack. 409 `device_is_revoked`; 404; 503 Redis down. Returns the device |
+| DELETE | `/admin/devices/{id}/commands/{kind}` | Admin | Cancel a waiting command; idempotent. 503 Redis down. Returns the device |
 | PUT | `/admin/devices/{id}/config` | Admin | Replace the settings pushed to the device (T8.5): `{server_profile?: {primary, fallback?}, scan_input?: "wedge", scan_suffix?: "enter"\|"tab"}`. A key left out or null is not pushed; `{}` clears all. Addresses are `http(s)://host[:port]` without a path; `camera` and unknown keys are 422. 404 unknown. Returns the device |
 | POST | `/admin/devices/{id}/approve` | Admin | `pending` → `active` (T8.1). Idempotent on `active`; 409 `Device is revoked`; 404 unknown. Returns the device |
 | PATCH | `/admin/devices/{id}` | Admin | Rename `{label}` (at most 40, trimmed; empty or null clears it) (T8.6). 404 unknown. Returns the device |
@@ -179,8 +181,20 @@ device's `last_seen_at` and `app_version_code` (from `X-Client-Version`).
 
 **Device state (no token, gated, signed by the device key; T8.4a).** `POST /v2/device/state`
 `{device_id, nonce, signature, needs_token?}` → `{assignment, logout_reason, device_token,
-config_version}` (`needs_token` and `device_token` as on register, T8.2; `config_version` as
-below). `nonce` is
+config_version, commands}` (`needs_token` and `device_token` as on register, T8.2;
+`config_version` as below; `commands` `[{id, kind}]` waiting for the device, T8.4b).
+
+**Device commands (no user token, gated, signed; T8.4b).** A command (`update_now`: check for an
+update now and offer it; `refresh_config`: fetch `GET /v2/device/config` again) arrives as a
+`device_command` frame on the device's own v2 sockets (logged in; also right after a socket
+connects) and in `commands` of every state poll (login screen), **again until acknowledged**:
+skip ids already handled. Report the end with `POST /v2/device/ack` `{device_id, command_id,
+result: "done"|"failed", detail?, nonce, signature}`, signed over
+`oc-device:ack:<device_id>:<command_id>:<nonce>` (nonce as for the state poll) →
+`{acknowledged}` (false: it was gone already). `detail` is short and has no secrets
+(`up_to_date`, `installing 9`, `profile_unreachable`). For `update_now`, ack **before** starting
+the install (the install replaces the process). **400** bad signature, nonce reused or clock off;
+**403** not registered or revoked; **503** Redis down. `nonce` is
 `<unix seconds>-<8–48 of [A-Za-z0-9_]>`; `signature` is over
 `oc-device:state:<device_id>:<nonce>`. Poll every 5 s on the login screen in the foreground.
 `assignment` (once): `{username, mode: "direct", tokens}` (a session bound to this device: use
@@ -378,7 +392,7 @@ updates. Responses and server broadcasts have this envelope:
 ```
 
 Valid types are `users_update`, `login_requests_update` (admins), `devices_update` (admins), `outbound_update`, `shopee_orders_update`,
-`pick_item_entries_update`, `stocks_update`, `tasks_update` (admins and v2 sockets only), `shopee_ip_update` (admins, `[{ip, undeclared_since, last_seen_at}]` on a change only), and `error`. Clients should ignore
+`pick_item_entries_update`, `stocks_update`, `tasks_update` (admins and v2 sockets only), `shopee_ip_update` (admins, `[{ip, undeclared_since, last_seen_at}]` on a change only), `device_command` (v2 sockets of that device's sessions only, `[{id, kind}]`, T8.4b), and `error`. Clients should ignore
 unknown future event types and reconnect with a newly issued ticket.
 
 **Contract v2 socket (`/v2/ws`, since v0.6.0).** Ticket from `POST /v2/auth/ws-token`, then

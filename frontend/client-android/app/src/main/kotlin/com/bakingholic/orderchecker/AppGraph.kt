@@ -1,5 +1,11 @@
 package com.bakingholic.orderchecker
 
+import com.bakingholic.orderchecker.api.model.DeviceCommand
+import com.bakingholic.orderchecker.device.DeviceCommandRunner
+import com.bakingholic.orderchecker.device.UpdateControl
+import com.bakingholic.orderchecker.ws.WsEventType
+import com.bakingholic.orderchecker.ws.WsFrame
+import kotlinx.serialization.json.Json
 import com.bakingholic.orderchecker.device.ConfigTarget
 import com.bakingholic.orderchecker.device.DataStoreConfigVersionStore
 import com.bakingholic.orderchecker.device.DeviceConfigSync
@@ -122,6 +128,7 @@ class AppGraph(context: Context) {
         registrations,
         updateTokens = updateTokens,
         onConfigVersion = { configSync.onVersion(it) },
+        onCommands = { commands -> scope.launch { commandRunner.run(commands) } },
     )
 
     // Settings pushed from the console (T8.5): fetched with the update token.
@@ -150,12 +157,35 @@ class AppGraph(context: Context) {
         downloadDir = File(context.cacheDir, "updates"),
     )
 
+    // Commands from the console (T8.4b): update now, reload settings.
+    private val commandJson = Json { ignoreUnknownKeys = true }
+    val commandRunner = DeviceCommandRunner(
+        api,
+        deviceKeys,
+        registrations,
+        object : UpdateControl {
+            override suspend fun checkNow() = updates.checkNow()
+
+            override suspend fun update() = updates.update()
+        },
+        config = { configSync.sync() },
+    )
+
     init {
         scope.launch { profileStore.profile.collect { profile = it } }
         // Every session, restored ones included, feeds the login picker.
         scope.launch { session.user.filterNotNull().collect { knownWorkers.remember(it) } }
         scope.launch { updates.clearDownloads() }
         scope.launch { configSync.sync() } // T8.5: once at start; later on a new config_version
+        // T8.4b: commands on this device's own socket while logged in.
+        scope.launch {
+            ws.frames.collect { frame ->
+                if (frame is WsFrame.Event && frame.type == WsEventType.DEVICE_COMMAND) {
+                    val commands = frame.data.mapNotNull { runCatching { commandJson.decodeFromJsonElement(DeviceCommand.serializer(), it) }.getOrNull() }
+                    scope.launch { commandRunner.run(commands) }
+                }
+            }
+        }
         context.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) = ws.kick()

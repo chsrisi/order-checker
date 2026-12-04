@@ -66,6 +66,7 @@ class WSMessageType(str, PyEnum):
     DEVICES = "devices_update"  # admins only (T8.4a)
     TASKS = "tasks_update"  # v2 operator sockets and admins only, never v1 operators (T9.2)
     SHOPEE_IP = "shopee_ip_update"  # admins only, on a change (T11.1)
+    DEVICE_COMMAND = "device_command"  # the device's own v2 sockets only (T8.4b)
     ERROR = "error"
 
 
@@ -364,6 +365,45 @@ class AdminDeviceResponse(DeviceResponse):
         None, description="A worker switch waiting for the device to collect it."
     )
     last_assignment: Optional[AdminDeviceLastAssignment] = None
+    commands: List[AdminDeviceCommand] = Field(
+        default_factory=list, description="Commands waiting for the device (T8.4b)."
+    )
+    last_command: Optional[AdminDeviceLastCommand] = None
+
+
+DeviceCommandKind = Literal["update_now", "refresh_config"]
+
+
+class DeviceCommand(BaseModel):
+    """A command for the device (T8.4b, P-77). Delivered until acknowledged; ignore an `id`
+    already handled."""
+
+    id: str
+    kind: DeviceCommandKind = Field(
+        description="`update_now`: check for an update now and offer to install it. "
+        "`refresh_config`: fetch `GET /v2/device/config` again."
+    )
+
+
+class AdminDeviceCommand(DeviceCommand):
+    admin: str
+    created_at: UTCDateTime
+    expires_at: UTCDateTime
+
+
+class AdminDeviceLastCommand(BaseModel):
+    """How the device's last command ended, kept for an hour."""
+
+    id: str
+    kind: DeviceCommandKind
+    admin: str
+    outcome: Literal["done", "failed", "cancelled"]
+    detail: Optional[str] = Field(None, description="What the device reported, e.g. `up_to_date`.")
+    at: UTCDateTime
+
+
+class AdminDeviceCommandCreate(BaseModel):
+    kind: DeviceCommandKind
 
 
 class AdminDeviceUpdate(BaseModel):
@@ -947,6 +987,38 @@ class DeviceStateResponse(BaseModel):
     )
     device_token: Optional[str] = Field(None, description=DEVICE_TOKEN_DESCRIPTION)
     config_version: Optional[str] = Field(None, description=CONFIG_VERSION_DESCRIPTION)
+    commands: List[DeviceCommand] = Field(
+        default_factory=list,
+        description="Commands waiting for this device (T8.4b), until acknowledged.",
+    )
+
+
+class DeviceAckRequest(BaseModel):
+    """A signature by the device key over
+    ``oc-device:ack:<device_id>:<command_id>:<nonce>``."""
+
+    device_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    command_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    result: Literal["done", "failed"]
+    detail: Optional[str] = Field(
+        None,
+        max_length=200,
+        description="Short and without secrets, e.g. `up_to_date`, `installing 9`, "
+        "`profile_unreachable`.",
+    )
+    nonce: str = Field(pattern=DEVICE_NONCE_PATTERN, description="As for `/v2/device/state`.")
+    signature: str = Field(
+        max_length=512,
+        description="Base64 DER ECDSA signature (SHA-256) over the UTF-8 string "
+        "`oc-device:ack:<device_id>:<command_id>:<nonce>`.",
+    )
+
+
+class DeviceAckResponse(BaseModel):
+    acknowledged: bool = Field(
+        description="False when the command was gone already (acked, replaced, cancelled or "
+        "expired); nothing to do either way."
+    )
 
 
 class LoginRequestProof(BaseModel):

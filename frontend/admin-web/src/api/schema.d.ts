@@ -292,6 +292,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/devices/{device_id}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a command to a device
+         * @description `update_now` (check for an update now and offer it to install) or `refresh_config` (fetch the pushed settings again) (T8.4b). Replaces a waiting command of the same kind. Delivered to the device's open sockets at once, otherwise at its next login or login-screen poll, within `DEVICE_COMMAND_TTL_SECONDS` (24 h). The device reports back; `last_command` shows how it ended.
+         */
+        post: operations["send_device_command_admin_devices__device_id__commands_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/devices/{device_id}/commands/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a waiting device command
+         * @description Idempotent (T8.4b).
+         */
+        delete: operations["cancel_device_command_admin_devices__device_id__commands__kind__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/devices/{device_id}/config": {
         parameters: {
             query?: never;
@@ -1345,6 +1385,37 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** AdminDeviceCommand */
+        AdminDeviceCommand: {
+            /** Admin */
+            admin: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @description `update_now`: check for an update now and offer to install it. `refresh_config`: fetch `GET /v2/device/config` again.
+             * @enum {string}
+             */
+            kind: "update_now" | "refresh_config";
+        };
+        /** AdminDeviceCommandCreate */
+        AdminDeviceCommandCreate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "update_now" | "refresh_config";
+        };
         /**
          * AdminDeviceLastAssignment
          * @description What happened to the device's last assignment, kept for an hour.
@@ -1372,6 +1443,36 @@ export interface components {
             username: string;
         };
         /**
+         * AdminDeviceLastCommand
+         * @description How the device's last command ended, kept for an hour.
+         */
+        AdminDeviceLastCommand: {
+            /** Admin */
+            admin: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Detail
+             * @description What the device reported, e.g. `up_to_date`.
+             */
+            detail?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "update_now" | "refresh_config";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "done" | "failed" | "cancelled";
+        };
+        /**
          * AdminDeviceResponse
          * @description Admin listing: the device plus whether one of its sessions has a live socket now
          *     (V2_DELTA D8 / Q35). ``last_seen_at`` only moves on HTTP requests, so an idle but connected
@@ -1384,6 +1485,11 @@ export interface components {
             app_version_code?: number | null;
             /** @description A worker switch waiting for the device to collect it. */
             assignment?: components["schemas"]["AdminDeviceAssignment"] | null;
+            /**
+             * Commands
+             * @description Commands waiting for the device (T8.4b).
+             */
+            commands?: components["schemas"]["AdminDeviceCommand"][];
             /** @description Settings pushed to this device (T8.5); null: nothing pushed. */
             config?: components["schemas"]["DeviceConfigSettings"] | null;
             /** Current Username */
@@ -1404,6 +1510,7 @@ export interface components {
             /** Label */
             label?: string | null;
             last_assignment?: components["schemas"]["AdminDeviceLastAssignment"] | null;
+            last_command?: components["schemas"]["AdminDeviceLastCommand"] | null;
             /** Last Seen At */
             last_seen_at?: string | null;
             /** Model */
@@ -2997,6 +3104,136 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDeviceResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Device not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Redis unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    send_device_command_admin_devices__device_id__commands_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminDeviceCommandCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDeviceResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Device not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `device_is_revoked` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Redis unavailable (nothing sent) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    cancel_device_command_admin_devices__device_id__commands__kind__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "update_now" | "refresh_config";
                 device_id: string;
             };
             cookie?: never;

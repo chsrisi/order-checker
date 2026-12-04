@@ -136,6 +136,7 @@ class OpsRepository(
             WsEventType.STOCKS -> _stocks.value = decode(StockRow.serializer(), data)
             WsEventType.TASKS -> _tasks.value = decode(TaskResponse.serializer(), data)
             WsEventType.USERS -> Unit
+            WsEventType.DEVICE_COMMAND -> Unit // handled by DeviceCommandRunner (AppGraph)
         }
     }
 

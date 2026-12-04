@@ -122,6 +122,8 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
     )
 
     init {
+        // T8.4b: an `update_now` from the console waits until no scan is queued or sending.
+        graph.commandRunner.busy = { ops.pendingScans > 0 }
         viewModelScope.launch {
             graph.events.collect { event ->
                 when (event) {

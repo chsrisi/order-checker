@@ -15,6 +15,7 @@ enum class WsEventType(val wire: String) {
     PICK_ITEM_ENTRIES("pick_item_entries_update"),
     STOCKS("stocks_update"),
     TASKS("tasks_update"), // v2 only: the worker's open and blocked tasks (T9.2)
+    DEVICE_COMMAND("device_command"), // this device's own sockets only (T8.4b)
     ;
 
     companion object {

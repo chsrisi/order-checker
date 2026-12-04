@@ -524,6 +524,13 @@ answers, with nobody logged out. The device picks the settings up at its next lo
 login-screen poll (or at once with *Reload settings* from T8.4b). The camera choice appears once
 the camera reader exists (DC12).
 
+**Device commands (T8.4b, 2026-12-05).** The ⋯ menu adds *Update now* (pending and active
+devices) and *Reload settings* (active devices: a pending one has no update token to fetch
+settings with). The status line under the device shows "Update now: waiting for the device"
+until it reports back, then "… done (up_to_date)" / "… done (installing 9)" for a minute or
+"… failed (…)" for ten. On the scanner, *Update now* waits until no scan is queued or sending,
+then shows Android's install prompt; the person holding it confirms (no silent install, DC7).
+
 ### 2.9 Client Tasks (T9.4, 2026-11-27)
 
 - **Goal:** the worker sees what to do next (tasks from the admin and their claimed orders) and

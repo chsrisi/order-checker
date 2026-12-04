@@ -1067,6 +1067,27 @@
             "required": false,
             "type": "object"
           },
+          "commands": {
+            "items": {
+              "nullable": false,
+              "properties": {
+                "id": {
+                  "nullable": false,
+                  "required": true,
+                  "type": "string"
+                },
+                "kind": {
+                  "nullable": false,
+                  "required": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "nullable": false,
+            "required": false,
+            "type": "array"
+          },
           "config_version": {
             "nullable": true,
             "required": false,

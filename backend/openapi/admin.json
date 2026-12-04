@@ -205,6 +205,63 @@
         "title": "AdminDeviceAssignment",
         "type": "object"
       },
+      "AdminDeviceCommand": {
+        "properties": {
+          "admin": {
+            "title": "Admin",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`update_now`: check for an update now and offer to install it. `refresh_config`: fetch `GET /v2/device/config` again.",
+            "enum": [
+              "update_now",
+              "refresh_config"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "admin",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "AdminDeviceCommand",
+        "type": "object"
+      },
+      "AdminDeviceCommandCreate": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "update_now",
+              "refresh_config"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "AdminDeviceCommandCreate",
+        "type": "object"
+      },
       "AdminDeviceLastAssignment": {
         "description": "What happened to the device's last assignment, kept for an hour.",
         "properties": {
@@ -252,6 +309,62 @@
         "title": "AdminDeviceLastAssignment",
         "type": "object"
       },
+      "AdminDeviceLastCommand": {
+        "description": "How the device's last command ended, kept for an hour.",
+        "properties": {
+          "admin": {
+            "title": "Admin",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the device reported, e.g. `up_to_date`.",
+            "title": "Detail"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "update_now",
+              "refresh_config"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "admin",
+          "outcome",
+          "at"
+        ],
+        "title": "AdminDeviceLastCommand",
+        "type": "object"
+      },
       "AdminDeviceResponse": {
         "description": "Admin listing: the device plus whether one of its sessions has a live socket now\n(V2_DELTA D8 / Q35). ``last_seen_at`` only moves on HTTP requests, so an idle but connected\ndevice would otherwise look stale.",
         "properties": {
@@ -287,6 +400,14 @@
               }
             ],
             "description": "A worker switch waiting for the device to collect it."
+          },
+          "commands": {
+            "description": "Commands waiting for the device (T8.4b).",
+            "items": {
+              "$ref": "#/components/schemas/AdminDeviceCommand"
+            },
+            "title": "Commands",
+            "type": "array"
           },
           "config": {
             "anyOf": [
@@ -340,6 +461,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/AdminDeviceLastAssignment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_command": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminDeviceLastCommand"
               },
               {
                 "type": "null"
@@ -3937,6 +4068,201 @@
           }
         ],
         "summary": "Switch the worker on a device",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/devices/{device_id}/commands": {
+      "post": {
+        "description": "`update_now` (check for an update now and offer it to install) or `refresh_config` (fetch the pushed settings again) (T8.4b). Replaces a waiting command of the same kind. Delivered to the device's open sockets at once, otherwise at its next login or login-screen poll, within `DEVICE_COMMAND_TTL_SECONDS` (24 h). The device reports back; `last_command` shows how it ended.",
+        "operationId": "send_device_command_admin_devices__device_id__commands_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminDeviceCommandCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminDeviceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin scope required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Device not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`device_is_revoked`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Redis unavailable (nothing sent)"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send a command to a device",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/devices/{device_id}/commands/{kind}": {
+      "delete": {
+        "description": "Idempotent (T8.4b).",
+        "operationId": "cancel_device_command_admin_devices__device_id__commands__kind__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "update_now",
+                "refresh_config"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminDeviceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin scope required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Device not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Redis unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel a waiting device command",
         "tags": [
           "admin"
         ]

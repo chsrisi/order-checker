@@ -18,6 +18,8 @@ from ..models import (
     AdminDeviceAssign,
     AdminDeviceUpdate,
     AdminDeviceResponse,
+    AdminDeviceCommandCreate,
+    DeviceCommandKind,
     DeviceConfigSettings,
     AdminPasswordReset,
     AdminUserCreate,
@@ -271,6 +273,55 @@ async def set_device_config(
     current_user: User = Depends(require_admin),
 ):
     return await device_assignment_service.set_config(device_id, body, current_user.username or "")
+
+
+@router.post(
+    "/devices/{device_id}/commands",
+    response_model=AdminDeviceResponse,
+    summary="Send a command to a device",
+    description=(
+        "`update_now` (check for an update now and offer it to install) or `refresh_config` "
+        "(fetch the pushed settings again) (T8.4b). Replaces a waiting command of the same "
+        "kind. Delivered to the device's open sockets at once, otherwise at its next login or "
+        "login-screen poll, within `DEVICE_COMMAND_TTL_SECONDS` (24 h). The device reports "
+        "back; `last_command` shows how it ended."
+    ),
+    responses={
+        403: {"description": "Admin scope required"},
+        404: {"description": "Device not found"},
+        409: {"description": "`device_is_revoked`"},
+        503: {"description": "Redis unavailable (nothing sent)"},
+    },
+)
+async def send_device_command(
+    body: AdminDeviceCommandCreate,
+    device_id: str = DeviceId,
+    current_user: User = Depends(require_admin),
+):
+    return await device_assignment_service.send_command(
+        device_id, body.kind, current_user.username or ""
+    )
+
+
+@router.delete(
+    "/devices/{device_id}/commands/{kind}",
+    response_model=AdminDeviceResponse,
+    summary="Cancel a waiting device command",
+    description="Idempotent (T8.4b).",
+    responses={
+        403: {"description": "Admin scope required"},
+        404: {"description": "Device not found"},
+        503: {"description": "Redis unavailable"},
+    },
+)
+async def cancel_device_command(
+    kind: DeviceCommandKind,
+    device_id: str = DeviceId,
+    current_user: User = Depends(require_admin),
+):
+    return await device_assignment_service.cancel_command(
+        device_id, kind, current_user.username or ""
+    )
 
 
 @router.post(
