@@ -226,6 +226,13 @@ Failures are lines, not alerts, so the scanner keeps going. Order lines show in 
 Item modes; after a claim, Input switches to Item only when no other order scan is waiting.
 Logging out with scans waiting asks first. Stock, Tasks and Finder keep "Still saving".
 
+**Takeover and console release/reassign: built (2026-12-04, T12.4, CQ3).** A red order line
+held by another worker names them (*Pesanan sedang dikerjakan bob.*) and offers **Ambil alih**;
+the confirm says the order and what was picked for it move to you and stock doesn't change. The
+old holder's app says the order left their list (*… dilepas, atau diambil alih*). In the
+console, an expanded claimed order card has *Berikan ke…* + **Pindahkan** (reassign, with its
+picks) and **Lepas** (release, with a confirm; disabled while the order has picks).
+
 ### 2.4 Admin Workers (D9)
 
 - **Goal:** manage operator accounts in the console; see who is on which device.

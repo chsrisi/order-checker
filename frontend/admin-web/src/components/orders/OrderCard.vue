@@ -4,6 +4,7 @@ import { NCheckbox, NTag, NText, NTooltip } from 'naive-ui'
 import { isLate, orderStateLabel, packageCoverage, pickupCode, progress, scansFor, skuLabel, type Order, type Outbound, type PickEntry } from '../../lib/orders'
 import { formatShort } from '../../lib/time'
 import { useOrdersBoard } from '../../stores/ordersBoard'
+import ClaimActions from './ClaimActions.vue'
 import { t } from '../../i18n'
 
 /**
@@ -79,6 +80,7 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
         </div>
         <NTag size="small" :type="lineType[line.state]" :bordered="false">{{ line.picked }} / {{ line.required }}</NTag>
       </div>
+      <ClaimActions v-if="order.owner_user" :order="order" :picks="picks" />
       <NText v-if="order.info && order.info.length > 1" depth="3" class="block">{{ t('order.split', { n: order.info.length }) }}</NText>
       <NText v-if="notes.length" depth="3" class="block">{{ t('order.note', { notes: notes.join(' · ') }) }}</NText>
       <NText v-if="mine.length" depth="3" class="block">

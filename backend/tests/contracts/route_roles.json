@@ -335,6 +335,18 @@
     "admin": false,
     "dev": true
   },
+  "POST /admin/shopee/orders/{order_sn}/reassign": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/shopee/orders/{order_sn}/release": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "POST /admin/tasks/count": {
     "login": true,
     "client": false,
@@ -540,6 +552,12 @@
     "dev": false
   },
   "POST /v2/shopee/orders/{order_sn}/picks/unassign": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/shopee/orders/{order_sn}/takeover": {
     "login": true,
     "client": true,
     "admin": false,

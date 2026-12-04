@@ -99,7 +99,7 @@
     <!-- Messages -->
     <string name="err_offline">Cannot connect to server. Please check your network connection.</string>
     <string name="err_server">Server error occurred.</string>
-    <string name="msg_order_gone">%1$s (%2$s) is no longer in your list: it was completed, cancelled or released.</string>
+    <string name="msg_order_gone">%1$s (%2$s) is no longer in your list: it was completed, cancelled, released or taken over.</string>
     <string name="msg_invalid_sn">Invalid Order SN. Must start with YYMMDD.</string>
     <string name="msg_order_refresh">Order not found; refreshing from the server…</string>
     <string name="msg_order_not_found">Order not found. Please check it.</string>
@@ -317,4 +317,10 @@
     <string name="queue_already_scanned">%1$s already scanned</string>
     <string name="queue_logout_title">Scans still sending</string>
     <string name="queue_logout_text">Not sent yet: %1$d. They will be lost if you log out.</string>
+    <!-- Takeover (T12.4) -->
+    <string name="action_take_over">Take over</string>
+    <string name="take_over_title">Take over %1$s?</string>
+    <string name="take_over_text">%1$s is working on this order. The order and what was picked for it move to you; stock does not change.</string>
+    <string name="msg_taken_over">%1$s is yours now.</string>
+    <string name="fail_take_over">Failed to take over the order.</string>
 </resources>

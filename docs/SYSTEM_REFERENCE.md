@@ -149,7 +149,8 @@ CHECK `ck_users_language`; NULL = Indonesian).
 
 **`auth.audit_log`** (T11.3, P-51): `id` bigint PK; `at` (indexed); `actor` (username, or `cli`
 for a server script); `action` (`account.create.admin`, `account.create.dev`,
-`account.reset.admin`, `account.reset.dev`, `account.remove.admin`, …); `target`; `inputs`
+`account.reset.admin`, `account.reset.dev`, `account.remove.admin`, …; `order.take_over`,
+`order.release`, `order.reassign` with `inputs` `{order_sn, from, to}`, T12.4); `target`; `inputs`
 JSONB (never a password, token or code); `ok`; `result`. Written by the service functions
 (`services/account_service.py`), so the console and the scripts leave the same rows. Kept
 indefinitely.
@@ -590,7 +591,18 @@ sync is not marked complete.
   `shopee.claim_lookup.failed` with the error, never a 502/503 on `acquire`. A stored order
   logs `shopee.claim_lookup` `found: true` with its `order_status`. Orders outside the sync's
   2-day window (KNOWN_LIMITATIONS #18) are therefore found on the first scan.
-- There is no unclaim endpoint. Orders lose their owner only when the user is deleted.
+- **Takeover, release, reassign** (T12.4, P-64–P-68): `queries.transfer_order` locks the order
+  row (as picks do), refuses a completed order (409 `order_completed`), and moves the order's
+  `owner_user` **and every order pick entry of the order** (task picks never) to the new holder
+  in one transaction; stock and allocations don't change, and duplicate entries by SKU are
+  merged on the next pick or unassign. A worker takes an order with
+  `POST /v2/shopee/orders/{sn}/takeover` (any worker, after the app's confirm naming the holder;
+  an unclaimed order is claimed, one already theirs changes nothing). Admins
+  `POST /admin/shopee/orders/{sn}/release` (owner NULL; 409 `order_has_picks` while it has
+  picks, since a pick must have an owner) or `/reassign {username}` (worker accounts only, 404
+  `worker_not_found`). Each change is audited (`order.take_over` / `order.release` /
+  `order.reassign`) and sends `shopee_orders_update` and `pick_item_entries_update` to the old
+  and new holder and admins. Otherwise orders lose their owner only when the user is deleted.
 - Operators therefore find orders by **scanning the order number**: the client calls acquire;
   on 404 it calls `GET /shopee/orders?refresh=true` and retries once (contract v1). Since the
   lookup, that 404 means Shopee doesn't have the order (or couldn't be asked), so the retry

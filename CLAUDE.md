@@ -63,8 +63,8 @@ one-line pointer here.
 Device day 2 (T6.14 MT67 part, T6.16) is **postponed** (`docs/V2_DELTA.md` Delta 16). Next is
 localization, Indonesian by default (plan step 10; `docs/V2_LOCALIZATION_DELTA.md`). The marketplace
 sandbox and the Shopee sync refactor are **parked for v3**; v2 closes after a selection of the
-remaining features (`docs/V2_DELTA.md` Delta 17, Q87). Plan step 12 T12.1 (claim refresh fix, a live bug;
-`docs/SHOPEE_CLAIM_DELTA.md`) goes first, the rest of step 12 after localization's current task. Screens stay **rebuilt for better UX,
+remaining features (`docs/V2_DELTA.md` Delta 17, Q87). Plan step 12 (order claims,
+`docs/SHOPEE_CLAIM_DELTA.md`) is built; T12.2 and T12.4 wait for acceptance on a device. Screens stay **rebuilt for better UX,
 not ported** from Flutter (Delta 5). The maintainer's device checklist:
 `docs/V2_DEVICE_DAY_TODO.md`.
 

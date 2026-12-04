@@ -15,8 +15,11 @@ sealed interface QueueOutcome {
     /** Saved: the line goes away. */
     data object Done : QueueOutcome
 
-    /** Not saved: the line turns red and stays until the same value succeeds or is dismissed. */
-    data class Failed(val reason: UiText) : QueueOutcome
+    /**
+     * Not saved: the line turns red and stays until the same value succeeds or is dismissed.
+     * [heldBy]: the worker holding the scanned order, so the line can offer a takeover (T12.4).
+     */
+    data class Failed(val reason: UiText, val heldBy: String? = null) : QueueOutcome
 
     /** Nothing to redo (an outbound label already recorded): shown grey for a moment. */
     data class Neutral(val reason: UiText) : QueueOutcome
@@ -29,7 +32,7 @@ sealed interface QueueState {
     /** Being sent; [note] says what is happening when it takes a second step ("refreshing"). */
     data class Sending(val note: UiText? = null) : QueueState
 
-    data class Failed(val reason: UiText) : QueueState
+    data class Failed(val reason: UiText, val heldBy: String? = null) : QueueState
 
     data class Neutral(val reason: UiText) : QueueState
 }
@@ -85,6 +88,9 @@ class ScanQueue(
     /** Removes a red or grey line (the ×). Waiting lines can't be dismissed. */
     fun dismiss(id: Long) = _lines.update { lines -> lines.filterNot { it.id == id && !it.waiting } }
 
+    /** Removes the red or grey line of [value], if any (it was dealt with another way). */
+    fun resolve(value: String) = _lines.update { lines -> lines.filterNot { it.value == value && !it.waiting } }
+
     /** Forgets every line (logout); a scan being sent finishes without a line. */
     fun clear() = _lines.update { emptyList() }
 
@@ -105,7 +111,7 @@ class ScanQueue(
         }
         when (outcome) {
             QueueOutcome.Done -> remove(id)
-            is QueueOutcome.Failed -> set(id, QueueState.Failed(outcome.reason))
+            is QueueOutcome.Failed -> set(id, QueueState.Failed(outcome.reason, outcome.heldBy))
             is QueueOutcome.Neutral -> {
                 set(id, QueueState.Neutral(outcome.reason))
                 scope.launch {

@@ -713,3 +713,59 @@ async def acquire_order(order_sn: str, username: str) -> None:
 
     await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=username)
     await conn_mgr.broadcast(WSMessageType.SHOPEE_ORDERS, scope="admin")
+
+
+# --------------------------------------------------------------------- takeover (T12.4)
+async def _transfer(order_sn: str, to: Optional[str], actor: str, action: str) -> dict:
+    """Move an order and its picks (``queries.transfer_order``), audit it and tell the old
+    holder, the new one and admins (P-66, P-67)."""
+    try:
+        previous = await asyncio.to_thread(queries.transfer_order, order_sn, to)
+    except LookupError as exc:
+        raise DomainException.from_error(404, exc) from exc
+    except ValueError as exc:
+        raise DomainException.from_error(409, exc) from exc
+    if previous != to:
+        try:
+            await asyncio.to_thread(
+                queries.record_audit,
+                actor,
+                action,
+                target=order_sn,
+                inputs={"order_sn": order_sn, "from": previous, "to": to},
+            )
+        except Exception:  # never hide the move behind an audit failure
+            logger.exception("audit_write_failed")
+        logger.info(
+            "shopee_order_transferred",
+            extra={
+                "event": action,
+                "order_sn": order_sn,
+                "from": previous,
+                "to": to,
+                "actor": actor,
+            },
+        )
+        cache_mgr.invalidate()
+        for user in sorted({u for u in (previous, to) if u}):
+            await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=user)
+            await conn_mgr.send_to_user(WSMessageType.PICK_ITEM_ENTRIES, username=user)
+        await conn_mgr.broadcast(WSMessageType.SHOPEE_ORDERS, scope="admin")
+        await conn_mgr.broadcast(WSMessageType.PICK_ITEM_ENTRIES, scope="admin")
+    return {"order_sn": order_sn, "owner_user": to, "previous_owner": previous}
+
+
+async def take_over_order(order_sn: str, username: str) -> dict:
+    """A worker takes an order from whoever holds it, after confirming in the app (P-64, P-65).
+    An unclaimed order is simply claimed; one already theirs changes nothing."""
+    return await _transfer(order_sn, username, username, "order.take_over")
+
+
+async def release_order(order_sn: str, actor: str) -> dict:
+    """Console: the order goes back to nobody; refused while it has picks (P-68)."""
+    return await _transfer(order_sn, None, actor, "order.release")
+
+
+async def reassign_order(order_sn: str, username: str, actor: str) -> dict:
+    """Console: the order and its picks go to another worker (P-68)."""
+    return await _transfer(order_sn, username, actor, "order.reassign")

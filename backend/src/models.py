@@ -1515,6 +1515,18 @@ class ShopeeAcquireResponse(MessageResponse):
     order_sn: str
 
 
+class OrderHolderResponse(BaseModel):
+    """Who holds an order after a takeover, release or reassign (T12.4)."""
+
+    order_sn: str
+    owner_user: Optional[str] = None
+    previous_owner: Optional[str] = None
+
+
+class OrderReassignRequest(BaseModel):
+    username: Username
+
+
 # Shopee Response Models ----
 class ILImageInfo(BaseModel):
     image_url: str

@@ -202,8 +202,24 @@ class OpsController(
             }
             is ActionResult.Failed -> {
                 if (result.code == 409) repo.requestSnapshots()
-                QueueOutcome.Failed(queueFailure(result))
+                val holder = result.params["owner"].takeIf { result.errorCode == "order_claimed_by_other" }
+                QueueOutcome.Failed(queueFailure(result), heldBy = holder)
             }
+        }
+    }
+
+    /**
+     * Takes an order another worker holds, with its picks, after the worker confirmed (T12.4).
+     * Its red line goes and the order is selected; a refusal is an alert.
+     */
+    fun takeOver(orderSn: String) = launchSaving {
+        when (val r = repo.takeOver(orderSn)) {
+            is ActionResult.Ok -> {
+                orderQueue.resolve(orderSn)
+                selectOrder(orderSn)
+                say(R.string.msg_taken_over, orderSn)
+            }
+            is ActionResult.Failed -> failed(r, R.string.fail_take_over)
         }
     }
 

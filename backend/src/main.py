@@ -46,7 +46,7 @@ from .routers import (
     client_release,
     device,
 )
-from .routers.v2 import include_v2, login_requests, me as v2_me, order_picks
+from .routers.v2 import include_v2, login_requests, me as v2_me, order_claims, order_picks
 from .routers.v2 import tasks as v2_tasks
 
 load_dotenv(find_dotenv())
@@ -257,6 +257,7 @@ app.include_router(client_release.router)
 app.include_router(device.router)
 app.include_router(meta.router)
 app.include_router(order_picks.router)
+app.include_router(order_claims.router)
 app.include_router(login_requests.router)
 app.include_router(v2_tasks.router)
 app.include_router(v2_me.router)

@@ -377,6 +377,42 @@ class OpsControllerTest {
     }
 
     @Test
+    fun aHeldOrderCanBeTakenOver() { // T12.4
+        answer(409, """{"detail":"server words","code":"order_claimed_by_other","params":{"owner":"bob"}}""")
+        ops.acquire("261125A")
+        val (line) = ops.orderQueue.settled()
+        assertEquals("bob", (line.second as QueueState.Failed).heldBy)
+        server.takeRequest()
+
+        answer(200, """{"order_sn":"261125A","owner_user":"op","previous_owner":"bob"}""")
+        ops.takeOver("261125A")
+        assertEquals("261125A is yours now.", message().plain)
+        assertEquals("/v2/shopee/orders/261125A/takeover", server.takeRequest().path)
+        assertTrue(ops.orderQueue.lines.value.isEmpty())
+        assertEquals("261125A", ops.selectedOrder.value)
+    }
+
+    @Test
+    fun aRefusedTakeoverAlertsAndKeepsTheLine() {
+        answer(409, """{"detail":"server words","code":"order_claimed_by_other","params":{"owner":"bob"}}""")
+        ops.acquire("261125A")
+        ops.orderQueue.settled()
+        answer(409, """{"detail":"Order already completed","code":"order_completed"}""")
+        ops.takeOver("261125A")
+        assertEquals(UiMessage("Order already completed.", isError = true, alert = true).english(), message().english())
+        assertEquals(1, ops.orderQueue.lines.value.size)
+        assertNull(ops.selectedOrder.value)
+    }
+
+    @Test
+    fun onlyAClaimHeldBySomeoneOffersATakeover() {
+        answer(409, """{"detail":"Order already completed","code":"order_completed"}""")
+        ops.acquire("261125A")
+        val (line) = ops.orderQueue.settled()
+        assertNull((line.second as QueueState.Failed).heldBy)
+    }
+
+    @Test
     fun anInvalidOrderNumberIsRedWithoutACall() {
         ops.acquire("SKU-1")
         val (line) = ops.orderQueue.settled()

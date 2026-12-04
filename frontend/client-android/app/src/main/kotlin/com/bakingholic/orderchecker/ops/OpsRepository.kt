@@ -164,6 +164,11 @@ class OpsRepository(
 
     suspend fun acquire(orderSn: String) = call(ApiRequest("POST", "/v2/shopee/orders/acquire", query = mapOf("order_sn" to orderSn))) { }
 
+    /** Takes the order, with its picks, from whoever holds it (T12.4). */
+    suspend fun takeOver(orderSn: String) = call(
+        ApiRequest("POST", "/v2/shopee/orders/${URLEncoder.encode(orderSn, "UTF-8").replace("+", "%20")}/takeover"),
+    ) { }
+
     /** v1's "backend refresh" when an order is not found: a Shopee sync. */
     suspend fun syncOrders() = call(ApiRequest("GET", "/v2/shopee/orders", query = mapOf("refresh" to "true"))) { }
 

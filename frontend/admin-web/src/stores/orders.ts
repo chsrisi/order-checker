@@ -99,5 +99,10 @@ export const useOrders = defineStore('orders', () => {
     return result
   }
 
-  return { orders, picks, scans, loaded, ticked, packed, syncing, lastClose, start, toggleTick, sync, resetSync, close }
+  // T12.4: the live frames bring the new holder; nothing to reload here.
+  const release = (orderSn: string) => api().post(`/admin/shopee/orders/${encodeURIComponent(orderSn)}/release`)
+  const reassign = (orderSn: string, username: string) =>
+    api().post(`/admin/shopee/orders/${encodeURIComponent(orderSn)}/reassign`, { username })
+
+  return { orders, picks, scans, loaded, ticked, packed, syncing, lastClose, start, toggleTick, sync, resetSync, close, release, reassign }
 })

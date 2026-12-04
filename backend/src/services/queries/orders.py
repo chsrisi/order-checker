@@ -6,6 +6,8 @@ from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import selectinload
 
 from ...models import (
+    PickItemEntry,
+    User,
     ShopeeOrder,
     ShopeeOrderInfo,
     ShopeeOrderRecipientAddress,
@@ -13,6 +15,7 @@ from ...models import (
     BOMHeader,
 )
 from ... import config
+from ...permissions import Perm, has
 from ...timezone import as_utc
 from .engine import get_db
 from .history import NO_FILTER, HistoryFilter, order_conditions
@@ -149,6 +152,55 @@ def acquire_order(order_sn: str, username: str) -> bool:
             "order_claimed_by_other",
             owner=current.owner_user,
         )
+
+
+def transfer_order(order_sn: str, to: Optional[str]) -> Optional[str]:
+    """Give an order and its order picks to ``to``, or release it (``None``), in one
+    transaction (T12.4, P-66, P-68). Returns who held it before.
+
+    Every order pick of the order moves (task picks never do): picks are found by their
+    picker, so the new holder can remove what was picked before. Duplicates by SKU are merged
+    on the next pick or unassign (``pick_items._order_line``). Stock does not change. A release
+    is refused while the order has picks: a pick must have an owner (``ck_pick_item_entries_owner``).
+    """
+    with get_db() as db:
+        # The same row lock as picks and unassigns, so none runs halfway through a move.
+        order = db.execute(
+            select(ShopeeOrder)
+            .where(ShopeeOrder.order_sn == order_sn)
+            .with_for_update(key_share=True)
+        ).scalar_one_or_none()
+        if order is None:
+            raise with_code(LookupError("Order not found"), "order_not_found")
+        if order.done:
+            raise with_code(ValueError("Order already completed"), "order_completed")
+        if to is not None:
+            worker = db.get(User, to)
+            if worker is None or not has(worker, Perm.ORDERS_WORK):
+                raise with_code(
+                    LookupError(f"Worker '{to}' not found"), "worker_not_found", username=to
+                )
+        previous = order.owner_user
+        picks = (
+            db.execute(
+                select(PickItemEntry)
+                .where(PickItemEntry.order_sn == order_sn, PickItemEntry.task_line_id.is_(None))
+                .with_for_update()
+            )
+            .scalars()
+            .all()
+        )
+        if to is None and picks:
+            raise with_code(
+                ValueError("The order has picks; reassign it instead"),
+                "order_has_picks",
+                count=len(picks),
+            )
+        order.owner_user = to
+        for entry in picks:
+            entry.owner_user = to
+        db.commit()
+        return previous
 
 
 def _item_rows(order_detail) -> list[ShopeeOrderItemList]:

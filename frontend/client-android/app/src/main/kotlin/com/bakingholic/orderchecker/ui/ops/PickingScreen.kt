@@ -177,7 +177,7 @@ private fun InputTab(
             ) { Text(stringResource(R.string.label_item)) }
         }
         // Order scans stay visible in both modes: a red one must not hide behind the Item mode.
-        ScanQueueLines(ops.orderQueue)
+        ScanQueueLines(ops.orderQueue, onTakeOver = ops::takeOver)
         if (!itemMode) {
             OrderScan(ops, suffix)
         } else {

@@ -1296,6 +1296,47 @@
       },
       "success_200": true
     },
+    "POST /v2/shopee/orders/{order_sn}/takeover": {
+      "params": {
+        "X-Client-Version": {
+          "in": "header",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        },
+        "order_sn": {
+          "in": "path",
+          "maxLength": 64,
+          "minLength": 1,
+          "nullable": false,
+          "required": true,
+          "type": "string"
+        }
+      },
+      "request": null,
+      "response": {
+        "nullable": false,
+        "properties": {
+          "order_sn": {
+            "nullable": false,
+            "required": true,
+            "type": "string"
+          },
+          "owner_user": {
+            "nullable": true,
+            "required": false,
+            "type": "string"
+          },
+          "previous_owner": {
+            "nullable": true,
+            "required": false,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "success_200": true
+    },
     "POST /v2/stocks/update": {
       "params": {
         "X-Client-Version": {
