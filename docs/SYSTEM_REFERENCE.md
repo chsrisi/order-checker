@@ -228,7 +228,7 @@ reaching 0 is deleted.
 structured since T4.3: `sku` (indexed), `location`, `delta`, `before`, `after`, `reason`,
 `actor`, `ref_type`, `ref_id`. Reasons: `adjust_set`, `adjust_add`, `transfer_out`,
 `transfer_in`, `pick`, `pick_shortfall`, `pick_restore`, `mode_merge`, `cutover_clear`,
-`migration_merge`, `task_cancel_keep` (meanings: OPERATIONS "Stock audit log"). `ref_type`:
+`migration_merge`, `task_cancel_keep`, `drop_empty` (meanings: OPERATIONS "Stock audit log"). `ref_type`:
 `pick_entry` (order and v1 picks), `task` (every stock change a task causes), `transfer`,
 `pick_entries` (cutover).
 
@@ -968,6 +968,7 @@ committed export `backend/openapi/v2.json`.
 | `set_admin_password` | apply the configured `ADMIN_PASSWORD` to the existing admin; refuses defaults; revokes its refresh tokens |
 | `clear_open_pick_entries --confirm` | one-time T4.4 cutover: delete all order and v1 pick entries and their allocations **without** restoring stock (task picks are kept); logs `cutover_clear` |
 | `stock_merge_single [--confirm]` | merge multi-bin SKUs onto their first bin before switching to `single` (dry run without `--confirm`) |
+| `stock_drop_empty [--confirm]` | remove stock rows at exactly 0 with no location, each logged `drop_empty`; counts (and the kept negatives and located zeros) only without `--confirm` (T13.1) |
 | `release_unassigned_picks [--confirm]` | delete pick entries without an order (v1's pool; never task picks) and **restore** their stock; counts only without `--confirm` |
 | `shopee_order_probe [ORDER_SN ...]` | read-only: ask Shopee's `get_order_detail` for the given SNs (default a made-up one) and print the error envelope and each order's number and status, never buyer data (SHOPEE_CLAIM_DELTA CQ8) |
 | `seed_dev [--reset] [--scenario picking]` | synthetic orders/items for development; refuses under production rules |

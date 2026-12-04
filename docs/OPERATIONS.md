@@ -361,6 +361,17 @@ work as deprecated aliases when `STOCK_LOCATION_MODE` is unset. Replace them wit
   is logged as `mode_merge`. If the merge is skipped, `single` mode still merges an item on
   its next adjustment.
 
+### Removing empty stock rows (T13.1)
+Rows with quantity 0 and no location carry no information; most came with the first import
+and show in the apps as "no location". Remove them (any mode, no window needed):
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.stock_drop_empty            # report only
+docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.stock_drop_empty --confirm  # remove
+```
+Only rows at exactly 0 with a NULL or blank location go, each logged as `drop_empty`. Negative
+rows and rows with a location are kept, and the report counts them. The item itself stays; its
+first Count or Receive creates a row again.
+
 ## Inventory
 
 ### Picks, allocations and restores
@@ -407,6 +418,7 @@ ref_type, ref_id`. Rows from before v0.5 have only `message`. Reasons:
 | `mode_merge` | `single` mode merging bins, or `scripts.stock_merge_single` |
 | `cutover_clear` | `scripts.clear_open_pick_entries` (one row; `ref_id` = entries deleted) |
 | `migration_merge` | the T4.3 migration folding duplicate `(sku, location)` rows |
+| `drop_empty` | `scripts.stock_drop_empty`: a row at 0 with no location removed (`delta = 0`) |
 
 Each `(sku, location)` pair, including an unlocated one, has at most one stock row (unique
 index `uq_stocks_sku_location`). A row that reaches 0 is deleted, and a restore recreates it.

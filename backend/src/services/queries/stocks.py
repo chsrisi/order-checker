@@ -65,6 +65,7 @@ REASONS = (
     "cutover_clear",
     "migration_merge",
     "task_cancel_keep",
+    "drop_empty",
 )
 
 
@@ -480,6 +481,56 @@ def merge_all_to_single(db: Session, actor: str = "maintenance") -> dict[str, in
         merged[sku] = len(bins.rows)
         bins.merge_into(policy.resolve_target(bins.list(), None), actor)
     return merged
+
+
+def _no_location():
+    return func.coalesce(func.trim(Stock.location), "") == ""
+
+
+def empty_row_census(db: Session) -> dict[str, int]:
+    """T13.1 (P-79): stock rows the empty-row script removes, and the near misses it keeps."""
+    blank = _no_location()
+
+    def count(*where) -> int:
+        return db.execute(select(func.count()).select_from(Stock).where(*where)).scalar_one()
+
+    return {
+        "empty": count(Stock.stock == 0, blank),
+        "negative_without_location": count(Stock.stock < 0, blank),
+        "zero_with_location": count(Stock.stock == 0, ~blank),
+    }
+
+
+def drop_empty_rows(db: Session, actor: str) -> list[str]:
+    """T13.1 (P-79, MQ17): delete the rows with no stock (exactly 0) and no location, each
+    logged as ``drop_empty``. Rows with a location or a non-zero quantity are never touched.
+    Returns the SKUs removed; the caller commits."""
+    rows = (
+        db.execute(
+            select(Stock)
+            .where(Stock.stock == 0, _no_location())
+            .order_by(Stock.sku)
+            .with_for_update()
+        )
+        .scalars()
+        .all()
+    )
+    for row in rows:
+        db.add(
+            StocksLog(
+                message=f"drop_empty: sku={row.sku}, location={row.location}, delta=+0, user={actor}",
+                sku=row.sku,
+                location=row.location,
+                delta=0,
+                before=0,
+                after=0,
+                reason="drop_empty",
+                actor=actor,
+            )
+        )
+        db.delete(row)
+    db.flush()
+    return [row.sku for row in rows]
 
 
 def get_stocks_data(join_warehouse: bool = False):
