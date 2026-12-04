@@ -45,3 +45,17 @@ The maintainer accepted every recommendation of SPEC §3 except DC9, which waits
 | DC9 | MT67 reads a QR from a screen; MT67 Keystore does AES-GCM | Both work; the typed code covers a failed screen read; if AES-GCM fails, keep the token in app-private storage and record it in KNOWN_LIMITATIONS | Device day 2 | ❓ |
 | – | One Android release or two for step 8 | Decide at release time (R1.2) | Release | ❓ |
 | – | Map switch in the device config | Only if the map work asks for it | T8.5, or later as an additive key | 📌 |
+
+## Round 2 (2026-12-04)
+
+### R2.1 Decisions
+
+| Ref | Decision | Status |
+|---|---|---|
+| DC13 | **`bwip-js`** is the console's barcode library (runtime dependency of `frontend/admin-web`, approved). It draws the enrollment QR in T8.3 and is added with T8.3, not before. Chosen over Naive UI's built-in `NQrCode` because label printing (Code 128, EAN-13, QR, DataMatrix) will need it later; one barcode library from the start. Import only the symbologies used. | ✅ |
+| DC14 | **Camera reading, recorded for the phone step:** CameraX + the `zxing-cpp` Android wrapper (maintained, all common symbologies, no Google Play Services). Alternative: ML Kit barcode scanning, bundled model (≈2.4 MB). Avoid `zxing-android-embedded` (maintenance mode). Decided in the phone spec, not in step 8. | 📌 |
+
+### R2.2 Consequences
+
+- IMPLEMENTATION_PLAN T8.3 and P-78 name `bwip-js`; the "no new dependency" condition is gone.
+- The backlog item "Operations phones as devices" carries DC14 as its starting recommendation.

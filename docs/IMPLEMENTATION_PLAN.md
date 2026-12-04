@@ -174,7 +174,7 @@ that applies unless you say otherwise.
 | P-75 | Config version (T8.5) | First 12 hex of SHA-256 over the canonical JSON of the answer; `config_version` in the `register` and state answers; the app fetches when it differs | Push on every change |
 | P-76 | Applying a pushed profile (T8.5) | The app calls `GET /meta` on the new primary (or fallback) first; if neither answers it keeps the old profile and reports `profile_unreachable` (ack of T8.4b, the log before that). Never logs the worker out | Apply blindly |
 | P-77 | Commands (T8.4b, DC6) | Redis, one per device and kind (a new one replaces), `DEVICE_COMMAND_TTL_SECONDS=86400`, id = UUID. Delivered as WS `device_command` to the device's live sessions and in the state answer (`commands`). Ack: signed `POST /v2/device/ack` (`oc-device:ack:<device_id>:<command_id>:<nonce>`, `result` done / failed, `detail`); ack deletes it, audits it, sends `devices_update` | A device socket; persistent command table |
-| P-78 | Enrollment code (T8.3, DC3–DC5) | 8 characters of Crockford base32, Redis `device:enroll:<code>` TTL 600 s, one live per admin (a new one replaces). QR text `oc-enroll:1:<address>:<code>`, `<address>` from `DEVICE_ENROLL_ADDRESS` (the console says so when unset). `POST /v2/device/enroll`: gated by `X-Client-Version`, signed over `oc-device:enroll:<code>`, 10 tries per minute per IP (429). New or `pending` key → `active`; `active` → stays, new token; `revoked` → 403 and the code stays usable | Code in the URL; profile in the QR |
+| P-78 | Enrollment code (T8.3, DC3–DC5) | 8 characters of Crockford base32, Redis `device:enroll:<code>` TTL 600 s, one live per admin (a new one replaces). QR text `oc-enroll:1:<address>:<code>`, `<address>` from `DEVICE_ENROLL_ADDRESS` (the console says so when unset); drawn with `bwip-js` (DC13). `POST /v2/device/enroll`: gated by `X-Client-Version`, signed over `oc-device:enroll:<code>`, 10 tries per minute per IP (429). New or `pending` key → `active`; `active` → stays, new token; `revoked` → 403 and the code stays usable | Code in the URL; profile in the QR |
 
 ---
 
@@ -1322,8 +1322,8 @@ trial (DC9 is checked there).
 - Refs: SPEC §2 T8.3; DC3–DC5, DC9, DC12; V2_SPEC §4A.2; P-78.
 - Change: `POST /admin/devices/enrollment-code` (admin) → code, QR text, expiry;
   `POST /v2/device/enroll` per P-78 → device, token, config; audit; `devices_update` when used.
-  Console: "Enroll a device" on Devices: the QR (rendered in the browser, no new runtime
-  dependency unless the maintainer agrees to one), the code in large type, countdown, "enrolled:
+  Console: "Enroll a device" on Devices: the QR drawn with `bwip-js` (runtime dependency
+  approved, DC13; added in this task, QR symbology only imported), the code in large type, countdown, "enrolled:
   <model>" live. Android: hidden settings → "Enroll by QR": one scan-input interface (wedge now,
   typed code as the fallback; the camera plugs in later, DC12), then registration as `active`,
   token stored, config applied.
@@ -1798,7 +1798,8 @@ sandbox runs in parallel ([MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC
 - **Operations phones as devices, camera scanning** (maintainer, 2026-12-04; after step 8).
   An ordinary phone runs the order checker and scans with its camera through an image
   barcode-reader library (a new runtime dependency: its own spec). The MT67's camera can use it
-  too. Step 8 prepares it: scan input in the per-device config (`wedge` | `camera`), enrollment
+  too. Starting recommendation (V2_DEVICE_CONTROL_DELTA DC14): CameraX + `zxing-cpp`'s Android
+  wrapper (no Google Play Services); alternative ML Kit with the bundled model. Step 8 prepares it: scan input in the per-device config (`wedge` | `camera`), enrollment
   through one scan-input interface with a typed-code fallback
   ([V2_DEVICE_CONTROL_SPEC.md](V2_DEVICE_CONTROL_SPEC.md) DC8, DC12). Open for its spec: layouts on
   a phone screen, a phone on mobile data (needs stage 2), the library choice.
