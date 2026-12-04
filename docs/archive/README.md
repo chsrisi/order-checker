@@ -17,6 +17,7 @@ They are **not maintained** and do not describe the current system. For that, re
 | [BRANCH_SPLIT_REVIEW.md](BRANCH_SPLIT_REVIEW.md) | Branch-split readiness review: API/flow map, frozen client contract, findings (F-*), split plan | 2026-11-20, commit `187122c` |
 | [BRANCH_SPLIT_DELTA.md](BRANCH_SPLIT_DELTA.md) | Decisions taken after that review (A-*, D1–D5, P-*) | 2026-11-20 |
 | [STOCK_MODEL_DISCUSSION.md](STOCK_MODEL_DISCUSSION.md) | Pick deduction/restore design and location-mode policy (implemented in T4.3) | 2026-11-20 |
+| [legacy/](legacy/ORIGIN.md) | The old machine's helper scripts (`db_helper.py`, `shopee_get_token.py`) and notes, reference for `DEV_SCOPE_SPEC.md` §4; they don't run against today's code | copied 2026-12-02, in git 2026-12-04 |
 
 Finding and decision IDs used across the code (`F-H3`, `A-10b`, `D4.3`, `P-4`, …) are
 defined in these files.
