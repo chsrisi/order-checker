@@ -140,6 +140,18 @@ that applies unless you say otherwise.
 | P-41 | Android: when the language is applied (T10.8, LQ16, LQ19) | `LanguageStore` keeps **the language on screen**, still read synchronously in `attachBaseContext` (P-37). Session start (login, approved request, direct switch) sets it from the new token's claim and recreates **before Home shows** if it changed; logout and "no session" set Indonesian. ~~`restore()` keeps it (same worker).~~ **Revised 2026-12-03 to match LQ19 (delta wins):** an app restart is a session start, so `restore()` applies the stored token's claim (no network); after a successful save the app refreshes once so the stored token carries the new claim. Refresh never changes it | Read the claim on every refresh |
 | P-42 | A save that fails (T10.8, T10.9) | Shows the error and keeps the old language. No local-only change, so the account and the screen never disagree | Apply locally and retry later |
 | P-43 | Android against an older server (T10.8) | `/v2/meta` `features.worker_language: true` (additive); without it the Device info switch is hidden and the app stays Indonesian | Show the switch and fail with the server's 404 |
+| P-44 | Shopee IP status storage (T11.1) | Redis hash `shopee:ip_status` `{ip, undeclared_since, last_seen_at}` (ISO UTC); `shopee:current_ip` is still written, so `GET /admin/shopee/config` keeps working until T11.4 | A database table |
+| P-45 | When the IP counts as declared again (T11.1, DEV DELTA R2) | Any parsed Shopee response (in `shopee_request` **and** `refresh_shopee_token`) whose `error` is not `source_ip_undeclared` clears `undeclared_since`; the IP stays as "last seen". `undeclared_since` keeps the first time of an unbroken run. Redis failures are logged, never break the call | Only a fully successful response clears it |
+| P-46 | How the console learns about it (T11.1) | New admin-only WS type `shopee_ip_update` (sent only on a change: set or cleared, never per call), plus `GET /admin/shopee/ip` at login and on reconnect. Operator sockets (v1 and v2) never get it; `client_v1.json` byte-identical. Dismiss = `sessionStorage` keyed by `undeclared_since`, so a new run shows again | Poll every minute |
+| P-47 | Permission model (T11.2, DQ1) | `src/permissions.py`: `Perm` (StrEnum) and `ROLE_PERMISSIONS` per spec §2 plus `shopee.ip` (admin, dev); `require(perm)` dependency; `require_admin`/`require_operator` stay as thin aliases (`require(CONSOLE)`/`require(ORDERS_WORK)`) so call sites change only where the meaning differs. An unknown scope has no permissions. WS broadcast `scope="admin"` becomes "has `console`" | Rename every call site |
+| P-48 | Valid roles in the database (T11.3) | Migration adds CHECK `ck_users_scope` (`client`, `admin`, `dev`); the maintainer runs `SELECT scope, count(*) FROM auth.users GROUP BY 1` on production first (in the task's Accept) | No CHECK |
+| P-49 | How the console knows what to show (T11.2) | `GET /admin/me` → `{username, scope, language, permissions[]}`; nav and routes check permissions, never `scope` names; the worker filters in `stores/workers.ts`/`lib/devices.ts` use "has no `orders.work`" → hidden | Hard-code by scope in the console |
+| P-50 | An admin touching a dev account (T11.3, DQ3) | Dev rows are left out of every list an admin gets (`/admin/users`, devices, sessions, login requests, USERS frames); any admin action naming a dev answers **404** `worker_not_found` (doesn't reveal it exists). A dev sees and manages admins | 403 |
+| P-51 | Audit log (T11.3, DQ13) | Table `auth.audit_log` (`id`, `at`, `actor`, `action`, `target`, `inputs` JSONB without secrets, `ok`, `result`), written by the service functions; actor `cli` for scripts; kept indefinitely; dev-only `GET /admin/dev/audit` (newest first, paged) | Log file only |
+| P-52 | Dev endpoints (T11.3–T11.6) | Under `/admin/dev/*`, each guarded by its own permission; the Shopee token endpoints keep the existing password unlock (config token) on top of `shopee.credentials` | No unlock for dev |
+| P-53 | Excel import flow (T11.6, DQ7, DQ9) | Upload (`.xlsx`, ≤ 20 MB) → stored under `data/imports/<id>.xlsx` → dry-run report with `import_id` → apply names that `import_id` (the same file, checked by hash), deleted after apply or 1 h. Seed mode in production needs `confirm=<target>`. One import at a time (Redis lock) | Upload again to apply |
+| P-54 | Log viewer reading (T11.5, DQ10) | Only `$LOG_DIR/backend.log` and `backend.log.1…N`, read from the end; ≤ 500 lines per page; filters: level (minimum), logger prefix, text, request id; non-JSON lines shown raw; masks JWTs (`eyJ…`), `shpk…`, and values of keys containing `token`, `password`, `secret`, `key` | Download the raw file |
+| P-55 | `scripts.create_account` (T11.3, DQ2) | `python -m src.scripts.create_account <username> --role admin\|dev [--reset]`; password from a prompt (`getpass`, twice), never argv; refuses an existing account unless `--reset`; writes the audit log | Password in an env var |
 
 ---
 
@@ -1426,6 +1438,128 @@ Indonesian text as each task's UX acceptance (LQ8).
 - Accept: two admin accounts with different languages in two browsers; a reload keeps each
   account's language; a worker's language set in Workers shows on their next Android login.
 
+### Step 11: dev account, permissions and maintenance tools (DEV_SCOPE_SPEC, DEV_SCOPE_DELTA)
+
+A dev role above admin (in practice only the maintainer), permissions per role instead of
+scope-name checks, and the maintenance scripts as dev-only console actions calling the same
+service functions as their CLI. Precedence: DEV_SCOPE_DELTA > this plan > DEV_SCOPE_SPEC.
+Order: **T11.1 first and on its own** (DQ18); then T11.2 → T11.3 → T11.4, T11.5, T11.6 (any
+order). `client_v1.json` byte-identical throughout. Runtime dependencies `python-multipart`
+and `pandas` are approved for T11.6 only (DQ8). Step 12 (Shopee sync, the other review) may
+touch `shopee_service` in parallel: rebase over it, the hooks are in different functions.
+
+**T11.1 Shopee IP status and banner**
+- Goal: admins and devs see the server IP Shopee last saw, and a banner while Shopee rejects
+  it (DQ5, DQ15–DQ17).
+- Refs: DEV DELTA R1–R2; P-44, P-45, P-46.
+- Change: a small `ip_status` helper in `shopee_service` called at both parse sites
+  (`shopee_request` after `ShopeeResponse.model_validate`, `refresh_shopee_token` after
+  `ShopeeTokenResponse.model_validate`): `source_ip_undeclared` → store the IP (existing regex),
+  set `undeclared_since` if unset, `last_seen_at`; any other parsed response → clear
+  `undeclared_since`; broadcast `shopee_ip_update` to admins only on a change.
+  `GET /admin/shopee/ip` (`require_admin`, no unlock). Console: a store fed by that endpoint
+  and the frame; a warning banner in `AppShell` with the IP, since when, copy, a link-free hint
+  to declare it in the Shopee Open Platform, and dismiss (per tab, per run); Settings → Shopee
+  shows the IP line without unlocking. Strings in `id.ts`/`en.ts`.
+- Tests: helper: undeclared sets, a repeat keeps `undeclared_since`, a later error of another
+  kind and a success both clear, a 429 gateway path doesn't touch it, Redis down doesn't break
+  the call; the token-refresh site too; the frame is sent once per change and never to
+  operator sockets (WS contract); endpoint 200 for admin, 403 for an operator;
+  `client_v1.json` unchanged. Console: store, banner shows/hides/dismisses, parity.
+- Docs: API.md, SYSTEM_REFERENCE (Shopee, WS types, Redis keys), ARCHITECTURE Redis keys,
+  OPERATIONS § Shopee (what to do on the banner), admin-web README.
+- Accept: Ruff, full pytest with PostgreSQL, console checks; a mocked `source_ip_undeclared`
+  on a local backend shows the banner, the next good call clears it.
+
+**T11.2 Permissions per role (no behaviour change)**
+- Goal: every guard asks for a permission; nothing changes for `client` and `admin` (DQ1).
+- Refs: SPEC §1.1, §2; P-47, P-49.
+- Change: **first** a table-driven test over every route of the app × {anonymous, client,
+  admin} → today's status code (generated from `app.routes`, so a new route without an entry
+  fails). Then `src/permissions.py`, `require()`, the aliases, the inline checks of SPEC §1.1
+  (`outbound.py`, `pick_items.py`, `queries/tasks.py`, `websocket.py`, `login_user`'s
+  `required_scope` → "has `console`", the device and login-request services' "is a worker" →
+  "has `orders.work`"), the WS broadcast filter and the first snapshot's `is_admin`.
+  `GET /admin/me` (P-49). Console: session store loads permissions; nav, routes and the
+  worker filters use them.
+- Tests: the route table unchanged before and after; `ROLE_PERMISSIONS` per role; an unknown
+  scope gets 403 everywhere; WS contract tests unchanged; `client_v1.json` unchanged.
+- Docs: SYSTEM_REFERENCE (auth: roles and permissions), API.md (`/admin/me`), KNOWN_LIMITATIONS
+  if the TODO in `models.py` was referenced.
+- Accept: Ruff, full pytest with PostgreSQL, console checks; console login as admin looks
+  exactly as before.
+
+**T11.3 The dev role, admin accounts and the audit log**
+- Goal: one dev account created on the server; a dev manages admin accounts from the console;
+  admins never see the dev (DQ2–DQ4, DQ13).
+- Refs: DEV DELTA R1; P-48, P-50, P-51, P-52, P-55.
+- Change: migration: CHECK `ck_users_scope`, table `auth.audit_log`. `dev` in
+  `ROLE_PERMISSIONS`. `account_service`: create, reset password, remove admin accounts (dev
+  only; the seeded `ADMIN_USERNAME` account can be reset but not removed), writing the audit
+  log. `scripts.create_account` (P-55). Filters of P-50 on every admin list, frame and action.
+  `/admin/dev/accounts` (`admins.manage`), `/admin/dev/audit`. Console: Dev → Accounts and
+  Dev → Audit (plain tables; layout per DQ14 later).
+- Tests: CLI (prompt, refuse existing, `--reset`, audit row); admin can't list, reset, rename,
+  delete, switch to or approve a login request for a dev (404); dev can do all admin actions
+  and manage admins; dev can't work orders; CHECK refuses another value; migration up/down.
+- Docs: OPERATIONS (§ Admin & account initialization: `create_account`, the dev account),
+  SYSTEM_REFERENCE (users, audit log), API.md.
+- Accept: Ruff, full pytest with PostgreSQL, the migration gate, console checks; the
+  production scope query of P-48 before deploy.
+
+**T11.4 Shopee tokens to dev, auth-code exchange**
+- Goal: only a dev sees or changes the Shopee tokens, and gets the first token pair from the
+  console instead of `shopee_get_token.py` (DQ5, DQ6).
+- Refs: DEV DELTA R1; legacy `docs/archive/legacy/shopee_get_token.py`; P-51, P-52.
+- Change: `shopee_service.exchange_auth_code(code)` (signs `/api/v2/auth/token/get` like the
+  legacy script, stores the pair through `token_mgr`, resets circuit and cache like the
+  existing save, never returns the tokens; also hooked for P-45); `scripts.shopee_get_token
+  <code>` prints only "saved"; `admin_shopee` token endpoints move to `shopee.credentials`;
+  `GET /admin/dev/shopee/auth-link` builds the authorization URL; console Dev → Shopee:
+  link, code field, the existing token view/save (moved from Settings). Audit rows without
+  the code or tokens.
+- Tests: signature and body against the legacy script's; success stores and resets; a Shopee
+  error is returned as a coded error and stores nothing; admin now 403 on the token endpoints,
+  200 on the IP; audit row content has no secret.
+- Docs: OPERATIONS (§ Shopee token storage: the console flow replaces the manual one),
+  API.md, SYSTEM_REFERENCE.
+- Accept: Ruff, full pytest with PostgreSQL, console checks; the real exchange is done by the
+  maintainer against the sandbox (MARKETPLACE_SANDBOX_SPEC) or production.
+
+**T11.5 Log viewer**
+- Goal: a dev reads and filters the backend log in the console (DQ10, DQ11).
+- Refs: SPEC §5; P-54.
+- Change: `log_service.read(level, logger, q, request_id, before, limit)` over the files of
+  P-54 with masking; `GET /admin/dev/logs` (`logs.read`); console Dev → Logs: filters, newest
+  first, "load older", refresh and a 10 s auto-refresh toggle, a row expands to its JSON.
+- Tests: reading across a rotation boundary, filters, paging cursor, non-JSON lines, every
+  mask pattern, no file → empty; admin 403. Grep the code base for log calls that format
+  tokens or passwords; fix any found (each with a test).
+- Docs: OPERATIONS (§ Application logging), API.md.
+- Accept: Ruff, full pytest with PostgreSQL, console checks; the maintainer opens it on the
+  server.
+
+**T11.6 Excel import**
+- Goal: the legacy `db_helper.py` as a dev console action and a CLI (DQ7–DQ9, DQ12).
+- Refs: SPEC §1.5, §4; legacy `docs/archive/legacy/db_helper.py` and its README; P-51, P-53.
+- Change: add `pandas` and `python-multipart` (`uv add`, lock). Port the helper into
+  `services/import_service.py` against today's models: targets (`items`, `stocks`, `bom`,
+  `bom_marketplace`, `shopee_items`, `all`), update and seed modes, preflight checks, column
+  synonyms, sheet detection, the marketplace `shopee_id` rule; stock writes through today's
+  stock queries where they exist, respecting `STOCK_LOCATION_MODE`; one transaction per apply;
+  a structured report. `scripts.import_warehouse` (dry run by default, `--apply`, `--seed`, no
+  `--force` in the console). `/admin/dev/imports` upload → dry run → apply (P-53). Console
+  Dev → Import.
+- Tests: per target with small fixture workbooks: synonyms, sheet detection, the marketplace
+  rule (`Varian` set / empty), preflight failure, update vs seed, dry run writes nothing,
+  apply is atomic (a failing row rolls back all), the production seed confirmation, one
+  import at a time; stock targets in both `STOCK_LOCATION_MODE`s; the CLI and the endpoint
+  give the same report.
+- Docs: OPERATIONS (§ Importing warehouse data: the console and the CLI, the targets and
+  column names, replacing the legacy README), API.md, SYSTEM_REFERENCE.
+- Accept: Ruff, full pytest with PostgreSQL, console checks; the maintainer runs a dry run on
+  a copy of real data before the first apply.
+
 ### Housekeeping (any time; D2.1)
 
 - **TH.1**
@@ -1691,3 +1825,9 @@ same change as the task.
 | T10.7 | done | 2026-12-02: migration `b8e2d4f6a1c3` (`auth.users.language`, nullable, CHECK `ck_users_language`, no backfill); `lang` claim on every access token from `get_tokens` (resolved, `id` for NULL; P-40); `PUT /v2/me/language` (v2 only, gated, `routers/v2/me.py`), `PUT /admin/me/language`, `PUT /admin/users/{username}/language` (client accounts only, 404 `worker_not_found`) via `auth_service.set_language`, which broadcasts `users_update`; `UserResponse.language` (resolved); `features.worker_language` in `/meta` and `/v2/meta` (P-43). `client_v1.json` unchanged; `client_v2.json` grows by `PUT /v2/me/language` only; OpenAPI exports and console `schema.d.ts` regenerated. Tests: `test_worker_language.py` (claim, default, service, routes: scope, 401, 400 without version, 422, 404, meta flag; 21), `integration/test_worker_language_pg.py` (column default, `client_only`, CHECK, password and admin login, refresh follows a change, device-bound session = approved request / direct switch). Expected updates: user payloads gain `language` (`test_admin_users`, `test_ws_contract_v1` users frame, console `devices.test.ts` fixture) |
 | T10.8 | built, acceptance open (build 7 / 2.3.0) | 2026-12-02: `AccessClaims.language` reads `lang` (missing, unknown or not a string = Indonesian, P-40). `core/languageAfter(SessionChange, shown)` is the P-41 rule; `SessionManager` applies it and exposes `language`: `accept` (password login, approved request, direct switch) shows the claim, a refresh ~~and `restore()`~~ keeps the language on screen (2026-12-03: `restore()` now applies the stored token's claim, an app restart being a session start per LQ19; `saveLanguage` refreshes once after a successful save so that claim is current; `SessionChange.Restored(claim)`; tests `anAppRestartShowsTheStoredTokensLanguage`, the save test now restarts too, `aSaveStillCountsWhenTheRefreshAfterItFails`; 180 unit tests, lint 0 errors), `clearLocal` (logout, revoked device, rejected refresh) and no session at start show Indonesian. `LanguageStore` (SharedPreferences, P-37) is written before the flow changes; `MainActivity` compares `AppViewModel.language` with its own, covers the screen and recreates (the shell stays composed, so Device info stays open). New key `worker_language`; the old hidden-settings key is dropped on start (LQ20). Device info: Language row above Log out (Indonesia / English chips), `SessionManager.saveLanguage` → `PUT /v2/me/language`, applied only on success, error line otherwise (P-42); shown only with `features.worker_language` (P-43); Device info fetches `/v2/meta` again when it is missing (an offline start). Hidden-settings Language section removed; strings `info_language`, `language_not_saved` (`settings_language` removed). Tests: claim parsing (`TokenStoreTest`), `languageAfter` per change (`LanguageTest`), per path in `SessionManagerTest` (login with and without the claim, accept, refresh keeps, restore keeps, no session, logout/revoked/ended, save ok, save failed: 500 and offline), `LoginRequesterTest` (approval), `DeviceStatePollerTest` (direct switch), `LanguageChoiceTest` (flag, error texts); 178 unit tests (mutation-checked: refresh/save/end rules), lint 0 errors. **Emulator (API 30, Small_Phone) against a throwaway local backend** (Podman PostgreSQL + Redis, `seed_dev --scenario picking`, `dev_op1` = English via the admin endpoint): password login → English Home; approved login request and admin direct switch from Indonesian `dev_op2` → English Home, frames sampled during each switch show no Home in the old language; logout → Indonesian login; Device info save → switches and stays on Device info; save with the backend down → error, language kept; restart offline keeps English. **Deviation:** P-41 suggested `MainActivity` writes the store; the session writes it instead, so the rule is unit-tested in one place. Not checked: the short AVD |
 | T10.9 | built, acceptance open | 2026-12-02: `stores/session.ts` reads the access token's `lang` (`tokenLanguage()`, missing or unknown = `id`, P-40) and sets the language on login and on `restore()` (before mount, no flash); a refresh mid-session keeps the language on screen (LQ19); logout and an ended session return to Indonesian, and the "session ended" notice is built after the switch, so the login page is all Indonesian (LQ16). `i18n/index.ts` no longer reads or writes `localStorage` `oc.console.language` (LQ20); `asLang()`, `languageName()` added, `setLanguage` kept for the live switch. Account menu → Bahasa / Language saves with `PUT /admin/me/language` (`lib/language.ts` `saveMyLanguage()`, `HttpClient.put`) and switches only on success; a failure shows `errorText(e)` and keeps the language (P-42). Workers: a Language column (desktop) / row (mobile card) with a dropdown that calls `PUT /admin/users/{username}/language` (`useWorkers().setLanguage`), replaces the row with the answer, and toasts that it applies at the worker's next login; the intro says so too (LQ18, LQ19). New strings in `id.ts`/`en.ts` (`worker.col.language`, `worker.language.done`, `worker.language.note`). Tests: `session.test.ts` (claim on login and restore, missing claim → `id`, refresh keeps it, logout and ended session → `id`), `lib/language.test.ts` (saves then switches, failed save keeps it, no-op, nothing in the browser), `stores/workers.test.ts` (endpoint and row), `i18n.test.ts` (`asLang`, nothing stored); 122 tests, typecheck, `check:api`, build green; the refresh guard, the claim, the logout reset and apply-before-save mutation-checked. No visual check yet. Accept (two admins in two browsers, a worker's language on their next Android login) open |
+| T11.1 | todo | Shopee IP status and banner (DEV DELTA R1–R2) |
+| T11.2 | todo | Permissions per role, no behaviour change |
+| T11.3 | todo | Dev role, admin accounts, audit log |
+| T11.4 | todo | Shopee tokens to dev, auth-code exchange |
+| T11.5 | todo | Log viewer |
+| T11.6 | todo | Excel import |

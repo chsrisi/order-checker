@@ -59,3 +59,33 @@ Decision rounds on [DEV_SCOPE_SPEC.md](DEV_SCOPE_SPEC.md). Later rounds win; pre
 | DQ16 | When does the banner go away? | On the next successful Shopee call (the sync runs every few minutes), plus a "dismiss for this browser session" button | before planning | ❓ |
 | DQ17 | Should operators (Android) see anything? | No: the banner is console-only; operators already get the existing sync-error behaviour | before planning | ❓ |
 | DQ18 | The IP status ships first, on its own (before the permission refactor)? | Yes: it's small, useful now, and only needs `require_admin` today | before planning | ❓ |
+
+## Round 2 (2026-12-04, DQ15–DQ18 defaults accepted)
+
+| Ref | Decision | Status |
+|---|---|---|
+| DQ15 | The Shopee IP is visible to admins and devs **without** the password unlock (read-only). The tokens stay behind dev + unlock. | ✅ |
+| DQ16 | The banner goes away when Shopee next accepts the server's IP; a "dismiss" button hides it for the browser tab. | ✅ |
+| DQ17 | Operators (Android) see nothing new; the banner is console-only. | ✅ |
+| DQ18 | The IP status and banner ship **first**, on their own, before the permission refactor. | ✅ |
+
+### Consequences
+
+- Coordinated with the session that wrote `SHOPEE_SYNC_REFRESH_REVIEW.md` (2026-12-04): its
+  sync work takes plan **step 12 / P-56+**; this work is **step 11 / P-44–P-55**. Its options
+  only add calls through `shopee_request`, so the IP hook there doesn't conflict; if its
+  refresh fix lands first, this branch rebases over it.
+- From that exchange, two precisions for the IP hook (P-45):
+  - "Shopee accepted the IP" = **any parsed response whose error is not
+    `source_ip_undeclared`** (a rate-limit or token error also proves the IP passed). The
+    gateway 429 path returns before parsing and says nothing either way.
+  - `refresh_shopee_token` parses its own `ShopeeTokenResponse` outside `shopee_request`; it
+    is a second place to hook.
+- Every before-planning question is answered: plan step 11 can be written. DQ14 (layout) stays
+  pinned for UX acceptance.
+
+### Open questions
+
+| Ref | Question | Working default | When | Status |
+|---|---|---|---|---|
+| DQ14 | Dev section layout | Decide at UX acceptance | after building | 📌 |
