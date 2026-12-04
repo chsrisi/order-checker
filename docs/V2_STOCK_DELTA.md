@@ -302,3 +302,46 @@ distant goal, which is why its tables were copied as they are.
 | Ref | Question | Working default | Needed | Status |
 |---|---|---|---|---|
 | MQ9 | Thresholds | < 50 %, 50–80 %, > 80 % of the parts sold in 90 days | before the trial | ❓ |
+
+## Round 9 (2026-12-04): FINDER_MAP_SPEC answered
+
+### Decisions
+
+| Ref | Decision | Status |
+|---|---|---|
+| MQ1, MQ2 | Tray as in spec §4.1–§4.3; no empty map; *Stok belum dicatat* + *Catat lokasi* (opens Count). | ✅ |
+| MQ3 | The largest unnamed region per floor is the **walkable floor**; the converter marks it `floor`. | ✅ |
+| MQ4 | Names for unnamed clusters: **pinned**. Asked: can admins rename labels in the console? See consequences. | 📌 |
+| MQ5 | **No "Kamu disini" pin.** It existed because the map was printed and stuck on a wall; a handheld can't place itself on a floor. Per-floor positioning (e.g. through the TP-Link Deco Wi-Fi API) is backlog: it wouldn't give a position within a floor anyway. Landmarks (stairs, lift, toilet) stay as orientation (working default; the answer named the pin). | ✅ |
+| MQ9 | Thresholds < 50 %, 50–80 %, > 80 % of the parts sold in 90 days. | ✅ |
+| MQ10 | Finer positions: backlog, only once operators are used to locations. | 📌 |
+| MQ11a–d | Written labels (generated default), shown with the id while people learn them, typed labels accepted (rules below), the console reads `GET /v2/layout`. | ✅ |
+| MQ12 | `101` is Lantai 1's *Rak*. | ✅ |
+| MQ13 | Only F2 (bin lookup through the cluster sheet) in this round. | ✅ |
+| MQ14 | Console list of the parts that sell with no location. | ✅ |
+| MQ15 | Assembled items are never stocked whole; their tray shows their parts. | ✅ |
+| MQ17 | Remove the provably empty stock rows with a script (dry run, `--confirm`, logged). | ✅ |
+
+### MQ11c: typed labels as input
+
+One function per client, `locationFromInput(text)`, before anything is sent:
+
+1. Trim, then compare case-insensitively with runs of spaces collapsed.
+2. Equal to a cluster **id** → that id (today's scans keep working).
+3. Else equal to a cluster **label** → that cluster's id.
+4. Else the text as typed: an unknown location, as today, with the "not on the map" warning
+   (R1.3).
+
+An id wins over a label, so `203` always means cluster `203`. The layout validator refuses a
+label that equals another cluster's id, or two clusters with the same label. With no cached
+layout, input passes through unchanged. Used by Stockkeeping's location step, count tasks and
+the console's search.
+
+### Consequences
+
+- **Label renaming in the console (MQ4 follow-up):** feasible, but not with labels kept only in
+  the layout file, which is a read-only volume (S4). It needs a small additive table (location id
+  → label) that overrides the layout's label, an admin edit page, and the audit log. Pinned with
+  MQ4. Until then labels change by editing the data and redeploying.
+- Plan rounds F1–F3 can now be written (spec §5), with F1 adding the 325-part to-do list (MQ14)
+  and the empty-row script (MQ17).

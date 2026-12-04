@@ -356,6 +356,11 @@ SQL
 
 ## 8. Questions
 
+**All answered in V2_STOCK_DELTA rounds 3–9** (2026-12-04), which win over this file where they
+differ. Notably: no "Kamu disini" pin (MQ5); the typed-label rules (MQ11c, round 9); label
+renaming in the console and finer positions are pinned (MQ4, MQ10). The table below is the
+question list as asked.
+
 Decided in V2_STOCK_DELTA round 3: MQ6 (Picking route parked), MQ7 (`single`), MQ8 (no change),
 MQ11 in principle (ids stay, labels for display).
 
