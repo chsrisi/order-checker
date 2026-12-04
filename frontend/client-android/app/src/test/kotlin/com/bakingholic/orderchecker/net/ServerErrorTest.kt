@@ -41,6 +41,15 @@ class ServerErrorTest {
     }
 
     @Test
+    fun aClaimConflictNamesTheHolder() { // T12.3
+        val held = ActionResult.Failed(409, "Order is already assigned to another operator", "order_claimed_by_other", mapOf("owner" to "bob"))
+        assertEquals("bob is working on this order.", held.message.en)
+        assertEquals("Pesanan sedang dikerjakan bob.", held.message.id)
+        // an older server without the name: its own words
+        assertEquals("Order is already assigned to another operator", ActionResult.Failed(409, "Order is already assigned to another operator", "order_claimed_by_other").message.en)
+    }
+
+    @Test
     fun anUnknownCodeNoCodeOrAMissingParamShowsDetail() {
         assertEquals("Something new", ActionResult.Failed(409, "Something new", "brand_new_code").message.en)
         assertEquals("Order already completed", ActionResult.Failed(409, "Order already completed").message.en)

@@ -369,11 +369,11 @@ class OpsControllerTest {
 
     @Test
     fun anOrderHeldByAnotherWorkerIsRedInTheAppsWords() {
-        answer(409, """{"detail":"server words","code":"order_claimed_by_other"}""")
+        answer(409, """{"detail":"server words","code":"order_claimed_by_other","params":{"owner":"bob"}}""")
         ops.acquire("261125A")
         val (line) = ops.orderQueue.settled()
         assertTrue(line.second is QueueState.Failed)
-        assertTrue(line.second.english()!!.isNotBlank() && line.second.english() != "server words")
+        assertEquals("bob is working on this order.", line.second.english())
     }
 
     @Test

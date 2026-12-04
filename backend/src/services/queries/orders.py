@@ -142,8 +142,12 @@ def acquire_order(order_sn: str, username: str) -> bool:
             return False
         if current.done:
             raise with_code(ValueError("Order already completed"), "order_completed")
+        # The holder's name, so the worker knows whom to ask (T12.3, P-63); v1 bodies don't
+        # carry params, so its text is unchanged.
         raise with_code(
-            ValueError("Order is already assigned to another operator"), "order_claimed_by_other"
+            ValueError("Order is already assigned to another operator"),
+            "order_claimed_by_other",
+            owner=current.owner_user,
         )
 
 

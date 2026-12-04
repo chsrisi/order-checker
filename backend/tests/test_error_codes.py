@@ -122,6 +122,29 @@ def test_a_coded_query_error_reaches_v2_with_code_and_v1_unchanged(client, monke
     assert v1.json() == {"detail": detail}
 
 
+def test_a_claim_conflict_names_the_holder_on_v2_only(client, monkeypatch):
+    """T12.3 / P-63: v2 says who holds the order; v1's body is unchanged."""
+
+    def held(*_args, **_kwargs):
+        raise with_code(
+            ValueError("Order is already assigned to another operator"),
+            "order_claimed_by_other",
+            owner="bob",
+        )
+
+    monkeypatch.setattr(queries, "acquire_order", held)
+    detail = "Order is already assigned to another operator"
+    v2 = client().post("/v2/shopee/orders/acquire?order_sn=260101HELD", headers=HEADERS)
+    v1 = client().post("/shopee/orders/acquire?order_sn=260101HELD")
+    assert v2.status_code == v1.status_code == 409
+    assert v2.json() == {
+        "detail": detail,
+        "code": "order_claimed_by_other",
+        "params": {"owner": "bob"},
+    }
+    assert v1.json() == {"detail": detail}
+
+
 def test_params_are_sent_as_text(client, monkeypatch):
     def short(*_args, **_kwargs):
         raise with_code(

@@ -284,7 +284,7 @@
     <!-- Server error codes (T10.4, docs/API.md "Error codes") -->
     <string name="code_order_not_found">Pesanan belum ada di server.</string>
     <string name="code_order_not_claimed">Pesanan tidak ada atau sedang dikerjakan pekerja lain.</string>
-    <string name="code_order_claimed_by_other">Pesanan sudah diambil pekerja lain.</string>
+    <string name="code_order_claimed_by_other">Pesanan sedang dikerjakan %1$s.</string>
     <string name="code_order_completed">Pesanan sudah selesai.</string>
     <string name="code_order_picking_closed">Pesanan berstatus %1$s di marketplace: tidak bisa diambil lagi.</string>
     <string name="code_admin_cannot_work_orders">Akun admin tidak bisa mengerjakan pesanan.</string>

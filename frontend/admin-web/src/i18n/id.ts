@@ -265,7 +265,7 @@ export const id = {
   'error.nonce_used': "Permintaan ditolak karena sudah dipakai. Coba lagi.",
   'error.not_enough_stock': "Stok {sku} tidak cukup: ada {available}, diminta {requested}.",
   'error.nothing_picked': "Belum ada {sku} yang diambil di sini.",
-  'error.order_claimed_by_other': "Pesanan sudah diambil pekerja lain.",
+  'error.order_claimed_by_other': "Pesanan sedang dikerjakan {owner}.",
   'error.order_completed': "Pesanan sudah selesai.",
   'error.order_not_claimed': "Pesanan tidak ada atau sedang dikerjakan pekerja lain.",
   'error.order_not_found': "Pesanan belum ada di server.",

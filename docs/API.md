@@ -266,7 +266,7 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `ws_ticket_unavailable` | 503 | | Live-update ticket service down |
 | `order_not_found` | 404 | | Order not in the database, and Shopee doesn't have it as an open order (or couldn't be asked) |
 | `order_not_claimed` | 404 | | Order missing or claimed by someone else (picks) |
-| `order_claimed_by_other` | 409 | | Order already assigned to another operator |
+| `order_claimed_by_other` | 409 | `owner` | Order already assigned to another operator; `owner` is the holder's username (T12.3) |
 | `order_completed` | 409 | | Order already completed |
 | `order_picking_closed` | 409 | `status` | Order is no longer open on the marketplace |
 | `item_not_found` | 404 | `sku` | No item with that SKU or barcode |

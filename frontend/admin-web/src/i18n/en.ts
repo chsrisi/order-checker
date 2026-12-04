@@ -259,7 +259,7 @@ export const en: Dict = {
   'error.nonce_used': "Request rejected as already used. Try again.",
   'error.not_enough_stock': "Not enough stock for {sku}: {available} available, {requested} requested.",
   'error.nothing_picked': "Nothing of {sku} is picked here.",
-  'error.order_claimed_by_other': "Order already taken by another worker.",
+  'error.order_claimed_by_other': "{owner} is working on this order.",
   'error.order_completed': "Order already completed.",
   'error.order_not_claimed': "Order not found or claimed by another worker.",
   'error.order_not_found': "Order not found on the server yet.",

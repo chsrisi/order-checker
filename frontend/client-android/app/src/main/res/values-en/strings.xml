@@ -280,7 +280,7 @@
     <!-- Server error codes (T10.4, docs/API.md "Error codes") -->
     <string name="code_order_not_found">Order not found on the server yet.</string>
     <string name="code_order_not_claimed">Order not found or claimed by another worker.</string>
-    <string name="code_order_claimed_by_other">Order already taken by another worker.</string>
+    <string name="code_order_claimed_by_other">%1$s is working on this order.</string>
     <string name="code_order_completed">Order already completed.</string>
     <string name="code_order_picking_closed">Order is %1$s on the marketplace: picking is closed.</string>
     <string name="code_admin_cannot_work_orders">Admin accounts cannot work on orders.</string>

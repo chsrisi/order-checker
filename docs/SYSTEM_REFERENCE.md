@@ -574,7 +574,8 @@ sync is not marked complete.
 - `POST /shopee/orders/acquire?order_sn=` (query parameter) runs one conditional `UPDATE ...
   WHERE owner_user IS NULL OR owner_user = caller AND done = false RETURNING`. Results: 200
   (claimed, or already the caller's); 404 order unknown; 409 "Order already completed" or
-  "Order is already assigned to another operator". Claiming ignores `status` and `ship_by`.
+  "Order is already assigned to another operator" (on v2 and `/admin` with `params.owner`, the
+  holder's username, T12.3; v1's body is unchanged). Claiming ignores `status` and `ship_by`.
   On success the sync cache is invalidated and the caller plus admins get
   `shopee_orders_update`.
 - **One-order lookup** (T12.1, P-57): when the claim finds no row, the SN looks like a Shopee
