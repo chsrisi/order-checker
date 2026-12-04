@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "clusters": {
+    "L1-rak": {
+      "locations": [
+        "101"
+      ],
+      "label": "L1 Cluster 1"
+    },
+    "L2-201": {
+      "locations": [
+        "201"
+      ],
+      "label": "L2 Cluster 8"
+    },
+    "L2-202": {
+      "locations": [
+        "202"
+      ],
+      "label": "L2 Cluster 6"
+    },
+    "L2-203": {
+      "locations": [
+        "203"
+      ],
+      "label": "L2 Cluster 1"
+    },
+    "L2-204": {
+      "locations": [
+        "204"
+      ],
+      "label": "L2 Cluster 2"
+    },
+    "L2-206": {
+      "locations": [
+        "206"
+      ],
+      "label": "L2 Cluster 7"
+    },
+    "L2-208": {
+      "locations": [
+        "208"
+      ],
+      "label": "L2 Cluster 3"
+    },
+    "L2-209": {
+      "locations": [
+        "209"
+      ],
+      "label": "L2 Cluster 4"
+    },
+    "L2-210": {
+      "locations": [
+        "210"
+      ],
+      "label": "L2 Cluster 5"
+    },
+    "L3-301": {
+      "locations": [
+        "301"
+      ],
+      "label": "L3 Cluster 6"
+    },
+    "L3-303": {
+      "locations": [
+        "303"
+      ],
+      "label": "L3 Cluster 5"
+    },
+    "L3-304": {
+      "locations": [
+        "304"
+      ],
+      "label": "L3 Cluster 4"
+    },
+    "L3-305": {
+      "locations": [
+        "305"
+      ],
+      "label": "L3 Cluster 1"
+    },
+    "L3-306": {
+      "locations": [
+        "306"
+      ],
+      "label": "L3 Cluster 2"
+    },
+    "L3-307": {
+      "locations": [
+        "307"
+      ],
+      "label": "L3 Cluster 3"
+    }
+  }
+}
