@@ -237,7 +237,21 @@ class OpsRepository(
     ) { json.decodeFromString(ItemPartsResponse.serializer(), it) }
 
     /** The warehouse layout as JSON text (T13.8); parsed by [parseLayout]. */
-    suspend fun layoutJson() = call(ApiRequest("GET", "/v2/layout")) { it }
+    /**
+     * `GET /v2/layout` with the last [etag] as `If-None-Match` (P-87): the layout text and its
+     * ETag, or `Ok(null)` when it hasn't changed (304).
+     */
+    suspend fun layout(etag: String?): ActionResult<LayoutAnswer?> {
+        val headers = etag?.let { mapOf("If-None-Match" to it) } ?: emptyMap()
+        val response = runCatching { session.authorized(ApiRequest("GET", "/v2/layout", headers = headers)) }.getOrElse {
+            return ActionResult.Failed(0, it.message ?: "Cannot reach the server")
+        }
+        return when {
+            response.code == 304 -> ActionResult.Ok(null)
+            response.isSuccessful -> ActionResult.Ok(LayoutAnswer(response.body, response.etag))
+            else -> failure(response)
+        }
+    }
 
     /** One trial event of the map (P-88); the caller never waits on it. */
     suspend fun postEvent(name: String, props: Map<String, Any?>) = call(

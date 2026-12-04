@@ -13,8 +13,9 @@ class LayoutStoreTest {
     private val json = """{"version":2,"locationRule":"exact","floors":[{"index":2,"name":"Lantai 2","grid":{"colX":[0,10],"rowY":[0,10]},"outlines":{"below":[],"right":[]},"regions":[{"id":"L2-203","kind":"cluster","name":"203","cells":[[1,1,1]],"locations":["203"],"label":"L2 Cluster 1"}]}]}"""
     private var now = 0L
     private var calls = 0
-    private var answer: ActionResult<String> = ActionResult.Ok(json)
-    private fun store(file: File?) = LayoutStore(fetch = { calls++; answer }, file = file, clock = { now })
+    private var answer: ActionResult<LayoutAnswer?> = ActionResult.Ok(LayoutAnswer(json, "\"e1\""))
+    private val sent = mutableListOf<String?>()
+    private fun store(file: File?) = LayoutStore(fetch = { calls++; sent += it; answer }, file = file, clock = { now })
     private fun tmp() = File(Files.createTempDirectory("layout").toFile(), "warehouse-layout.json")
 
     @Test
@@ -47,7 +48,7 @@ class LayoutStoreTest {
     fun aBadAnswerKeepsWhatIsThere() = runBlocking {
         val s = store(null)
         s.refresh()
-        answer = ActionResult.Ok("{broken")
+        answer = ActionResult.Ok(LayoutAnswer("{broken", null))
         s.refresh(force = true)
         assertTrue(s.index.value.hasLayout)
     }
@@ -60,5 +61,38 @@ class LayoutStoreTest {
         s.refresh()
         assertEquals(1, calls)
         assertFalse(s.index.value.hasLayout)
+    }
+
+    @Test
+    fun theETagIsSentAndA304KeepsTheLayout() = runBlocking {
+        val file = tmp()
+        val s = store(file)
+        s.refresh()
+        assertEquals(listOf<String?>(null), sent)
+        assertEquals("\"e1\"", File(file.path + ".etag").readText())
+        answer = ActionResult.Ok(null)
+        s.refresh(force = true)
+        assertEquals("\"e1\"", sent.last())
+        assertTrue(s.index.value.hasLayout)
+    }
+
+    @Test
+    fun theETagSurvivesARestartWithItsFile() = runBlocking {
+        val file = tmp()
+        store(file).refresh()
+        answer = ActionResult.Ok(null)
+        val next = store(file)
+        next.refresh()
+        assertEquals("\"e1\"", sent.last())
+        assertTrue(next.index.value.hasLayout)
+    }
+
+    @Test
+    fun withoutAUsableCopyTheETagIsNotSent() = runBlocking {
+        val file = tmp()
+        file.writeText("{broken")
+        File(file.path + ".etag").writeText("\"e1\"")
+        store(file).refresh()
+        assertEquals(listOf<String?>(null), sent)
     }
 }

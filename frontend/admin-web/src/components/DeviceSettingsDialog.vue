@@ -9,7 +9,7 @@ import { errorText } from '../lib/errors'
 /** Device settings… (T8.5, P-73): what the server pushes to this device. Empty means "not pushed". */
 const props = defineProps<{ device: Device | null; submit: (body: DeviceConfigBody) => Promise<void> }>()
 const emit = defineEmits<{ close: [] }>()
-const form = ref<ConfigForm>({ primary: '', fallback: '', scanInput: 'default', scanSuffix: 'default' })
+const form = ref<ConfigForm>({ primary: '', fallback: '', scanInput: 'default', scanSuffix: 'default', map: 'default' })
 const busy = ref(false)
 const error = ref<string | null>(null)
 
@@ -70,6 +70,14 @@ async function onSubmit() {
           <NRadioButton value="tab">Tab</NRadioButton>
         </NRadioGroup>
       </NFormItem>
+      <NFormItem :label="t('device.settings.map')">
+        <NRadioGroup v-model:value="form.map" data-test="map">
+          <NRadioButton value="default">{{ t('device.settings.deviceDecides') }}</NRadioButton>
+          <NRadioButton value="on">{{ t('device.settings.mapOn') }}</NRadioButton>
+          <NRadioButton value="off">{{ t('device.settings.mapOff') }}</NRadioButton>
+        </NRadioGroup>
+      </NFormItem>
+      <NText depth="3" tag="p" style="margin: -8px 0 12px">{{ t('device.settings.mapNote') }}</NText>
     </NForm>
     <NAlert v-if="error" type="error">{{ error }}</NAlert>
     <template #footer>

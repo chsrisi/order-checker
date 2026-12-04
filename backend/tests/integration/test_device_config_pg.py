@@ -3,6 +3,9 @@ PostgreSQL and an in-memory Redis."""
 
 from __future__ import annotations
 
+import hashlib
+import json
+
 import pytest
 from sqlalchemy import select
 
@@ -58,6 +61,7 @@ def test_admin_sets_each_key_and_the_device_gets_it(client, env, token):
         "server_profile": PROFILE,
         "scan_input": "wedge",
         "scan_suffix": "tab",
+        "warehouse_map": None,
     }
     body = fetch(client, token).json()
     assert body["server_profile"]["primary"] == PROFILE["primary"]
@@ -134,6 +138,15 @@ def test_no_service_token_configured_leaves_it_null(client, env, token, monkeypa
     assert profile["access_client_id"] is None and profile["access_client_secret"] is None
 
 
+def test_the_map_switch_is_pushed_both_ways(client, env, token):
+    assert fetch(client, token).json()["warehouse_map"] is None
+    put(client, env, {"warehouse_map": False})
+    assert stored(env) == {"warehouse_map": False}
+    assert fetch(client, token).json()["warehouse_map"] is False
+    put(client, env, {"warehouse_map": True})
+    assert fetch(client, token).json()["warehouse_map"] is True
+
+
 # --- version (P-75) --------------------------------------------------------------------------
 
 
@@ -174,3 +187,20 @@ def test_revoked_device_gets_no_config(client, env, token):
 def test_config_is_gated_by_client_version(client, env, token):
     r = client.get("/v2/device/config", headers={"X-Device-Token": token})
     assert r.status_code == 400
+
+
+def _t85_version(label, **keys):
+    """The version as T8.5 computed it, before the map key existed."""
+    body = {"label": label, "server_profile": None, "scan_input": None, "scan_suffix": None, **keys}
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()[:12]
+
+
+def test_an_unset_later_key_leaves_the_version_as_before(client, env, token):
+    """The map key (T13.8) joins the version only once set, so no device's version moves
+    when the server learns the key."""
+    label = device_row(client, env)["label"]
+    put(client, env, {"scan_suffix": "tab"})
+    assert fetch(client, token).json()["version"] == _t85_version(label, scan_suffix="tab")
+    put(client, env, {"scan_suffix": "tab", "warehouse_map": True})
+    assert fetch(client, token).json()["version"] != _t85_version(label, scan_suffix="tab")

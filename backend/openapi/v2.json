@@ -298,6 +298,17 @@
             "description": "Version of this device's config (T8.5, P-75). When it differs from the one the app applied, fetch `GET /v2/device/config`.",
             "title": "Version",
             "type": "string"
+          },
+          "warehouse_map": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warehouse Map"
           }
         },
         "required": [

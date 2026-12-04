@@ -293,6 +293,11 @@ class DeviceConfigSettings(BaseModel):
     scan_suffix: Optional[Literal["enter", "tab"]] = Field(
         None, description="The key the wedge scanner sends after each barcode."
     )
+    warehouse_map: Optional[bool] = Field(
+        None,
+        description="Whether this device shows the warehouse map in the Finder tray (T13.8, "
+        "P-91). The map also needs the server's `WAREHOUSE_MAP`.",
+    )
 
 
 class DeviceServerProfile(DeviceServerAddresses):
@@ -312,6 +317,7 @@ class DeviceConfigResponse(BaseModel):
     server_profile: Optional[DeviceServerProfile] = None
     scan_input: Optional[Literal["wedge"]] = None
     scan_suffix: Optional[Literal["enter", "tab"]] = None
+    warehouse_map: Optional[bool] = None
 
 
 DEVICE_ASSIGN_MODES = ("direct", "preselect")

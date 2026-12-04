@@ -104,7 +104,7 @@ class AppGraph(context: Context) {
 
     // The warehouse layout (T13.8), cached for offline use; kept across logins.
     val layouts = com.bakingholic.orderchecker.ops.LayoutStore(
-        fetch = { ops.layoutJson() },
+        fetch = { etag -> ops.layout(etag) },
         file = File(context.filesDir, "warehouse-layout.json"),
     )
     val pinGate = PinGate(BuildConfig.SETTINGS_PIN)
@@ -153,6 +153,8 @@ class AppGraph(context: Context) {
             override suspend fun setScanSuffix(suffix: ScanSuffix) = scanPrefs.setSuffix(suffix)
 
             override suspend fun setScanInput(input: ScanInputKind) = scanPrefs.setInput(input)
+
+            override suspend fun setMapOnDevice(on: Boolean) = scanPrefs.setMapOnDevice(on)
         },
         probe = { probeProfile(http, appInfo, it) },
     )

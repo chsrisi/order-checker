@@ -150,7 +150,14 @@ export function directAllowed(d: Device): boolean {
 /** The settings pushed to a device (T8.5, P-73), as the console's form edits them. Empty or
  * "default" means "not pushed": the device keeps its own value. */
 export type DeviceConfigBody = Schemas['DeviceConfigSettings']
-export type ConfigForm = { primary: string; fallback: string; scanInput: 'default' | 'wedge'; scanSuffix: 'default' | 'enter' | 'tab' }
+export type ConfigForm = {
+  primary: string
+  fallback: string
+  scanInput: 'default' | 'wedge'
+  scanSuffix: 'default' | 'enter' | 'tab'
+  /** The Finder map on this device (T13.8, P-91). */
+  map: 'default' | 'on' | 'off'
+}
 
 const ADDRESS = /^https?:\/\/[^\s/?#]+\/?$/
 
@@ -161,6 +168,7 @@ export function configForm(d: Device): ConfigForm {
     fallback: c?.server_profile?.fallback ?? '',
     scanInput: c?.scan_input ?? 'default',
     scanSuffix: c?.scan_suffix ?? 'default',
+    map: c?.warehouse_map == null ? 'default' : c.warehouse_map ? 'on' : 'off',
   }
 }
 
@@ -174,6 +182,7 @@ export function configBody(f: ConfigForm): { body: DeviceConfigBody } | { error:
   if (primary) body.server_profile = { primary, fallback: fallback || null }
   if (f.scanInput !== 'default') body.scan_input = f.scanInput
   if (f.scanSuffix !== 'default') body.scan_suffix = f.scanSuffix
+  if (f.map !== 'default') body.warehouse_map = f.map === 'on'
   return { body }
 }
 

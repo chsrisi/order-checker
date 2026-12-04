@@ -27,6 +27,7 @@ class DeviceConfigSyncTest {
     private class FakeTarget(var current: ServerProfile) : ConfigTarget {
         var suffix: ScanSuffix? = null
         var input: ScanInputKind? = null
+        var map: Boolean? = null
         var saves = 0
 
         override suspend fun profile() = current
@@ -42,6 +43,10 @@ class DeviceConfigSyncTest {
 
         override suspend fun setScanInput(input: ScanInputKind) {
             this.input = input
+        }
+
+        override suspend fun setMapOnDevice(on: Boolean) {
+            map = on
         }
     }
 
@@ -86,12 +91,23 @@ class DeviceConfigSyncTest {
     }
 
     @Test
+    fun theMapSwitchIsAppliedOffAsWellAsOn() = runBlocking {
+        server.enqueue(config("$nothing,\"warehouse_map\":false"))
+        sync().sync()
+        assertEquals(false, target.map)
+        server.enqueue(config("$nothing,\"warehouse_map\":true", version = "v2"))
+        sync().sync()
+        assertEquals(true, target.map)
+    }
+
+    @Test
     fun unsetKeysKeepTheDevicesOwnValues() = runBlocking {
         val before = target.current
         server.enqueue(config(nothing))
         assertEquals(ConfigOutcome.Applied, sync().sync())
         assertNull(target.suffix)
         assertNull(target.input)
+        assertNull(target.map) // an older server has no map key at all
         assertEquals(before, target.current)
         assertEquals(0, target.saves)
     }

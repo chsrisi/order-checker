@@ -34,6 +34,9 @@ interface ConfigTarget {
     suspend fun setScanSuffix(suffix: ScanSuffix)
 
     suspend fun setScanInput(input: ScanInputKind)
+
+    /** The Finder map on this device (T13.8, P-91). */
+    suspend fun setMapOnDevice(on: Boolean) {}
 }
 
 /** The version of the config this device applied last (P-75). */
@@ -100,6 +103,7 @@ class DeviceConfigSync(
     private suspend fun apply(config: DeviceConfigResponse): ConfigOutcome {
         config.scanSuffix?.let { target.setScanSuffix(ScanSuffix.parse(it.value.uppercase())) }
         config.scanInput?.let { target.setScanInput(ScanInputKind.parse(it.value)) }
+        config.warehouseMap?.let { target.setMapOnDevice(it) }
         var outcome: ConfigOutcome = ConfigOutcome.Applied
         config.serverProfile?.let { pushed ->
             val current = target.profile()

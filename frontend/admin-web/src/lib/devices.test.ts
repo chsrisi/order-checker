@@ -122,7 +122,7 @@ describe('updateTokenText (T8.2, P-72)', () => {
 })
 
 describe('device settings form (T8.5, P-73)', () => {
-  const empty = { primary: '', fallback: '', scanInput: 'default' as const, scanSuffix: 'default' as const }
+  const empty = { primary: '', fallback: '', scanInput: 'default' as const, scanSuffix: 'default' as const, map: 'default' as const }
 
   it('reads nothing pushed as defaults', () => {
     expect(configForm(device())).toEqual(empty)
@@ -130,6 +130,12 @@ describe('device settings form (T8.5, P-73)', () => {
   it('reads what is pushed', () => {
     const d = device({ config: { server_profile: { primary: 'https://api.example.com', fallback: null }, scan_suffix: 'tab' } })
     expect(configForm(d)).toEqual({ ...empty, primary: 'https://api.example.com', scanSuffix: 'tab' })
+  })
+  it('reads and writes the map switch, off included', () => {
+    expect(configForm(device({ config: { warehouse_map: false } }))).toEqual({ ...empty, map: 'off' })
+    expect(configForm(device({ config: { warehouse_map: true } }))).toEqual({ ...empty, map: 'on' })
+    expect(configBody({ ...empty, map: 'off' })).toEqual({ body: { warehouse_map: false } })
+    expect(configBody({ ...empty, map: 'on' })).toEqual({ body: { warehouse_map: true } })
   })
   it('leaves defaults and empty fields out of the body', () => {
     expect(configBody(empty)).toEqual({ body: {} })

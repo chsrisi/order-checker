@@ -46,6 +46,10 @@ def answer(device: Device) -> DeviceConfigResponse:
         "scan_input": settings.scan_input,
         "scan_suffix": settings.scan_suffix,
     }
+    # Keys added after T8.5 join the hash only once set, so adding one doesn't change every
+    # device's version at once (P-75).
+    if settings.warehouse_map is not None:
+        body["warehouse_map"] = settings.warehouse_map
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
     return DeviceConfigResponse(version=hashlib.sha256(canonical.encode()).hexdigest()[:12], **body)
 

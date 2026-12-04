@@ -172,7 +172,7 @@ the refresh-cleanup task once `expires_at` passed, and with the user.
 `app_version_code`; `token_hash` (SHA-256 hex of the device's update token, T8.2: written when
 an `active` device asks with `needs_token`, replaced on each new issue, cleared on revoke);
 `config` JSONB nullable (T8.5: the settings pushed to the app, only the keys set:
-`server_profile` `{primary, fallback}`, `scan_input`, `scan_suffix`); `current_username` FK → users
+`server_profile` `{primary, fallback}`, `scan_input`, `scan_suffix`, `warehouse_map` (T13.8)); `current_username` FK → users
 `ON DELETE SET NULL` (the SQL word `current_user` is reserved); `enrolled_at`, `last_seen_at`.
 `auth.sessions.device_id` FK → devices `ON DELETE SET NULL` (indexed, NULL for v1 and admin).
 

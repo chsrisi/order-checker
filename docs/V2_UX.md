@@ -883,7 +883,7 @@ right there. Recording is the real gap: 30 of the 355 parts sold in 90 days have
   then.
 - The tray survives leaving the Finder and is closed on logout.
 - **The map (T13.8)**, when the server's `WAREHOUSE_MAP` and this device's *Peta gudang*
-  switch (hidden settings, on by default) are both on: the floor of the item's location above
+  switch (hidden settings, on by default; the console's device settings can push it) are both on: the floor of the item's location above
   its lines, fitted to the tray's width, pinch to zoom, drag to pan. The item's cluster has a
   strong fill, a thick outline and its label on a tag (*L2 Cluster 5*); other names show only
   where they fit (zoom in for small ones). Locations on several floors get chips (*Lantai 2 ·

@@ -44,7 +44,7 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | POST | `/admin/devices/enrollment-code` | Admin | A one-time code to enroll a device (T8.3): `{code, qr_text, address, expires_at}`; `qr_text` = `oc-enroll:1:<DEVICE_ENROLL_ADDRESS>:<code>`, 8 characters of Crockford base32, valid 10 min, one live code per admin (a new one replaces it). 409 `enrollment_not_configured` without `DEVICE_ENROLL_ADDRESS`; 503 Redis down |
 | POST | `/admin/devices/{id}/commands` | Admin | `{kind: "update_now"\|"refresh_config"}` (T8.4b). Replaces a waiting command of that kind; sent to the device's open v2 sockets at once, else in its next state poll; waits up to `DEVICE_COMMAND_TTL_SECONDS` (24 h) for the device's ack. 409 `device_is_revoked`; 404; 503 Redis down. Returns the device |
 | DELETE | `/admin/devices/{id}/commands/{kind}` | Admin | Cancel a waiting command; idempotent. 503 Redis down. Returns the device |
-| PUT | `/admin/devices/{id}/config` | Admin | Replace the settings pushed to the device (T8.5): `{server_profile?: {primary, fallback?}, scan_input?: "wedge", scan_suffix?: "enter"\|"tab"}`. A key left out or null is not pushed; `{}` clears all. Addresses are `http(s)://host[:port]` without a path; `camera` and unknown keys are 422. 404 unknown. Returns the device |
+| PUT | `/admin/devices/{id}/config` | Admin | Replace the settings pushed to the device (T8.5): `{server_profile?: {primary, fallback?}, scan_input?: "wedge", scan_suffix?: "enter"\|"tab", warehouse_map?: bool}` (`warehouse_map`: T13.8). A key left out or null is not pushed; `{}` clears all. Addresses are `http(s)://host[:port]` without a path; `camera` and unknown keys are 422. 404 unknown. Returns the device |
 | POST | `/admin/devices/{id}/approve` | Admin | `pending` → `active` (T8.1). Idempotent on `active`; 409 `Device is revoked`; 404 unknown. Returns the device |
 | PATCH | `/admin/devices/{id}` | Admin | Rename `{label}` (at most 40, trimmed; empty or null clears it) (T8.6). 404 unknown. Returns the device |
 | POST | `/admin/devices/{id}/logout` | Admin | "Log out this device" (T8.4a): ends every session on it (sockets close), drops a waiting switch; the workers' other devices stay. 409 revoked, 404 unknown. `{message}` |
@@ -231,11 +231,12 @@ down (password login still works).
 
 **Device config (no user token, gated; T8.5).** `GET /v2/device/config` with `X-Device-Token`
 (always required, whatever the update setting) → `{version, label, server_profile, scan_input,
-scan_suffix}`. A null key is not pushed: keep the app's own value. `server_profile` is
+scan_suffix, warehouse_map}`. A null key is not pushed: keep the app's own value. `server_profile` is
 `{primary, fallback, access_client_id, access_client_secret}`, the service token from the
 server's settings (null when it has none: keep the typed one). Apply a profile only after one of
 its addresses answers `GET /v2/meta`; never log out for it. `register` and `state` answers carry
-`config_version`: fetch when it differs from the applied `version`. **401**
+`config_version`: fetch when it differs from the applied `version`. A key added after T8.5
+(`warehouse_map`) joins the version's hash only once set, so adding it moved no device's version. **401**
 `device_token_required` (no valid token: ask for a new one with `needs_token`).
 
 **Client updates (no login, not gated).** Send `X-Device-Token: <update token>` when the device

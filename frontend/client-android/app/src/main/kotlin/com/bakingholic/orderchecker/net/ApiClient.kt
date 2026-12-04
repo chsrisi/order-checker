@@ -27,8 +27,8 @@ data class ApiRequest(
     val headers: Map<String, String> = emptyMap(),
 )
 
-/** Raw answer: status and body text. */
-data class ApiResponse(val code: Int, val body: String, val address: String) {
+/** Raw answer: status, body text and the `ETag` header when there is one (T13.8). */
+data class ApiResponse(val code: Int, val body: String, val address: String, val etag: String? = null) {
     val isSuccessful: Boolean get() = code in 200..299
 }
 
@@ -77,7 +77,7 @@ class ApiClient(
                         return@use null
                     }
                     selector.answered(address)
-                    ApiResponse(it.code, it.body.string(), address)
+                    ApiResponse(it.code, it.body.string(), address, it.header("ETag"))
                 }?.let { answer ->
                     if (answer.code == 426) {
                         val min = minSupported(answer.body)

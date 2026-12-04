@@ -1866,6 +1866,11 @@ export interface components {
              */
             scan_suffix?: ("enter" | "tab") | null;
             server_profile?: components["schemas"]["DeviceServerAddresses"] | null;
+            /**
+             * Warehouse Map
+             * @description Whether this device shows the warehouse map in the Finder tray (T13.8, P-91). The map also needs the server's `WAREHOUSE_MAP`.
+             */
+            warehouse_map?: boolean | null;
         };
         /**
          * DeviceServerAddresses

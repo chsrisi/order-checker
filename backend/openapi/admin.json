@@ -1244,6 +1244,18 @@
                 "type": "null"
               }
             ]
+          },
+          "warehouse_map": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether this device shows the warehouse map in the Finder tray (T13.8, P-91). The map also needs the server's `WAREHOUSE_MAP`.",
+            "title": "Warehouse Map"
           }
         },
         "title": "DeviceConfigSettings",
