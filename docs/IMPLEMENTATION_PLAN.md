@@ -1422,12 +1422,18 @@ sandbox runs in parallel ([MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC
 
 **Parked:**
 
+- **v3 (V2_DELTA Delta 17):** the marketplace integration and the Shopee sync refactor below
+  move to v3. v2 closes after a selection of the remaining features (Q87), with a docs clean-up,
+  archive and backlog trim, in line with the v1 sunset.
 - **Tokopedia / TikTok Shop integration.** Draft assessment in `MARKETPLACE_REVIEW.md`, waiting
   for the maintainer's review. After "barcode rules as configuration" (V2_ORDERS_SPEC §12),
   which comes after localization (V2_DELTA Delta 13). UOM stock logic (Q82) has the same
   priority: both need the modernised barcode system first. **2026-12-01 (Delta 16):** API
   sandbox testing runs now, in parallel, with no backend change:
   [MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md), harness `tools/marketplace-sandbox/`.
+  **2026-12-02 (Delta 17): parked, v3.** Docs-only findings in
+  [MARKETPLACE_SANDBOX_FINDINGS.md](MARKETPLACE_SANDBOX_FINDINGS.md); no call made (developer
+  registration pending).
 - **Stock sync with marketplaces** (Delta 16, not in the near future): push our stock levels to
   Shopee and Tokopedia / TikTok Shop. Needs each marketplace's stock endpoints, a mapping from
   our SKUs (and BOMs: a bundle's sellable quantity comes from its components) to their listings,
@@ -1450,6 +1456,9 @@ sandbox runs in parallel ([MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC
   notifications. Review the sync flow first (V2_DELTA Q25, pinned; 4–5 s today). **Partly done:**
   the server auto-syncs in the background every `SHOPEE_AUTO_SYNC_SECONDS` (V2_ORDERS_DELTA Q48,
   `auto_sync_task`); a requested sync (`GET /shopee/orders`) still runs on the request path.
+  **2026-12-02:** reviewed in [SHOPEE_SYNC_REVIEW.md](SHOPEE_SYNC_REVIEW.md) (measure, one-order
+  lookup on claim, incremental sync, KL #17); questions SR1–SR7 open. **Parked, v3** with the
+  marketplace work (Delta 17).
 - v2 stage 2: domain via Cloudflare Tunnel (maintainer runbook, V2_SERVER_ADDRESS §7). It needs
   T6.11's profile and a `compose.tunnel.yaml` + Uvicorn proxy-headers task, to be planned
   then. **Partly done:** `backend/compose.tunnel.yaml` exists (commit `7849492`); Uvicorn still
