@@ -472,6 +472,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/shopee-config/ip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The server's IP as Shopee sees it
+         * @description Shopee Open API only accepts declared IPs. When Shopee refuses the server's IP (`source_ip_undeclared`), `undeclared_since` is set until a later call goes through; declare `ip` in the Shopee Open Platform. No unlock needed: it is not a credential. Live updates: the admin WebSocket frame `shopee_ip_update` carries `[this object]` on every change.
+         */
+        get: operations["get_shopee_ip_admin_shopee_config_ip_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/shopee-config/lock": {
         parameters: {
             query?: never;
@@ -1464,6 +1484,29 @@ export interface components {
              * @description Shopee refresh token; never returned in logs.
              */
             refresh_token: string;
+        };
+        /**
+         * ShopeeIpStatus
+         * @description The server's IP as Shopee last saw it (T11.1, P-44). All null when Shopee never refused
+         *     an IP. ``undeclared_since`` is set while Shopee refuses it (the console shows a warning).
+         */
+        ShopeeIpStatus: {
+            /**
+             * Ip
+             * @description The IP Shopee last named.
+             * @example 203.0.113.7
+             */
+            ip?: string | null;
+            /**
+             * Last Seen At
+             * @description UTC time Shopee last named this IP in a refusal.
+             */
+            last_seen_at?: string | null;
+            /**
+             * Undeclared Since
+             * @description UTC time of the first refusal in the current run; null once Shopee accepts the IP again.
+             */
+            undeclared_since?: string | null;
         };
         /** ShopeeOrderInfoResponse */
         ShopeeOrderInfoResponse: {
@@ -3005,6 +3048,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_shopee_ip_admin_shopee_config_ip_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopeeIpStatus"];
                 };
             };
         };

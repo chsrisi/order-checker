@@ -417,9 +417,12 @@ export const en: Dict = {
   'settings.copy': "Copy",
   'settings.copyFailed': "Copy failed; select the IP by hand",
   'settings.intro': "The access and refresh tokens the server uses to sync orders from Shopee. Change them after a token error, then sync again from Orders. They are shown only for a short time after you enter your admin password again.",
+  'settings.ipAccepted': "Accepted",
   'settings.ipCopied': "IP copied",
-  'settings.ipLabel': "IP Shopee last refused",
-  'settings.ipNote': "Taken from Shopee's last \"source IP undeclared\" error (\"unknown\" until one happened). Allow this IP in the Shopee app settings.",
+  'settings.ipLabel': "Server IP as Shopee last saw it",
+  'settings.ipNote': "Shopee only accepts calls from IPs declared in the Shopee Open Platform (App → IP whitelist). The server has no fixed IP, so when it changes Shopee names the new one here.",
+  'settings.ipRefused': "Refused since {since}",
+  'settings.ipUnknown': "not known yet",
   'settings.lockNow': "Lock now",
   'settings.locked': "Locked",
   'settings.refreshToken': "Refresh token",
@@ -446,6 +449,9 @@ export const en: Dict = {
   'shell.offline': "Offline",
   'shell.serverInfo': "Server info",
   'shell.theme': "Theme",
+  // shopeeIp
+  'shopeeIp.body': "Since {since}, Shopee refuses every call from this IP, so orders don't sync. Add it to the IP whitelist in the Shopee Open Platform (App → IP whitelist); this warning goes away on the next call Shopee accepts.",
+  'shopeeIp.title': "Shopee is refusing the server's IP",
 
   // stock
   'stock.barcodeMatch': "Barcode match:",

@@ -21,6 +21,8 @@ import { saveMyLanguage } from '../lib/language'
 import { useSession } from '../stores/session'
 import { useLive } from '../stores/live'
 import { useLoginRequests } from '../stores/loginRequests'
+import { useShopeeIp } from '../stores/shopeeIp'
+import ShopeeIpBanner from './ShopeeIpBanner.vue'
 import { usePolling } from '../lib/usePolling'
 import { dashboard, groups, type NavPage } from '../nav'
 import { useIsMobile } from '../lib/useIsMobile'
@@ -32,6 +34,7 @@ const live = useLive()
 const requests = useLoginRequests()
 usePolling(() => requests.load(), 15_000)
 usePolling(() => requests.tick(), 1_000)
+void useShopeeIp().load()
 const route = useRoute()
 const router = useRouter()
 const mobile = useIsMobile()
@@ -116,6 +119,7 @@ async function onAccount(key: string) {
         <NMenu :options="menu" :value="active" />
       </NLayoutSider>
       <NLayoutContent :content-style="{ padding: mobile ? '12px' : '20px' }">
+        <ShopeeIpBanner />
         <slot />
       </NLayoutContent>
     </NLayout>

@@ -73,6 +73,7 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | POST | `/admin/shopee-config/unlock` | Admin | Create 2-minute config session |
 | GET/POST | `/admin/shopee-config` | Admin + `X-Config-Token` header | Read/update Shopee tokens (the token was a `?token=` query parameter before v0.5) |
 | POST | `/admin/shopee-config/lock` | Admin + `X-Config-Token` header | End config session |
+| GET | `/admin/shopee-config/ip` | Admin (no unlock) | The server IP as Shopee last saw it: `{ip, undeclared_since, last_seen_at}` (all null until Shopee first refused an IP). `undeclared_since` is set while Shopee answers `source_ip_undeclared` and cleared by the next answer with any other result (T11.1). Live: WS `shopee_ip_update` |
 | GET/POST | `/outbound` | User | List/create open scans |
 | POST | `/outbound/close` | Admin | Close scans and complete orders |
 | GET | `/items/find` | User | Search SKU, name, or barcode (uses barcode resolution pipeline) |
@@ -330,7 +331,7 @@ updates. Responses and server broadcasts have this envelope:
 ```
 
 Valid types are `users_update`, `login_requests_update` (admins), `devices_update` (admins), `outbound_update`, `shopee_orders_update`,
-`pick_item_entries_update`, `stocks_update`, `tasks_update` (admins and v2 sockets only), and `error`. Clients should ignore
+`pick_item_entries_update`, `stocks_update`, `tasks_update` (admins and v2 sockets only), `shopee_ip_update` (admins, `[{ip, undeclared_since, last_seen_at}]` on a change only), and `error`. Clients should ignore
 unknown future event types and reconnect with a newly issued ticket.
 
 **Contract v2 socket (`/v2/ws`, since v0.6.0).** Ticket from `POST /v2/auth/ws-token`, then

@@ -63,7 +63,11 @@ fails when the committed file is stale.
   Approve and Log out act at once); `SwitchWorkerDialog.vue` and `RenameDeviceDialog.vue` are
   rendered by the Dashboard and the Devices page; `DeviceCard.vue` is shared by both.
   Built pages: Dashboard, Workers, Devices, Settings (Shopee connection; config token in memory
-  only), Orders (`src/components/orders/`), Warehouse → Tasks (`src/components/tasks/`).
+  only; the server IP as Shopee last saw it, without the unlock), Orders (`src/components/orders/`), Warehouse → Tasks (`src/components/tasks/`).
+- Shopee IP (T11.1): `stores/shopeeIp.ts` loads `GET /admin/shopee-config/ip` at start and on
+  every reconnect and follows `shopee_ip_update` frames; `ShopeeIpBanner.vue` in the shell warns
+  while Shopee refuses the server IP. Dismiss is `sessionStorage` `oc.console.shopeeIpDismissed`
+  (the `undeclared_since` it was dismissed for), so a new refusal shows again.
 - Tasks (T9.3, V2_UX §2.12): `stores/tasks.ts` keeps the default list from `tasks_update` frames
   (filtered by worker and type in `lib/tasks.ts`); a status filter loads `/admin/tasks?status=…`
   and reloads on each frame. Claimed orders (`/admin/order-tasks`) reload 300 ms after an order or

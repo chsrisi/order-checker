@@ -453,6 +453,13 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
    - Administrators can view and update tokens live at runtime via the protected Admin UI (`/admin/shopee-config`) without restarting the service.
    - Because tokens are dynamic, they are **omitted** from `.env.example`.
 
+   **When the server IP changes.** Shopee only accepts calls from IPs declared in the Shopee
+   Open Platform (App → IP whitelist), and the server has no static IP. When Shopee refuses the
+   current IP, every console page shows a warning banner with the IP Shopee named and since
+   when; Settings → Shopee shows it too, without the unlock. Add that IP to the whitelist; the
+   banner goes away on the next call Shopee accepts (the background sync runs every few
+   minutes, or sync from Orders). `GET /admin/shopee-config/ip` gives the same over the API.
+
 2. **Cold Start & Initial Token Seeding**:
    - On a fresh deployment where Redis is empty, the token manager checks for optional configuration fallback values:
      - `SHOPEE_ACCESS_TOKEN` or `ACCESS_TOKEN`

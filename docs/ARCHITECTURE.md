@@ -150,7 +150,7 @@ Milestone**, alongside Over-The-Air (OTA) updates.
 
 Redis keys use these namespaces:
 
-- `shopee:access_token`, `shopee:refresh_token`, `shopee:current_ip`
+- `shopee:access_token`, `shopee:refresh_token`, `shopee:current_ip`, `shopee:ip_status`
 - `ws_token:<random>` for one-use 30-second WebSocket tickets
 - `cfg_token:<random>` for two-minute admin configuration sessions
 - `login_fail:<username>` failed-login counters (15-minute window)

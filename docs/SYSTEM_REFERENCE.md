@@ -269,7 +269,8 @@ previous release tag.
 | Key | Value | TTL | Written by |
 |---|---|---|---|
 | `shopee:access_token`, `shopee:refresh_token` | Shopee tokens | none | admin config save, token refresh; seeded on first read from `SHOPEE_ACCESS_TOKEN` / `ACCESS_TOKEN` (and `..._REFRESH_TOKEN`) config |
-| `shopee:current_ip` | egress IP Shopee reported as undeclared | none | `shopee_request` on `source_ip_undeclared` |
+| `shopee:current_ip` | egress IP Shopee reported as undeclared (read by the unlocked token view) | none | `shopee_ip.note_response` on `source_ip_undeclared` |
+| `shopee:ip_status` | JSON `{ip, undeclared_since, last_seen_at}` (ISO UTC) | none | `shopee_ip.note_response` on every parsed Shopee answer (T11.1) |
 | `ws_token:<urlsafe32>` | JSON `{username, sid}` | `WS_TICKET_TTL_SECONDS` (30) | `POST /auth/ws-token`; consumed with `GETDEL` |
 | `cfg_token:<hex64>` | admin username | `SHOPEE_CONFIG_UNLOCK_TTL_SECONDS` (120) | `POST /admin/shopee-config/unlock` |
 | `login_fail:<lowercased username>` | failure count | `LOGIN_LOCKOUT_SECONDS` (900), reset to a full window at the locking failure | failed logins |
@@ -417,6 +418,18 @@ admin's password (401 otherwise) and returns `{token, expires_in: 120}`. `GET`/`
 equals the calling admin's username (401 otherwise). `GET` returns both Shopee tokens and
 `current_ip`. `POST` stores both tokens, clears the circuit flag and invalidates the sync
 cache.
+
+**Shopee IP status (T11.1, DEV_SCOPE_DELTA R1–R2).** Shopee Open API only accepts declared
+IPs and the server's IP isn't fixed. `services/shopee_ip.note_response(error, message)` runs on
+every parsed Shopee answer, in `shopee_request` and in `refresh_shopee_token` (the gateway 429
+path returns before parsing and says nothing). `source_ip_undeclared` stores the IP named in
+the message (IPv4 or IPv6, else `unknown`), keeps `undeclared_since` from the first refusal of
+a run and updates `last_seen_at`; any other answer (a success, a token or rate-limit error)
+clears `undeclared_since` and keeps the IP as last seen. Admins get `shopee_ip_update` only
+when the run starts, the IP changes or the run ends. Redis or socket failures are logged and
+never break the Shopee call. `GET /admin/shopee-config/ip` reads it without the unlock. The
+console shows a warning banner in the shell while `undeclared_since` is set (dismissable per
+tab and per run) and the IP line on Settings → Shopee.
 
 ---
 
@@ -727,6 +740,7 @@ so every event reaches v1 and v2 devices and both admins alike.
 |---|---|---|
 | user created/registered/reset/deleted | `users_update` | admins |
 | login request created, decided or cancelled | `login_requests_update` (all pending ones) | admins |
+| Shopee starts or stops refusing the server IP, or names a new one | `shopee_ip_update` (`[{ip, undeclared_since, last_seen_at}]`) | admins |
 | device approved, revoked, renamed or logged out; assignment created, replaced, cancelled, collected, expired or invalidated | `devices_update` (the whole `GET /admin/devices` list) | admins |
 | outbound scan created | `outbound_update` | admins + the scanning user |
 | period closed | `outbound_update`, `shopee_orders_update` | admins |

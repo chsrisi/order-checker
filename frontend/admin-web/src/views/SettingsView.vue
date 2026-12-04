@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { NAlert, NButton, NCard, NForm, NFormItem, NInput, NSpace, NTag, NText, useMessage } from 'naive-ui'
 import { secondsLeft, useShopeeConfig } from '../stores/shopeeConfig'
+import { useShopeeIp } from '../stores/shopeeIp'
+import { formatShort } from '../lib/time'
 import { t } from '../i18n'
 import { errorText } from '../lib/errors'
 
@@ -11,6 +13,8 @@ import { errorText } from '../lib/errors'
  * window: the password is asked again in place, not in a dialog that drops them.
  */
 const config = useShopeeConfig()
+const ip = useShopeeIp()
+void ip.load()
 const message = useMessage()
 
 const password = ref('')
@@ -87,7 +91,7 @@ async function lockNow() {
 
 async function copyIp() {
   try {
-    await navigator.clipboard.writeText(config.values?.current_ip ?? '')
+    await navigator.clipboard.writeText(ip.status?.ip ?? '')
     message.success(t('settings.ipCopied'))
   } catch {
     message.error(t('settings.copyFailed'))
@@ -118,15 +122,21 @@ async function copyIp() {
         <NButton type="primary" attr-type="submit" :loading="unlocking" :disabled="!password">{{ t('settings.unlock') }}</NButton>
       </NForm>
 
+      <!-- Not a credential: shown without the unlock (DEV_SCOPE_DELTA DQ15). -->
+      <div class="ip" data-test="shopee-ip">
+        <NText depth="3">{{ t('settings.ipLabel') }}</NText>
+        <NText strong code>{{ ip.status?.ip ?? t('settings.ipUnknown') }}</NText>
+        <NButton size="tiny" quaternary :disabled="!ip.status?.ip" @click="copyIp">{{ t('settings.copy') }}</NButton>
+        <NTag v-if="ip.refused" type="warning" size="small" round>
+          {{ t('settings.ipRefused', { since: formatShort(ip.status?.undeclared_since) }) }}
+        </NTag>
+        <NTag v-else-if="ip.status?.ip" type="success" size="small" round>{{ t('settings.ipAccepted') }}</NTag>
+        <NText depth="3" style="font-size: 12px">
+          {{ t('settings.ipNote') }}
+        </NText>
+      </div>
+
       <template v-if="config.values">
-        <div class="ip">
-          <NText depth="3">{{ t('settings.ipLabel') }}</NText>
-          <NText strong code>{{ config.values.current_ip }}</NText>
-          <NButton size="tiny" quaternary :disabled="!config.unlocked" @click="copyIp">{{ t('settings.copy') }}</NButton>
-          <NText depth="3" style="font-size: 12px">
-            {{ t('settings.ipNote') }}
-          </NText>
-        </div>
         <NForm :disabled="!config.unlocked" @submit.prevent="save">
           <NFormItem :label="t('settings.accessToken')">
             <NInput v-model:value="accessToken" type="password" show-password-on="click" :input-props="{ autocomplete: 'off', spellcheck: false }" />

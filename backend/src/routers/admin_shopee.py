@@ -7,11 +7,13 @@ from ..models import (
     ShopeeConfigResponse,
     ShopeeConfigUnlockRequest,
     ShopeeConfigUpdateRequest,
+    ShopeeIpStatus,
     TemporaryTokenResponse,
     User,
 )
 from ..dependencies import require_admin
 from ..services.managers import redis_mgr, token_mgr, cache_mgr
+from ..services import shopee_ip
 from ..services.auth_service import verify_password
 from ..config import get_config_int
 
@@ -85,6 +87,22 @@ async def lock_shopee_config(
         logger.exception("shopee_config_lock_delete_failed")
 
     return {"message": "Config locked successfully"}
+
+
+@shopee_config_router.get(
+    "/ip",
+    response_model=ShopeeIpStatus,
+    summary="The server's IP as Shopee sees it",
+    description=(
+        "Shopee Open API only accepts declared IPs. When Shopee refuses the server's IP "
+        "(`source_ip_undeclared`), `undeclared_since` is set until a later call goes through; "
+        "declare `ip` in the Shopee Open Platform. No unlock needed: it is not a credential. "
+        "Live updates: the admin WebSocket frame `shopee_ip_update` carries `[this object]` on "
+        "every change."
+    ),
+)
+async def get_shopee_ip(current_user: User = Depends(require_admin)):
+    return await shopee_ip.status()
 
 
 @shopee_config_router.get(

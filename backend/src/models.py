@@ -63,6 +63,7 @@ class WSMessageType(str, PyEnum):
     LOGIN_REQUESTS = "login_requests_update"
     DEVICES = "devices_update"  # admins only (T8.4a)
     TASKS = "tasks_update"  # v2 operator sockets and admins only, never v1 operators (T9.2)
+    SHOPEE_IP = "shopee_ip_update"  # admins only, on a change (T11.1)
     ERROR = "error"
 
 
@@ -1282,6 +1283,22 @@ class WebSocketTicketResponse(BaseModel):
 class TemporaryTokenResponse(BaseModel):
     token: str = Field(description="Short-lived token for a protected follow-up operation.")
     expires_in: int = Field(description="Token lifetime in seconds.", examples=[120])
+
+
+class ShopeeIpStatus(BaseModel):
+    """The server's IP as Shopee last saw it (T11.1, P-44). All null when Shopee never refused
+    an IP. ``undeclared_since`` is set while Shopee refuses it (the console shows a warning)."""
+
+    ip: Optional[str] = Field(
+        default=None, description="The IP Shopee last named.", examples=["203.0.113.7"]
+    )
+    undeclared_since: Optional[str] = Field(
+        default=None,
+        description="UTC time of the first refusal in the current run; null once Shopee accepts the IP again.",
+    )
+    last_seen_at: Optional[str] = Field(
+        default=None, description="UTC time Shopee last named this IP in a refusal."
+    )
 
 
 class ShopeeConfigResponse(BaseModel):

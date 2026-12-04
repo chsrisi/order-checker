@@ -423,9 +423,12 @@ export const id = {
   'settings.copy': "Salin",
   'settings.copyFailed': "Gagal menyalin; pilih IP-nya secara manual",
   'settings.intro': "Token akses dan token refresh yang dipakai server untuk menyinkronkan pesanan dari Shopee. Ganti setelah ada kesalahan token, lalu sinkronkan lagi dari Pesanan. Token hanya ditampilkan sebentar setelah Anda memasukkan kata sandi admin lagi.",
+  'settings.ipAccepted': "Diterima",
   'settings.ipCopied': "IP disalin",
-  'settings.ipLabel': "IP yang terakhir ditolak Shopee",
-  'settings.ipNote': "Diambil dari kesalahan \"source IP undeclared\" terakhir dari Shopee (\"unknown\" sampai kesalahan itu terjadi). Izinkan IP ini di pengaturan aplikasi Shopee.",
+  'settings.ipLabel': "IP server yang terakhir dilihat Shopee",
+  'settings.ipNote': "Shopee hanya menerima panggilan dari IP yang didaftarkan di Shopee Open Platform (App → IP whitelist). IP server tidak tetap, jadi saat berubah Shopee menyebut IP barunya di sini.",
+  'settings.ipRefused': "Ditolak sejak {since}",
+  'settings.ipUnknown': "belum diketahui",
   'settings.lockNow': "Kunci sekarang",
   'settings.locked': "Terkunci",
   'settings.refreshToken': "Token refresh",
@@ -452,6 +455,9 @@ export const id = {
   'shell.offline': "Offline",
   'shell.serverInfo': "Info server",
   'shell.theme': "Tema",
+  // shopeeIp
+  'shopeeIp.body': "Sejak {since}, Shopee menolak setiap panggilan dari IP ini, jadi pesanan tidak tersinkron. Tambahkan ke IP whitelist di Shopee Open Platform (App → IP whitelist); peringatan ini hilang pada panggilan berikutnya yang diterima Shopee.",
+  'shopeeIp.title': "Shopee menolak IP server",
 
   // stock
   'stock.barcodeMatch': "Barcode cocok:",
