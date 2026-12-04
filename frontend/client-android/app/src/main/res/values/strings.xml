@@ -25,7 +25,7 @@
     <string name="dest_stock">Stok</string>
     <string name="dest_finder">Cari barang</string>
     <string name="chip_lan">LAN</string>
-    <string name="alert_title_error">Kesalahan / Duplikat</string>
+    <string name="alert_title_error">Kesalahan</string>
     <string name="alert_title_notice">Pemberitahuan</string>
 
     <!-- Device info -->

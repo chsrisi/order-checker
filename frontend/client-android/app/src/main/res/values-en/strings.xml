@@ -21,7 +21,7 @@
     <string name="dest_stock">Stockkeeping</string>
     <string name="dest_finder">Finder</string>
     <string name="chip_lan">LAN</string>
-    <string name="alert_title_error">Error / Duplicate</string>
+    <string name="alert_title_error">Error</string>
     <string name="alert_title_notice">Notification</string>
 
     <!-- Device info -->
