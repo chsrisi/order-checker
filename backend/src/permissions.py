@@ -24,6 +24,8 @@ class Perm(StrEnum):
     """Read the audit log of maintenance actions (T11.3)."""
     LOGS_READ = "logs.read"
     """Read the backend log in the console (T11.5)."""
+    WAREHOUSE_IMPORT = "warehouse.import"
+    """Import warehouse data from Excel (T11.6)."""
 
 
 _ADMIN = frozenset({Perm.CONSOLE, Perm.SHOPEE_IP})
@@ -33,7 +35,14 @@ ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
     "admin": _ADMIN,
     # Above admin, in practice only the maintainer; created only by scripts.create_account
     # (DEV_SCOPE_DELTA DQ2-DQ4). Everything an admin does, never orders.
-    "dev": _ADMIN | {Perm.SHOPEE_CREDENTIALS, Perm.ADMINS_MANAGE, Perm.AUDIT_READ, Perm.LOGS_READ},
+    "dev": _ADMIN
+    | {
+        Perm.SHOPEE_CREDENTIALS,
+        Perm.ADMINS_MANAGE,
+        Perm.AUDIT_READ,
+        Perm.LOGS_READ,
+        Perm.WAREHOUSE_IMPORT,
+    },
 }
 
 # The roles the database accepts (CHECK ck_users_scope, T11.3, P-48).

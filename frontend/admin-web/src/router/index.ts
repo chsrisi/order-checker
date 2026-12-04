@@ -15,6 +15,7 @@ const views: Record<string, () => Promise<unknown>> = {
   devShopee: () => import('../views/DevShopeeView.vue'),
   audit: () => import('../views/AuditView.vue'),
   logs: () => import('../views/LogsView.vue'),
+  import: () => import('../views/ImportView.vue'),
 }
 
 const pageRoutes: RouteRecordRaw[] = allPages.map((page) => ({

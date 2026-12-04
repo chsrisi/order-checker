@@ -54,6 +54,8 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | POST | `/admin/dev/accounts` | Dev (`admins.manage`) | Create an **admin** `{username, password}` (password ≥ 12) → 201 the account; 409 `username_taken`, 422 `invalid_username` / `password_too_short`. Audited |
 | POST | `/admin/dev/accounts/{username}/password` | Dev (`admins.manage`) | New password for an admin `{password}` → 204, its sessions end; 404 `account_not_found` for a dev or worker. Audited |
 | DELETE | `/admin/dev/accounts/{username}` | Dev (`admins.manage`) | Remove an admin → 204; 409 `account_seeded` (`ADMIN_USERNAME`), `account_is_you`; 404 `account_not_found`. Audited |
+| POST | `/admin/dev/imports` | Dev (`warehouse.import`) | Multipart `file` (`.xlsx`, ≤ 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `shopee_items`, `all`), `mode` (`update` default, `seed`) → the dry-run `ImportReport` `{import_id, target, mode, applied: false, confirm_required, sheets, tables: {"warehouse.<table>": {read, skipped, inserted, updated, deleted}}, errors, warnings}` (issues: `{code, part, count, values}`; codes in the OpenAPI schema). `import_id` is null when there are errors; the file is kept an hour. 400 `import_bad_file`, 413 `import_too_large`, 409 `import_busy`. Audited (`warehouse.import.dry_run`) (T11.6, P-53) |
+| POST | `/admin/dev/imports/{import_id}/apply` | Dev (`warehouse.import`) | `{confirm?}` → applies that upload's file, target and mode in one transaction after the checks run again; returns the report (`applied: true`). 400 `import_confirm_required` (`target`) for a seed outside development without `confirm` = the target; 404 `import_not_found`; 409 `import_busy`. Audited (`warehouse.import`) |
 | GET | `/admin/dev/logs?level=&logger=&q=&request_id=&before=&limit=` | Dev (`logs.read`) | The backend log, newest first: `{entries, next}`; each entry is the line's JSON, masked (P-54), plus `cursor`; a non-JSON line comes as `{message, level, raw: true}`. `level` = minimum (`DEBUG`…`CRITICAL`), `logger` = name prefix, `q` = text, `before` = the previous `next` (`<inode>:<offset>`, survives a rotation), `limit` 1–500 (default 200). Read-only (T11.5) |
 | GET | `/admin/dev/audit?before=&limit=` | Dev (`audit.read`) | Audit log, newest first (`limit` 1–200, default 50; `before` = smallest `id` seen): `[{id, at, actor, action, target, inputs, ok, result}]` |
 | GET | `/admin/me` | Admin | Your own account: `{username, scope, language, permissions}`; `permissions` lists what the role may do (`console`, `shopee.ip`, `shopee.credentials`, sorted, T11.2). The console shows pages by these, never by role name |
@@ -309,6 +311,11 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `account_seeded` | 409 | | Dev: the seeded admin (`ADMIN_USERNAME`) can be reset, not removed |
 | `account_is_you` | 409 | | Dev: you can't remove your own account |
 | `shopee_code_rejected` | 400 | `error` | Dev: Shopee refused the authorization code (expired, used, or another shop) |
+| `import_bad_file` | 400 | | Dev import: the upload isn't a readable `.xlsx` |
+| `import_too_large` | 413 | | Dev import: the file is over 20 MB |
+| `import_busy` | 409 | | Dev import: another import (console or CLI) is running |
+| `import_not_found` | 404 | | Dev import: no such upload: already applied, older than an hour, or changed on disk |
+| `import_confirm_required` | 400 | `target` | Dev import: a seed outside development needs the target's name typed |
 | `shopee_unreachable` | 502 | | Dev: Shopee could not be reached for the code exchange |
 | `shopee_not_configured` | 503 | | Dev: `SHOPEE_URL`, `PARTNER_ID`, `PARTNER_KEY` or `SHOP_ID` missing on the server |
 | `polling_too_fast` | 429 | | Device state polled too often |

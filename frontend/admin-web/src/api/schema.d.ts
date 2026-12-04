@@ -168,6 +168,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/dev/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a warehouse workbook (dry run)
+         * @description Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `shopee_items`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.
+         */
+        post: operations["upload_import_admin_dev_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/dev/imports/{import_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply an uploaded workbook
+         * @description Applies the file, target and mode of that upload in one transaction; the checks run again first. A seed outside development needs `confirm` = the target's name (400 `import_confirm_required`, DQ9). 404 `import_not_found` once applied or after an hour; 409 `import_busy`. Audited.
+         */
+        post: operations["apply_import_admin_dev_imports__import_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/dev/logs": {
         parameters: {
             query?: never;
@@ -1541,6 +1581,22 @@ export interface components {
             /** Sku */
             sku: string;
         };
+        /** Body_upload_import_admin_dev_imports_post */
+        Body_upload_import_admin_dev_imports_post: {
+            /** File */
+            file: string;
+            /**
+             * Mode
+             * @default update
+             * @enum {string}
+             */
+            mode: "update" | "seed";
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "items" | "stocks" | "bom" | "bom_marketplace" | "shopee_items" | "all";
+        };
         /** ContractRange */
         ContractRange: {
             /** Max */
@@ -1584,6 +1640,85 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ImportApply */
+        ImportApply: {
+            /** Confirm */
+            confirm?: string | null;
+        };
+        /** ImportCount */
+        ImportCount: {
+            /** Deleted */
+            deleted: number;
+            /** Inserted */
+            inserted: number;
+            /**
+             * Read
+             * @description Rows in the sheet (blank rows not counted)
+             */
+            read: number;
+            /**
+             * Skipped
+             * @description Rows without a key or marked discontinued
+             */
+            skipped: number;
+            /** Updated */
+            updated: number;
+        };
+        /** ImportIssue */
+        ImportIssue: {
+            /**
+             * Code
+             * @description Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`. Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`.
+             */
+            code: string;
+            /** Count */
+            count: number;
+            /**
+             * Part
+             * @description `items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, `mp_details`, `shopee_items`, `bom`, `bom_marketplace`, or null
+             */
+            part: string | null;
+            /**
+             * Values
+             * @description Up to 20 of the values concerned
+             */
+            values: string[];
+        };
+        /**
+         * ImportReport
+         * @description A dry run or an apply of a warehouse import (T11.6, P-53).
+         */
+        ImportReport: {
+            /** Applied */
+            applied: boolean;
+            /**
+             * Confirm Required
+             * @description Apply needs `confirm` = the target's name (DQ9)
+             * @default false
+             */
+            confirm_required: boolean;
+            /** Errors */
+            errors: components["schemas"]["ImportIssue"][];
+            /** Import Id */
+            import_id?: string | null;
+            /** Mode */
+            mode: string;
+            /**
+             * Sheets
+             * @description Part → the sheet it was read from
+             */
+            sheets: {
+                [key: string]: string;
+            };
+            /** Tables */
+            tables: {
+                [key: string]: components["schemas"]["ImportCount"];
+            };
+            /** Target */
+            target: string;
+            /** Warnings */
+            warnings: components["schemas"]["ImportIssue"][];
         };
         /** LanguageUpdate */
         LanguageUpdate: {
@@ -2447,6 +2582,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_import_admin_dev_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_import_admin_dev_imports_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_import_admin_dev_imports__import_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportApply"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
                 };
             };
             /** @description Validation Error */

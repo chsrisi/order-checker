@@ -22,7 +22,13 @@ def test_the_role_table():
         "client": {Perm.ORDERS_WORK},
         "admin": admin,
         "dev": admin
-        | {Perm.SHOPEE_CREDENTIALS, Perm.ADMINS_MANAGE, Perm.AUDIT_READ, Perm.LOGS_READ},
+        | {
+            Perm.SHOPEE_CREDENTIALS,
+            Perm.ADMINS_MANAGE,
+            Perm.AUDIT_READ,
+            Perm.LOGS_READ,
+            Perm.WAREHOUSE_IMPORT,
+        },
     }
 
 
@@ -120,4 +126,5 @@ def test_permissions_of_is_sorted_by_the_endpoint():
         "logs.read",
         "shopee.credentials",
         "shopee.ip",
+        "warehouse.import",
     ]

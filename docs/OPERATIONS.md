@@ -423,6 +423,70 @@ that ships it clears them once, without touching stock (`docs/RELEASE.md`, delta
 
 ---
 
+## Importing warehouse data
+
+Items, stock, BOMs and Shopee items come from the shop's Excel master workbook (T11.6). This
+replaces the legacy `db_helper.py` (kept in `docs/archive/legacy/` for history). One service,
+two doors, same checks, same report, both audited (`warehouse.import.dry_run`,
+`warehouse.import`; actor `cli` for the script):
+
+- **Console**, dev account: Dev → Import. Choose the `.xlsx` (at most 20 MB), the target and
+  the mode, then **Upload and check**. That is a dry run: nothing is written. The report shows
+  the sheets read, the counts per table, errors (which block) and warnings. **Apply** writes
+  that same upload (kept on the server for an hour under `IMPORTS_DIR`, default
+  `data/imports`, deleted once applied). A seed outside `APP_ENV=development` asks you to type
+  the target's name first.
+- **Server script**, a dry run unless `--apply`:
+
+  ```bash
+  docker compose cp master.xlsx server:/app/data/imports/master.xlsx
+  docker compose -f compose.yaml -f compose.prod.yaml exec server \
+      python -m scripts.import_warehouse data/imports/master.xlsx items [--seed] [--apply] \
+      [--confirm items] [--sheet items=MyItems] [--json]
+  ```
+
+  The legacy target names still work (`mp`, `msbarang`, `bh`, …). Exit code 1 when the report
+  has errors. Delete the copied file afterwards.
+
+Only one import runs at a time (console or script); a second one gets "Another import is
+running". Every run is one transaction, so a failure leaves the database as it was.
+
+**Targets and sheets.** Sheet names are matched without case, spaces, `_` or `-`; a workbook
+with a single sheet serves any one-sheet target whatever its name.
+
+| Target | Sheets (any of these names) | Key |
+|---|---|---|
+| `items` | `MsBarang`, `Items`, `Item`, `Barang` | `IDBrng` |
+| `stocks` | `Stocks`, `Stock`, `LocDef` | `IDBrng` (+ `LocDef`) |
+| `bom` | `BOM Header` (`bom_headers`, `BomHdr`) and `BOM Detail` (`bom_details`, `BomDtl`); details optional in update mode | `IDParent`; detail `IDParent` + `IDBB` |
+| `bom_marketplace` | `Header` (`bhm`, `mph`) and `Detail` (`bdm`, `mpd`), both required | see below |
+| `shopee_items` | `MsBarangShopee`, `Shopee`, `ShopeeItems` | none (always replaced) |
+| `all` | whichever of the above the workbook has | |
+
+Columns use the legacy names (`IDBrng`, `NmBrng`, `HargaJual`, `Stok`, `LocDef`, `QtyStdr`,
+`IDBB`, `QtyBBStdr`, `NOTPrimaryChild`, `IDshopee`, `KodeVariasi`, `IDbh`, …) or the database
+column names; the full list is the `*_COLUMNS` tables in `backend/src/services/import_service.py`.
+Rows marked `Discontinued?` are skipped (items, BOM headers, marketplace headers). Detail rows
+keep the order of their `ID` column.
+
+**Marketplace BOM key.** A header row with a `Varian` is keyed by `IDVarian`, one without by
+`IDParent` (each falls back to the other). Detail rows may point at a header by either id.
+
+**Modes.**
+- `update`: upsert by key. Standard BOM details are replaced for the parents the detail sheet
+  names; marketplace details for the headers in the sheet. Other rows stay.
+- `seed`: the tables the workbook has sheets for are replaced; the others stay. Items the sheet
+  no longer has are deleted, which is refused while stock, a BOM or a Shopee item still uses
+  them (unless that table is replaced in the same run). Stock the sheet doesn't name is set to
+  0 through the stock log.
+- Stock goes through the same code as a count in the app: logged (`adjust_set`,
+  `ref_type=import`) and following `STOCK_LOCATION_MODE` (`single`: one bin per SKU; repeated
+  rows of a SKU are added up). An items import doesn't create stock rows.
+
+**Errors that block** (fix the workbook and upload again): a sheet missing, an SKU that
+isn't an item, a detail without its header, negative stock, items still in use (seed). The
+legacy `--force` is gone.
+
 ## Data Retention
 
 Recipient data is used only for quick order matching by workers. Shopee's Data Protection

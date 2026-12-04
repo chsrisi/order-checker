@@ -1108,6 +1108,50 @@ class LogPage(BaseModel):
     )
 
 
+class ImportCount(BaseModel):
+    read: int = Field(description="Rows in the sheet (blank rows not counted)")
+    skipped: int = Field(description="Rows without a key or marked discontinued")
+    inserted: int
+    updated: int
+    deleted: int
+
+
+class ImportIssue(BaseModel):
+    code: str = Field(
+        description=(
+            "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, "
+            "`negative_stock`, `still_referenced`. Warnings: `duplicate_rows`, "
+            "`skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`."
+        )
+    )
+    part: Optional[str] = Field(
+        description="`items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, "
+        "`mp_details`, `shopee_items`, `bom`, `bom_marketplace`, or null"
+    )
+    count: int
+    values: list[str] = Field(description="Up to 20 of the values concerned")
+
+
+class ImportReport(BaseModel):
+    """A dry run or an apply of a warehouse import (T11.6, P-53)."""
+
+    import_id: Optional[str] = None
+    target: str
+    mode: str
+    applied: bool
+    confirm_required: bool = Field(
+        default=False, description="Apply needs `confirm` = the target's name (DQ9)"
+    )
+    sheets: dict[str, str] = Field(description="Part → the sheet it was read from")
+    tables: dict[str, ImportCount]
+    errors: list[ImportIssue]
+    warnings: list[ImportIssue]
+
+
+class ImportApply(BaseModel):
+    confirm: Optional[str] = Field(default=None, max_length=32)
+
+
 class ShopeeAuthLink(BaseModel):
     url: str
 

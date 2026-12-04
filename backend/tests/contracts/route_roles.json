@@ -263,6 +263,18 @@
     "admin": false,
     "dev": true
   },
+  "POST /admin/dev/imports": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "POST /admin/dev/imports/{import_id}/apply": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
   "POST /admin/devices/{device_id}/approve": {
     "login": true,
     "client": false,

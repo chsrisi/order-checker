@@ -65,18 +65,20 @@ export class HttpClient {
     private readonly fetchFn: FetchFn = (input, init) => fetch(input, init),
   ) {}
 
-  /** Sends with the bearer token, refreshing once on 401; throws [ApiError] unless 2xx. */
+  /** Sends with the bearer token, refreshing once on 401; throws [ApiError] unless 2xx. A
+   *  `FormData` body goes as multipart (the browser sets the boundary); anything else as JSON. */
   async send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
+    const form = body instanceof FormData
     const attempt = () => {
       const token = this.tokens.accessToken()
       return this.fetchFn(path, {
         method,
         headers: {
-          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(body !== undefined && !form ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...headers,
         },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: form ? body : body !== undefined ? JSON.stringify(body) : undefined,
       })
     }
     let response = await attempt()

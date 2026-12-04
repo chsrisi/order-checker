@@ -5,7 +5,7 @@ import { api, type Schemas } from '../api'
 export type Account = Schemas['AccountResponse']
 
 /** A permission of `src/permissions.py` (`Perm`). */
-export type Permission = 'console' | 'shopee.ip' | 'shopee.credentials' | 'orders.work' | 'admins.manage' | 'audit.read' | 'logs.read'
+export type Permission = 'console' | 'shopee.ip' | 'shopee.credentials' | 'orders.work' | 'admins.manage' | 'audit.read' | 'logs.read' | 'warehouse.import'
 
 /**
  * The logged-in account's permissions (T11.2, P-49), from `GET /admin/me` at every session start.
