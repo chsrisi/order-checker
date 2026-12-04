@@ -216,6 +216,15 @@ CLIENT_CONTRACT_MAX = 2
 # Directory holding the published operator-client APKs and latest.json (T6.5, V2_DELTA Q5).
 CLIENT_RELEASES_DIR = get_config_value("CLIENT_RELEASES_DIR", "data/releases/client")
 
+# The warehouse layout and cluster-locations.json, read-only (T13.6, P-87).
+WAREHOUSE_DATA_DIR = get_config_value("WAREHOUSE_DATA_DIR", "data/warehouse")
+
+
+def warehouse_map() -> bool:
+    """``WAREHOUSE_MAP`` (T13.6): the operator app shows the map in the Finder tray. Off by
+    default; the layout is served either way (labels need it)."""
+    return get_config_bool("WAREHOUSE_MAP", False)
+
 
 def read_project_version(pyproject: Path | None = None) -> str:
     path = pyproject or Path(__file__).resolve().parents[1] / "pyproject.toml"

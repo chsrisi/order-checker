@@ -252,6 +252,8 @@ export const en: Dict = {
   'error.invalid_quantity': "Invalid quantity.",
   'error.invalid_username': "Letters, digits and _ only, at most 64.",
   'error.item_not_found': "No item with SKU or barcode {sku}.",
+  'error.layout_invalid': "The warehouse layout on the server is invalid; the server log says why.",
+  'error.layout_missing': "No warehouse layout is installed on the server.",
   'error.login_request_decided': "An admin already decided this login request.",
   'error.login_request_not_found': "The login request has expired.",
   'error.login_requests_unavailable': "Login requests are unavailable right now.",

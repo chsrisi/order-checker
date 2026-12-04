@@ -258,6 +258,8 @@ export const id = {
   'error.invalid_quantity': "Jumlah tidak valid.",
   'error.invalid_username': "Hanya huruf, angka, dan _, maksimal 64.",
   'error.item_not_found': "Barang dengan SKU atau barcode {sku} tidak ditemukan.",
+  'error.layout_invalid': "Denah gudang di server tidak valid; lihat log server.",
+  'error.layout_missing': "Belum ada denah gudang di server.",
   'error.login_request_decided': "Permintaan masuk sudah diputuskan admin.",
   'error.login_request_not_found': "Permintaan masuk sudah tidak berlaku.",
   'error.login_requests_unavailable': "Permintaan masuk sedang tidak tersedia.",

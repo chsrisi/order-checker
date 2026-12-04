@@ -133,6 +133,13 @@ Items (v2 only; workers and admins, like `/v2/items/find`):
 |---|---|
 | `GET /v2/items/{sku}/parts` | What the item is made of (T13.3): its standard BOM down to parts, as an order line by that SKU → `{sku, assembled, parts: [{sku, item_name, quantity}]}`, quantities per one item, a part reached twice summed. A plain item (no BOM, or a BOM without details) → `assembled: false, parts: []`. The SKU must match exactly (no barcode lookup). 404 `item_not_found` |
 
+Warehouse map (T13.6; workers and admins):
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /v2/layout` | The warehouse layout, schema v2 (`backend/src/layout_data.py`, `tools/warehouse-layout/README.md`): `{version: 2, locationRule, floors: [{index, name, grid: {colX, rowY}, outlines: {below, right}, regions: [{id, kind, name, labelAt, cells, locations?, label?}]}], connectors}`; `kind` is `cluster`, `stairs`, `lift`, `wc` or `floor`; clusters carry `locations` and `label` (empty and null for an unnamed one). **Not version-gated** (the console reads it). `ETag`; `If-None-Match` → 304. 404 `layout_missing`; 503 `layout_invalid` |
+| `POST /v2/events` `{name, props?}` | One trial event of the map (S6), logged as a `client_event` line with the user and session; nothing stored → `{recorded: true}`. `name`: `finder_tray_opened`, `map_floor_switched`, `cluster_tapped`, `full_map_opened`, `record_location_tapped`, `bin_lookup`; `props`: at most 8, plain values, strings ≤ 100. 422 otherwise |
+
 Tasks (T9.2; only the assigned worker, admins get 403; 404 when the task is not the caller's):
 
 | Endpoint | Purpose |
@@ -280,6 +287,8 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `order_completed` | 409 | | Order already completed |
 | `order_picking_closed` | 409 | `status` | Order is no longer open on the marketplace |
 | `item_not_found` | 404 | `sku` | No item with that SKU or barcode |
+| `layout_missing` | 404 | | No warehouse layout installed on the server (T13.6) |
+| `layout_invalid` | 503 | | The warehouse layout files break a rule; the server log says which (T13.6) |
 | `nothing_picked` | 404 | `sku` | Nothing of the SKU picked here to unassign |
 | `pick_quantity_exceeded` | 409 | `sku`, `picked`, `requested` | Unassign larger than what was picked |
 | `pick_entry_not_found` | 404 | | Pick entry missing or not yours |

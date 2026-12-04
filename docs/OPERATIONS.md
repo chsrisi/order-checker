@@ -228,6 +228,8 @@ line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false`
 | `JWT_ISSUER` | string | `auth.bakingholic:<APP_ENV>` | No | Required JWT `iss` claim; same rules as `JWT_AUDIENCE`. |
 | `JWT_LEEWAY_SECONDS` | float | `30.0` | No | Clock-skew leeway in seconds for JWT verification (`nbf`/`exp`). |
 | `WS_TICKET_TTL_SECONDS` | int | `30` | No | Validity duration in seconds for one-time WebSocket connection tickets generated via `/auth/ws-token`. |
+| `WAREHOUSE_DATA_DIR` | string | `data/warehouse` | No | Where the server reads `warehouse-layout.json` and `cluster-locations.json` (T13.6). Mounted read-only from `WAREHOUSE_VOLUME` (default `./data/warehouse`). See "Warehouse layout". |
+| `WAREHOUSE_MAP` | bool | `false` | No | The operator app draws the floor map in the Finder tray (`features.warehouse_map` in `/meta`). The layout is served either way, for the location labels. |
 | `SHOPEE_CONFIG_UNLOCK_TTL_SECONDS` | int | `120` | No | Validity duration in seconds for temporary admin configuration unlock tokens (`cfg_token:*`). |
 
 **Key rotation lifecycle.** Every 24 hours the rotation task works in two stages:
@@ -813,6 +815,30 @@ docker run -d \
 For standalone Docker, `BACKEND_HOST` must resolve inside the web container. The example maps the Docker host to `host.docker.internal`; alternatively, place both containers on the same Docker network and use the backend service name.
 
 ---
+
+## Warehouse layout
+
+The Finder tray's map and the readable location labels (*L2 Cluster 3 · 203*) come from two
+files the server reads from `WAREHOUSE_VOLUME` (default `./data/warehouse`, mounted read-only at
+`/app/data/warehouse`; T13.6). Their source is `tools/warehouse-layout/` (its README says how
+to edit and regenerate them).
+
+1. Copy both files into the volume on the host:
+   ```bash
+   cp tools/warehouse-layout/warehouse-layout.json tools/warehouse-layout/cluster-locations.json <deploy>/data/warehouse/
+   ```
+2. Nothing to restart: the server notices changed files on the next request. Check with
+   `GET /v2/layout` (any login): 200 with an `ETag`. A 503 `layout_invalid` means a rule is
+   broken; the log line `warehouse layout refused:` names each problem, and nothing is served
+   until it is fixed. 404 `layout_missing`: a file is not there.
+3. The map shows in the app only with `WAREHOUSE_MAP=true` (restart to change it). Labels
+   show without it.
+
+Trial events (`POST /v2/events`) are log lines starting with `client_event`, one JSON object
+each (`name`, `user`, `sid`, `props`); nothing is stored in the database:
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml logs server | grep client_event
+```
 
 ## Publishing a client release
 

@@ -239,6 +239,12 @@
     "admin": true,
     "dev": true
   },
+  "GET /v2/layout": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
   "GET /v2/meta": {
     "login": false,
     "client": false,
@@ -544,6 +550,12 @@
     "client": false,
     "admin": false,
     "dev": false
+  },
+  "POST /v2/events": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
   },
   "POST /v2/outbound": {
     "login": true,

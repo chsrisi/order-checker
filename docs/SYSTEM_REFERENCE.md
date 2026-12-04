@@ -492,7 +492,8 @@ permissions"). The per-route guard table is `backend/tests/contracts/route_roles
 | `/v2` order picks and unassign | own orders | no (403) |
 | `/v2/tasks`: list, count, pick, unassign, can't finish | own (assigned) tasks; others' are 404 | no (403) |
 | `/admin/tasks`, `/admin/order-tasks`: create, list, detail, cancel, reassign, close | – | yes |
-| `/v2/items/{sku}/parts` (T13.3) | yes | yes |
+| `/v2/items/{sku}/parts` (T13.3), `GET /v2/layout` (T13.6) | yes | yes |
+| `POST /v2/events` (T13.6) | yes | yes |
 | `/admin/stock/unrecorded` (T13.2) | – | yes |
 | Outbound scans: list (open) | own | all open |
 | Outbound: create scan | yes | v1 route: yes; `/v2`: no (403) |
@@ -946,6 +947,14 @@ committed export `backend/openapi/v2.json`.
   `/admin/order-tasks` for admins. Order-tasks are derived per request (`task_service.order_tasks`,
   the apps' R4.3 rule: every required SKU exact, none extra). `tasks_update` is sent with
   `send_to_user(..., min_contract=2)`, so v1 sockets never get it; admins get the default list.
+- Warehouse layout (T13.5, T13.6; `layout_data.py`, `services/layout_service.py`,
+  `routers/v2/layout.py`): `GET /v2/layout` (any login, not version-gated, so the console can
+  read it) serves `warehouse-layout.json` merged with `cluster-locations.json` from
+  `WAREHOUSE_DATA_DIR`. Both are validated together on every change (by size and mtime); a
+  pair that breaks a rule answers 503 `layout_invalid` and is never served in part. ETag = hash
+  of the served bytes. `features.warehouse_map` in `/meta` (`WAREHOUSE_MAP`) only tells the
+  app whether to draw the map. `POST /v2/events` (version-gated) writes `client_event` log
+  lines for the map trial.
 - `config.CLIENT_CONTRACT = 2`, `/meta` reports `{min: 1, max: 2}`.
 - OTA (T6.5, `routers/client_release.py`): `GET /v2/client/latest` and
   `GET /v2/client/apk/{version_code}`, public and ungated. Files in `CLIENT_RELEASES_DIR`

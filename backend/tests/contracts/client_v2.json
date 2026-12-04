@@ -171,6 +171,22 @@
       },
       "success_200": true
     },
+    "GET /v2/layout": {
+      "params": {
+        "If-None-Match": {
+          "in": "header",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        }
+      },
+      "request": null,
+      "response": {
+        "nullable": false,
+        "type": "any"
+      },
+      "success_200": true
+    },
     "GET /v2/meta": {
       "params": {},
       "request": null,
@@ -1110,6 +1126,44 @@
             },
             "required": false,
             "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "success_200": true
+    },
+    "POST /v2/events": {
+      "params": {
+        "X-Client-Version": {
+          "in": "header",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        }
+      },
+      "request": {
+        "nullable": false,
+        "properties": {
+          "name": {
+            "nullable": false,
+            "required": true,
+            "type": "string"
+          },
+          "props": {
+            "nullable": false,
+            "required": false,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "response": {
+        "nullable": false,
+        "properties": {
+          "recorded": {
+            "nullable": false,
+            "required": false,
+            "type": "boolean"
           }
         },
         "type": "object"

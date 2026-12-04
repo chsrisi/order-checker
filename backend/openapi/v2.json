@@ -1,6 +1,54 @@
 {
   "components": {
     "schemas": {
+      "ClientEvent": {
+        "description": "One trial event (S6): a name from a fixed list and a few plain values.",
+        "properties": {
+          "name": {
+            "enum": [
+              "finder_tray_opened",
+              "map_floor_switched",
+              "cluster_tapped",
+              "full_map_opened",
+              "record_location_tapped",
+              "bin_lookup"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "props": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "maxLength": 40
+            },
+            "title": "Props",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ClientEvent",
+        "type": "object"
+      },
       "ClientReleaseResponse": {
         "properties": {
           "apk_url": {
@@ -390,6 +438,17 @@
           "detail"
         ],
         "title": "ErrorBody",
+        "type": "object"
+      },
+      "EventRecorded": {
+        "properties": {
+          "recorded": {
+            "default": true,
+            "title": "Recorded",
+            "type": "boolean"
+          }
+        },
+        "title": "EventRecorded",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -2786,6 +2845,93 @@
         ]
       }
     },
+    "/v2/events": {
+      "post": {
+        "description": "Logs one event of the warehouse-map trial as a `client_event` log line with the user and session; nothing is stored in the database. Names: `finder_tray_opened`, `map_floor_switched`, `cluster_tapped`, `full_map_opened`, `record_location_tapped`, `bin_lookup`. At most 8 props, plain values.",
+        "operationId": "post_event_v2_events_post",
+        "parameters": [
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventRecorded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing or malformed X-Client-Version header"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unknown name or too many props"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Record a trial event",
+        "tags": [
+          "v2 \u00b7 warehouse map"
+        ]
+      }
+    },
     "/v2/items/find": {
       "get": {
         "description": "Performs case-insensitive SKU/name lookup and recognizes configured barcode aliases.",
@@ -2983,6 +3129,82 @@
         "summary": "An item's parts",
         "tags": [
           "v2 \u00b7 items"
+        ]
+      }
+    },
+    "/v2/layout": {
+      "get": {
+        "description": "The warehouse floors (schema v2: clusters, landmarks, floor; outlines) with each cluster's `locations` and readable `label` merged in. Any logged-in worker or admin; not version-gated. Send the last `ETag` as `If-None-Match` to get 304 when unchanged.",
+        "operationId": "get_layout_v2_layout_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "The layout (JSON)"
+          },
+          "304": {
+            "description": "Unchanged since the given ETag"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No layout installed (`layout_missing`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The layout files break a rule (`layout_invalid`); see the log"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Warehouse layout",
+        "tags": [
+          "v2 \u00b7 warehouse map"
         ]
       }
     },
