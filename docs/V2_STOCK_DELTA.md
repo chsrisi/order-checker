@@ -272,3 +272,33 @@ them located** (2.5 %).
 |---|---|---|---|---|
 | MQ9 | The working-set query's result, and the thresholds | < 50 %, 50–80 %, > 80 % of the parts sold in 90 days | before the trial | ❓ |
 | MQ18 | Should listings sold without a marketplace BOM get one? | Not part of this work. Worth a look when the query shows many lines resolved by SKU alone | later | 📌 |
+
+## Round 8 (2026-12-04): the working set measured
+
+The maintainer ran round 7's query: **355 parts sold in the last 90 days, all in the catalogue,
+30 of them located: 8.5 %.** The maintainer considers this the realistic number. The rest of the
+item data carries a lot of noise: it was copied raw from an Access database (`accdb`). That
+database isn't an order checker, so it's out of scope here. Porting its functions is a very
+distant goal, which is why its tables were copied as they are.
+
+### Decisions
+
+| Ref | Decision | Status |
+|---|---|---|
+| MQ9 | **The metric is round 7's: located parts of what sold in the last 90 days. Today 30 / 355 = 8.5 %**, the Recording phase. Catalogue-wide numbers (1,319 items, the 931 empty rows) are noise from the import and aren't used to measure progress. | ✅ (thresholds ❓) |
+
+### Consequences
+
+- **The recording to-do is 325 parts**, not ~1,200: the parts that sell and have no location.
+  That's the list the console should show (MQ14) and that count tasks should draw from.
+- 23 of the 53 located items haven't sold in 90 days: slow movers, supplies, or import noise.
+  They stay on the map (they're located), but they don't count towards coverage.
+- `not_in_catalogue` = 0: every listing's SKU or marketplace BOM resolves to known items.
+- The accdb origin explains the 931 empty rows (MQ17) and the unused items (MQ16). Cleaning that
+  data in general is out of scope; MQ17 only removes what is provably empty.
+
+### Open questions
+
+| Ref | Question | Working default | Needed | Status |
+|---|---|---|---|---|
+| MQ9 | Thresholds | < 50 %, 50–80 %, > 80 % of the parts sold in 90 days | before the trial | ❓ |

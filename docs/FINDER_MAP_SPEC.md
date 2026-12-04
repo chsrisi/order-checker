@@ -290,7 +290,10 @@ located stock**:
 - **Parts only:** an assembled item is expanded through the standard BOM until only parts remain.
   Assembled items are never located themselves.
 - Unused items drop out on their own: nothing sells them (MQ16 can wait).
-- Measured so far: 4.3 % of physical items, 2.5 % of the marketplace BOM's 119 parts.
+- **Measured 2026-12-04: 30 of 355 parts sold in 90 days are located, 8.5 %.** The Recording
+  phase. The recording to-do (MQ14) is the 325 others.
+- The catalogue numbers (1,319 items, 931 empty rows) come from a raw copy of an Access database
+  and are mostly noise, so they don't measure progress (V2_STOCK_DELTA round 8).
 
 Today it's about 5 %, the **Recording** phase. §7 has the queries. A console list of physical
 working items with no stock recorded (MQ14) would give the recording rounds their to-do list,
@@ -363,7 +366,7 @@ MQ11 in principle (ids stay, labels for display).
 | MQ3 | Is the largest unnamed region on each floor the walkable floor? Are the other unnamed regions clusters? | Confirm against the drawing. The converter then marks the largest inside region as `floor` (or `Layout.xlsx` gets a marker, e.g. the name *Lantai*) | before F2 |
 | MQ4 | Do the unnamed clusters (Lantai 1: 7, Lantai 3: 4, Lantai 4: 11) get names in `Layout.xlsx`? | Yes, before the trial. Until then they're drawn as outlines and hold no stock | before the trial |
 | MQ5 | Keep the "Kamu disini" pin and the landmarks? | Yes: they're how people find their way on a plan | before F3 |
-| MQ9 | Thresholds over the marketplace working set (metric decided in round 6) | < 50 %, 50–80 %, > 80 % (§6.2, §7) | before the trial |
+| MQ9 | Thresholds (metric decided in round 8: located parts of what sold in 90 days, today 8.5 %) | < 50 %, 50–80 %, > 80 % (§6.2, §7) | before the trial |
 | MQ17 | Remove the 931 empty stock rows (no location, no stock)? | Yes: a maintenance script, dry run then `--confirm`, never touching a row with stock or a location, logged | before planning F1 |
 | MQ15 | Is an assembled item (a BOM header) ever stocked as a finished, pre-packed item? | No: assembled at pick time; its tray shows its parts (§4.3) | before planning F1 |
 | MQ16 | How are the ~200 unused items told apart? | Not needed now: the marketplace working set leaves them out | later |
@@ -373,5 +376,5 @@ MQ11 in principle (ids stay, labels for display).
 | MQ11c | A typed label works as input? | Yes, turned into the id before sending | before F3 |
 | MQ11d | Console layout: open `GET /v2/layout` to admins, or an `/admin/layout` copy? | Open `/v2/layout` to admins | before F2 |
 | MQ12 | Location `101` isn't on the drawing: is it Lantai 1's *Rak*? | Yes: *Rak* gets id `101` | before F2 |
-| MQ14 | A console list of the working set's parts with no stock recorded, as the to-do for recording rounds? | Yes, in Stock & finder, from the §7 query; parts only, never bundles | before planning F1 |
+| MQ14 | A console list of the parts that sell with no location (325 today), as the to-do for recording rounds? | Yes, in Stock & finder, from the §7 query; parts only, never bundles | before planning F1 |
 | MQ13 | Finder extras (V2_UX §3.1 F1–F4) in this round? | Only F2, through the cluster sheet (§4.5); F3, live search and recent searches later; F4 no | before planning F1 |
