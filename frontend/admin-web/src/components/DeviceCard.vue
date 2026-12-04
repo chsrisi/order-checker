@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { NButton, NCard, NDropdown, NTag, NText } from 'naive-ui'
 import type { Device } from '../stores/devices'
 import { timeAgo } from '../lib/time'
-import { actionLabel, actionsFor, deviceName, deviceStatusLabel, presence, switchState, type DeviceAction } from '../lib/devices'
+import { actionLabel, actionsFor, deviceName, deviceStatusLabel, presence, switchState, updateTokenText, type DeviceAction } from '../lib/devices'
 import { t } from '../i18n'
 
 /** One device with its status line, the waiting switch and its actions (T8.6, V2_UX §2.8). */
@@ -34,6 +34,7 @@ const swType = computed(() => (sw.value?.kind === 'collected' ? 'success' : sw.v
       </NText>
       <NText v-if="sw" :type="swType" data-test="switch-state">{{ sw.text }}</NText>
       <NText v-if="device.status === 'revoked'" depth="3">{{ t('device.revokedNote') }}</NText>
+      <NText v-if="updateTokenText(device)" depth="3" data-test="update-token">{{ updateTokenText(device) }}</NText>
       <NText depth="3">
         {{ t('device.build', { code: device.app_version_code ?? '—' }) }} ·
         {{ t('device.seen', { ago: timeAgo(device.last_seen_at, now) }) }}

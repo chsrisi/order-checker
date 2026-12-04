@@ -141,6 +141,12 @@
             "title": "Model",
             "type": "string"
           },
+          "needs_token": {
+            "default": false,
+            "description": "The app holds no update token (T8.2). An `active` device then gets a new `device_token` in the answer; it replaces any earlier one.",
+            "title": "Needs Token",
+            "type": "boolean"
+          },
           "public_key": {
             "description": "Base64 DER SubjectPublicKeyInfo of an EC P-256 key.",
             "maxLength": 1024,
@@ -164,7 +170,7 @@
         "title": "DeviceRegisterRequest",
         "type": "object"
       },
-      "DeviceResponse": {
+      "DeviceRegisterResponse": {
         "properties": {
           "android_version": {
             "anyOf": [
@@ -198,6 +204,18 @@
               }
             ],
             "title": "Current Username"
+          },
+          "device_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Update token for `X-Device-Token` on `/v2/client/*` (T8.2). Only when the request said `needs_token` and the device is `active`; shown once, the server keeps only its hash.",
+            "title": "Device Token"
           },
           "enrolled_at": {
             "format": "date-time",
@@ -252,7 +270,7 @@
           "status",
           "enrolled_at"
         ],
-        "title": "DeviceResponse",
+        "title": "DeviceRegisterResponse",
         "type": "object"
       },
       "DeviceStateAssignment": {
@@ -299,6 +317,12 @@
             "title": "Device Id",
             "type": "string"
           },
+          "needs_token": {
+            "default": false,
+            "description": "The app holds no update token (T8.2); see `device_token` in the answer.",
+            "title": "Needs Token",
+            "type": "boolean"
+          },
           "nonce": {
             "description": "`<unix seconds>-<8\u201348 random [A-Za-z0-9_]>`, fresh per call. Refused when the time is more than 5 minutes off the server's, or the nonce was used before.",
             "pattern": "^[0-9]{10}-[A-Za-z0-9_]{8,48}$",
@@ -332,6 +356,18 @@
               }
             ],
             "description": "A worker switch by the admin, handed over once."
+          },
+          "device_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Update token for `X-Device-Token` on `/v2/client/*` (T8.2). Only when the request said `needs_token` and the device is `active`; shown once, the server keeps only its hash.",
+            "title": "Device Token"
           },
           "logout_reason": {
             "anyOf": [
@@ -2458,7 +2494,7 @@
     },
     "/v2/client/apk/{version_code}": {
       "get": {
-        "description": "Public. The published APK with this versionCode.",
+        "description": "No user login. The published APK with this versionCode. Send `X-Device-Token` when the device has one (T8.2).",
         "operationId": "download_apk_v2_client_apk__version_code__get",
         "parameters": [
           {
@@ -2470,6 +2506,25 @@
               "title": "Version Code",
               "type": "integer"
             }
+          },
+          {
+            "description": "The device's update token (from `/v2/device/register` or `/v2/device/state`). Required when the server sets `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`.",
+            "in": "header",
+            "name": "X-Device-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The device's update token (from `/v2/device/register` or `/v2/device/state`). Required when the server sets `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`.",
+              "title": "X-Device-Token"
+            }
           }
         ],
         "responses": {
@@ -2478,6 +2533,16 @@
               "application/vnd.android.package-archive": {}
             },
             "description": "The APK file"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`device_token_required`: no valid `X-Device-Token` while the server requires one"
           },
           "404": {
             "content": {
@@ -2508,8 +2573,29 @@
     },
     "/v2/client/latest": {
       "get": {
-        "description": "Public. Metadata of the newest published APK, written by `scripts.publish_client_release`. 404 while nothing is published.",
+        "description": "No user login. Metadata of the newest published APK, written by `scripts.publish_client_release`. 404 while nothing is published. Send `X-Device-Token` when the device has one (T8.2).",
         "operationId": "latest_release_v2_client_latest_get",
+        "parameters": [
+          {
+            "description": "The device's update token (from `/v2/device/register` or `/v2/device/state`). Required when the server sets `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`.",
+            "in": "header",
+            "name": "X-Device-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The device's update token (from `/v2/device/register` or `/v2/device/state`). Required when the server sets `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`.",
+              "title": "X-Device-Token"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2521,6 +2607,16 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`device_token_required`: no valid `X-Device-Token` while the server requires one"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -2530,6 +2626,16 @@
               }
             },
             "description": "No release published"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Newest operator-app release",
@@ -2557,7 +2663,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeviceResponse"
+                  "$ref": "#/components/schemas/DeviceRegisterResponse"
                 }
               }
             },

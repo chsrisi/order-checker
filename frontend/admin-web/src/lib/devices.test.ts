@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Schemas } from '../api'
-import { actionsFor, formatLeft, pickerRows, presence, switchState, switchSummary } from './devices'
+import { actionsFor, formatLeft, pickerRows, presence, switchState, switchSummary, updateTokenText } from './devices'
 
 type Device = Schemas['AdminDeviceResponse']
 const NOW = new Date(Date.UTC(2026, 10, 27, 10, 0, 0))
@@ -15,6 +15,7 @@ const device = (over: Partial<Device> = {}): Device => ({
   enrolled_at: iso(-3600),
   online: true,
   reachable: false,
+  has_update_token: false,
   assignment: null,
   last_assignment: null,
   ...over,
@@ -106,5 +107,16 @@ describe('switch dialog', () => {
     expect(switchSummary(device({ online: false }), 'eko', 'direct')).toBe(
       'eko is logged in without a password. MT67-2 is offline: it switches when it checks in within 10 min.',
     )
+  })
+})
+
+describe('updateTokenText (T8.2, P-72)', () => {
+  it('says whether the device holds an update token', () => {
+    expect(updateTokenText(device({ has_update_token: true }))).toBe('Update token: yes')
+    expect(updateTokenText(device({ has_update_token: false }))).toBe('Update token: no')
+    expect(updateTokenText(device({ status: 'pending' }))).toBe('Update token: no')
+  })
+  it('says nothing for a revoked device', () => {
+    expect(updateTokenText(device({ status: 'revoked', has_update_token: false }))).toBeNull()
   })
 })

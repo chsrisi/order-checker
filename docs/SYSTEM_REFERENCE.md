@@ -164,7 +164,8 @@ the refresh-cleanup task once `expires_at` passed, and with the user.
 
 **`auth.devices`** (T6.6): `id` PK (uuid hex); `public_key` UNIQUE (base64 DER SPKI, P-256);
 `status` `pending`|`active`|`revoked` (CHECK); `label`, `model`, `android_version`,
-`app_version_code`; `token_hash` (unused until T8.2); `current_username` FK → users
+`app_version_code`; `token_hash` (SHA-256 hex of the device's update token, T8.2: written when
+an `active` device asks with `needs_token`, replaced on each new issue, cleared on revoke); `current_username` FK → users
 `ON DELETE SET NULL` (the SQL word `current_user` is reserved); `enrolled_at`, `last_seen_at`.
 `auth.sessions.device_id` FK → devices `ON DELETE SET NULL` (indexed, NULL for v1 and admin).
 
@@ -938,7 +939,13 @@ committed export `backend/openapi/v2.json`.
   `send_to_user(..., min_contract=2)`, so v1 sockets never get it; admins get the default list.
 - `config.CLIENT_CONTRACT = 2`, `/meta` reports `{min: 1, max: 2}`.
 - OTA (T6.5, `routers/client_release.py`): `GET /v2/client/latest` and
-  `GET /v2/client/apk/{version_code}`, public and ungated. Files in `CLIENT_RELEASES_DIR`
+  `GET /v2/client/apk/{version_code}`, ungated, no user login. They read `X-Device-Token`
+  (T8.2, `update_access` in the router): the token of an `active` device (checked in
+  PostgreSQL only, so Redis being down never blocks an update). `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`
+  (default false) decides whether a request without one is still served; an unknown token while
+  it is off is logged at most once an hour. A download logs `client_update.download` with the
+  device. The app collects its token through `needs_token` on register or the state poll and
+  keeps it AES-GCM encrypted with its own Keystore key (`oc_update_token`). Files in `CLIENT_RELEASES_DIR`
   (`orderchecker-<code>.apk`, `latest.json`), written only by `scripts.publish_client_release`
   (higher versionCode required, SHA-256 checked after copy, metadata replaced atomically last);
   compose mounts `RELEASES_VOLUME` read-only.

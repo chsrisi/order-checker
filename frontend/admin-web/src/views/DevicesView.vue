@@ -7,7 +7,7 @@ import { useSession } from '../stores/session'
 import { usePolling } from '../lib/usePolling'
 import { useNow } from '../lib/useNow'
 import { timeAgo } from '../lib/time'
-import { actionLabel, actionsFor, deviceName, deviceStatusLabel, presence, switchState, type DeviceAction } from '../lib/devices'
+import { actionLabel, actionsFor, deviceName, deviceStatusLabel, presence, switchState, updateTokenText, type DeviceAction } from '../lib/devices'
 import { useDeviceActions } from '../lib/useDeviceActions'
 import DeviceCard from '../components/DeviceCard.vue'
 import SwitchWorkerDialog from '../components/SwitchWorkerDialog.vue'
@@ -66,7 +66,13 @@ const columns = computed<DataTableColumns<Device>>(() => [
   {
     title: t('devices.col.trust'),
     key: 'status',
-    render: (d) => h(NTag, { size: 'small', type: d.status === 'active' ? 'success' : d.status === 'revoked' ? 'error' : 'warning' }, () => deviceStatusLabel(d.status)),
+    render: (d) => {
+      const token = updateTokenText(d)
+      return h('div', [
+        h(NTag, { size: 'small', type: d.status === 'active' ? 'success' : d.status === 'revoked' ? 'error' : 'warning' }, () => deviceStatusLabel(d.status)),
+        token ? h('div', [h(NText, { depth: 3, 'data-test': 'update-token' }, () => token)]) : null,
+      ])
+    },
   },
   { title: t('devices.col.app'), key: 'app_version_code', render: (d) => (d.app_version_code != null ? t('device.build', { code: d.app_version_code }) : '—') },
   { title: t('devices.col.android'), key: 'android_version', render: (d) => d.android_version ?? '—' },

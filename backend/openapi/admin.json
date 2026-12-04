@@ -304,6 +304,12 @@
             "title": "Enrolled At",
             "type": "string"
           },
+          "has_update_token": {
+            "default": false,
+            "description": "The device holds an update token (T8.2, P-72). Public update access can be closed once every device in use has one.",
+            "title": "Has Update Token",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"

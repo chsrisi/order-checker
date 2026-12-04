@@ -63,7 +63,9 @@ fails when the committed file is stale.
   status, switch state, the dialog's worker list and summary) are pure functions in
   `src/lib/devices.ts` with tests; `src/lib/useDeviceActions.ts` runs them (Revoke asks first,
   Approve and Log out act at once); `SwitchWorkerDialog.vue` and `RenameDeviceDialog.vue` are
-  rendered by the Dashboard and the Devices page; `DeviceCard.vue` is shared by both.
+  rendered by the Dashboard and the Devices page; `DeviceCard.vue` is shared by both. Each
+  device not revoked shows "Update token: yes / no" (`updateTokenText`, T8.2), the check before
+  the maintainer closes public update access.
   Built pages: Dashboard, Workers, Devices, Settings (the server IP as Shopee last saw it),
   Dev → Shopee (`views/DevShopeeView.vue`, T11.4: the tokens behind the unlock, config token in
   memory only; "Authorize on Shopee" opens `GET /admin/dev/shopee/auth-link` in the same tab,

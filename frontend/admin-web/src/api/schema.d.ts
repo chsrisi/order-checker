@@ -1371,6 +1371,12 @@ export interface components {
              * Format: date-time
              */
             enrolled_at: string;
+            /**
+             * Has Update Token
+             * @description The device holds an update token (T8.2, P-72). Public update access can be closed once every device in use has one.
+             * @default false
+             */
+            has_update_token: boolean;
             /** Id */
             id: string;
             /** Label */

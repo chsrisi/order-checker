@@ -219,6 +219,13 @@ class DeviceRegisterRequest(BaseModel):
             "access token, made with the Keystore private key."
         ),
     )
+    needs_token: bool = Field(
+        False,
+        description=(
+            "The app holds no update token (T8.2). An `active` device then gets a new "
+            "`device_token` in the answer; it replaces any earlier one."
+        ),
+    )
 
 
 class DeviceResponse(BaseModel):
@@ -233,6 +240,16 @@ class DeviceResponse(BaseModel):
     current_username: Optional[str] = None
     enrolled_at: UTCDateTime
     last_seen_at: Optional[UTCDateTime] = None
+
+
+DEVICE_TOKEN_DESCRIPTION = (
+    "Update token for `X-Device-Token` on `/v2/client/*` (T8.2). Only when the request said "
+    "`needs_token` and the device is `active`; shown once, the server keeps only its hash."
+)
+
+
+class DeviceRegisterResponse(DeviceResponse):
+    device_token: Optional[str] = Field(None, description=DEVICE_TOKEN_DESCRIPTION)
 
 
 DEVICE_ASSIGN_MODES = ("direct", "preselect")
@@ -267,6 +284,11 @@ class AdminDeviceResponse(DeviceResponse):
     device would otherwise look stale."""
 
     online: bool = False
+    has_update_token: bool = Field(
+        False,
+        description="The device holds an update token (T8.2, P-72). Public update access can "
+        "be closed once every device in use has one.",
+    )
     reachable: bool = Field(
         False,
         description=(
@@ -828,6 +850,10 @@ class DeviceStateRequest(BaseModel):
             "`oc-device:state:<device_id>:<nonce>`."
         ),
     )
+    needs_token: bool = Field(
+        False,
+        description="The app holds no update token (T8.2); see `device_token` in the answer.",
+    )
 
 
 class DeviceStateAssignment(BaseModel):
@@ -855,6 +881,7 @@ class DeviceStateResponse(BaseModel):
         None,
         description="Why the device was last logged out by the admin, given once (W8).",
     )
+    device_token: Optional[str] = Field(None, description=DEVICE_TOKEN_DESCRIPTION)
 
 
 class LoginRequestProof(BaseModel):

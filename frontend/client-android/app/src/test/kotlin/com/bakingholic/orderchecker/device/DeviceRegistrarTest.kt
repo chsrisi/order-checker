@@ -66,11 +66,13 @@ class DeviceRegistrarTest {
     private val tokens = InMemoryTokenStore(Tokens(access, "r"))
     private val events = mutableListOf<AppEvent>()
 
+    private val updateTokens = InMemoryUpdateTokenStore()
+
     private fun registrar(): DeviceRegistrar {
         val profile = ServerProfile(server.url("/").toString().trimEnd('/'))
         val api = ApiClient(OkHttpClient(), AppInfo(5, "2.0.4"), { profile }, AddressSelector())
         val session = SessionManager(api, tokens, onEvent = { events += it })
-        return DeviceRegistrar(session, keys, AppInfo(5, "2.0.4"), "Newland MT67", "11", store)
+        return DeviceRegistrar(session, keys, AppInfo(5, "2.0.4"), "Newland MT67", "11", store, updateTokens)
     }
 
     private val deviceJson = """{"id":"dev-1","status":"pending","enrolled_at":"2026-11-22T10:00:00"}"""
@@ -130,5 +132,41 @@ class DeviceRegistrarTest {
         assertNull(tokens.load())
         assertEquals(listOf<AppEvent>(AppEvent.DeviceRevoked), events)
         assertEquals(1, server.requestCount) // no logout call for a session that is gone
+    }
+
+    // --- update token (T8.2) ---
+
+    @Test
+    fun withoutATokenRegistrationAsksForOneAndKeepsIt() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"id":"dev-1","status":"active","enrolled_at":"2026-11-22T10:00:00","device_token":"tok-1"}"""))
+        assertTrue(registrar().registerOnce())
+        val sent = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertEquals("true", sent["needs_token"]!!.jsonPrimitive.content)
+        assertEquals("tok-1", updateTokens.load())
+    }
+
+    @Test
+    fun withATokenRegistrationDoesNotAsk() = runBlocking {
+        updateTokens.save("tok-old")
+        server.enqueue(MockResponse().setBody(deviceJson))
+        assertTrue(registrar().registerOnce())
+        val sent = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertNull(sent["needs_token"]) // the default, not sent
+        assertEquals("tok-old", updateTokens.load())
+    }
+
+    @Test
+    fun aPendingDeviceGetsNoTokenAndAsksAgainNextTime() = runBlocking {
+        server.enqueue(MockResponse().setBody(deviceJson))
+        assertTrue(registrar().registerOnce())
+        assertNull(updateTokens.load())
+    }
+
+    @Test
+    fun revokedClearsTheToken() = runBlocking {
+        updateTokens.save("tok-old")
+        server.enqueue(MockResponse().setResponseCode(403).setBody("""{"detail":"Device revoked","code":"device_revoked"}"""))
+        assertTrue(registrar().registerOnce())
+        assertNull(updateTokens.load())
     }
 }

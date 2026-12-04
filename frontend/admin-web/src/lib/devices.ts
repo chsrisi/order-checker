@@ -30,6 +30,12 @@ export function deviceStatusLabel(status: string): string {
   return status in STATUS_KEYS ? t(STATUS_KEYS[status as keyof typeof STATUS_KEYS]) : status
 }
 
+/** "Update token: yes / no" (T8.2, P-72); null for a revoked device, which can't hold one. */
+export function updateTokenText(d: Device): string | null {
+  if (d.status === 'revoked') return null
+  return t(d.has_update_token ? 'device.updateToken.yes' : 'device.updateToken.no')
+}
+
 const LABELS = {
   approve: 'device.action.approve',
   switch: 'device.action.switch',

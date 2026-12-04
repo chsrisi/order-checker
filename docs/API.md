@@ -164,18 +164,21 @@ once), `denied` or `expired`. `POST …/{id}/cancel` is idempotent. 400 bad sign
 nonce, 503 Redis down. Signed string: SYSTEM_REFERENCE §5.
 
 **Device registration (operator token, not gated).** `POST /v2/device/register`
-`{public_key, model, android_version, app_version_code, signature}` → the device
+`{public_key, model, android_version, app_version_code, signature, needs_token?}` → the device
 `{id, status, label, model, android_version, app_version_code, current_username, enrolled_at,
-last_seen_at}`. `public_key` is the base64 DER SubjectPublicKeyInfo of the app's Android
+last_seen_at, device_token}`. `public_key` is the base64 DER SubjectPublicKeyInfo of the app's Android
 Keystore EC P-256 key; `signature` is the base64 DER ECDSA/SHA-256 signature over the UTF-8
 `sid` claim of the access token used for the call. New devices are `pending`; calling it again
 is idempotent (call it after every login). **400** bad key or signature, **403** device revoked
-(the calling session is revoked too, T8.1: log out locally).
+(the calling session is revoked too, T8.1: log out locally). `needs_token: true` (T8.2): the app
+holds no update token; an `active` device then gets a new one in `device_token` (replacing any
+earlier one; otherwise `null`). Keep it encrypted; the server keeps only its hash.
 It binds the session to the device; from then on every gated `/v2` request updates the
 device's `last_seen_at` and `app_version_code` (from `X-Client-Version`).
 
 **Device state (no token, gated, signed by the device key; T8.4a).** `POST /v2/device/state`
-`{device_id, nonce, signature}` → `{assignment, logout_reason}`. `nonce` is
+`{device_id, nonce, signature, needs_token?}` → `{assignment, logout_reason, device_token}`
+(`needs_token` and `device_token` as on register, T8.2). `nonce` is
 `<unix seconds>-<8–48 of [A-Za-z0-9_]>`; `signature` is over
 `oc-device:state:<device_id>:<nonce>`. Poll every 5 s on the login screen in the foreground.
 `assignment` (once): `{username, mode: "direct", tokens}` (a session bound to this device: use
@@ -185,7 +188,10 @@ worker, ask for the password). `logout_reason` (once): `{kind: "logout"}` or
 **403** device not registered or revoked; **429** more than one poll per 2 s; **503** Redis
 down (password login still works).
 
-**Client updates (public, not gated).** `GET /v2/client/latest` →
+**Client updates (no login, not gated).** Send `X-Device-Token: <update token>` when the device
+has one (T8.2). While the server's `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN` is off (the default)
+both routes are public and a missing or wrong token is ignored; once it is on, a request without
+the token of an `active` device gets **401** `device_token_required`. `GET /v2/client/latest` →
 `{version_code, version_name, apk_url, sha256, size_bytes, min_supported_version_code, notes,
 published_at}` (404 while nothing is published); `GET /v2/client/apk/{version_code}` → the APK
 (`application/vnd.android.package-archive`, 404 if unknown). `apk_url` is a path; resolve it
@@ -308,6 +314,7 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `device_revoked` | 403 | | Device revoked by the admin |
 | `nonce_used` | 400 | | Signed request replayed |
 | `clock_off` | 400 | | Device clock too far from the server's |
+| `device_token_required` | 401 | | Update endpoints: no valid `X-Device-Token` while the server requires one (T8.2) |
 | `invalid_username` | 422 | | Dev: a console username may only use letters, digits and `_` (1–64) |
 | `password_too_short` | 422 | `min` | Dev: console passwords need at least `min` (12) characters |
 | `username_taken` | 409 | | Dev: the username already exists |

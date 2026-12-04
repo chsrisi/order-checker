@@ -140,6 +140,13 @@ The updater (`updater/`) does not depend on the login state. It checks `GET
 - every 15 minutes in the background (WorkManager);
 - on "Check for update now" in the hidden settings.
 
+Every check and download sends `X-Device-Token` when the app has an **update token** (T8.2).
+The app asks for one (`needs_token`) at register and in the login-screen poll while it holds
+none; an approved device gets it in the answer. It is kept AES-GCM encrypted with its own
+Keystore key (`device/UpdateTokenStore.kt`, alias `oc_update_token`) and cleared when the server
+says the device is revoked. The server only requires it once the maintainer closes public
+access (OPERATIONS "Closing public update access").
+
 A release below `min_supported_version_code` (or any 426) shows a blocking "Update required"
 screen. A newer optional release shows a banner with **Update** / **Later**. Before
 installing, the app checks the SHA-256 against `latest.json`, and that the package name and
@@ -187,7 +194,7 @@ deletes the key: the device then registers as a new `pending` device.
 - `api/model/` (generated, `build/generated/openapi`): models from `backend/openapi/v2.json`.
   Regenerated on every build; never edit or commit them.
 - `updater/`: update policy, APK verification, download, PackageInstaller, periodic worker.
-- `device/`: Keystore device key, registration with retry.
+- `device/`: Keystore device key, registration with retry, the update token store.
 - `scan/` + `ui/scan/`: the wedge scan input (T6.15a): `ScanField`, suffix setting, scanner test.
 - `ops/` + `ui/ops/`: the logged-in app (V2_UX §2.2): `OpsRepository` (orders, picks, outbound
   history and stock from `/v2/ws` snapshots, requested on every connect; actions over `/v2`),

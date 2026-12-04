@@ -3,6 +3,7 @@ package com.bakingholic.orderchecker
 import android.content.Context
 import android.os.Build
 import com.bakingholic.orderchecker.device.DataStoreRegistrationStore
+import com.bakingholic.orderchecker.device.EncryptedUpdateTokenStore
 import com.bakingholic.orderchecker.device.DeviceRegistrar
 import com.bakingholic.orderchecker.device.DeviceStatePoller
 import com.bakingholic.orderchecker.device.KeystoreDeviceKeys
@@ -93,6 +94,9 @@ class AppGraph(context: Context) {
 
     // Device identity (T6.13): Keystore key, registered after every login.
     private val registrations = DataStoreRegistrationStore(context.settingsStore)
+
+    // Update token (T8.2): its own Keystore AES key, collected at register or state poll.
+    private val updateTokens = EncryptedUpdateTokenStore(context.secureStore, AesGcmBox(AesGcmBox.keystoreKey("oc_update_token")))
     val device = DeviceRegistrar(
         session,
         deviceKeys,
@@ -100,15 +104,16 @@ class AppGraph(context: Context) {
         model = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
         androidVersion = Build.VERSION.RELEASE,
         store = registrations,
+        updateTokens = updateTokens,
     )
 
     // Worker switch from the console (T8.7): polled from the login screen.
-    val deviceState = DeviceStatePoller(api, session, deviceKeys, registrations)
+    val deviceState = DeviceStatePoller(api, session, deviceKeys, registrations, updateTokens = updateTokens)
 
     // OTA updater (T6.12): independent of the login state.
     val updates = UpdateManager(
         appInfo,
-        UpdateChecker(http, appInfo, { profile }),
+        UpdateChecker(http, appInfo, { profile }, deviceToken = { updateTokens.load() }),
         ApkVerifier(AndroidPackageInspector(context)),
         PackageInstallerApkInstaller(context),
         downloadDir = File(context.cacheDir, "updates"),

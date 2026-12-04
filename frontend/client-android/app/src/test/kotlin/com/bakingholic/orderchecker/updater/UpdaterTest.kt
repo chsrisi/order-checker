@@ -104,7 +104,8 @@ class UpdateCheckerAndManagerTest {
 
     private fun base(s: MockWebServer) = s.url("/").toString().trimEnd('/')
 
-    private fun checker(profile: ServerProfile) = UpdateChecker(OkHttpClient(), app, { profile }, Dispatchers.IO)
+    private fun checker(profile: ServerProfile, token: String? = null) =
+        UpdateChecker(OkHttpClient(), app, { profile }, Dispatchers.IO, deviceToken = { token })
 
     private fun releaseJson(code: Int, min: Int?, sha: String, size: Int) =
         """{"version_code":$code,"version_name":"2.0.$code","apk_url":"/v2/client/apk/$code","sha256":"$sha",""" +
@@ -115,6 +116,33 @@ class UpdateCheckerAndManagerTest {
         primary.shutdown()
         val result = checker(ServerProfile(base(primary))).latest()
         assertTrue(result is CheckResult.Unreachable)
+    }
+
+    @Test
+    fun theUpdateTokenGoesOnCheckAndDownload() = runBlocking {
+        val body = "PK-apk".toByteArray()
+        primary.enqueue(MockResponse().setBody(releaseJson(4, null, ApkVerifier.sha256(body.inputStream()), body.size)))
+        primary.enqueue(MockResponse().setBody(Buffer().write(body)))
+        val c = checker(ServerProfile(base(primary)), token = "tok-1")
+        val answered = c.latest() as CheckResult.Answered
+        c.download(answered.address, answered.release!!, File.createTempFile("oc-update", ".apk").apply { deleteOnExit() })
+        assertEquals("tok-1", primary.takeRequest().getHeader("X-Device-Token"))
+        assertEquals("tok-1", primary.takeRequest().getHeader("X-Device-Token"))
+    }
+
+    @Test
+    fun withoutATokenNoHeaderIsSent() = runBlocking {
+        primary.enqueue(MockResponse().setResponseCode(404))
+        checker(ServerProfile(base(primary))).latest()
+        assertNull(primary.takeRequest().getHeader("X-Device-Token"))
+    }
+
+    @Test
+    fun theTokenIsTriedOnEveryAddress() = runBlocking {
+        primary.shutdown()
+        fallback.enqueue(MockResponse().setBody(releaseJson(4, null, "ab", 1)))
+        checker(ServerProfile(base(primary), base(fallback)), token = "tok-1").latest() as CheckResult.Answered
+        assertEquals("tok-1", fallback.takeRequest().getHeader("X-Device-Token"))
     }
 
     @Test

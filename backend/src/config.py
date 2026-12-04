@@ -216,6 +216,11 @@ CLIENT_CONTRACT_MAX = 2
 # Directory holding the published operator-client APKs and latest.json (T6.5, V2_DELTA Q5).
 CLIENT_RELEASES_DIR = get_config_value("CLIENT_RELEASES_DIR", "data/releases/client")
 
+# T8.2 (V2_DEVICE_CONTROL_DELTA DC2, P-70): when true, /v2/client/* needs the X-Device-Token of
+# an approved device. Off by default; the maintainer turns it on once every device shows an
+# update token in the console.
+CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN = get_config_bool("CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN", False)
+
 
 def read_project_version(pyproject: Path | None = None) -> str:
     path = pyproject or Path(__file__).resolve().parents[1] / "pyproject.toml"

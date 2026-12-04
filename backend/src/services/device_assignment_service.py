@@ -36,7 +36,7 @@ from ..models import (
     WSMessageType,
 )
 from . import queries
-from .device_service import start_bound_session, verify_signature
+from .device_service import issue_token, start_bound_session, verify_signature
 from .login_request_service import credential
 from .managers import conn_mgr
 from .managers import device_assignment_manager as store
@@ -88,7 +88,10 @@ def _log_assignment(event: str, a: Assignment, **extra: Any) -> None:
 
 
 async def _view(device: Device, online: set[str]) -> AdminDeviceResponse:
-    extra: dict[str, Any] = {"online": device.id in online}
+    extra: dict[str, Any] = {
+        "online": device.id in online,
+        "has_update_token": device.token_hash is not None,
+    }
     try:
         assignment = await mgr.get(device.id)
         last = await mgr.get_last(device.id)
@@ -317,6 +320,7 @@ async def state(body: DeviceStateRequest, ip_address: str | None) -> DeviceState
             if reason
             else None
         ),
+        device_token=await issue_token(device.id) if body.needs_token else None,
     )
 
 

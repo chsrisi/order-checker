@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Iterable, List, Optional
@@ -148,7 +150,10 @@ def set_device_status(device_id: str, status: str) -> tuple[Device, bool, list[s
             raise DeviceStatusConflict(device.status)
         changed = device.status != status
         device.status = status
-        sids = _revoke_device_sessions(db, device_id) if status == "revoked" else []
+        sids = []
+        if status == "revoked":
+            sids = _revoke_device_sessions(db, device_id)
+            device.token_hash = None  # T8.2: a revoked device can no longer fetch updates
         db.commit()
         db.refresh(device)
         db.expunge(device)
@@ -165,6 +170,45 @@ def set_device_label(device_id: str, label: Optional[str]) -> Optional[Device]:
         db.commit()
         db.refresh(device)
         db.expunge(device)
+        return device
+
+
+def hash_device_token(token: str) -> str:
+    """SHA-256 hex of an update token; the server keeps only this (T8.2, P-69)."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def issue_device_token(device_id: str) -> Optional[str]:
+    """A new update token for an ``active`` device, replacing any earlier one (P-69). None for
+    a device that is not ``active`` or unknown. The token itself is never stored."""
+    with get_db() as db:
+        device = (
+            db.execute(select(Device).where(Device.id == device_id).with_for_update())
+            .scalars()
+            .first()
+        )
+        if device is None or device.status != "active":
+            return None
+        token = secrets.token_urlsafe(32)
+        device.token_hash = hash_device_token(token)
+        db.commit()
+        return token
+
+
+def get_device_by_token(token: str) -> Optional[Device]:
+    """The ``active`` device holding this update token, or None."""
+    with get_db() as db:
+        device = (
+            db.execute(
+                select(Device).where(
+                    Device.token_hash == hash_device_token(token), Device.status == "active"
+                )
+            )
+            .scalars()
+            .first()
+        )
+        if device is not None:
+            db.expunge(device)
         return device
 
 

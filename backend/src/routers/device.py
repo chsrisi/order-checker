@@ -5,7 +5,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
 
-from ..models import DeviceRegisterRequest, DeviceResponse, DeviceStateRequest, DeviceStateResponse
+from ..models import (
+    DeviceRegisterRequest,
+    DeviceRegisterResponse,
+    DeviceStateRequest,
+    DeviceStateResponse,
+)
 from ..services import device_assignment_service, device_service
 from ..services.auth_service import Principal, get_current_principal
 from .v2 import GATE_RESPONSES, require_client_version
@@ -15,7 +20,7 @@ router = APIRouter(prefix="/v2/device", tags=["v2 · device"])
 
 @router.post(
     "/register",
-    response_model=DeviceResponse,
+    response_model=DeviceRegisterResponse,
     summary="Register this device",
     description=(
         "Operator access token required. Registers the device by its Keystore public key "

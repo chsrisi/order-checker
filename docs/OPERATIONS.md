@@ -219,6 +219,7 @@ line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false`
 | `LOGIN_REQUEST_MAX_PER_DEVICE` | int | `5` | No | Login requests per device in `LOGIN_REQUEST_RATE_WINDOW_SECONDS`. |
 | `LOGIN_REQUEST_RATE_WINDOW_SECONDS` | int | `600` | No | Window of the limit above. |
 | `LOGIN_REQUEST_MAX_PENDING` | int | `20` | No | Pending login requests overall. Audit: log events `auth.login_request.*`. |
+| `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN` | bool | `false` | No | When true, the update endpoints answer only to an approved device's update token (T8.2, V2_DEVICE_CONTROL_DELTA DC2). Turn it on only after every device in use shows "Update token: yes" (see "Closing public update access"). |
 | `DEVICE_ASSIGNMENT_TTL_SECONDS` | int | `600` | No | How long a worker switch from the console waits for the scanner to collect it (V2_WORKER_SWITCH_DELTA W4). Audit: log events `device.logout`, `device.assignment.*`, `device.approved`, `device.revoked`. |
 | `ACCESS_TTL_SECONDS` | int | `900` | No | Lifetime of issued JWT access tokens in seconds (default: 15 minutes). |
 | `REFRESH_TTL_SECONDS` | int | `86400` | No | Lifetime of issued refresh tokens in seconds (default: 24 hours). |
@@ -826,7 +827,21 @@ versionCode built from older code). `--min-supported N` forces every older app t
 gated `/v2` calls answer 426 and `/v2/ws` closes with 4426. Omitted, the previous minimum is
 kept. Old APK files stay; delete them by hand once no device runs them.
 
-Endpoints (public, ungated): `GET /v2/client/latest`, `GET /v2/client/apk/{versionCode}`.
+Endpoints (ungated, no user login): `GET /v2/client/latest`, `GET /v2/client/apk/{versionCode}`.
+
+### Closing public update access (T8.2)
+
+Approved devices collect an **update token** at their next login or login-screen poll (app with
+T8.2 or newer). The console's Devices page shows "Update token: yes / no" per device.
+
+1. Wait until **every device in use** shows "Update token: yes". A device that says "no" is
+   still `pending` (approve it) or runs an app older than T8.2 (let it update first).
+2. Set `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN=true` in the backend `.env` and restart the backend.
+3. Check: Settings → "Check for updates" on one device still answers.
+
+Rollback: set it back to `false` (or remove it) and restart. A device that lost its token (app
+data cleared) asks for a new one at its next login; a reinstalled app is a new device and must
+be approved first. Never close access in the same release window as another app rollout.
 
 ---
 

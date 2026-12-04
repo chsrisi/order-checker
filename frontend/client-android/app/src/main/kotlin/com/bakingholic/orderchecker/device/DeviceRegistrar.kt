@@ -1,7 +1,7 @@
 package com.bakingholic.orderchecker.device
 
 import com.bakingholic.orderchecker.api.model.DeviceRegisterRequest
-import com.bakingholic.orderchecker.api.model.DeviceResponse
+import com.bakingholic.orderchecker.api.model.DeviceRegisterResponse
 import com.bakingholic.orderchecker.auth.SessionManager
 import com.bakingholic.orderchecker.core.AppInfo
 import com.bakingholic.orderchecker.net.ApiRequest
@@ -55,14 +55,18 @@ class DeviceRegistrar(
     private val model: String,
     private val androidVersion: String,
     private val store: RegistrationStore,
+    private val updateTokens: UpdateTokenStore = InMemoryUpdateTokenStore(),
     private val backoff: Backoff = Backoff(baseMillis = 5_000, capMillis = 5 * 60_000L),
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val _status = MutableStateFlow<DeviceStatus>(DeviceStatus.Unregistered)
     val status: StateFlow<DeviceStatus> = _status
 
-    /** The request body: what the backend verifies (signature over the UTF-8 `sid`). */
-    fun requestFor(sessionId: String): DeviceRegisterRequest {
+    /**
+     * The request body: what the backend verifies (signature over the UTF-8 `sid`). With
+     * [needsToken] an approved device gets a new update token in the answer (T8.2).
+     */
+    fun requestFor(sessionId: String, needsToken: Boolean = false): DeviceRegisterRequest {
         val signature = keys.sign(sessionId.toByteArray(Charsets.UTF_8))
         return DeviceRegisterRequest(
             androidVersion = androidVersion,
@@ -70,6 +74,7 @@ class DeviceRegistrar(
             model = model,
             publicKey = keys.publicKeyBase64(),
             signature = Base64.getEncoder().encodeToString(signature),
+            needsToken = needsToken,
         )
     }
 
@@ -82,7 +87,8 @@ class DeviceRegistrar(
             return true
         }
         _status.value = DeviceStatus.Registering
-        val body = json.encodeToString(DeviceRegisterRequest.serializer(), requestFor(sid))
+        val needsToken = updateTokens.load() == null
+        val body = json.encodeToString(DeviceRegisterRequest.serializer(), requestFor(sid, needsToken))
         val response = try {
             session.authorized(ApiRequest("POST", "/v2/device/register", jsonBody = body))
         } catch (e: NotLoggedInException) {
@@ -96,7 +102,8 @@ class DeviceRegistrar(
         }
         return when {
             response.isSuccessful -> {
-                val device = json.decodeFromString(DeviceResponse.serializer(), response.body)
+                val device = json.decodeFromString(DeviceRegisterResponse.serializer(), response.body)
+                device.deviceToken?.let { updateTokens.save(it) }
                 store.save(RegistrationRecord(device.id, device.status, sid))
                 _status.value = DeviceStatus.Registered(device.id, device.status)
                 true
@@ -104,6 +111,7 @@ class DeviceRegistrar(
             response.code == 403 -> {
                 // The server also ended this session (T8.1, W9): log out here, no retry.
                 _status.value = DeviceStatus.Revoked
+                updateTokens.clear() // the server cleared it too (T8.2)
                 session.endBecauseDeviceRevoked()
                 true
             }
