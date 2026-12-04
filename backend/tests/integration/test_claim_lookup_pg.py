@@ -105,7 +105,11 @@ async def test_two_workers_claiming_the_same_new_order_get_one_holder(pg_session
         return_exceptions=True,
     )
 
-    assert results[0] is None
-    assert isinstance(results[1], DomainException) and results[1].status_code == 409
+    # Either may reach the lock first; exactly one holds the order, the other gets 409.
+    winners = [user for user, r in zip(("alice", "bob"), results) if r is None]
+    losers = [r for r in results if r is not None]
+    assert len(winners) == 1
+    assert len(losers) == 1 and isinstance(losers[0], DomainException)
+    assert losers[0].status_code == 409
     assert shopee == [[SN]]
-    assert _rows(pg_session_factory) == ([(SN, "alice")], 1)
+    assert _rows(pg_session_factory) == ([(SN, winners[0])], 1)
