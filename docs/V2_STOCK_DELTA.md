@@ -90,3 +90,60 @@ Today a location is a **room number**, and the format will change. So nothing sh
 | K1–K4 | V2_UX §2.10 (guided Stockkeeping) reviewed. Every recommendation accepted: location first in every action, next item at the same location, *Use 201* / *Move it first* in single mode, the large-change warning at 50 %. | ✅ |
 | F5–F8 | V2_UX §2.11 (console Stock & finder) reviewed. Every recommendation accepted: two tabs with a shared item card, Changes defaulting to 7 days, legacy rows shown as their message, links to orders and tasks. | ✅ |
 | – | Go-ahead to build T6.15e and T7.13. Coordinate the shared count screen directly with the step 9 session. | ✅ |
+
+## Round 3 (2026-12-04): the map reworked
+
+The maintainer corrected the map spec. [FINDER_MAP_SPEC.md](FINDER_MAP_SPEC.md) reworks
+[WAREHOUSE_MAP_SPEC.md](WAREHOUSE_MAP_SPEC.md) and wins over it. The maintainer also ran the
+spec's §7 checks on production.
+
+### Decisions
+
+| Ref | Decision | Status |
+|---|---|---|
+| – | **The Finder's item tray is the map's entry point**: tapping an item shows its locations with quantities and, with the map on, its cluster highlighted. Revisits S10 (map after Finder round 1): the tray *is* Finder round 1. | ✅ ⚠️ |
+| – | **No rooms and no walls.** The layout's bounded regions are **clusters** (racks and shelves); its lines are their outlines. Revisits R1.3's wording ("room" → "cluster"); the location rule itself is unchanged. | ✅ ⚠️ |
+| MQ6 | **The Picking route is parked**, until locations are used extensively. It was a POC idea from chat brainstorming, and operations aren't expected to use it. | 📌 |
+| MQ7 | **Production runs `single`.** Operations aren't ready for a `multi` workflow. | ✅ |
+| MQ8 | **Settled by MQ7:** in `single`, a Count at a cluster moves the item's stock there and sets it, so placing and counting is already one step. The tray's *Catat lokasi* opens Count prefilled for the item. No server change. | ✅ |
+| MQ11 | **Location ids stay** (`201`, `203`: stored, scanned, sent). People see a **readable label** (e.g. *L2 Cluster 3*, *L3 Rak 2*). Feasible with no v1 change and no database change; details are open (MQ11a–d below). | ✅ (details ❓) |
+
+### Production data (2026-12-04)
+
+- `pct_qty_located` = **100 %**: every in-stock row has a location. **No unlocated stock**, so
+  the `multi` double-count risk of the spec's §6.1 doesn't arise.
+- **53 SKUs** have stock.
+- Locations in use (SKUs, quantity): `210` (21, 3,233,610), `209` (16, 1,634,373), `306` (1),
+  `301` (10), `101` (1), `304` (2), `203` (1), `202` (1).
+- All but `101` match a cluster on the drawing with the `exact` rule. Lantai 1 has only *Rak*
+  named (MQ12).
+
+### Consequences
+
+- **"Low location usage" means few items are recorded at all, not unlocated stock.** The spec's
+  phases (§6) are measured by the share of catalogue items with a stock record. A query for that
+  is in the spec.
+- In `single` mode an item has **one** location. The tray shows one location (and one highlighted
+  cluster) per item; the floor chips for several floors only matter in `multi`.
+- **Plan T6.15d, T6.25 and T6.26 stay on hold** until MQ1–MQ5, MQ9 and MQ11–MQ13 are answered.
+  They are then re-planned as rounds F1–F3 (spec §5).
+- The tray's no-location state is in practice "this item has no stock recorded" (spec §4.3).
+
+### Open questions
+
+| Ref | Question | Working default | Needed | Status |
+|---|---|---|---|---|
+| MQ1 | Tray content; *Full map* screen in F3? | Locations with quantities, the floor with the cluster highlighted; *Full map* optional | before planning F1 | ❓ |
+| MQ2 | Tray for an item with no stock recorded | *Stok belum dicatat*, *Catat lokasi* (opens Count); no empty map | before planning F1 | ❓ |
+| MQ3 | Is the largest unnamed region per floor the walkable floor? | Yes; the converter marks it `floor` | before F2 | ❓ |
+| MQ4 | Names for the unnamed clusters | Named before the trial; outlines only until then | before the trial | ❓ |
+| MQ5 | Keep "Kamu disini" and the landmarks? | Yes | before F3 | ❓ |
+| MQ9 | Coverage metric and thresholds | Share of catalogue items with a stock record; < 50 %, 50–80 %, > 80 % | before the trial | ❓ |
+| MQ10 | Finer positions inside a cluster | Later, through `prefix` | later | 📌 |
+| MQ11a | Labels written in the data or generated from the id? | Written in the data, with the converter's generated value as default (a generated rule would hard-code today's id format) | before F2 | ❓ |
+| MQ11b | Show both during the switch-over (*L2 Cluster 3 · 203*)? | Yes, until workers know the names | before F3 | ❓ |
+| MQ11c | Does typing a label work as input? | Yes: the app turns a typed label into its id before sending | before F3 | ❓ |
+| MQ11d | Console: open `GET /v2/layout` to admins, or an `/admin/layout` copy? | Open `/v2/layout` to admins (one route, already planned "operator and admin") | before F2 | ❓ |
+| MQ12 | Location `101` isn't on the drawing: is it Lantai 1's *Rak*? | Yes: the *Rak* cluster gets id `101` | before F2 | ❓ |
+| MQ13 | Finder extras from V2_UX §3.1 (F1–F4) in this round? | Only F2 (the cluster sheet, already §4.4); F3 and recent searches later; F4 no | before planning F1 | ❓ |
+| – | The Picking route | Parked (MQ6) | after extensive location use | 📌 |

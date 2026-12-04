@@ -2,9 +2,9 @@
 
 > **Status: spec, no code changes (2026-12-04).** Checked against `dev` @ `6a21190`. Reworks
 > [WAREHOUSE_MAP_SPEC.md](WAREHOUSE_MAP_SPEC.md) (the chat POC) after the maintainer's corrections
-> of 2026-12-04. Decisions so far: [V2_STOCK_DELTA.md](V2_STOCK_DELTA.md) S3–S10 and R1.3. The
-> answers to §8 go into a new round of that delta. Until then, plan tasks T6.25 and T6.26 are on
-> hold.
+> of 2026-12-04. Decisions: [V2_STOCK_DELTA.md](V2_STOCK_DELTA.md) S3–S10, R1.3 and **round 3**
+> (MQ6–MQ8 and MQ11 decided, production data), which win over this file. Plan tasks T6.15d, T6.25
+> and T6.26 are on hold until the open questions in §8 are answered.
 
 ## 1. What changed
 
@@ -12,8 +12,8 @@ The maintainer's corrections:
 
 1. **The entry point is the Finder.** On the Finder screen, tapping an item opens a **bottom
    tray**. The tray shows the region of the map where the item is stored, highlighted. When the
-   item has no location, the tray shows something else (§4.3). Today well under half of the
-   stock has a location.
+   item has no location, the tray shows something else (§4.3). Today only a few dozen items
+   have stock recorded at all (§2).
 2. **The layout has no rooms and no walls.** The bounded regions in `Layout.xlsx` are
    **clusters**: racks and shelves. The lines are the clusters' outlines, not walls.
 3. **Related, about stock flows:** with so little location data, what should a count task (and
@@ -33,7 +33,7 @@ What this does to the POC:
   - The flag plus the per-device switch (S5).
   - Trial events as log lines (S6).
 - **Moves:** the main entry point moves from Picking to the Finder. The Picking route is
-  proposed to wait (§5, MQ6).
+  **parked** until locations are used extensively (MQ6, decided).
 
 ## 2. What the code and data show today
 
@@ -66,13 +66,27 @@ What this does to the POC:
   (518, 190, 350 and 343 cells). This needs checking against the drawing (MQ3).
 - The outer border is the building's outline: cells beyond it are outside.
 
-**Locations and stock:**
-- Today a location is a cluster name such as `203` (S3). The `exact` rule therefore puts
-  today's locations on the map with no extra mapping. The `A-01`-style bins in the spec are test
-  fixtures only.
-- `warehouse.stocks` has one row per (SKU, location). `location` NULL means **unlocated**.
-- `STOCK_LOCATION_MODE` decides what a count does (§6). This machine can't tell which mode
-  production runs. The handheld's Device info shows it, and the commands are in §7.
+**Locations and stock (production, 2026-12-04):**
+- **`STOCK_LOCATION_MODE=single`** (MQ7): an item has stock in at most one location.
+- Every in-stock row has a location (**100 %** of the quantity). There is **no unlocated stock**.
+- **53 SKUs** have stock, in 8 locations:
+
+  | Location | SKUs | Quantity |
+  |---|---|---|
+  | `210` | 21 | 3,233,610 |
+  | `209` | 16 | 1,634,373 |
+  | `301` | 10 | 26,975 |
+  | `304` | 2 | 8,200 |
+  | `306` | 1 | 31,900 |
+  | `101` | 1 | 9,078 |
+  | `203` | 1 | 2,000 |
+  | `202` | 1 | 350 |
+
+- A location is a cluster name (S3). With the `exact` rule, every location in use matches a
+  cluster on the drawing **except `101`**: Lantai 1 has only *Rak* named (MQ12). The `A-01`-style
+  bins of the POC are test fixtures only.
+- So **"low location usage" means few items are recorded at all**, not unlocated stock. The gap
+  is the catalogue items with no stock row (§7 has the query).
 
 ## 3. The model: clusters, landmarks, floor
 
@@ -92,6 +106,27 @@ What this does to the POC:
 - The location rule and `room-bins.json` (renamed `cluster-locations.json`) work as in R1.3,
   with "room" read as "cluster".
 - `layout_to_json.py` keeps its quirk handling (spec §5.1).
+
+**Location ids and labels (MQ11, decided in principle):**
+- The **id** is what's stored, scanned and sent: `201`, `203`, as today. It's the cluster's
+  location value in the data. Nothing on the server or in v1 changes: in the v1 contract
+  `location` is free text in six places (`/items/find`, the order items in `/shopee/orders` and
+  `shopee_orders_update`, `/stocks/update` both ways, `stocks_update`), and no format is checked.
+  v1 keeps showing the id.
+- The **label** is what people read: *L2 Cluster 3*, *L3 Rak 2*. Each cluster in the layout
+  data carries one. It's additive in the layout and needs no database change.
+- One function per client, `displayLocation(id)`, used by every screen that shows a location:
+  the label when the id is a cluster in the layout, otherwise the raw id (a typo, an undrawn
+  cluster, no layout cached yet). Android: Finder and tray, Stockkeeping steps and confirm,
+  count tasks, Picking lines. Console: Stock, Tasks, Orders; search matches both; CSV keeps the
+  id and adds a label column.
+- Open details:
+  - **MQ11a:** written labels in the data, with the converter's generated value as default.
+    Generating them from the id would hard-code today's format.
+  - **MQ11b:** show *L2 Cluster 3 · 203* while people learn the names.
+  - **MQ11c:** a typed label is turned into its id before sending.
+  - **MQ11d:** the console reads `GET /v2/layout`, opened to admin accounts.
+- Printed labels keep the id in the barcode or QR, and show the label as text.
 
 **Drawing:**
 - Clusters: light grey with a thin outline.
@@ -120,9 +155,9 @@ What this does to the POC:
 - It shows the **floor** of the item's location, fitted to the tray's width, with the cluster
   highlighted and its name.
 - The "Kamu disini" pin stays as a reference point (MQ5).
-- **Several locations:** each is highlighted. When they're on different floors, chips above the
-  map (*Lantai 2 · 1*, *Lantai 3 · 2*) switch floors. The chip of the location with the most
-  stock is chosen first.
+- **One location per item** in `single` mode (production). The component still handles several
+  (`multi`): each is highlighted, and floor chips above the map (*Lantai 2 · 1*, *Lantai 3 · 2*)
+  switch floors, starting with the location that holds the most stock.
 - **A location that matches no cluster** (`203A`, a typo, a cluster not drawn yet) is listed
   under the map as *not on the map*. If nothing matches, it shows the §4.3 state with that
   wording.
@@ -133,18 +168,23 @@ What this does to the POC:
   layout and no network, it shows the item and its locations as text. The Finder tray can
   therefore ship before the map (§5).
 
-### 4.3 No location (the common case today)
+### 4.3 No stock recorded (the common case today)
+
+In production, stock always has a location (§2). An item without one is an item **with no stock
+recorded at all**.
 
 **Recommendation (MQ2): no empty map.** A map with nothing highlighted reads as "it's nowhere"
 or as a bug. Instead the tray shows:
 
-- **Lokasi belum dicatat** (*No location recorded yet*), with the total quantity, so the worker
-  still learns whether there is stock;
-- where it was last seen moving, if that's cheap to show: the last stock change from
-  `stocks_log`, with who and when ("Diterima oleh eko · 2 hari lalu"). This needs the per-item
-  history endpoint (S8). Without it, leave this line out.
-- **Catat lokasi** (*Record location*): opens Stockkeeping prefilled for this item, in the
-  placement flow of §6.3, so finding an item without a location turns into recording one.
+- **Stok belum dicatat** (*No stock recorded yet*);
+- its last stock change, if the per-item history (S8) is cheap to reach: who and when (*Dihitung
+  oleh eko · 2 hari lalu*). Otherwise leave this line out;
+- **Catat lokasi** (*Record location*): opens Stockkeeping's **Count**, prefilled for this item.
+  In `single` mode that records the location and the quantity in one step (§6), so finding an
+  unrecorded item turns into recording it.
+
+A location that matches no cluster (`101` today, or a typo) shows the location as text with *not
+on the map*.
 
 Alternatives considered:
 
@@ -159,6 +199,24 @@ Tapping a cluster opens a small sheet: its name, the floor, and **what's stored 
 quantities, from the stock snapshot filtered by the cluster's locations. This is the "bin
 lookup" of Finder round 1 (F2), and the stocktaking view for §6.
 
+### 4.5 The other Finder ideas (V2_UX §3.1, MQ13)
+
+V2_UX §3.1 proposed a Finder round 1 with four questions:
+
+| # | Idea | What it would look like | In this round? |
+|---|---|---|---|
+| F1 | Which situations really happen (find for a pick, put away, unknown label, shelf check) | Not a feature: a question for operations | **No**. The trial events (§5) count tray opens, with or without a location; ask operations on the device day |
+| F2 | Bin lookup: scan a location, see what should be there | Scanning `203` in the Finder opens the cluster sheet (§4.4) instead of searching items | **Yes**: it's the cluster sheet, already in F3. Without the map, F1 can do it as a text list |
+| F3 | Recognise order labels and SNs | Scanning an SN or tracking number says *Label pesanan 2512… → buka di Picking* instead of "no items found" | **Later**: small, but not about locations |
+| F4 | Prices on the scanner | – | **No** (already decided: operators don't need them) |
+
+Also proposed there: live search while typing, and recent searches on the device. Both are
+**later**. They change how searching feels, which this round doesn't need, and the tray already
+removes the second lookup after a search.
+
+**Verdict:** only F2 belongs here, and it comes free with the cluster sheet. The rest would
+widen the round without serving its question (does the map help find things?).
+
 ## 5. Scope and order
 
 | Round | What | Needs |
@@ -166,9 +224,9 @@ lookup" of Finder round 1 (F2), and the stocktaking view for §6.
 | **F1: Finder tray** (replaces T6.15d) | Tray with locations and quantities, no-location state, *Catat lokasi*. **No map.** | Nothing new on the server |
 | **F2: cluster map** (T6.25 reworked) | Converter v2, `GET /v2/layout` (ETag), `/v2/meta` flag, `POST /v2/events` | MQ3, MQ4 |
 | **F3: map in the tray** (T6.26 reworked) | Layout cache, matchers, floor drawing, highlight, floor chips, cluster tap; *Full map* screen optional | F1, F2 |
-| Later (MQ6) | Picking route over the floor | The trial's answer to "is the map used?" |
+| Parked (MQ6) | Picking route over the floor | Locations used extensively |
 
-**The Picking route (MQ6), if it comes back:**
+**The Picking route (MQ6, parked), if it comes back:**
 - Without walls the model is simpler. Walk over floor cells (4 neighbours, cost 1). Clusters and
   landmarks are obstacles.
 - A stop is reached at **any floor cell next to the cluster**.
@@ -177,99 +235,74 @@ lookup" of Finder round 1 (F2), and the stocktaking view for §6.
   with the wall penalty.
 
 **Trial events (S6):** `finder_tray_opened` (with `on_map: true|false|none`), `map_floor_switched`,
-`cluster_tapped`, `full_map_opened`, `record_location_tapped`. They answer two questions: do
-workers look at the map, and how often does an item have no location?
+`cluster_tapped`, `full_map_opened`, `record_location_tapped`, `bin_lookup` (F2). They answer
+two questions: do workers look at the map, and how often does an item have no stock recorded?
 
-## 6. Stock flows while locations are sparse
+## 6. Stock flows while few items are recorded
 
-### 6.1 What a count does today (verified in `queries/stocks.apply_stock_update`)
+### 6.1 What Count and Receive do (verified in `queries/stocks.apply_stock_update`)
 
-A count is a **set** at a scanned location. Receive is an **add**.
+Production runs `single` (MQ7). A count is a **set**; Receive is an **add**.
 
-| | `single` mode | `multi` mode |
+| | `single` (production) | `multi` (not used) |
 |---|---|---|
-| Count at cluster `203`, item unlocated (10) | All the item's stock, the unlocated 10 included, **moves to `203`**, then is set to the count. Placing and counting in one step. ✅ | **Only the `203` row** is set to the count. The unlocated 10 stays. **Total = 10 + count**: overstated if those were the same goods. ⚠️ |
-| Receive 5 at `203`, item unlocated (10) | Everything moves to `203`, +5 → 15 at `203`. ✅ for a delivery | `203` +5, unlocated still 10 → total 15. ✅ for a delivery |
-| Receive used to *place* existing stock | ❌ adds: the goods are counted twice | ❌ adds: the goods are counted twice |
-| Move from "no location" | No need: Count places it | Not possible on Android: Move starts by scanning a source location, and unlocated stock has none to scan |
+| Count at cluster `203`, item recorded nowhere | Creates the stock at `203` with the count. ✅ | Same. ✅ |
+| Count at `203`, item recorded at `210` | Moves all of it to `203`, then sets it. Placing and counting in one step; *Use 210* / *Move it first* ask first (K3). ✅ | Sets only `203`; `210` stays. |
+| Receive 5 at `203` | Adds 5, at `203` (stock moves there first). ✅ for a delivery | Adds 5 at `203`. ✅ for a delivery |
+| Receive used to *record* goods already on the shelf | ❌ when the item already has stock: it adds, so the goods count twice | ❌ the same |
 
-- Count tasks: a `multi` task requires a bin when it's created, while a `single` task takes none
-  and the worker scans where the item is (P-29).
-- **"Use Receive for now" doesn't work for stock already on the shelves:** it adds, so every
-  placed item would be counted twice. Receive is right only for **new deliveries**, and there it
-  already records a location.
+- **"Use Receive for now" isn't needed.** In `single`, Count already records an item's location
+  and quantity in one step. Receive stays for **new deliveries**, where adding is right. Receive
+  on an item with no stock yet gives the same result as a Count, but it reads as a delivery in
+  the stock log.
+- The double-count risk the first version of this spec found applies only to `multi`, and
+  production has no unlocated stock. Nothing to change (MQ8).
+- Count tasks in `single` take no location when they're created, and the worker scans where they
+  find the item (P-29). So they already work for items recorded nowhere.
 
 ### 6.2 Recommended flows by phase
 
-The metric is the **share of on-hand quantity with a location** (§7 has the query). The share
-of SKUs is the second number.
+The metric (MQ9) is the **share of catalogue items with a stock record**; §7 has the query. Of
+those, the share of items people actually work with (ordered or picked in the last 30 days)
+would be the better number. It needs the BOM expansion, so it's left for later.
 
 | Phase | Coverage | Flows |
 |---|---|---|
-| **Placing** | < 50 % | **Deliveries:** Receive at the cluster they go to (adds, records the location). **Existing stock:** *place and count* (§6.3) whenever someone touches an item: from the Finder's *Catat lokasi*, from a count task, or from a tidy-up round by cluster. **Count tasks:** per item, not per cluster; the worker scans where they find it. **Finder:** the no-location tray (§4.3) is the common case. |
-| **Filling** | 50–80 % | As above, plus **cluster rounds:** a count task per cluster, using the cluster sheet's list (§4.4) of what should be there. Items found that aren't on the list are placed. Unlocated leftovers are reviewed in the console: "unlocated stock, by item". |
-| **Located** | > 80 % | Counts by cluster are the norm. A pick from an item with no location warns. The map is worth its weight; the Picking route (MQ6) can be tried. |
+| **Recording** | < 50 % | **Deliveries:** Receive at the cluster they go to. **Items already on the shelf:** a Count wherever someone meets them: from the tray's *Catat lokasi*, from a count task per item (the admin picks items; the worker scans where they are), or a walk through one cluster at a time counting what's there. **Finder:** the "no stock recorded" tray (§4.3) is the common case. |
+| **Filling** | 50–80 % | As above, plus **cluster rounds:** a count task per cluster against the cluster sheet's list (§4.4). Items found that aren't on the list get counted there. The console lists items still recorded nowhere. |
+| **Recorded** | > 80 % | Counts by cluster are the norm. A pick of an item recorded nowhere could warn. Then the Picking route (MQ6) can be reconsidered. |
 
-### 6.3 *Place and count*: one change, two modes (MQ8)
+## 7. Server checks
 
-**Goal:** a worker at cluster `203` with item X in hand records "X is here, and there are N",
-and the item's unlocated stock never double-counts.
-
-- **`single`:** today's Count already does this. No change.
-- **`multi`, recommended (a):**
-  1. After the count's quantity, when the item has unlocated stock, ask *"Is there more of X
-     somewhere else?"*
-  2. **No** (the usual answer while placing): the unlocated row goes to 0 in the same
-     transaction, logged with a new reason `place_unlocated` (the stock log shows what happened).
-  3. **Yes:** the unlocated row stays as it is.
-
-  Server: an additive flag on the count, `absorb_unlocated: true` (v2 and tasks only; v1 is
-  unchanged). Android: one more question on the confirm step, only when the item has unlocated
-  stock.
-- **(b) Switch production to `single` until coverage passes 80 %.** Going from `single` to
-  `multi` later needs no data change; going from `multi` to `single` now needs the merge script.
-  This is simplest if the warehouse rarely splits one item over several clusters. It's a
-  business decision, so it's listed here, not recommended blind.
-- **(c) A Move from "no location" on Android.** It places the goods, but doesn't count them:
-  two steps where (a) takes one.
-
-## 7. Server checks to answer before deciding (this machine has no production data)
-
-Stock mode: the handheld's **Device info** shows it. On the server:
-
-```bash
-docker compose -f compose.yaml -f compose.prod.yaml exec server printenv STOCK_LOCATION_MODE   # empty = multi
-```
-
-Location coverage (adjust `-U`/`-d` if production uses other names than `compose.yaml`):
+Done on 2026-12-04: the stock mode (`single`), coverage by quantity (100 %) and the locations in
+use (§2). Still to run, for the MQ9 metric (adjust `-U`/`-d` if production uses other names than
+`compose.yaml`):
 
 ```bash
 docker compose -f compose.yaml -f compose.prod.yaml exec db psql -U postgres -d bakingholic -c "
-SELECT round(100.0 * sum(stock) FILTER (WHERE nullif(trim(location), '') IS NOT NULL) / nullif(sum(stock), 0), 1) AS pct_qty_located,
-       count(DISTINCT sku) FILTER (WHERE nullif(trim(location), '') IS NOT NULL) AS skus_located,
-       count(DISTINCT sku) AS skus_in_stock
-FROM warehouse.stocks WHERE stock > 0;"
-```
-
-Which locations are in use (to check them against the cluster names, `exact` rule):
-
-```bash
-docker compose -f compose.yaml -f compose.prod.yaml exec db psql -U postgres -d bakingholic -c "
-SELECT location, count(*) AS skus, sum(stock) AS qty FROM warehouse.stocks
-WHERE stock > 0 AND nullif(trim(location), '') IS NOT NULL GROUP BY 1 ORDER BY 3 DESC LIMIT 40;"
+SELECT count(*) AS items,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM warehouse.stocks s WHERE s.sku = i.sku)) AS with_stock_row,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM warehouse.stocks s WHERE s.sku = i.sku AND s.stock > 0)) AS in_stock
+FROM warehouse.items i;"
 ```
 
 ## 8. Questions
 
+Decided in V2_STOCK_DELTA round 3: MQ6 (Picking route parked), MQ7 (`single`), MQ8 (no change),
+MQ11 in principle (ids stay, labels for display).
+
 | Ref | Question | Recommendation | Needed |
 |---|---|---|---|
 | MQ1 | What does the tray show, and is the *Full map* screen in round F3? | §4.1–§4.2: locations with quantities and the floor map highlighted; *Full map* optional, first if it's cheap | before planning F1 |
-| MQ2 | What does the tray show for an item with no location? | §4.3: *Lokasi belum dicatat*, the total, *Catat lokasi*; no empty map | before planning F1 |
+| MQ2 | What does the tray show for an item with no stock recorded? | §4.3: *Stok belum dicatat*, *Catat lokasi* (opens Count); no empty map | before planning F1 |
 | MQ3 | Is the largest unnamed region on each floor the walkable floor? Are the other unnamed regions clusters? | Confirm against the drawing. The converter then marks the largest inside region as `floor` (or `Layout.xlsx` gets a marker, e.g. the name *Lantai*) | before F2 |
 | MQ4 | Do the unnamed clusters (Lantai 1: 7, Lantai 3: 4, Lantai 4: 11) get names in `Layout.xlsx`? | Yes, before the trial. Until then they're drawn as outlines and hold no stock | before the trial |
 | MQ5 | Keep the "Kamu disini" pin and the landmarks? | Yes: they're how people find their way on a plan | before F3 |
-| MQ6 | The Picking route: drop, or park until the trial shows the map is used? | Park (§5) | before planning F3 |
-| MQ7 | Production stock mode and coverage (§7 commands) | – | before deciding MQ8 |
-| MQ8 | *Place and count* in `multi`: (a) ask "more elsewhere?" and absorb the unlocated row, (b) switch to `single` for now, (c) a Move from "no location" | (a), unless MQ7 shows `single` already | before planning F1 (its *Catat lokasi* action) |
-| MQ9 | Coverage thresholds and the metric | Quantity share; phases < 50 %, 50–80 %, > 80 % (§6.2) | before the trial |
+| MQ9 | Coverage metric and thresholds | Share of catalogue items with a stock record (§7 query); < 50 %, 50–80 %, > 80 % (§6.2) | before the trial |
 | MQ10 | Finer positions (a shelf inside a cluster) now? | No: locations stay cluster names. A later format like `203-2` maps with `prefix` (R1.3), with no app change | later |
+| MQ11a | Labels written in the data or generated from the id? | Written, with the converter's generated value as default | before F2 |
+| MQ11b | Show both (*L2 Cluster 3 · 203*) while people learn the names? | Yes | before F3 |
+| MQ11c | A typed label works as input? | Yes, turned into the id before sending | before F3 |
+| MQ11d | Console layout: open `GET /v2/layout` to admins, or an `/admin/layout` copy? | Open `/v2/layout` to admins | before F2 |
+| MQ12 | Location `101` isn't on the drawing: is it Lantai 1's *Rak*? | Yes: *Rak* gets id `101` | before F2 |
+| MQ13 | Finder extras (V2_UX §3.1 F1–F4) in this round? | Only F2, through the cluster sheet (§4.5); F3, live search and recent searches later; F4 no | before planning F1 |
