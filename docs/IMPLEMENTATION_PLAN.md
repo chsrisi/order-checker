@@ -967,6 +967,10 @@ stay possible. They are not a layout.
 
 #### Stock and map (T6.15e, T6.15d, T6.25, T6.26; V2_STOCK_SPEC, V2_STOCK_DELTA)
 
+> **2026-12-04: T6.15d, T6.25 and T6.26 are on hold** for the rework in
+> [FINDER_MAP_SPEC.md](FINDER_MAP_SPEC.md) (the Finder tray as entry point, clusters instead of
+> rooms and walls). They are re-planned after its questions (MQ1–MQ10) are answered.
+
 Precedence: V2_STOCK_DELTA > this plan > V2_STOCK_SPEC > WAREHOUSE_MAP_SPEC. Order: T6.15e and
 T7.13 (briefs written together), then T6.15d, then T6.25 → T6.26. Designed for `single` mode
 first; `multi` stays tested.

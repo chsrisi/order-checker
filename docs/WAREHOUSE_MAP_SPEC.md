@@ -1,5 +1,9 @@
 # Warehouse floor map: proof of concept for the operator app
 
+> **Reworked 2026-12-04** in [FINDER_MAP_SPEC.md](FINDER_MAP_SPEC.md): the entry point is the
+> Finder's item tray, and the layout has **clusters** (racks and shelves), not rooms and walls.
+> Read that spec first; this file stays as the original POC text.
+
 > **Reviewed 2026-11-27** in [V2_STOCK_SPEC.md](V2_STOCK_SPEC.md) §4; decisions in
 > [V2_STOCK_DELTA.md](V2_STOCK_DELTA.md), which **win over this file**. The main differences:
 > `GET /v2/layout`; files in `tools/warehouse-layout/` and a read-only `data/warehouse/` volume;
