@@ -194,8 +194,10 @@ A location that matches no cluster (`101` today, or a typo) shows the location a
 on the map*.
 
 **An assembled item** (a standard BOM header) has no stock of its own: picking it means finding
-its parts. Its tray lists **the parts with their locations and quantities** (the BOM is already
-in the app's order payload logic). It highlights the parts' clusters on the map, and puts
+its parts. Its tray lists **the parts with their locations and quantities**. It needs the item's
+BOM from the server: the app only receives BOM lines already expanded inside orders. One
+additive read does it: either `components` on assembled results of `/v2/items/find`, or a
+`GET /v2/items/{sku}/parts`; v1 is unchanged. It highlights the parts' clusters on the map, and puts
 *Catat lokasi* on each part that has no stock recorded. It never says "no stock recorded" for
 the bundle itself (MQ15).
 
@@ -234,7 +236,7 @@ widen the round without serving its question (does the map help find things?).
 
 | Round | What | Needs |
 |---|---|---|
-| **F1: Finder tray** (replaces T6.15d) | Tray with locations and quantities, no-location state, *Catat lokasi*. **No map.** | Nothing new on the server |
+| **F1: Finder tray** (replaces T6.15d) | Tray with locations and quantities, no-location state, *Catat lokasi*, an assembled item's parts. **No map.** | One additive `/v2` read for an assembled item's parts (§4.3); the rest from the stock snapshot |
 | **F2: cluster map** (T6.25 reworked) | Converter v2, `GET /v2/layout` (ETag), `/v2/meta` flag, `POST /v2/events` | MQ3, MQ4 |
 | **F3: map in the tray** (T6.26 reworked) | Layout cache, matchers, floor drawing, highlight, floor chips, cluster tap; *Full map* screen optional | F1, F2 |
 | Parked (MQ6) | Picking route over the floor | Locations used extensively |
