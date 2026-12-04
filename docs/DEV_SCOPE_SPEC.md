@@ -1,6 +1,6 @@
 # Dev account, permissions and maintenance tools: spec
 
-Status: **spec, questions open** (2026-12-04). Checked against `dev` @ `bf357d7`, plus
+Status: **spec, decisions in [DEV_SCOPE_DELTA.md](DEV_SCOPE_DELTA.md)** (round 1, 2026-12-04). Checked against `dev` @ `bf357d7`, plus
 `feat/worker-language` (T10.7–T10.9, not merged yet). No code changes in this document.
 
 The maintainer wants:
