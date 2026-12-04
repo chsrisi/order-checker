@@ -90,6 +90,9 @@ What this does to the POC:
   working items. **53 recorded items is about 5 %.** Operations also see many SKUs without a
   location. So **"low location usage" means most working items aren't recorded at all**
   (V2_STOCK_DELTA rounds 4–5).
+- **What "missing a location" is:** 931 stock rows with no location and no stock. With the 53
+  located rows that's 984 SKUs with a row; the other ~335 items have none. A bin at 0 isn't
+  supposed to exist since T4.3, so these rows are probably left from old imports (MQ17).
 - **The item list mixes assembled items and their parts:** item A with a BOM of X and Y, and A,
   X and Y each have a row. A pick of A takes stock from X and Y (the BOM expansion), so **A itself
   is never located**. Coverage counts parts and plain items only (MQ9, MQ15). §7 has the
@@ -277,9 +280,12 @@ Production runs `single` (MQ7). A count is a **set**; Receive is an **add**.
 
 ### 6.2 Recommended flows by phase
 
-The metric (MQ9) is the **share of physical working items with a stock record**:
-- **Physical:** items without a standard BOM. Assembled items are never located themselves.
-- **Working:** leaving out the ~200 unused items. How to tell them apart is open (MQ16).
+The metric (MQ9, V2_STOCK_DELTA round 6) is the **share of the marketplace working set with
+located stock**:
+- **Working set:** every part a Shopee listing sells, from `bom_details_marketplace`.
+- **Physical parts only:** a component that is itself assembled is expanded through the standard
+  BOM until only parts remain. Assembled items are never located themselves.
+- Unused items drop out on their own: nothing sells them (MQ16 can wait).
 
 Today it's about 5 %, the **Recording** phase. §7 has the queries. A console list of physical
 working items with no stock recorded (MQ14) would give the recording rounds their to-do list,
@@ -307,19 +313,27 @@ SELECT nullif(trim(location), '') IS NOT NULL AS has_location, stock > 0 AS in_s
 FROM warehouse.stocks GROUP BY 1, 2 ORDER BY 1, 2;"
 ```
 
-**Coverage of physical items** (MQ9): items without a standard BOM, and how many of them have
-located stock. The unused ones (~200) can't be told apart by a query yet (MQ16), so subtract the
-estimate by hand:
+**Coverage of the marketplace working set** (MQ9): the parts the listings sell, expanded
+through the standard BOM, and how many of them have located stock. All marketplace BOM rows are
+counted, alternates (`is_not_primary_child`) included; a listing that is no longer sold still
+counts.
 
 ```bash
 docker compose -f compose.yaml -f compose.prod.yaml exec db psql -U postgres -d bakingholic -c "
-SELECT count(*) AS items,
-       count(*) FILTER (WHERE h.sku IS NOT NULL) AS assembled,
-       count(*) FILTER (WHERE h.sku IS NULL) AS physical,
-       count(*) FILTER (WHERE h.sku IS NULL AND EXISTS (
-         SELECT 1 FROM warehouse.stocks s WHERE s.sku = i.sku AND s.stock > 0
-           AND nullif(trim(s.location), '') IS NOT NULL)) AS physical_located
-FROM warehouse.items i LEFT JOIN warehouse.bom_headers h ON h.sku = i.sku;"
+WITH RECURSIVE sold(sku) AS (
+  SELECT component_sku FROM warehouse.bom_details_marketplace
+  UNION
+  SELECT d.component_sku FROM sold
+  JOIN warehouse.bom_headers h ON h.sku = sold.sku
+  JOIN warehouse.bom_details d ON d.bom_header_id = h.id
+), parts AS (
+  SELECT sku FROM sold WHERE NOT EXISTS (SELECT 1 FROM warehouse.bom_headers h WHERE h.sku = sold.sku)
+)
+SELECT (SELECT count(*) FROM sold) AS sold_skus,
+       count(*) AS physical_parts,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM warehouse.stocks s WHERE s.sku = p.sku AND s.stock > 0
+                                        AND nullif(trim(s.location), '') IS NOT NULL)) AS parts_located
+FROM parts p;"
 ```
 
 ## 8. Questions
@@ -334,14 +348,15 @@ MQ11 in principle (ids stay, labels for display).
 | MQ3 | Is the largest unnamed region on each floor the walkable floor? Are the other unnamed regions clusters? | Confirm against the drawing. The converter then marks the largest inside region as `floor` (or `Layout.xlsx` gets a marker, e.g. the name *Lantai*) | before F2 |
 | MQ4 | Do the unnamed clusters (Lantai 1: 7, Lantai 3: 4, Lantai 4: 11) get names in `Layout.xlsx`? | Yes, before the trial. Until then they're drawn as outlines and hold no stock | before the trial |
 | MQ5 | Keep the "Kamu disini" pin and the landmarks? | Yes: they're how people find their way on a plan | before F3 |
-| MQ9 | Coverage metric and thresholds | Physical working items (no standard BOM, not unused) with located stock; < 50 %, 50–80 %, > 80 % (§6.2, §7) | before the trial |
+| MQ9 | Thresholds over the marketplace working set (metric decided in round 6) | < 50 %, 50–80 %, > 80 % (§6.2, §7) | before the trial |
+| MQ17 | Remove the 931 empty stock rows (no location, no stock)? | Yes: a maintenance script, dry run then `--confirm`, never touching a row with stock or a location, logged | before planning F1 |
 | MQ15 | Is an assembled item (a BOM header) ever stocked as a finished, pre-packed item? | No: assembled at pick time; its tray shows its parts (§4.3) | before planning F1 |
-| MQ16 | How are the ~200 unused items told apart? | Nothing yet: estimate for now; a later "inactive" flag would be additive | before the trial |
+| MQ16 | How are the ~200 unused items told apart? | Not needed now: the marketplace working set leaves them out | later |
 | MQ10 | Finer positions (a shelf inside a cluster) now? | No: locations stay cluster names. A later format like `203-2` maps with `prefix` (R1.3), with no app change | later |
 | MQ11a | Labels written in the data or generated from the id? | Written, with the converter's generated value as default | before F2 |
 | MQ11b | Show both (*L2 Cluster 3 · 203*) while people learn the names? | Yes | before F3 |
 | MQ11c | A typed label works as input? | Yes, turned into the id before sending | before F3 |
 | MQ11d | Console layout: open `GET /v2/layout` to admins, or an `/admin/layout` copy? | Open `/v2/layout` to admins | before F2 |
 | MQ12 | Location `101` isn't on the drawing: is it Lantai 1's *Rak*? | Yes: *Rak* gets id `101` | before F2 |
-| MQ14 | A console list of physical working items with no stock recorded, as the to-do for recording rounds? | Yes, in Stock & finder, from the §7 query; parts and plain items only | before planning F1 |
+| MQ14 | A console list of the working set's parts with no stock recorded, as the to-do for recording rounds? | Yes, in Stock & finder, from the §7 query; parts only, never bundles | before planning F1 |
 | MQ13 | Finder extras (V2_UX §3.1 F1–F4) in this round? | Only F2, through the cluster sheet (§4.5); F3, live search and recent searches later; F4 no | before planning F1 |

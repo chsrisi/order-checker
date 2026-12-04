@@ -204,3 +204,40 @@ A has a BOM of X and Y, and A, X and Y are all rows.
 |---|---|---|---|---|
 | MQ15 | Is an assembled item (a BOM header) ever stocked as a finished, pre-packed item? | No: it's assembled at pick time and never located | before planning F1 | ❓ |
 | MQ16 | How are the ~200 unused items told apart: a flag, a naming rule, or nothing yet? | Nothing yet: estimate for now; a later "inactive" flag would be additive (like Q43's disable) | before the trial | ❓ |
+
+## Round 6 (2026-12-04): what "missing a location" is, and the marketplace BOM
+
+The maintainer ran the spec's stock-row query:
+
+| has_location | in_stock | rows | SKUs |
+|---|---|---|---|
+| no | no | 931 | 931 |
+| yes | yes | 53 | 53 |
+
+The standard BOM isn't used much. **The marketplace BOM** (Shopee listing → internal SKUs) is the
+better way to find the items that matter.
+
+### Decisions
+
+| Ref | Decision | Status |
+|---|---|---|
+| – | **The SKUs operations see "missing a location" are 931 stock rows with no location and no stock** (0, or not positive). Together with the 53 located rows that's 984 SKUs with a row; the other ~335 items have no row at all. Since T4.3 a bin at 0 isn't supposed to exist (T11.6 stopped creating them), so these rows are probably left from the old imports. | ✅ |
+| MQ9 | **The working set is the marketplace BOM's physical parts:** every `component_sku` of `bom_details_marketplace`, expanded through the standard BOM when a component is itself assembled, keeping only items without a standard BOM. Coverage = those with located stock. Replaces round 5's "catalogue minus unused". | ✅ (thresholds ❓) |
+
+### Consequences
+
+- The ~200 unused items (MQ16) drop out without a flag: an item no listing sells isn't in the
+  working set. MQ16 can wait.
+- MQ15 (is an assembled item ever stocked?) matters less, since the standard BOM is little used.
+  The recursive expansion handles it either way.
+- The 931 empty rows are what the Finder and the old screens show as "no location". They hold no
+  stock and no location, so they carry no information. In `single` mode a Count with a location
+  takes the row over, so they cause no wrong numbers, only noise (MQ17).
+
+### Open questions
+
+| Ref | Question | Working default | Needed | Status |
+|---|---|---|---|---|
+| MQ9 | Thresholds over the marketplace working set | < 50 %, 50–80 %, > 80 % | before the trial | ❓ |
+| MQ17 | Remove the 931 empty stock rows (no location, no stock)? | Yes, with a maintenance script: a dry run that counts, then `--confirm`, never touching a row with stock or a location, and logged. The Finder then shows "no stock recorded" for them, which is the truth | before planning F1 | ❓ |
+| MQ16 | How are the unused items told apart? | Not needed now: the marketplace working set leaves them out | later | 📌 |
