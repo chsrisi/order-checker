@@ -90,6 +90,8 @@ What this does to the POC:
   working items. **53 recorded items is about 5 %.** Operations also see many SKUs without a
   location. So **"low location usage" means most working items aren't recorded at all**
   (V2_STOCK_DELTA rounds 4–5).
+- **By the standard BOM** (2026-12-04): 1,319 items, 97 assembled, 1,222 physical, **53
+  located (4.3 %)**. The marketplace working set (§7) gives the sharper number.
 - **What "missing a location" is:** 931 stock rows with no location and no stock. With the 53
   located rows that's 984 SKUs with a row; the other ~335 items have none. A bin at 0 isn't
   supposed to exist since T4.3, so these rows are probably left from old imports (MQ17).

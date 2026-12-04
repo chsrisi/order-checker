@@ -214,6 +214,9 @@ The maintainer ran the spec's stock-row query:
 | no | no | 931 | 931 |
 | yes | yes | 53 | 53 |
 
+And the catalogue split by the standard BOM: **1,319 items, 97 assembled, 1,222 physical, 53 of
+them located** (4.3 % of physical items, the unused ones included).
+
 The standard BOM isn't used much. **The marketplace BOM** (Shopee listing → internal SKUs) is the
 better way to find the items that matter.
 
