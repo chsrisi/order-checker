@@ -41,13 +41,13 @@ export const useDevImport = defineStore('devImport', () => {
     form.append('target', target)
     form.append('mode', mode)
     report.value = null
-    return run(() => api().post<ImportReport>('/admin/dev/imports', form))
+    return run(() => api().post<ImportReport>('/admin/imports', form))
   }
 
   function apply(confirm?: string) {
     const id = report.value?.import_id
     if (!id) return Promise.resolve()
-    return run(() => api().post<ImportReport>(`/admin/dev/imports/${id}/apply`, confirm ? { confirm } : {}))
+    return run(() => api().post<ImportReport>(`/admin/imports/${id}/apply`, confirm ? { confirm } : {}))
   }
 
   function reset() {

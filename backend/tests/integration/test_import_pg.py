@@ -341,7 +341,7 @@ def as_role(db):
 
 def upload(client, data, target="items", mode="update"):
     return client.post(
-        "/admin/dev/imports",
+        "/admin/imports",
         files={"file": ("master.xlsx", data, "application/octet-stream")},
         data={"target": target, "mode": mode},
     )
@@ -356,10 +356,10 @@ def test_upload_then_apply(as_role, db, role):
     body = dry.json()
     assert body["applied"] is False and body["confirm_required"] is False
     assert items(db) == {}
-    applied = client.post(f"/admin/dev/imports/{body['import_id']}/apply", json={})
+    applied = client.post(f"/admin/imports/{body['import_id']}/apply", json={})
     assert applied.status_code == 200 and applied.json()["applied"] is True
     assert items(db) == {"A1": ("Jar", 1.0)}
-    again = client.post(f"/admin/dev/imports/{body['import_id']}/apply", json={})
+    again = client.post(f"/admin/imports/{body['import_id']}/apply", json={})
     assert (again.status_code, again.json()["code"]) == (404, "import_not_found")
 
 
@@ -379,7 +379,7 @@ def test_bad_uploads(as_role, db, monkeypatch):
     big = upload(client, workbook(Items=[ITEMS]))
     assert (big.status_code, big.json()["code"]) == (413, "import_too_large")
     assert upload(client, b"x", target="everything").status_code == 422
-    assert as_role("client").post("/admin/dev/imports").status_code == 403
+    assert as_role("client").post("/admin/imports").status_code == 403
 
 
 def test_a_production_seed_needs_the_target_typed(as_role, db, monkeypatch):
@@ -387,7 +387,7 @@ def test_a_production_seed_needs_the_target_typed(as_role, db, monkeypatch):
     client = as_role("dev")
     body = upload(client, workbook(Items=[ITEMS, ["A1", "Jar", 1]]), mode="seed").json()
     assert body["confirm_required"] is True
-    url = f"/admin/dev/imports/{body['import_id']}/apply"
+    url = f"/admin/imports/{body['import_id']}/apply"
     refused = client.post(url, json={"confirm": "stocks"})
     assert (refused.status_code, refused.json()["code"]) == (400, "import_confirm_required")
     assert client.post(url, json={"confirm": "items"}).json()["applied"] is True

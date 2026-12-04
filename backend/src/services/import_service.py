@@ -1,7 +1,7 @@
 """Warehouse data from Excel (T11.6, DEV_SCOPE_SPEC §4, DEV_SCOPE_DELTA DQ7-DQ9, P-53).
 
 The legacy ``docs/archive/legacy/db_helper.py`` ported to today's models; one function, [run],
-for the console (``/admin/dev/imports``) and ``scripts.import_warehouse``.
+for the console (``/admin/imports``) and ``scripts.import_warehouse``.
 
 - **Targets** ``items``, ``stocks``, ``bom`` (standard BOM headers, details optional in update
   mode), ``bom_marketplace`` (headers and details), ``shopee_items``, ``all`` (every sheet the

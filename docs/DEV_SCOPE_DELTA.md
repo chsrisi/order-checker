@@ -117,3 +117,23 @@ Decision rounds on [DEV_SCOPE_SPEC.md](DEV_SCOPE_SPEC.md). Later rounds win; pre
 | DQ14 | Dev section layout | Decide at UX acceptance | after building | 📌 |
 | DQ20 | Move the import endpoints out of `/admin/dev/` (e.g. `/admin/imports`) now that admins use them? | Keep the paths (console-only, rename costs a regenerated client and nothing else) | before the step 11 PR | ❓ |
 
+## Round 4 (2026-12-04)
+
+| Ref | Decision | Status |
+|---|---|---|
+| DQ20 | The import endpoints move out of `/admin/dev/` to **`/admin/imports`** and `/admin/imports/{import_id}/apply`. | ✅ |
+
+### Consequences
+
+- New router `routers/admin_imports.py` (tag `imports`); `admin_dev.py` keeps only dev-only
+  routes again, so every `/admin/dev/*` route is dev-only (the route snapshot test checks
+  that, and that `/admin/imports` is admin + dev).
+- Console only: the regenerated API types and `stores/devImport.ts`. The operator contract is
+  untouched.
+
+### Open questions
+
+| Ref | Question | Working default | When | Status |
+|---|---|---|---|---|
+| DQ14 | Dev section layout | Decide at UX acceptance | after building | 📌 |
+

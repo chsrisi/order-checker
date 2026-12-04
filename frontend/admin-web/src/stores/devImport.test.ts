@@ -48,10 +48,10 @@ describe('dev import (T11.6)', () => {
     await store.upload(new File(['x'], 'master.xlsx'), 'items', 'seed')
     const [path, body] = calls[0]!
     const form = body as FormData
-    expect(path).toBe('/admin/dev/imports')
+    expect(path).toBe('/admin/imports')
     expect([form.get('target'), form.get('mode'), (form.get('file') as File).name]).toEqual(['items', 'seed', 'master.xlsx'])
     await store.apply('items')
-    expect(calls[1]).toEqual(['/admin/dev/imports/abcdef0123456789/apply', { confirm: 'items' }])
+    expect(calls[1]).toEqual(['/admin/imports/abcdef0123456789/apply', { confirm: 'items' }])
     expect(store.report?.applied).toBe(true)
   })
 

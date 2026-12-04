@@ -263,18 +263,6 @@
     "admin": false,
     "dev": true
   },
-  "POST /admin/dev/imports": {
-    "login": true,
-    "client": false,
-    "admin": true,
-    "dev": true
-  },
-  "POST /admin/dev/imports/{import_id}/apply": {
-    "login": true,
-    "client": false,
-    "admin": true,
-    "dev": true
-  },
   "POST /admin/devices/{device_id}/approve": {
     "login": true,
     "client": false,
@@ -294,6 +282,18 @@
     "dev": true
   },
   "POST /admin/devices/{device_id}/revoke": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/imports": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/imports/{import_id}/apply": {
     "login": true,
     "client": false,
     "admin": true,

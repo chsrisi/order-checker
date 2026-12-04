@@ -949,7 +949,7 @@
         "title": "BOMStandardHeaderResponse",
         "type": "object"
       },
-      "Body_upload_import_admin_dev_imports_post": {
+      "Body_upload_import_admin_imports_post": {
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
@@ -982,7 +982,7 @@
           "file",
           "target"
         ],
-        "title": "Body_upload_import_admin_dev_imports_post",
+        "title": "Body_upload_import_admin_imports_post",
         "type": "object"
       },
       "ContractRange": {
@@ -3213,114 +3213,6 @@
         ]
       }
     },
-    "/admin/dev/imports": {
-      "post": {
-        "description": "Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `shopee_items`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.",
-        "operationId": "upload_import_admin_dev_imports_post",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_upload_import_admin_dev_imports_post"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportReport"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Upload a warehouse workbook (dry run)",
-        "tags": [
-          "admin",
-          "dev"
-        ]
-      }
-    },
-    "/admin/dev/imports/{import_id}/apply": {
-      "post": {
-        "description": "Applies the file, target and mode of that upload in one transaction; the checks run again first. A seed outside development needs `confirm` = the target's name (400 `import_confirm_required`, DQ9). 404 `import_not_found` once applied or after an hour; 409 `import_busy`. Audited.",
-        "operationId": "apply_import_admin_dev_imports__import_id__apply_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "import_id",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9a-f]{16}$",
-              "title": "Import Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportApply"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportReport"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Apply an uploaded workbook",
-        "tags": [
-          "admin",
-          "dev"
-        ]
-      }
-    },
     "/admin/dev/logs": {
       "get": {
         "description": "Lines of `backend.log` and its rotated copies, newest first, masked (T11.5). Filters: `level` (minimum), `logger` (name prefix), `q` (text), `request_id`. Page back with `before` = the previous page's `next`. Read-only; no raw download.",
@@ -4671,6 +4563,114 @@
         "summary": "Get completed Shopee order history",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/admin/imports": {
+      "post": {
+        "description": "Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `shopee_items`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.",
+        "operationId": "upload_import_admin_imports_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_import_admin_imports_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload a warehouse workbook (dry run)",
+        "tags": [
+          "admin",
+          "imports"
+        ]
+      }
+    },
+    "/admin/imports/{import_id}/apply": {
+      "post": {
+        "description": "Applies the file, target and mode of that upload in one transaction; the checks run again first. A seed outside development needs `confirm` = the target's name (400 `import_confirm_required`, DQ9). 404 `import_not_found` once applied or after an hour; 409 `import_busy`. Audited.",
+        "operationId": "apply_import_admin_imports__import_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{16}$",
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportApply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Apply an uploaded workbook",
+        "tags": [
+          "admin",
+          "imports"
         ]
       }
     },

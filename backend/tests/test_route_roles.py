@@ -129,14 +129,20 @@ def test_an_unknown_role_gets_nothing():
 
 
 def _dev_only(key: str) -> bool:
-    """/admin/dev (T11.3) and the Shopee tokens (T11.4, DQ5; the IP stays with admins); the
-    imports are admins' too (DQ19)."""
+    """/admin/dev (T11.3) and the Shopee tokens (T11.4, DQ5; the IP stays with admins)."""
     path = key.split(" ", 1)[1]
-    if path.startswith("/admin/dev/imports"):
-        return False
     return path.startswith("/admin/dev/") or (
         path.startswith("/admin/shopee-config") and path != "/admin/shopee-config/ip"
     )
+
+
+def test_imports_are_for_admins_and_devs():
+    """DQ19-DQ20: ``/admin/imports`` is neither dev-only nor for workers."""
+    table = json.loads(SNAPSHOT_PATH.read_text())
+    rows = {k: v for k, v in table.items() if k.split(" ", 1)[1].startswith("/admin/imports")}
+    assert len(rows) == 2
+    for key, row in rows.items():
+        assert (row["client"], row["admin"], row["dev"]) == (False, True, True), key
 
 
 def test_dev_is_admin_plus_the_dev_routes():
