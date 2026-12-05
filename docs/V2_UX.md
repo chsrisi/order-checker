@@ -345,6 +345,13 @@ order card has a 4 px line in its owner's colour on the left edge and a dot befo
 name; unclaimed cards stay grey without a line. The same dot stands before the worker's name on
 outbound scan rows, in History, on Tasks and on Workers. Built; UX acceptance pinned for later.
 
+**Order jump (T15.2, CONSOLE_UX_DELTA round 1, 2026-12-05).** `/orders?sn=<order>` opens Ongoing
+(on mobile the Orders tab), scrolls to that order and outlines it for about 2 s (paired rows:
+the whole row; no motion with reduced motion). Filters that hide it are cleared, only those,
+with a message; its status group and card open. An order that is no longer ongoing opens History
+with that search and a message. The parameter is dropped from the address afterwards. Built; UX
+acceptance pinned for later.
+
 ### 2.6 Admin Settings: Shopee connection (D10)
 
 > T11.4 (DEV_SCOPE_DELTA DQ5): the tokens moved to **Dev → Shopee** (dev only), together with
@@ -796,6 +803,10 @@ accepted.** **Accepted 2026-12-01** (V2_DELTA Delta 16); operations feedback com
 
 **Worker colours (T15.1, 2026-12-05):** each worker section header starts with the worker's
 colour dot (§2.5).
+
+**Order jump (T15.2, 2026-12-05):** a claimed order's number (desktop) or its whole card
+(mobile) links to `/orders?sn=…`, which lands on that order (§2.5). Before, the desktop link
+opened Orders without the order and the mobile card had no link.
 
 ## 3. Later (not scheduled)
 

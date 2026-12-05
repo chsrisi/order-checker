@@ -33,6 +33,8 @@ const emit = defineEmits<{ toggleTick: [] }>()
 const board = useOrdersBoard()
 const workerColor = useWorkerColor()
 const ownerLine = computed(() => cardLineStyle(workerColor(props.order.owner_user)))
+// Paired rows carry the jump mark and highlight themselves (T15.2).
+const jumpHere = computed(() => !board.paired && board.focus === props.order.order_sn)
 const layout = useLayout()
 void layout.ensure()
 const open = computed(() => board.isOpen(props.order))
@@ -49,7 +51,7 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
 </script>
 
 <template>
-  <div class="card" :class="{ done, unclaimed: !order.owner_user }" :style="ownerLine">
+  <div class="card" :class="{ done, unclaimed: !order.owner_user, 'oc-jump': jumpHere }" :style="ownerLine" :data-jump="board.paired ? undefined : order.order_sn">
     <div class="head" role="button" tabindex="0" :aria-expanded="open" @click="board.toggleOpen(order)" @keyup.enter="board.toggleOpen(order)">
       <div class="tick" @click.stop>
         <NTooltip v-if="packed">

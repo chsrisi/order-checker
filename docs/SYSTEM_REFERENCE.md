@@ -1110,6 +1110,12 @@ on). The client does not read `GET /meta`.
   once if no page has) and moves a clash to the next free entry; a name outside the list uses
   the plain hash. Nothing is stored, so a colour can change when a worker is added or deleted.
   Shown as the order card's left line (`cardLineStyle`) and as `WorkerDot.vue` before names.
+- **Deep links into Orders:** `?find=<order or label>` opens History with that search (Stock &
+  finder, Changes tab). `?sn=<order_sn>` (T15.2, Tasks) waits for the orders, then
+  `ordersBoard.reveal(sn)` clears only the filters that hide it, opens its status group and card
+  and sets `focus`; the view switches to Ongoing, scrolls to `[data-jump=sn]` (the paired row, or
+  the card in the other layouts), outlines it (`.oc-jump`, 2 s fade) and drops `sn` from the
+  URL. Not ongoing: History with that search.
 
 ---
 

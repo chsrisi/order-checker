@@ -9,6 +9,7 @@ import {
   partlyPackedOrders,
   progress,
   scansFor,
+  statusGroup,
   strayScans,
   type Category,
   type Order,
@@ -94,6 +95,48 @@ export const useOrdersBoard = defineStore('ordersBoard', () => {
     const next = new Map(expand.value)
     next.set(order.order_sn, { open: !isOpen(order), base })
     expand.value = next
+  }
+
+  // ---- order jump (T15.2, CONSOLE_UX_DELTA OJ1-OJ3) ----
+  /** The order a link jumped to, highlighted for a moment. */
+  const focus = ref<string | null>(null)
+
+  /**
+   * Makes an ongoing order visible: clears only the filters that hide it (OJ1), opens its status
+   * group and its card, and marks it as the focus. `found: false`: not an ongoing order (OJ3).
+   */
+  function reveal(sn: string): { found: boolean; cleared: boolean } {
+    const order = data.orders.find((o) => o.order_sn === sn)
+    if (!order) return { found: false, cleared: false }
+    let cleared = false
+    const ctx = { packed: data.packed, ticked: data.ticked, picks: data.picks }
+    const base = { category: 'all' as Category, courier: null, hideDone: false, query: '' }
+    if (!matchesFilter(order, { ...base, category: category.value }, ctx)) {
+      category.value = 'all'
+      cleared = true
+    }
+    if (!matchesFilter(order, { ...base, courier: courier.value }, ctx)) {
+      courier.value = null
+      cleared = true
+    }
+    if (!matchesFilter(order, { ...base, hideDone: hideDone.value }, ctx)) {
+      hideDone.value = false
+      cleared = true
+    }
+    if (!matchesFilter(order, { ...base, query: query.value }, ctx)) {
+      query.value = ''
+      cleared = true
+    }
+    // The tag chip hides a paired row only when none of its scans carries the tag.
+    if (paired.value && tag.value && !scansFor(order, data.scans).some((s) => tagsOf(s).tags.includes(tag.value!))) {
+      tag.value = null
+      cleared = true
+    }
+    const group = statusGroup(order)
+    if (collapsed.value.has(group)) toggleGroup(group)
+    if (!isOpen(order)) toggleOpen(order)
+    focus.value = sn
+    return { found: true, cleared }
   }
 
   // ---- scans ----
@@ -204,6 +247,8 @@ export const useOrdersBoard = defineStore('ordersBoard', () => {
     toggleGroup,
     isOpen,
     toggleOpen,
+    focus,
+    reveal,
     tagsOf,
     tags,
     strays,
