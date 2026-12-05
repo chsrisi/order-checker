@@ -29,8 +29,8 @@ The next `dev` → `master` release carries what came after v0.7.0: the rest of 
 - [x] Release branch `release/v0.8.0` (2026-12-05): backend 0.8.0 and `uv lock`; release notes
       and the `DEPLOY_RUNBOOK.md` §4 "v0.8.0" section (migrations `b8e2d4f6a1c3`, `c3f5a7b9d1e2`,
       `d7e9a1c3b5f2`); step 8's settings added to `.env.example`.
-- [ ] Release PR `dev` → `master` reviewed and merged; tag `v0.8.0` (maintainer).
-- [ ] Deploy outside operating hours (DEPLOY_RUNBOOK §1, §2 and "v0.8.0").
+- [x] Release PR `dev` → `master` merged (#29); tag `v0.8.0` (2026-12-05).
+- [x] Deployed (maintainer, 2026-12-05).
 - [ ] `master` loses `backend/requirements.txt` and `backend/requirements-dev.txt` with this
       merge (removed on `dev` by the uv build, de19f75).
 - [ ] After deploy, on the server: the T13.1 dry run and `--confirm` (DEPLOY_RUNBOOK "v0.8.0"
