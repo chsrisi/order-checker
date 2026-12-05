@@ -185,7 +185,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   `docs/IMPLEMENTATION_PLAN.md`. Go-ahead given 2026-12-05. UX acceptance pinned for later.
 - **Dependabot PRs (first batch, 2026-12-05): to review.** #36 (checkout 4.4.0 → 7.0.1 in the
   Flutter job), #37 (`ty` 0.0.61 → 0.0.112: may bring new diagnostics), #38 (console npm minor
-  and patch), #39 (TypeScript 5.9 → 7.0: fails, `openapi-typescript` doesn't accept 7), #40
+  and patch), #39 (TypeScript 5.9 → 7.0: closed; `openapi-typescript` accepts only `^5.x`, so `dependabot.yml` skips TypeScript majors until it does), #40
   (Gradle minor and patch), #41 (backend minor and patch), #42 (pycryptodome 3.23 → 4.6, major:
   it makes the JWT signing keys; read its changelog). Rebased onto the hardened CI first.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
