@@ -12,6 +12,7 @@
     "check:api": "openapi-typescript ../../backend/openapi/admin.json -o /tmp/oc-admin-schema.d.ts && diff -q /tmp/oc-admin-schema.d.ts src/api/schema.d.ts"
   },
   "dependencies": {
+    "bwip-js": "^4.11.4",
     "naive-ui": "^2.45.3",
     "pinia": "^4.1.0",
     "vue": "^3.5.46",

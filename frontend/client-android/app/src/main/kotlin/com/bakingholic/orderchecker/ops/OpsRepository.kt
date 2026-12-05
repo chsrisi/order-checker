@@ -1,5 +1,6 @@
 package com.bakingholic.orderchecker.ops
 
+import com.bakingholic.orderchecker.api.model.ItemPartsResponse
 import com.bakingholic.orderchecker.api.model.OutboundCreate
 import com.bakingholic.orderchecker.api.model.OutboundResponse
 import com.bakingholic.orderchecker.api.model.OrderPickRequest
@@ -32,6 +33,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.net.URLEncoder
 
 /** A row of the `stocks_update` frame (WS payloads are not in the OpenAPI export). */
@@ -136,6 +140,7 @@ class OpsRepository(
             WsEventType.STOCKS -> _stocks.value = decode(StockRow.serializer(), data)
             WsEventType.TASKS -> _tasks.value = decode(TaskResponse.serializer(), data)
             WsEventType.USERS -> Unit
+            WsEventType.DEVICE_COMMAND -> Unit // handled by DeviceCommandRunner (AppGraph)
         }
     }
 
@@ -225,6 +230,52 @@ class OpsRepository(
     suspend fun findItems(query: String) = call(ApiRequest("GET", "/v2/items/find", query = mapOf("query" to query))) {
         json.decodeFromString(ListSerializer(WarehouseItemResponse.serializer()), it)
     }
+
+    /** An item's parts by the standard BOM (T13.3); the SKU from a find result. */
+    suspend fun itemParts(sku: String) = call(
+        ApiRequest("GET", "/v2/items/${URLEncoder.encode(sku, "UTF-8").replace("+", "%20")}/parts"),
+    ) { json.decodeFromString(ItemPartsResponse.serializer(), it) }
+
+    /** The warehouse layout as JSON text (T13.8); parsed by [parseLayout]. */
+    /**
+     * `GET /v2/layout` with the last [etag] as `If-None-Match` (P-87): the layout text and its
+     * ETag, or `Ok(null)` when it hasn't changed (304).
+     */
+    suspend fun layout(etag: String?): ActionResult<LayoutAnswer?> {
+        val headers = etag?.let { mapOf("If-None-Match" to it) } ?: emptyMap()
+        val response = runCatching { session.authorized(ApiRequest("GET", "/v2/layout", headers = headers)) }.getOrElse {
+            return ActionResult.Failed(0, it.message ?: "Cannot reach the server")
+        }
+        return when {
+            response.code == 304 -> ActionResult.Ok(null)
+            response.isSuccessful -> ActionResult.Ok(LayoutAnswer(response.body, response.etag))
+            else -> failure(response)
+        }
+    }
+
+    /** One trial event of the map (P-88); the caller never waits on it. */
+    suspend fun postEvent(name: String, props: Map<String, Any?>) = call(
+        ApiRequest(
+            "POST",
+            "/v2/events",
+            jsonBody = buildJsonObject {
+                put("name", name)
+                put(
+                    "props",
+                    buildJsonObject {
+                        props.forEach { (k, v) ->
+                            when (v) {
+                                null -> put(k, JsonNull)
+                                is Boolean -> put(k, v)
+                                is Number -> put(k, v)
+                                else -> put(k, v.toString())
+                            }
+                        }
+                    },
+                )
+            }.toString(),
+        ),
+    ) { }
 
     suspend fun updateStock(sku: String, qty: Int, mode: StockCreate.Mode, location: String?, moveTo: String?) = call(
         ApiRequest(

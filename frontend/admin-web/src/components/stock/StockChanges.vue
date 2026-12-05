@@ -7,6 +7,8 @@ import { usePaged } from '../../lib/usePaged'
 import { formatShort } from '../../lib/time'
 import { changeText, defaultSince, describeChange, reasonOptions, type StockChange } from '../../lib/stock'
 import { useIsMobile } from '../../lib/useIsMobile'
+import { useLayout } from '../../stores/layout'
+import { displayLocation } from '../../lib/locations'
 import { t } from '../../i18n'
 
 /**
@@ -16,6 +18,9 @@ import { t } from '../../i18n'
 const props = defineProps<{ sku?: string | null }>()
 const emit = defineEmits<{ openItem: [sku: string] }>()
 const mobile = useIsMobile()
+const layout = useLayout()
+void layout.ensure()
+const show = (l: string) => displayLocation(l, layout.index)
 
 const range = ref<[number, number] | null>([defaultSince(), Date.now()])
 const sku = ref(props.sku ?? '')
@@ -90,7 +95,7 @@ const summary = computed(() => t('changes.summary', { n: changes.total.value, co
           <div>
             <NTag v-if="isLegacy(c)" size="tiny" :bordered="false">{{ t('changes.older') }}</NTag>
             <template v-else>
-              {{ describeChange(c) }}:
+              {{ describeChange(c, show) }}:
             </template>
             {{ changeText(c) }}
             <RouterLink v-if="c.order_sn" :to="{ name: 'orders', query: { find: c.order_sn } }" class="link">{{ t('changes.openOrder') }}</RouterLink>

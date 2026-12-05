@@ -100,6 +100,7 @@ private fun App(vm: AppViewModel, language: Language) {
     val device by vm.deviceStatus.collectAsStateWithLifecycle()
     val scanSuffix by vm.scanSuffix.collectAsStateWithLifecycle()
     val knownWorkers by vm.knownWorkers.collectAsStateWithLifecycle()
+    val mapOnDevice by vm.mapOnDevice.collectAsStateWithLifecycle()
     val homeNotice by vm.homeNotice.collectAsStateWithLifecycle()
     val languageChoice by vm.languageChoice.collectAsStateWithLifecycle()
     val graph = vm.graph
@@ -121,6 +122,9 @@ private fun App(vm: AppViewModel, language: Language) {
                         knownWorkers = knownWorkers,
                         onForgetWorker = vm::forgetWorker,
                         onForgetAllWorkers = vm::forgetAllWorkers,
+                        mapOnDevice = mapOnDevice,
+                        onMapOnDeviceChange = vm::setMapOnDevice,
+                        onEnroll = vm::enroll,
                     )
                     update.blocking() -> UpdateBlockingScreen(update, graph.appInfo.label, vm::installUpdate, vm::checkForUpdate)
                     screen is Screen.Starting -> CircularProgressIndicator(Modifier.align(Alignment.Center))

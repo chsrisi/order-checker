@@ -140,6 +140,13 @@ The updater (`updater/`) does not depend on the login state. It checks `GET
 - every 15 minutes in the background (WorkManager);
 - on "Check for update now" in the hidden settings.
 
+Every check and download sends `X-Device-Token` when the app has an **update token** (T8.2).
+The app asks for one (`needs_token`) at register and in the login-screen poll while it holds
+none; an approved device gets it in the answer. It is kept AES-GCM encrypted with its own
+Keystore key (`device/UpdateTokenStore.kt`, alias `oc_update_token`) and cleared when the server
+says the device is revoked. The server only requires it once the maintainer closes public
+access (OPERATIONS "Closing public update access").
+
 A release below `min_supported_version_code` (or any 426) shows a blocking "Update required"
 screen. A newer optional release shows a banner with **Update** / **Later**. Before
 installing, the app checks the SHA-256 against `latest.json`, and that the package name and
@@ -187,13 +194,39 @@ deletes the key: the device then registers as a new `pending` device.
 - `api/model/` (generated, `build/generated/openapi`): models from `backend/openapi/v2.json`.
   Regenerated on every build; never edit or commit them.
 - `updater/`: update policy, APK verification, download, PackageInstaller, periodic worker.
-- `device/`: Keystore device key, registration with retry.
+- `device/`: Keystore device key, registration with retry, the update token store, and
+  `DeviceConfigSync` (T8.5): settings pushed from the console, fetched with the update token at
+  start and whenever a register or poll answer carries a new `config_version`. Scan suffix and
+  scan input apply at once; a pushed server profile only after `net/probeProfile` reached one of
+  its addresses (otherwise the old profile stays), and never logs anyone out. A service token
+  the server doesn't send keeps the one typed in hidden settings. `DeviceCommandRunner` (T8.4b)
+  runs *Update now* and *Reload settings* from the console: from a `device_command` socket
+  frame or the login-screen poll, each id once; an update waits until no scan is queued or
+  sending (`AppViewModel` sets `busy`), is acknowledged (signed `/v2/device/ack`) and then
+  shows Android's install prompt. `DeviceEnroller` (T8.3): hidden settings → *Enroll by QR*
+  (`ui/EnrollSection.kt`) takes the wedge scan of the console's QR (`oc-enroll:1:<address>:<code>`)
+  or a typed 8-character code, posts `/v2/device/enroll` to that address, stores the update
+  token and the registration, and applies the config. The camera reader plugs in there later
+  (DC12).
 - `scan/` + `ui/scan/`: the wedge scan input (T6.15a): `ScanField`, suffix setting, scanner test.
 - `ops/` + `ui/ops/`: the logged-in app (V2_UX §2.2): `OpsRepository` (orders, picks, outbound
   history and stock from `/v2/ws` snapshots, requested on every connect; actions over `/v2`),
   `OrderLogic` (progress, search, over-quantity), `OpsController` (actions with v1's messages;
   holds the selected order), `MainShell` (home with Orders / Stockkeeping / Finder, username →
   Device info with Log out) and the scaffold screens copied from v1.
+- Finder (T13.4, V2_UX §3.2): `ops/FinderLogic.kt` (pure: an item's locations and quantities
+  from the stock snapshot, the parts of an assembled item, bin lookup) and
+  `ui/ops/FinderScreen.kt` (results, the tray panel, *Catat lokasi* as a `GuidedStockFlow`
+  Count with `StockLock(task = false)`). The tray state lives in `OpsController.tray`; an
+  assembled item's parts come from `OpsRepository.itemParts` (`GET /v2/items/{sku}/parts`).
+- Warehouse map and labels (T13.8): `ops/WarehouseLayout.kt` (the `/v2/layout` model,
+  `LocationIndex`: exact/prefix matching, `displayLocation`, `fromInput`; `regionAt`,
+  `mapPlan`), `ops/LayoutStore.kt` (fetched at most every 10 minutes, cached in
+  `filesDir/warehouse-layout.json` for offline, with its ETag in `warehouse-layout.json.etag`
+  sent as `If-None-Match`, so an unchanged layout is a 304), `ui/ops/FloorMap.kt` (Canvas
+  drawing, zoom and pan, tap). Shown when `features.warehouse_map` and the *Peta gudang* switch
+  (`ScanPrefs.mapOnDevice`) are on (`mapShown`); the console can push the switch per device
+  (`warehouse_map` in `DeviceConfigSync`, T8.5). Trial events go through `OpsController.event`, fire-and-forget.
 - Stockkeeping (T6.15e, V2_UX §2.10): `ops/StockFlow.kt` is the guided flow as a pure state
   machine (location → item → quantity → destination → confirm; the single-mode "recorded at
   another location" choice; before → after; the large-change rule), unit-tested in both stock

@@ -18,12 +18,17 @@ from ..models import (
     AdminDeviceAssign,
     AdminDeviceUpdate,
     AdminDeviceResponse,
+    AdminDeviceCommandCreate,
+    AdminEnrollmentCode,
+    DeviceCommandKind,
+    DeviceConfigSettings,
     AdminPasswordReset,
     AdminUserCreate,
     LanguageUpdate,
     DeleteCountResponse,
     MessageResponse,
     OutboundResponse,
+    LocationCoverageResponse,
     StockChangeResponse,
     ShopeeOrderResponse,
     User,
@@ -247,6 +252,98 @@ async def update_device(
     current_user: User = Depends(require_admin),
 ):
     return await device_assignment_service.rename(device_id, body, current_user.username or "")
+
+
+@router.put(
+    "/devices/{device_id}/config",
+    response_model=AdminDeviceResponse,
+    summary="Set the settings pushed to a device",
+    description=(
+        "Replaces the device's pushed settings (T8.5, P-73): `server_profile` (addresses; the "
+        "Cloudflare service token comes from the server's settings), `scan_input` (only "
+        "`wedge`), `scan_suffix`. A key left out or null is not pushed. The device fetches "
+        "them at its next register or login-screen poll, or on `refresh_config`."
+    ),
+    responses={
+        403: {"description": "Admin scope required"},
+        404: {"description": "Device not found"},
+    },
+)
+async def set_device_config(
+    body: DeviceConfigSettings,
+    device_id: str = DeviceId,
+    current_user: User = Depends(require_admin),
+):
+    return await device_assignment_service.set_config(device_id, body, current_user.username or "")
+
+
+@router.post(
+    "/devices/enrollment-code",
+    response_model=AdminEnrollmentCode,
+    summary="Create a code to enroll a device",
+    description=(
+        "A one-time code, valid 10 minutes, to show as a QR (`qr_text`) and as text (T8.3, "
+        "P-78). A new code replaces this admin's previous one. The device that sends it with its "
+        "key is enrolled as `active`. 409 `enrollment_not_configured` while "
+        "`DEVICE_ENROLL_ADDRESS` is unset; 503 Redis down."
+    ),
+    responses={
+        403: {"description": "Admin scope required"},
+        409: {"description": "`enrollment_not_configured`"},
+        503: {"description": "Redis unavailable"},
+    },
+)
+async def create_enrollment_code(current_user: User = Depends(require_admin)):
+    return await device_assignment_service.enrollment_code(current_user.username or "")
+
+
+@router.post(
+    "/devices/{device_id}/commands",
+    response_model=AdminDeviceResponse,
+    summary="Send a command to a device",
+    description=(
+        "`update_now` (check for an update now and offer it to install) or `refresh_config` "
+        "(fetch the pushed settings again) (T8.4b). Replaces a waiting command of the same "
+        "kind. Delivered to the device's open sockets at once, otherwise at its next login or "
+        "login-screen poll, within `DEVICE_COMMAND_TTL_SECONDS` (24 h). The device reports "
+        "back; `last_command` shows how it ended."
+    ),
+    responses={
+        403: {"description": "Admin scope required"},
+        404: {"description": "Device not found"},
+        409: {"description": "`device_is_revoked`"},
+        503: {"description": "Redis unavailable (nothing sent)"},
+    },
+)
+async def send_device_command(
+    body: AdminDeviceCommandCreate,
+    device_id: str = DeviceId,
+    current_user: User = Depends(require_admin),
+):
+    return await device_assignment_service.send_command(
+        device_id, body.kind, current_user.username or ""
+    )
+
+
+@router.delete(
+    "/devices/{device_id}/commands/{kind}",
+    response_model=AdminDeviceResponse,
+    summary="Cancel a waiting device command",
+    description="Idempotent (T8.4b).",
+    responses={
+        403: {"description": "Admin scope required"},
+        404: {"description": "Device not found"},
+        503: {"description": "Redis unavailable"},
+    },
+)
+async def cancel_device_command(
+    kind: DeviceCommandKind,
+    device_id: str = DeviceId,
+    current_user: User = Depends(require_admin),
+):
+    return await device_assignment_service.cancel_command(
+        device_id, kind, current_user.username or ""
+    )
 
 
 @router.post(
@@ -488,6 +585,39 @@ def get_stock_changes(
     )
     response.headers["X-Total-Count"] = str(total)
     return rows
+
+
+@router.get(
+    "/stock/unrecorded",
+    response_model=LocationCoverageResponse,
+    summary="Parts to record",
+    description=(
+        "Location coverage of the parts the orders of the last `days` need (by ship-by date), "
+        "resolved like the order payload: the listing's marketplace BOM, else the line's SKU, "
+        "then the standard BOM down to parts. Lists the parts without stock at a location, "
+        "most order lines first."
+    ),
+    responses={403: {"description": "Admin scope required"}},
+)
+def get_unrecorded_parts(
+    current_user: User = Depends(require_admin),
+    days: int = Query(90, ge=7, le=365, description="Window in days, by ship-by date."),
+):
+    cov = queries.location_coverage(days)
+    return LocationCoverageResponse(
+        days=cov.days,
+        sold=cov.sold,
+        located=cov.located,
+        unrecorded=[
+            {
+                "sku": p.sku,
+                "item_name": p.item_name,
+                "lines": p.lines,
+                "unlocated_qty": p.unlocated_qty,
+            }
+            for p in cov.unrecorded
+        ],
+    )
 
 
 @router.get(

@@ -1,5 +1,6 @@
 package com.bakingholic.orderchecker.ui
 
+import com.bakingholic.orderchecker.device.EnrollResult
 import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.core.UiText
 import com.bakingholic.orderchecker.core.Language
@@ -75,6 +76,9 @@ fun loginAfter(login: Screen.Login, state: DeviceState): Screen.Login = when (st
  */
 fun offersLanguageChoice(meta: MetaResponse?): Boolean = meta?.features?.get("worker_language") == true
 
+/** The map shows when the server's `warehouse_map` feature and this device's switch are on (P-91). */
+fun mapShown(meta: MetaResponse?, onDevice: Boolean): Boolean = onDevice && meta?.features?.get("warehouse_map") == true
+
 /** Why the worker's language was not saved (P-42: the language on screen stays). */
 fun languageSaveError(e: Throwable): UiText = UiText.join(
     UiText.res(R.string.language_not_saved),
@@ -115,13 +119,24 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
     val homeNotice: StateFlow<UiText?> = _homeNotice
     private var registration: Job? = null
     private var loginRequest: Job? = null
+    val mapOnDevice: StateFlow<Boolean> =
+        graph.scanPrefs.mapOnDevice.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val ops = OpsController(
         graph.ops,
         viewModelScope,
         graph.meta.meta.map { it?.stockLocationMode }.stateIn(viewModelScope, SharingStarted.Eagerly, null),
+        layouts = graph.layouts,
+        mapEnabled = combine(graph.meta.meta, mapOnDevice) { meta, device -> mapShown(meta, device) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false),
     )
 
+    fun setMapOnDevice(on: Boolean) {
+        viewModelScope.launch { graph.scanPrefs.setMapOnDevice(on) }
+    }
+
     init {
+        // T8.4b: an `update_now` from the console waits until no scan is queued or sending.
+        graph.commandRunner.busy = { ops.pendingScans > 0 }
         viewModelScope.launch {
             graph.events.collect { event ->
                 when (event) {
@@ -304,6 +319,15 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
 
     fun setScanSuffix(suffix: ScanSuffix) {
         viewModelScope.launch { graph.scanPrefs.setSuffix(suffix) }
+    }
+
+    /** Hidden settings → Enroll by QR (T8.3). */
+    fun enroll(raw: String, onResult: (EnrollResult) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { graph.enroller.enroll(raw) }
+                .getOrElse { EnrollResult.Failed(UiText.res(R.string.enroll_failed, it.message ?: it.javaClass.simpleName)) }
+            onResult(result)
+        }
     }
 
     fun saveProfile(profile: ServerProfile, onResult: (String?) -> Unit) {

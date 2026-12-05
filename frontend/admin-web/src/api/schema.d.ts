@@ -228,6 +228,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/devices/enrollment-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a code to enroll a device
+         * @description A one-time code, valid 10 minutes, to show as a QR (`qr_text`) and as text (T8.3, P-78). A new code replaces this admin's previous one. The device that sends it with its key is enrolled as `active`. 409 `enrollment_not_configured` while `DEVICE_ENROLL_ADDRESS` is unset; 503 Redis down.
+         */
+        post: operations["create_enrollment_code_admin_devices_enrollment_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/devices/{device_id}": {
         parameters: {
             query?: never;
@@ -287,6 +307,66 @@ export interface paths {
          * @description Drops the waiting assignment; idempotent. The device stays logged out.
          */
         delete: operations["cancel_device_assignment_admin_devices__device_id__assign_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/devices/{device_id}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a command to a device
+         * @description `update_now` (check for an update now and offer it to install) or `refresh_config` (fetch the pushed settings again) (T8.4b). Replaces a waiting command of the same kind. Delivered to the device's open sockets at once, otherwise at its next login or login-screen poll, within `DEVICE_COMMAND_TTL_SECONDS` (24 h). The device reports back; `last_command` shows how it ended.
+         */
+        post: operations["send_device_command_admin_devices__device_id__commands_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/devices/{device_id}/commands/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a waiting device command
+         * @description Idempotent (T8.4b).
+         */
+        delete: operations["cancel_device_command_admin_devices__device_id__commands__kind__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/devices/{device_id}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the settings pushed to a device
+         * @description Replaces the device's pushed settings (T8.5, P-73): `server_profile` (addresses; the Cloudflare service token comes from the server's settings), `scan_input` (only `wedge`), `scan_suffix`. A key left out or null is not pushed. The device fetches them at its next register or login-screen poll, or on `refresh_config`.
+         */
+        put: operations["set_device_config_admin_devices__device_id__config_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -788,6 +868,26 @@ export interface paths {
          * @description Every stock change from the stock log, newest first, paged (`X-Total-Count`). Filters: `sku` and `actor` (exact, case-insensitive), `reason` (repeatable), and a `from` / `to` time range (inclusive). Rows from before the structured log have only `message`.
          */
         get: operations["get_stock_changes_admin_stock_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stock/unrecorded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Parts to record
+         * @description Location coverage of the parts the orders of the last `days` need (by ship-by date), resolved like the order payload: the listing's marketplace BOM, else the line's SKU, then the standard BOM down to parts. Lists the parts without stock at a location, most order lines first.
+         */
+        get: operations["get_unrecorded_parts_admin_stock_unrecorded_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1325,6 +1425,37 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** AdminDeviceCommand */
+        AdminDeviceCommand: {
+            /** Admin */
+            admin: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @description `update_now`: check for an update now and offer to install it. `refresh_config`: fetch `GET /v2/device/config` again.
+             * @enum {string}
+             */
+            kind: "update_now" | "refresh_config";
+        };
+        /** AdminDeviceCommandCreate */
+        AdminDeviceCommandCreate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "update_now" | "refresh_config";
+        };
         /**
          * AdminDeviceLastAssignment
          * @description What happened to the device's last assignment, kept for an hour.
@@ -1352,6 +1483,36 @@ export interface components {
             username: string;
         };
         /**
+         * AdminDeviceLastCommand
+         * @description How the device's last command ended, kept for an hour.
+         */
+        AdminDeviceLastCommand: {
+            /** Admin */
+            admin: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Detail
+             * @description What the device reported, e.g. `up_to_date`.
+             */
+            detail?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "update_now" | "refresh_config";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "done" | "failed" | "cancelled";
+        };
+        /**
          * AdminDeviceResponse
          * @description Admin listing: the device plus whether one of its sessions has a live socket now
          *     (V2_DELTA D8 / Q35). ``last_seen_at`` only moves on HTTP requests, so an idle but connected
@@ -1364,6 +1525,13 @@ export interface components {
             app_version_code?: number | null;
             /** @description A worker switch waiting for the device to collect it. */
             assignment?: components["schemas"]["AdminDeviceAssignment"] | null;
+            /**
+             * Commands
+             * @description Commands waiting for the device (T8.4b).
+             */
+            commands?: components["schemas"]["AdminDeviceCommand"][];
+            /** @description Settings pushed to this device (T8.5); null: nothing pushed. */
+            config?: components["schemas"]["DeviceConfigSettings"] | null;
             /** Current Username */
             current_username?: string | null;
             /**
@@ -1371,11 +1539,18 @@ export interface components {
              * Format: date-time
              */
             enrolled_at: string;
+            /**
+             * Has Update Token
+             * @description The device holds an update token (T8.2, P-72). Public update access can be closed once every device in use has one.
+             * @default false
+             */
+            has_update_token: boolean;
             /** Id */
             id: string;
             /** Label */
             label?: string | null;
             last_assignment?: components["schemas"]["AdminDeviceLastAssignment"] | null;
+            last_command?: components["schemas"]["AdminDeviceLastCommand"] | null;
             /** Last Seen At */
             last_seen_at?: string | null;
             /** Model */
@@ -1401,6 +1576,29 @@ export interface components {
              * @description The name the console shows, e.g. `MT67-2`. Empty or null clears it.
              */
             label?: string | null;
+        };
+        /**
+         * AdminEnrollmentCode
+         * @description A one-time code to enroll a device (T8.3, P-78).
+         */
+        AdminEnrollmentCode: {
+            /** Address */
+            address: string;
+            /**
+             * Code
+             * @description 8 characters, shown for typing.
+             */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Qr Text
+             * @description `oc-enroll:1:<address>:<code>`, drawn as the QR.
+             */
+            qr_text: string;
         };
         /** AdminLoginRequest */
         AdminLoginRequest: {
@@ -1652,6 +1850,45 @@ export interface components {
             message: string;
         };
         /**
+         * DeviceConfigSettings
+         * @description What the console can set per device (T8.5, P-73). A key left out (or null) is not
+         *     pushed: the app keeps its own value.
+         */
+        DeviceConfigSettings: {
+            /**
+             * Scan Input
+             * @description How the device scans. Only `wedge` (a keyboard-wedge scanner) until the camera reader exists (V2_DEVICE_CONTROL_DELTA DC8, DC12).
+             */
+            scan_input?: "wedge" | null;
+            /**
+             * Scan Suffix
+             * @description The key the wedge scanner sends after each barcode.
+             */
+            scan_suffix?: ("enter" | "tab") | null;
+            server_profile?: components["schemas"]["DeviceServerAddresses"] | null;
+            /**
+             * Warehouse Map
+             * @description Whether this device shows the warehouse map in the Finder tray (T13.8, P-91). The map also needs the server's `WAREHOUSE_MAP`.
+             */
+            warehouse_map?: boolean | null;
+        };
+        /**
+         * DeviceServerAddresses
+         * @description The addresses of a pushed server profile (V2_SERVER_ADDRESS §4.2).
+         */
+        DeviceServerAddresses: {
+            /**
+             * Fallback
+             * @example http://192.168.1.50:8000
+             */
+            fallback?: string | null;
+            /**
+             * Primary
+             * @example https://api.example.com
+             */
+            primary: string;
+        };
+        /**
          * ErrorBody
          * @description An error answer on /v2 and the admin API (OpenAPI only; handlers build it as a dict).
          */
@@ -1768,6 +2005,29 @@ export interface components {
              * @enum {string}
              */
             language: "id" | "en";
+        };
+        /**
+         * LocationCoverageResponse
+         * @description Location coverage of the parts that sell (T13.2, V2_STOCK_DELTA MQ9, MQ14).
+         */
+        LocationCoverageResponse: {
+            /** Days */
+            days: number;
+            /**
+             * Located
+             * @description Of those, parts with stock at a location.
+             */
+            located: number;
+            /**
+             * Sold
+             * @description Parts the orders of the window need.
+             */
+            sold: number;
+            /**
+             * Unrecorded
+             * @description The other parts, most order lines first.
+             */
+            unrecorded: components["schemas"]["UnrecordedPartResponse"][];
         };
         /**
          * LogPage
@@ -2074,7 +2334,7 @@ export interface components {
             order_sn?: string | null;
             /**
              * Reason
-             * @description adjust_set, adjust_add, transfer_out, transfer_in, pick, pick_shortfall, pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep; null on legacy rows.
+             * @description adjust_set, adjust_add, transfer_out, transfer_in, pick, pick_shortfall, pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep, drop_empty; null on legacy rows.
              */
             reason?: string | null;
             /** Ref Id */
@@ -2293,6 +2553,29 @@ export interface components {
              * @constant
              */
             token_type: "bearer";
+        };
+        /**
+         * UnrecordedPartResponse
+         * @description A part that sold in the window with no located stock (T13.2).
+         */
+        UnrecordedPartResponse: {
+            /**
+             * Item Name
+             * @description Null when not in the catalogue.
+             */
+            item_name?: string | null;
+            /**
+             * Lines
+             * @description Order lines in the window that need this part.
+             */
+            lines: number;
+            /** Sku */
+            sku: string;
+            /**
+             * Unlocated Qty
+             * @description Stock recorded without a location (normally 0).
+             */
+            unlocated_qty: number;
         };
         /** UserAuth */
         UserAuth: {
@@ -2748,6 +3031,53 @@ export interface operations {
             };
         };
     };
+    create_enrollment_code_admin_devices_enrollment_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminEnrollmentCode"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `enrollment_not_configured` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Redis unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     update_device_admin_devices__device_id__patch: {
         parameters: {
             query?: never;
@@ -2984,6 +3314,189 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    send_device_command_admin_devices__device_id__commands_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminDeviceCommandCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDeviceResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Device not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `device_is_revoked` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Redis unavailable (nothing sent) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    cancel_device_command_admin_devices__device_id__commands__kind__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "update_now" | "refresh_config";
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDeviceResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Device not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Redis unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_device_config_admin_devices__device_id__config_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceConfigSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDeviceResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Device not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -4132,6 +4645,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockChangeResponse"][];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_unrecorded_parts_admin_stock_unrecorded_get: {
+        parameters: {
+            query?: {
+                /** @description Window in days, by ship-by date. */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationCoverageResponse"];
                 };
             };
             /** @description Admin scope required */

@@ -13,6 +13,10 @@ import com.bakingholic.orderchecker.ops.QueueOutcome
 import com.bakingholic.orderchecker.ops.ScanQueue
 import com.bakingholic.orderchecker.ops.StockItem
 import com.bakingholic.orderchecker.ops.StockPlan
+import com.bakingholic.orderchecker.ops.LayoutStore
+import com.bakingholic.orderchecker.ops.LocationIndex
+import com.bakingholic.orderchecker.ops.Tray
+import com.bakingholic.orderchecker.ops.matchLocation
 import com.bakingholic.orderchecker.api.model.TaskPickResponse
 import com.bakingholic.orderchecker.ops.taskPickWarning
 import com.bakingholic.orderchecker.ops.displayCode
@@ -48,12 +52,39 @@ sealed interface ItemLookup {
     data class Failed(val message: UiText) : ItemLookup
 }
 
+/** The parts of an item for the Finder tray (T13.3). */
+sealed interface PartsLookup {
+    data object Plain : PartsLookup
+
+    data class Parts(val parts: List<Triple<String, String?, Int>>) : PartsLookup
+
+    data class Failed(val message: UiText) : PartsLookup
+}
+
 class OpsController(
     val repo: OpsRepository,
     private val scope: CoroutineScope,
     /** `/v2/meta` `stock_location_mode` (`single` | `multi`), null until the meta is loaded. */
     val stockMode: StateFlow<String?> = MutableStateFlow(null),
+    /** The warehouse layout for labels and the map (T13.8); none in tests that don't need it. */
+    private val layouts: LayoutStore? = null,
+    /** `features.warehouse_map` and this device's switch (P-91): draw the map in the tray. */
+    val mapEnabled: StateFlow<Boolean> = MutableStateFlow(false),
 ) {
+    /** Location ids ↔ clusters and labels; empty until a layout is known. */
+    val locations: StateFlow<LocationIndex> = layouts?.index ?: MutableStateFlow(LocationIndex.EMPTY)
+
+    /** Fetches the layout when the cached one is old; screens that show locations call it. */
+    fun refreshLayout() {
+        val store = layouts ?: return
+        scope.launch { store.refresh() }
+    }
+
+    /** A trial event (P-88): sent in the background, a failure is ignored, nothing waits. */
+    fun event(name: String, vararg props: Pair<String, Any?>) {
+        scope.launch { runCatching { repo.postEvent(name, props.toMap()) } }
+    }
+
     private val _selectedOrder = MutableStateFlow<String?>(null)
     val selectedOrder: StateFlow<String?> = _selectedOrder
     private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 8)
@@ -71,6 +102,18 @@ class OpsController(
     val saving: StateFlow<Boolean> = _saving
     private val _found = MutableStateFlow<List<WarehouseItemResponse>?>(null)
     val found: StateFlow<List<WarehouseItemResponse>?> = _found
+
+    /** The last Finder search, for the bin-lookup row (P-83). */
+    private val _lastQuery = MutableStateFlow("")
+    val lastQuery: StateFlow<String> = _lastQuery
+
+    /** The Finder tray (T13.4): kept here, so it survives leaving the Finder. */
+    private val _tray = MutableStateFlow<Tray?>(null)
+    val tray: StateFlow<Tray?> = _tray
+
+    fun openTray(tray: Tray?) {
+        _tray.value = tray
+    }
 
     /** Bumped when a pop-up closes: the visible screen puts the cursor back into its scan field. */
     private val _refocus = MutableStateFlow(0)
@@ -164,6 +207,8 @@ class OpsController(
         outboundQueue.clear()
         selectOrder(null)
         _found.value = null
+        _tray.value = null
+        _lastQuery.value = ""
         repo.clear()
     }
 
@@ -349,13 +394,28 @@ class OpsController(
         if (result.code == 404 || result.code == 409) repo.refreshTasks()
     }
 
+    /**
+     * A Finder search. One result opens its tray straight away (P-82); a location on record
+     * keeps "not found" quiet, since the bin-lookup row answers it (P-83).
+     */
     fun find(query: String) = launchSaving {
+        _lastQuery.value = query
         when (val r = repo.findItems(query)) {
             is ActionResult.Ok -> {
                 _found.value = r.value
-                if (r.value.isEmpty()) say(R.string.msg_no_items)
+                val single = r.value.singleOrNull()
+                _tray.value = single?.let { Tray.Item(it.sku, it.itemName) }
+                val bin = matchLocation(repo.stocks.value, query) != null
+                if (r.value.isEmpty() && !bin) say(R.string.msg_no_items)
             }
             is ActionResult.Failed -> failed(r, R.string.fail_search)
         }
+    }
+
+    /** An assembled item's parts for its tray: null when it isn't assembled. */
+    suspend fun itemParts(sku: String): PartsLookup = when (val r = repo.itemParts(sku)) {
+        is ActionResult.Ok ->
+            if (r.value.assembled) PartsLookup.Parts(r.value.parts.map { Triple(it.sku, it.itemName, it.quantity) }) else PartsLookup.Plain
+        is ActionResult.Failed -> PartsLookup.Failed(failureText(r, R.string.tray_parts_failed))
     }
 }

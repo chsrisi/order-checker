@@ -515,6 +515,29 @@ Mobile card                          Switch worker… (MT67-1)
 - The Dashboard hides revoked devices; the Devices page has "Show revoked (n)".
 - Rename… is also on `pending` devices; a revoked device has no actions.
 
+**Device settings (T8.5, 2026-12-05).** The ⋯ menu of a pending or active device has
+*Device settings…*: server address and fallback, scan input (*Device decides* / *Scanner
+(keyboard)*) and scanner suffix (*Device decides* / Enter / Tab). Empty or *Device decides* is
+not pushed, and the device keeps its own setting. The dialog checks the addresses (http(s), no
+path; a fallback needs a primary) and says that the device moves only after the new address
+answers, with nobody logged out. The device picks the settings up at its next login or
+login-screen poll (or at once with *Reload settings* from T8.4b). The camera choice appears once
+the camera reader exists (DC12).
+
+**Device commands (T8.4b, 2026-12-05).** The ⋯ menu adds *Update now* (pending and active
+devices) and *Reload settings* (active devices: a pending one has no update token to fetch
+settings with). The status line under the device shows "Update now: waiting for the device"
+until it reports back, then "… done (up_to_date)" / "… done (installing 9)" for a minute or
+"… failed (…)" for ten. On the scanner, *Update now* waits until no scan is queued or sending,
+then shows Android's install prompt; the person holding it confirms (no silent install, DC7).
+
+**Enroll a device (T8.3, 2026-12-05).** Devices has an *Enroll a device* button. The dialog
+shows a one-time QR (drawn with `bwip-js`), the same code in large type as `ABCD-1234`, how long
+it stays valid and which server address it carries. When the scanner enrolls, the dialog says
+"Enrolled: <name>" from the live device list. On the scanner: hidden settings (PIN) → *Enroll
+by QR*, one field that takes the wedge scan (QR text + Enter) or the typed code; success says
+the device is approved and a worker can log in. A revoked scanner is told to reinstall.
+
 ### 2.9 Client Tasks (T9.4, 2026-11-27)
 
 - **Goal:** the worker sees what to do next (tasks from the admin and their claimed orders) and
@@ -653,7 +676,10 @@ accepted.** As built:
   (`GET /items/find`). **Added:** the item card, and the stock **change history** (S8).
 - **v1 problems addressed:** A8 (stock info and finder in one area), A10 (one way to refresh: live
   data).
-- **Two tabs:**
+- **Location labels** (T13.7, MQ11b): every location shows as *L2 Cluster 1 · 203* (label from
+  the warehouse layout, then the id); the search and the location picker accept the label too.
+  Without a layout the ids show as before.
+- **Three tabs** (*To record* added by T13.2):
   - **Stock:** the table, from the live `stocks_update` snapshot.
     - Columns: SKU, name, location, quantity.
     - Search over SKU, name and location. A scanned or typed **barcode** also finds its item
@@ -667,6 +693,12 @@ accepted.** As built:
       shortfall, task *…*.
     - Filters: date range, worker, reason, item.
     - The question it answers is "where did the stock go".
+  - **To record** (*Belum dicatat*, T13.2, V2_STOCK_DELTA MQ14): the parts the last 90 days of
+    orders needed that have no stock at a location, most order lines first, from
+    `GET /admin/stock/unrecorded`. Above it the coverage: *30 of 355 parts sold in the last 90
+    days have a location (8.5%)*. A row opens the item card; CSV export. It's the list for
+    recording rounds: each part is counted at its location on the scanner. Loaded when the tab
+    opens, not live.
 - **Item card:** opens from either tab. A side panel on desktop, a full page on mobile.
   - Name, SKU, supplier barcode.
   - **Each location with its quantity**, and the total.
@@ -762,8 +794,8 @@ accepted.** Bundle components show as one small line under the entry ("Bundle, p
 
 ### 3.1 Finder: proposal for later (V2_DELTA Delta 12, Q84)
 
-**Status (2026-11-27):** round 1 planned as T6.15d (V2_STOCK_SPEC §3.2, V2_STOCK_DELTA). This
-proposal is the starting point for its brief.
+**Status (2026-12-04): superseded by the Finder tray (§3.2, T13.4).** Kept as the original
+proposal; FINDER_MAP_SPEC §4.5 says which parts were taken (F2 bin lookup) and which wait.
 
 **What it does today** (`GET /items/find`, `queries/warehouse.py find_warehouse_items`): an exact
 SKU or supplier-barcode hit returns that item; otherwise a substring search over SKU and name,
@@ -807,6 +839,61 @@ and CSV export (A8: admins don't change stock).
 | F2 | Is a bin lookup wanted? | Yes, if counts or shelf checks are done on the scanner. |
 | F3 | Should Finder recognise order labels and SNs? | Yes, as a pointer only. It never claims or picks. |
 | F4 | Prices (`sell_price`) on the scanner? | No: operators don't need them. |
+
+### 3.2 Finder tray (T13.4, FINDER_MAP_SPEC §4, V2_STOCK_DELTA rounds 3–9)
+
+**Goal:** tap an item and see where it is and how many; when nobody has recorded it, record it
+right there. Recording is the real gap: 30 of the 355 parts sold in 90 days have a location.
+
+```
+┌ Finder ─────────────────────────────┐
+│ [ Scan atau ketik SKU / nama      ] │
+│ 📍 Lokasi 203 · barang: 4           │  ← only when the search names a location (bin lookup)
+│ SKU-0012  Ceramic mug   📍 203      │
+│ SKU-0031  Coaster set   📍 210, 203 │
+│╭───────────────────────────────────╮│
+││ Coaster set     Perbesar      ✕   ││  ← the tray, a panel of the screen
+││ SKU-0031                          ││
+││ 📍 210                        30  ││
+││ 📍 203                        12  ││
+││ Total: 42                         ││
+│╰───────────────────────────────────╯│
+└─────────────────────────────────────┘
+```
+
+- **Opening:** tap a result; a search with **one result** opens it at once (P-82; any single
+  result, since a barcode, a SKU or a unique name all mean "this one"). The tray is a panel at
+  the bottom of the screen, half its height, *Perbesar* to 80 %, ✕ to close. Not a modal sheet:
+  a sheet is its own window and would take the scanner's keys, while here **a new scan goes to
+  the scan field** and replaces the tray.
+- **Content, live from the stock snapshot:** each location with its quantity, most first; stock
+  without a location as its own line; the total when there is more than one line. Rows at 0 are
+  left out.
+- **No stock recorded:** *Stok belum dicatat*, one line on what that means, and **Catat lokasi**.
+  It runs Stockkeeping's Count locked to the item (P-84) inside the Finder: scan the location
+  (any), the item (it must be this one: *Yang dicatat …, bukan …*), the quantity, confirm. Done
+  or Back returns to the Finder with the tray, now showing the location.
+- **Assembled items** (no stock of their own, MQ15): the tray asks the server for the parts
+  (`GET /v2/items/{sku}/parts`), only when the item has no stock. *Dirakit dari:* each part with
+  how many go into one, its locations, or *Stok belum dicatat* with its own *Catat lokasi*. If
+  the parts can't load, the tray shows the plain "no stock" state with the error under it.
+- **Bin lookup** (MQ13 F2, P-83): when the search text is a location on record (exact, ignoring
+  case and spaces), a row *📍 Lokasi 203 · barang: n* tops the results; it opens the tray with
+  the items kept there and their quantities, each opening its own tray. "Not found" stays quiet
+  then.
+- The tray survives leaving the Finder and is closed on logout.
+- **The map (T13.8)**, when the server's `WAREHOUSE_MAP` and this device's *Peta gudang*
+  switch (hidden settings, on by default; the console's device settings can push it) are both on: the floor of the item's location above
+  its lines, fitted to the tray's width, pinch to zoom, drag to pan. The item's cluster has a
+  strong fill, a thick outline and its label on a tag (*L2 Cluster 5*); other names show only
+  where they fit (zoom in for small ones). Locations on several floors get chips (*Lantai 2 ·
+  1*, *Lantai 3 · 1*), starting with the floor holding the most stock. A location that matches
+  no cluster reads *101 · tidak ada di denah*. Tapping a cluster opens its location tray, with
+  the map. An assembled item's map shows its parts' clusters. No "Kamu disini" pin, no route,
+  no separate full-map screen (MQ1: *Perbesar* covers it for now).
+- **Labels everywhere** (MQ11): *L2 Cluster 5 · 210* in the Finder, Stockkeeping (path,
+  prompts, the K3 choice, confirm, result) and Picking lines; a typed or scanned label in a
+  location step counts as its id. Without a layout, ids as before.
 
 ## 4. Questions for this round (D7)
 

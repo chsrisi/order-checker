@@ -7,6 +7,8 @@ import { usePaged } from '../../lib/usePaged'
 import { formatShort } from '../../lib/time'
 import { changeText, describeChange, ordersNeeding, type ItemStock, type StockChange } from '../../lib/stock'
 import { useOrders } from '../../stores/orders'
+import { useLayout } from '../../stores/layout'
+import { displayLocation } from '../../lib/locations'
 import { t } from '../../i18n'
 
 /**
@@ -16,6 +18,8 @@ import { t } from '../../i18n'
 const props = defineProps<{ item: ItemStock; barcode?: string | null }>()
 const emit = defineEmits<{ close: []; allChanges: [sku: string] }>()
 const orders = useOrders()
+const layout = useLayout()
+const show = (l: string) => displayLocation(l, layout.index)
 const needs = computed(() => ordersNeeding(props.item.sku, orders.orders))
 const changes = usePaged<StockChange>((offset) =>
   withQuery('/admin/stock-changes', { sku: props.item.sku, limit: 5, offset }),
@@ -37,7 +41,7 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
     <section>
       <h4>{{ t('item.locations') }}</h4>
       <div v-for="l in item.locations" :key="l.location ?? ''" class="row">
-        <span>{{ l.location ?? t('stock.noLocationLabel') }}</span><strong>{{ l.qty }}</strong>
+        <span>{{ l.location ? show(l.location) : t('stock.noLocationLabel') }}</span><strong>{{ l.qty }}</strong>
       </div>
       <div class="row total"><span>{{ t('item.total') }}</span><strong>{{ item.total }}</strong></div>
     </section>
@@ -56,7 +60,7 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
         <div v-for="c in changes.items.value" :key="c.id" class="change">
           <NText depth="3">{{ formatShort(c.timestamp) }} · {{ c.actor ?? '—' }}</NText>
           <div>
-            {{ describeChange(c) }}: {{ changeText(c) }}
+            {{ describeChange(c, show) }}: {{ changeText(c) }}
           </div>
         </div>
       </NSpin>

@@ -66,6 +66,7 @@ class WSMessageType(str, PyEnum):
     DEVICES = "devices_update"  # admins only (T8.4a)
     TASKS = "tasks_update"  # v2 operator sockets and admins only, never v1 operators (T9.2)
     SHOPEE_IP = "shopee_ip_update"  # admins only, on a change (T11.1)
+    DEVICE_COMMAND = "device_command"  # the device's own v2 sockets only (T8.4b)
     ERROR = "error"
 
 
@@ -195,6 +196,10 @@ class Device(Base):
     public_key: Mapped[str] = mapped_column(String, unique=True)
     status: Mapped[str] = mapped_column(String, default="pending")
     token_hash: Mapped[Optional[str]] = mapped_column(String)
+    # Settings pushed to the app (T8.5, P-73): only the keys set for this device.
+    config: Mapped[Optional[dict]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
     # The operator who last registered or used it. ("current_user" is reserved in SQL.)
     current_username: Mapped[Optional[str]] = mapped_column(
         ForeignKey("auth.users.username", ondelete="SET NULL")
@@ -219,6 +224,13 @@ class DeviceRegisterRequest(BaseModel):
             "access token, made with the Keystore private key."
         ),
     )
+    needs_token: bool = Field(
+        False,
+        description=(
+            "The app holds no update token (T8.2). An `active` device then gets a new "
+            "`device_token` in the answer; it replaces any earlier one."
+        ),
+    )
 
 
 class DeviceResponse(BaseModel):
@@ -233,6 +245,79 @@ class DeviceResponse(BaseModel):
     current_username: Optional[str] = None
     enrolled_at: UTCDateTime
     last_seen_at: Optional[UTCDateTime] = None
+
+
+DEVICE_TOKEN_DESCRIPTION = (
+    "Update token for `X-Device-Token` on `/v2/client/*` (T8.2). Only when the request said "
+    "`needs_token` and the device is `active`; shown once, the server keeps only its hash."
+)
+
+
+CONFIG_VERSION_DESCRIPTION = (
+    "Version of this device's config (T8.5, P-75). When it differs from the one the app "
+    "applied, fetch `GET /v2/device/config`."
+)
+
+
+class DeviceRegisterResponse(DeviceResponse):
+    device_token: Optional[str] = Field(None, description=DEVICE_TOKEN_DESCRIPTION)
+    config_version: Optional[str] = Field(None, description=CONFIG_VERSION_DESCRIPTION)
+
+
+ADDRESS_PATTERN = r"^https?://[^\s/?#]+(:[0-9]+)?/?$"
+
+
+class DeviceServerAddresses(BaseModel):
+    """The addresses of a pushed server profile (V2_SERVER_ADDRESS §4.2)."""
+
+    primary: str = Field(
+        max_length=200, pattern=ADDRESS_PATTERN, examples=["https://api.example.com"]
+    )
+    fallback: Optional[str] = Field(
+        None, max_length=200, pattern=ADDRESS_PATTERN, examples=["http://192.168.1.50:8000"]
+    )
+
+
+class DeviceConfigSettings(BaseModel):
+    """What the console can set per device (T8.5, P-73). A key left out (or null) is not
+    pushed: the app keeps its own value."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    server_profile: Optional[DeviceServerAddresses] = None
+    scan_input: Optional[Literal["wedge"]] = Field(
+        None,
+        description="How the device scans. Only `wedge` (a keyboard-wedge scanner) until the "
+        "camera reader exists (V2_DEVICE_CONTROL_DELTA DC8, DC12).",
+    )
+    scan_suffix: Optional[Literal["enter", "tab"]] = Field(
+        None, description="The key the wedge scanner sends after each barcode."
+    )
+    warehouse_map: Optional[bool] = Field(
+        None,
+        description="Whether this device shows the warehouse map in the Finder tray (T13.8, "
+        "P-91). The map also needs the server's `WAREHOUSE_MAP`.",
+    )
+
+
+class DeviceServerProfile(DeviceServerAddresses):
+    access_client_id: Optional[str] = Field(
+        None, description="Cloudflare Access service token id, from the server's settings."
+    )
+    access_client_secret: Optional[str] = Field(
+        None, description="Cloudflare Access service token secret, from the server's settings."
+    )
+
+
+class DeviceConfigResponse(BaseModel):
+    """The device's pushed settings (T8.5). Keys that are null are not pushed."""
+
+    version: str = Field(description=CONFIG_VERSION_DESCRIPTION)
+    label: Optional[str] = Field(None, description="The device's name in the console.")
+    server_profile: Optional[DeviceServerProfile] = None
+    scan_input: Optional[Literal["wedge"]] = None
+    scan_suffix: Optional[Literal["enter", "tab"]] = None
+    warehouse_map: Optional[bool] = None
 
 
 DEVICE_ASSIGN_MODES = ("direct", "preselect")
@@ -267,6 +352,14 @@ class AdminDeviceResponse(DeviceResponse):
     device would otherwise look stale."""
 
     online: bool = False
+    config: Optional[DeviceConfigSettings] = Field(
+        None, description="Settings pushed to this device (T8.5); null: nothing pushed."
+    )
+    has_update_token: bool = Field(
+        False,
+        description="The device holds an update token (T8.2, P-72). Public update access can "
+        "be closed once every device in use has one.",
+    )
     reachable: bool = Field(
         False,
         description=(
@@ -278,6 +371,45 @@ class AdminDeviceResponse(DeviceResponse):
         None, description="A worker switch waiting for the device to collect it."
     )
     last_assignment: Optional[AdminDeviceLastAssignment] = None
+    commands: List[AdminDeviceCommand] = Field(
+        default_factory=list, description="Commands waiting for the device (T8.4b)."
+    )
+    last_command: Optional[AdminDeviceLastCommand] = None
+
+
+DeviceCommandKind = Literal["update_now", "refresh_config"]
+
+
+class DeviceCommand(BaseModel):
+    """A command for the device (T8.4b, P-77). Delivered until acknowledged; ignore an `id`
+    already handled."""
+
+    id: str
+    kind: DeviceCommandKind = Field(
+        description="`update_now`: check for an update now and offer to install it. "
+        "`refresh_config`: fetch `GET /v2/device/config` again."
+    )
+
+
+class AdminDeviceCommand(DeviceCommand):
+    admin: str
+    created_at: UTCDateTime
+    expires_at: UTCDateTime
+
+
+class AdminDeviceLastCommand(BaseModel):
+    """How the device's last command ended, kept for an hour."""
+
+    id: str
+    kind: DeviceCommandKind
+    admin: str
+    outcome: Literal["done", "failed", "cancelled"]
+    detail: Optional[str] = Field(None, description="What the device reported, e.g. `up_to_date`.")
+    at: UTCDateTime
+
+
+class AdminDeviceCommandCreate(BaseModel):
+    kind: DeviceCommandKind
 
 
 class AdminDeviceUpdate(BaseModel):
@@ -828,6 +960,10 @@ class DeviceStateRequest(BaseModel):
             "`oc-device:state:<device_id>:<nonce>`."
         ),
     )
+    needs_token: bool = Field(
+        False,
+        description="The app holds no update token (T8.2); see `device_token` in the answer.",
+    )
 
 
 class DeviceStateAssignment(BaseModel):
@@ -854,6 +990,77 @@ class DeviceStateResponse(BaseModel):
     logout_reason: Optional[DeviceLogoutReason] = Field(
         None,
         description="Why the device was last logged out by the admin, given once (W8).",
+    )
+    device_token: Optional[str] = Field(None, description=DEVICE_TOKEN_DESCRIPTION)
+    config_version: Optional[str] = Field(None, description=CONFIG_VERSION_DESCRIPTION)
+    commands: List[DeviceCommand] = Field(
+        default_factory=list,
+        description="Commands waiting for this device (T8.4b), until acknowledged.",
+    )
+
+
+class AdminEnrollmentCode(BaseModel):
+    """A one-time code to enroll a device (T8.3, P-78)."""
+
+    code: str = Field(description="8 characters, shown for typing.")
+    qr_text: str = Field(description="`oc-enroll:1:<address>:<code>`, drawn as the QR.")
+    address: str
+    expires_at: UTCDateTime
+
+
+class DeviceEnrollRequest(BaseModel):
+    """Enrollment by the code from the console (T8.3): proves the key by a signature over
+    ``oc-device:enroll:<code>``."""
+
+    code: str = Field(
+        min_length=4,
+        max_length=32,
+        description="As shown or scanned; case and dashes don't matter.",
+    )
+    public_key: str = Field(
+        max_length=1024, description="Base64 DER SubjectPublicKeyInfo of an EC P-256 key."
+    )
+    model: str = Field(max_length=128)
+    android_version: str = Field(max_length=32)
+    app_version_code: int = Field(ge=0)
+    signature: str = Field(
+        max_length=512,
+        description="Base64 DER ECDSA signature (SHA-256) over the UTF-8 string "
+        "`oc-device:enroll:<code>` (the code as sent).",
+    )
+
+
+class DeviceEnrollResponse(BaseModel):
+    device: DeviceResponse
+    device_token: str = Field(description=DEVICE_TOKEN_DESCRIPTION)
+    config: DeviceConfigResponse
+
+
+class DeviceAckRequest(BaseModel):
+    """A signature by the device key over
+    ``oc-device:ack:<device_id>:<command_id>:<nonce>``."""
+
+    device_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    command_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    result: Literal["done", "failed"]
+    detail: Optional[str] = Field(
+        None,
+        max_length=200,
+        description="Short and without secrets, e.g. `up_to_date`, `installing 9`, "
+        "`profile_unreachable`.",
+    )
+    nonce: str = Field(pattern=DEVICE_NONCE_PATTERN, description="As for `/v2/device/state`.")
+    signature: str = Field(
+        max_length=512,
+        description="Base64 DER ECDSA signature (SHA-256) over the UTF-8 string "
+        "`oc-device:ack:<device_id>:<command_id>:<nonce>`.",
+    )
+
+
+class DeviceAckResponse(BaseModel):
+    acknowledged: bool = Field(
+        description="False when the command was gone already (acked, replaced, cancelled or "
+        "expired); nothing to do either way."
     )
 
 
@@ -1470,6 +1677,40 @@ class OutboundCloseResponse(BaseModel):
     orders_done: int = Field(ge=0, description="Orders marked complete.")
 
 
+class ItemPartResponse(BaseModel):
+    sku: str
+    item_name: Optional[str] = Field(default=None, description="Null when not in the catalogue.")
+    quantity: int = Field(description="How many go into one of the item.")
+
+
+class ItemPartsResponse(BaseModel):
+    """What one item is made of (T13.3, P-81): its standard BOM down to parts."""
+
+    sku: str
+    assembled: bool = Field(description="False for a plain item; then `parts` is empty.")
+    parts: List[ItemPartResponse]
+
+
+class UnrecordedPartResponse(BaseModel):
+    """A part that sold in the window with no located stock (T13.2)."""
+
+    sku: str
+    item_name: Optional[str] = Field(default=None, description="Null when not in the catalogue.")
+    lines: int = Field(description="Order lines in the window that need this part.")
+    unlocated_qty: int = Field(description="Stock recorded without a location (normally 0).")
+
+
+class LocationCoverageResponse(BaseModel):
+    """Location coverage of the parts that sell (T13.2, V2_STOCK_DELTA MQ9, MQ14)."""
+
+    days: int
+    sold: int = Field(description="Parts the orders of the window need.")
+    located: int = Field(description="Of those, parts with stock at a location.")
+    unrecorded: List[UnrecordedPartResponse] = Field(
+        description="The other parts, most order lines first."
+    )
+
+
 class StockChangeResponse(BaseModel):
     """One ``warehouse.stocks_log`` row for the console (T7.13). Rows from before T4.3 have only
     ``message``; the structured fields are then null."""
@@ -1486,8 +1727,8 @@ class StockChangeResponse(BaseModel):
         default=None,
         description=(
             "adjust_set, adjust_add, transfer_out, transfer_in, pick, pick_shortfall, "
-            "pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep; null "
-            "on legacy rows."
+            "pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep, "
+            "drop_empty; null on legacy rows."
         ),
     )
     actor: Optional[str] = None

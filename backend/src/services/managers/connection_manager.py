@@ -229,6 +229,23 @@ class ConnectionManager:
         logger.debug(f"Sending {message_type.value} to {username} session")
         await self._send_raw(message_type, data, websocket, username)
 
+    async def send_to_sessions(
+        self, message_type: WSMessageType, sids: set[str], data: Any, min_contract: int = 2
+    ) -> int:
+        """Send ``data`` to the open sockets of these sessions (one device's sessions, T8.4b);
+        only sockets of ``min_contract`` or newer. Returns how many got it."""
+        targets = [
+            (ws, sid)
+            for ws, sid in list(self.socket_sessions.items())
+            if sid in sids and self.socket_contracts.get(ws, 1) >= min_contract
+        ]
+        for ws, _sid in targets:
+            username = next(
+                (u for u, sockets in self.active_connections.items() if ws in sockets), ""
+            )
+            await self._send_raw(message_type, data, ws, username)
+        return len(targets)
+
     async def send_to_user(self, message_type: WSMessageType, username: str, min_contract: int = 1):
         """``min_contract=2``: only the user's v2 sockets (``tasks_update``, never v1)."""
         connections = [

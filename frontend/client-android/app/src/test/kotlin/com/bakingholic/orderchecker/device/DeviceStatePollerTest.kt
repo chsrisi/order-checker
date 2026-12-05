@@ -50,12 +50,15 @@ class DeviceStatePollerTest {
     fun tearDown() = server.shutdown()
 
     private lateinit var session: SessionManager
+    private val updateTokens = InMemoryUpdateTokenStore()
+    private val configVersions = mutableListOf<String?>()
+    private val commands = mutableListOf<com.bakingholic.orderchecker.api.model.DeviceCommand>()
 
     private fun poller(pollMillis: Long = 5_000, now: Long = 1_764_000_000_000): DeviceStatePoller {
         val profile = ServerProfile(server.url("/").toString().trimEnd('/'))
         val api = ApiClient(OkHttpClient(), AppInfo(5, "2.0.4"), { profile }, AddressSelector())
         session = SessionManager(api, tokens)
-        return DeviceStatePoller(api, session, keys, registrations, pollMillis) { now }
+        return DeviceStatePoller(api, session, keys, registrations, pollMillis, updateTokens, { configVersions += it }, { commands += it }) { now }
     }
 
     @Test
@@ -201,5 +204,50 @@ class DeviceStatePollerTest {
             "Switched by the admin to eko.",
             logoutReasonText(DeviceLogoutReason(DeviceLogoutReason.Kind.SWITCH, "eko")).en,
         )
+    }
+
+    // --- update token (T8.2) ---
+
+    @Test
+    fun aPollWithoutATokenAsksAndKeepsTheAnswer() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"assignment":null,"logout_reason":null,"device_token":"tok-2"}"""))
+        poller().pollOnce()
+        val sent = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertEquals("true", sent["needs_token"]!!.jsonPrimitive.content)
+        assertEquals("tok-2", updateTokens.load())
+    }
+
+    @Test
+    fun aPollWithATokenDoesNotAsk() = runBlocking {
+        updateTokens.save("tok-old")
+        server.enqueue(state())
+        poller().pollOnce()
+        val sent = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertNull(sent["needs_token"])
+        assertEquals("tok-old", updateTokens.load())
+    }
+
+    @Test
+    fun aRevokedPollClearsTheToken() = runBlocking {
+        updateTokens.save("tok-old")
+        server.enqueue(MockResponse().setResponseCode(403).setBody("""{"detail":"Device revoked","code":"device_revoked"}"""))
+        assertTrue(poller().pollOnce() is DeviceState.Revoked)
+        assertNull(updateTokens.load())
+    }
+
+    @Test
+    fun aPollPassesTheConfigVersionOn() = runBlocking {
+        updateTokens.save("tok")
+        server.enqueue(MockResponse().setBody("""{"assignment":null,"logout_reason":null,"config_version":"abc123"}"""))
+        poller().pollOnce()
+        assertEquals(listOf<String?>("abc123"), configVersions)
+    }
+
+    @Test
+    fun aPollPassesWaitingCommandsOn() = runBlocking {
+        updateTokens.save("tok")
+        server.enqueue(MockResponse().setBody("""{"assignment":null,"logout_reason":null,"commands":[{"id":"c1","kind":"update_now"}]}"""))
+        poller().pollOnce()
+        assertEquals(listOf("c1"), commands.map { it.id })
     }
 }

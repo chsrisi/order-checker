@@ -92,3 +92,21 @@ describe('change wording', () => {
     expect(defaultSince(new Date('2026-11-27T12:00:00Z'))).toBe(new Date('2026-11-20T12:00:00Z').getTime())
   })
 })
+
+describe('location labels in stock (T13.7)', () => {
+  const show = (l: string) => (l === '203' ? 'L2 Cluster 1 · 203' : l)
+  const labelOf = (l: string) => (l === '203' ? 'L2 Cluster 1' : null)
+
+  it('finds an item by its location label', () => {
+    const items = stockByItem(rows)
+    const none: StockFilter = { q: '', zero: false, noLocation: false, location: null }
+    expect(filterStock(items, { ...none, q: 'cluster 1' }, labelOf).map((i) => i.sku)).toEqual(['SKU-B'])
+    expect(filterStock(items, { ...none, q: 'cluster 1' }).map((i) => i.sku)).toEqual([]) // no layout
+  })
+
+  it('names locations by label in the change text', () => {
+    expect(describeChange(change({ reason: 'adjust_set', location: '203' }), show)).toBe('counted at L2 Cluster 1 · 203')
+    expect(reasonText(change({ reason: 'transfer_out', location: '201', ref_id: '203' }), show)).toBe('moved from 201 to L2 Cluster 1 · 203')
+    expect(describeChange(change({ reason: 'adjust_set', location: '203' }))).toBe('counted at 203')
+  })
+})

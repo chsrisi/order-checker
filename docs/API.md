@@ -40,13 +40,18 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | GET/DELETE | `/admin/users` | Admin | List (`{username, scope, language}`)/delete client users. Delete restores the stock of the user's pick entries (like `DELETE /pick-items/{id}`), deletes its scans and tokens, releases its orders and closes its WebSocket sessions |
 | POST | `/admin/users` | Admin | Create a client-scope operator `{username, password}`; 409 if the username exists |
 | POST | `/admin/users/{username}/password` | Admin | Reset a client password `{password}`; revokes all sessions and closes sockets; 404 for unknown or admin accounts |
-| GET | `/admin/devices` | Admin | v2 devices, most recently seen first: `id`, `status` (`pending`/`active`/`revoked`), `current_username`, `model`, `android_version`, `app_version_code`, `enrolled_at`, `last_seen_at`, `online`, `reachable` (polled from its login screen within 30 s), `assignment` (`{username, mode, admin, created_at, expires_at}` or null), `last_assignment` (`{username, mode, admin, outcome, at}`, outcome `collected`/`expired`/`replaced`/`cancelled`/`invalid`, kept 1 h). Live: WS `devices_update` |
+| GET | `/admin/devices` | Admin | v2 devices, most recently seen first: `id`, `status` (`pending`/`active`/`revoked`), `current_username`, `model`, `android_version`, `app_version_code`, `enrolled_at`, `last_seen_at`, `online`, `reachable` (polled from its login screen within 30 s), `assignment` (`{username, mode, admin, created_at, expires_at}` or null), `last_assignment` (`{username, mode, admin, outcome, at}`, outcome `collected`/`expired`/`replaced`/`cancelled`/`invalid`, kept 1 h), `has_update_token` (T8.2), `config` (the pushed settings, T8.5, or null), `commands` (waiting, `[{id, kind, admin, created_at, expires_at}]`, T8.4b), `last_command` (`{id, kind, admin, outcome: done\|failed\|cancelled, detail, at}`, kept 1 h). Live: WS `devices_update` |
+| POST | `/admin/devices/enrollment-code` | Admin | A one-time code to enroll a device (T8.3): `{code, qr_text, address, expires_at}`; `qr_text` = `oc-enroll:1:<DEVICE_ENROLL_ADDRESS>:<code>`, 8 characters of Crockford base32, valid 10 min, one live code per admin (a new one replaces it). 409 `enrollment_not_configured` without `DEVICE_ENROLL_ADDRESS`; 503 Redis down |
+| POST | `/admin/devices/{id}/commands` | Admin | `{kind: "update_now"\|"refresh_config"}` (T8.4b). Replaces a waiting command of that kind; sent to the device's open v2 sockets at once, else in its next state poll; waits up to `DEVICE_COMMAND_TTL_SECONDS` (24 h) for the device's ack. 409 `device_is_revoked`; 404; 503 Redis down. Returns the device |
+| DELETE | `/admin/devices/{id}/commands/{kind}` | Admin | Cancel a waiting command; idempotent. 503 Redis down. Returns the device |
+| PUT | `/admin/devices/{id}/config` | Admin | Replace the settings pushed to the device (T8.5): `{server_profile?: {primary, fallback?}, scan_input?: "wedge", scan_suffix?: "enter"\|"tab", warehouse_map?: bool}` (`warehouse_map`: T13.8). A key left out or null is not pushed; `{}` clears all. Addresses are `http(s)://host[:port]` without a path; `camera` and unknown keys are 422. 404 unknown. Returns the device |
 | POST | `/admin/devices/{id}/approve` | Admin | `pending` → `active` (T8.1). Idempotent on `active`; 409 `Device is revoked`; 404 unknown. Returns the device |
 | PATCH | `/admin/devices/{id}` | Admin | Rename `{label}` (at most 40, trimmed; empty or null clears it) (T8.6). 404 unknown. Returns the device |
 | POST | `/admin/devices/{id}/logout` | Admin | "Log out this device" (T8.4a): ends every session on it (sockets close), drops a waiting switch; the workers' other devices stay. 409 revoked, 404 unknown. `{message}` |
 | POST | `/admin/devices/{id}/assign` | Admin | Switch the worker `{username, mode: direct\|preselect}` (default `direct`). Ends the device's sessions; the device collects it on its next state poll within 10 min. `direct` needs `active` (409 "Device is not approved"); 409 revoked; 404 unknown device or not a client account; 503 Redis down (nothing changed). A new one replaces the old. Returns the device |
 | DELETE | `/admin/devices/{id}/assign` | Admin | Cancel a waiting switch; idempotent. 503 Redis down. Returns the device |
 | POST | `/admin/devices/{id}/revoke` | Admin | `pending`/`active` → `revoked`, final. Ends every session on that device and closes its sockets (the workers' other devices stay logged in); the device can no longer register, ask for or collect a login. Idempotent on `revoked`; 404 unknown. Returns the device |
+| GET | `/admin/stock/unrecorded` | Admin | Parts to record (T13.2): `?days=` 7–365 (default 90) → `{days, sold, located, unrecorded: [{sku, item_name, lines, unlocated_qty}]}`. `sold` = parts the orders with `ship_by` in the window need, resolved like the order payload (marketplace BOM, else the line's SKU, then the standard BOM to parts); `located` = those with stock > 0 at a location; `unrecorded` = the others, most order lines first |
 | GET | `/admin/login-requests` | Admin | Pending login requests, oldest first: `id`, `username`, `match_code`, device, IP, `created_at`, `expires_at` |
 | POST | `/admin/login-requests/{id}/approve`, `/deny` | Admin | Decide. 404 expired or cancelled, 409 already decided |
 | PUT | `/admin/users/{username}/language` | Admin | Set a client account's language `{language: "id" \| "en"}` → the user `{username, scope, language}`; applies at that worker's next session start; 404 `worker_not_found` for unknown or admin accounts |
@@ -77,7 +82,7 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | POST | `/admin/tasks/{id}/close` | Admin | Close a **blocked** pick task as done with what was picked (409 otherwise) |
 | GET | `/admin/order-tasks` | Admin | Claimed active orders not yet *Picked*, per worker (`?assigned_to=`): `{order_sn, owner_user, ship_by, status, state, done_skus, required_skus}`; read-only, derived |
 | GET | `/admin/export/scans` | Admin | CSV of every outbound scan (open and closed), newest first |
-| GET | `/admin/export/stocks` | Admin | Inventory CSV |
+| GET | `/admin/export/stocks` | Admin | Inventory CSV: `ID, SKU, Item Name, Stock, Location, Location Label`; the label comes from the warehouse layout (empty without one, T13.7) |
 | DELETE | `/admin/clear/outbound-items` | Admin | Permanently clear scan records |
 | GET | `/admin/bom/headers` | Admin | Standard and marketplace BOM roots |
 | GET | `/admin/bom/tree` | Admin | Resolve one BOM: exactly one of `sku` / `shopee_id`; `qty` ≥ 1 (422 otherwise) |
@@ -126,6 +131,19 @@ v2 only (V2_PICKING_DELTA; admins get 403):
 | `POST /v2/shopee/orders/{order_sn}/picks/unassign` `{sku, qty}` | Take a quantity off the order and return it to stock. 404 not picked; 409 completed, or more than is picked |
 | `POST /v2/shopee/orders/{order_sn}/takeover` | Take the order, and every pick already made for it, from whoever holds it (T12.4; the app confirms first) → `{order_sn, owner_user, previous_owner}`. Unclaimed: claimed; already yours: nothing changes. Stock unchanged; audit `order.take_over`; the previous holder, the caller and admins get `shopee_orders_update` and `pick_item_entries_update`. 403 admin; 404 `order_not_found`; 409 `order_completed` |
 
+Items (v2 only; workers and admins, like `/v2/items/find`):
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /v2/items/{sku}/parts` | What the item is made of (T13.3): its standard BOM down to parts, as an order line by that SKU → `{sku, assembled, parts: [{sku, item_name, quantity}]}`, quantities per one item, a part reached twice summed. A plain item (no BOM, or a BOM without details) → `assembled: false, parts: []`. The SKU must match exactly (no barcode lookup). 404 `item_not_found` |
+
+Warehouse map (T13.6; workers and admins):
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /v2/layout` | The warehouse layout, schema v2 (`backend/src/layout_data.py`, `tools/warehouse-layout/README.md`): `{version: 2, locationRule, floors: [{index, name, grid: {colX, rowY}, outlines: {below, right}, regions: [{id, kind, name, labelAt, cells, locations?, label?}]}], connectors}`; `kind` is `cluster`, `stairs`, `lift`, `wc` or `floor`; clusters carry `locations` and `label` (empty and null for an unnamed one). **Not version-gated** (the console reads it). `ETag`; `If-None-Match` → 304. 404 `layout_missing`; 503 `layout_invalid` |
+| `POST /v2/events` `{name, props?}` | One trial event of the map (S6), logged as a `client_event` line with the user and session; nothing stored → `{recorded: true}`. `name`: `finder_tray_opened`, `map_floor_switched`, `cluster_tapped`, `full_map_opened`, `record_location_tapped`, `bin_lookup`; `props`: at most 8, plain values, strings ≤ 100. 422 otherwise |
+
 Tasks (T9.2; only the assigned worker, admins get 403; 404 when the task is not the caller's):
 
 | Endpoint | Purpose |
@@ -164,18 +182,44 @@ once), `denied` or `expired`. `POST …/{id}/cancel` is idempotent. 400 bad sign
 nonce, 503 Redis down. Signed string: SYSTEM_REFERENCE §5.
 
 **Device registration (operator token, not gated).** `POST /v2/device/register`
-`{public_key, model, android_version, app_version_code, signature}` → the device
+`{public_key, model, android_version, app_version_code, signature, needs_token?}` → the device
 `{id, status, label, model, android_version, app_version_code, current_username, enrolled_at,
-last_seen_at}`. `public_key` is the base64 DER SubjectPublicKeyInfo of the app's Android
+last_seen_at, device_token, config_version}`. `public_key` is the base64 DER SubjectPublicKeyInfo of the app's Android
 Keystore EC P-256 key; `signature` is the base64 DER ECDSA/SHA-256 signature over the UTF-8
 `sid` claim of the access token used for the call. New devices are `pending`; calling it again
 is idempotent (call it after every login). **400** bad key or signature, **403** device revoked
-(the calling session is revoked too, T8.1: log out locally).
+(the calling session is revoked too, T8.1: log out locally). `needs_token: true` (T8.2): the app
+holds no update token; an `active` device then gets a new one in `device_token` (replacing any
+earlier one; otherwise `null`). Keep it encrypted; the server keeps only its hash.
 It binds the session to the device; from then on every gated `/v2` request updates the
 device's `last_seen_at` and `app_version_code` (from `X-Client-Version`).
 
 **Device state (no token, gated, signed by the device key; T8.4a).** `POST /v2/device/state`
-`{device_id, nonce, signature}` → `{assignment, logout_reason}`. `nonce` is
+`{device_id, nonce, signature, needs_token?}` → `{assignment, logout_reason, device_token,
+config_version, commands}` (`needs_token` and `device_token` as on register, T8.2;
+`config_version` as below; `commands` `[{id, kind}]` waiting for the device, T8.4b).
+
+**Device enrollment (no user token, gated; T8.3).** `POST /v2/device/enroll` `{code, public_key,
+model, android_version, app_version_code, signature}`; `code` from the console's QR (the part
+after the last `:` of `oc-enroll:1:<address>:<code>`, sent to `<address>`) or typed (case, dashes
+and I/L/O look-alikes don't matter); `signature` over `oc-device:enroll:<code>` (the code as
+sent). Consumes the code and makes the device `active` (new, or `pending` before; `active` stays
+and gets a new token) → `{device, device_token, config}`: keep the token as from register, apply
+the config as from `GET /v2/device/config`. No session is bound: log in as usual afterwards.
+**403** `device_revoked` (the code stays usable); **404** `enrollment_code_invalid`; **429**
+`too_many_enrollments` (10 a minute per address); **503** Redis down.
+
+**Device commands (no user token, gated, signed; T8.4b).** A command (`update_now`: check for an
+update now and offer it; `refresh_config`: fetch `GET /v2/device/config` again) arrives as a
+`device_command` frame on the device's own v2 sockets (logged in; also right after a socket
+connects) and in `commands` of every state poll (login screen), **again until acknowledged**:
+skip ids already handled. Report the end with `POST /v2/device/ack` `{device_id, command_id,
+result: "done"|"failed", detail?, nonce, signature}`, signed over
+`oc-device:ack:<device_id>:<command_id>:<nonce>` (nonce as for the state poll) →
+`{acknowledged}` (false: it was gone already). `detail` is short and has no secrets
+(`up_to_date`, `installing 9`, `profile_unreachable`). For `update_now`, ack **before** starting
+the install (the install replaces the process). **400** bad signature, nonce reused or clock off;
+**403** not registered or revoked; **503** Redis down. `nonce` is
 `<unix seconds>-<8–48 of [A-Za-z0-9_]>`; `signature` is over
 `oc-device:state:<device_id>:<nonce>`. Poll every 5 s on the login screen in the foreground.
 `assignment` (once): `{username, mode: "direct", tokens}` (a session bound to this device: use
@@ -185,7 +229,20 @@ worker, ask for the password). `logout_reason` (once): `{kind: "logout"}` or
 **403** device not registered or revoked; **429** more than one poll per 2 s; **503** Redis
 down (password login still works).
 
-**Client updates (public, not gated).** `GET /v2/client/latest` →
+**Device config (no user token, gated; T8.5).** `GET /v2/device/config` with `X-Device-Token`
+(always required, whatever the update setting) → `{version, label, server_profile, scan_input,
+scan_suffix, warehouse_map}`. A null key is not pushed: keep the app's own value. `server_profile` is
+`{primary, fallback, access_client_id, access_client_secret}`, the service token from the
+server's settings (null when it has none: keep the typed one). Apply a profile only after one of
+its addresses answers `GET /v2/meta`; never log out for it. `register` and `state` answers carry
+`config_version`: fetch when it differs from the applied `version`. A key added after T8.5
+(`warehouse_map`) joins the version's hash only once set, so adding it moved no device's version. **401**
+`device_token_required` (no valid token: ask for a new one with `needs_token`).
+
+**Client updates (no login, not gated).** Send `X-Device-Token: <update token>` when the device
+has one (T8.2). While the server's `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN` is off (the default)
+both routes are public and a missing or wrong token is ignored; once it is on, a request without
+the token of an `active` device gets **401** `device_token_required`. `GET /v2/client/latest` →
 `{version_code, version_name, apk_url, sha256, size_bytes, min_supported_version_code, notes,
 published_at}` (404 while nothing is published); `GET /v2/client/apk/{version_code}` → the APK
 (`application/vnd.android.package-archive`, 404 if unknown). `apk_url` is a path; resolve it
@@ -273,6 +330,8 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `order_completed` | 409 | | Order already completed |
 | `order_picking_closed` | 409 | `status` | Order is no longer open on the marketplace |
 | `item_not_found` | 404 | `sku` | No item with that SKU or barcode |
+| `layout_missing` | 404 | | No warehouse layout installed on the server (T13.6) |
+| `layout_invalid` | 503 | | The warehouse layout files break a rule; the server log says which (T13.6) |
 | `nothing_picked` | 404 | `sku` | Nothing of the SKU picked here to unassign |
 | `pick_quantity_exceeded` | 409 | `sku`, `picked`, `requested` | Unassign larger than what was picked |
 | `pick_entry_not_found` | 404 | | Pick entry missing or not yours |
@@ -308,6 +367,10 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `device_revoked` | 403 | | Device revoked by the admin |
 | `nonce_used` | 400 | | Signed request replayed |
 | `clock_off` | 400 | | Device clock too far from the server's |
+| `device_token_required` | 401 | | Update endpoints: no valid `X-Device-Token` while the server requires one (T8.2) |
+| `enrollment_not_configured` | 409 | | Admin: `DEVICE_ENROLL_ADDRESS` is not set, so no enrollment codes (T8.3) |
+| `enrollment_code_invalid` | 404 | | Enrollment code unknown, used or expired (T8.3) |
+| `too_many_enrollments` | 429 | | More than 10 enrollment tries a minute from this address (T8.3) |
 | `invalid_username` | 422 | | Dev: a console username may only use letters, digits and `_` (1–64) |
 | `password_too_short` | 422 | `min` | Dev: console passwords need at least `min` (12) characters |
 | `username_taken` | 409 | | Dev: the username already exists |
@@ -360,7 +423,7 @@ updates. Responses and server broadcasts have this envelope:
 ```
 
 Valid types are `users_update`, `login_requests_update` (admins), `devices_update` (admins), `outbound_update`, `shopee_orders_update`,
-`pick_item_entries_update`, `stocks_update`, `tasks_update` (admins and v2 sockets only), `shopee_ip_update` (admins, `[{ip, undeclared_since, last_seen_at}]` on a change only), and `error`. Clients should ignore
+`pick_item_entries_update`, `stocks_update`, `tasks_update` (admins and v2 sockets only), `shopee_ip_update` (admins, `[{ip, undeclared_since, last_seen_at}]` on a change only), `device_command` (v2 sockets of that device's sessions only, `[{id, kind}]`, T8.4b), and `error`. Clients should ignore
 unknown future event types and reconnect with a newly issued ticket.
 
 **Contract v2 socket (`/v2/ws`, since v0.6.0).** Ticket from `POST /v2/auth/ws-token`, then

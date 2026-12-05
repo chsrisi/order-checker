@@ -14,6 +14,7 @@ import com.bakingholic.orderchecker.ops.OpsRepository
 import com.bakingholic.orderchecker.ops.OrderPick
 import com.bakingholic.orderchecker.ops.QueueState
 import com.bakingholic.orderchecker.ops.ScanQueue
+import com.bakingholic.orderchecker.ops.Tray
 import com.bakingholic.orderchecker.ws.WsClient
 import com.bakingholic.orderchecker.ws.WsEventType
 import java.util.Base64
@@ -445,5 +446,92 @@ class OpsControllerTest {
         ops.clear()
         assertTrue(ops.orderQueue.lines.value.isEmpty())
         assertEquals(0, ops.pendingScans)
+    }
+
+    // ------------------------------------------------------------------ Finder tray (T13.4)
+
+    private fun stockSnapshot(json: String) = repo.apply(WsEventType.STOCKS, Json.parseToJsonElement(json).jsonArray)
+
+    private fun found(json: String) = answer(200, json)
+
+    @Test
+    fun aSingleSearchResultOpensItsTray() {
+        found("""[{"sku":"SKU-0012","item_name":"Ceramic mug","location":"203"}]""")
+        ops.find("mug")
+        assertEquals(Tray.Item("SKU-0012", "Ceramic mug"), waitFor { ops.tray.value })
+        assertEquals("/v2/items/find?query=mug", server.takeRequest(5, TimeUnit.SECONDS)!!.path)
+
+        found("""[{"sku":"A","item_name":null,"location":null},{"sku":"B","item_name":null,"location":null}]""")
+        ops.find("x")
+        waitFor { ops.found.value?.takeIf { it.size == 2 } }
+        assertNull(ops.tray.value) // several: the worker picks one
+    }
+
+    @Test
+    fun aLocationOnRecordKeepsNotFoundQuiet() {
+        stockSnapshot("""[{"id":1,"sku":"SKU-0012","stock":36,"location":"203"}]""")
+        found("[]")
+        ops.find("203")
+        waitFor { ops.found.value }
+        assertEquals("203", ops.lastQuery.value)
+        assertNull(messages.poll(300, TimeUnit.MILLISECONDS))
+
+        found("[]")
+        ops.find("nothing")
+        assertEquals("No items found.", message().plain)
+    }
+
+    @Test
+    fun partsOfAnAssembledItemAPlainItemAndAFailure() {
+        answer(200, """{"sku":"KIT","assembled":true,"parts":[{"sku":"FLOUR","item_name":"Flour","quantity":2}]}""")
+        val kit = kotlinx.coroutines.runBlocking { ops.itemParts("KIT A/B") }
+        assertEquals(PartsLookup.Parts(listOf(Triple("FLOUR", "Flour", 2))), kit)
+        assertEquals("/v2/items/KIT%20A%2FB/parts", server.takeRequest(5, TimeUnit.SECONDS)!!.path)
+
+        answer(200, """{"sku":"FLOUR","assembled":false,"parts":[]}""")
+        assertEquals(PartsLookup.Plain, kotlinx.coroutines.runBlocking { ops.itemParts("FLOUR") })
+
+        answer(503, """{"detail":"down"}""")
+        assertTrue(kotlinx.coroutines.runBlocking { ops.itemParts("FLOUR") } is PartsLookup.Failed)
+    }
+
+    @Test
+    fun logoutClosesTheTray() {
+        ops.openTray(Tray.Location("203"))
+        ops.clear()
+        assertNull(ops.tray.value)
+    }
+
+    private fun <T> waitFor(read: () -> T?): T {
+        repeat(100) {
+            read()?.let { return it }
+            Thread.sleep(50)
+        }
+        error("timed out")
+    }
+
+    // ------------------------------------------------------------------ map trial events (T13.8)
+
+    @Test
+    fun eventsArePostedAndAFailureIsIgnored() {
+        answer(200, """{"recorded":true}""")
+        ops.event("finder_tray_opened", "on_map" to true, "floor" to 2, "none" to null)
+        val request = server.takeRequest(5, TimeUnit.SECONDS)!!
+        assertEquals("/v2/events", request.path)
+        assertEquals(
+            Json.parseToJsonElement("""{"name":"finder_tray_opened","props":{"on_map":true,"floor":2,"none":null}}"""),
+            Json.parseToJsonElement(request.body.readUtf8()),
+        )
+        answer(503, """{"detail":"down"}""")
+        ops.event("bin_lookup") // nothing thrown, no message
+        server.takeRequest(5, TimeUnit.SECONDS)
+        assertNull(messages.poll(300, TimeUnit.MILLISECONDS))
+    }
+
+    @Test
+    fun withoutALayoutStoreLocationsPassThrough() {
+        assertEquals("203", ops.locations.value.displayLocation("203"))
+        assertEquals(false, ops.mapEnabled.value)
+        ops.refreshLayout() // no store: nothing happens
     }
 }

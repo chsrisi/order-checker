@@ -31,7 +31,13 @@ data class StockItem(val sku: String, val name: String?)
  * is hidden (blind, V2_TASKS_DELTA T6). [location] is null for a `single` mode task (P-29): the
  * item's recorded location is then the one to scan.
  */
-data class StockLock(val sku: String, val location: String?, val blind: Boolean = true)
+data class StockLock(
+    val sku: String,
+    val location: String?,
+    val blind: Boolean = true,
+    /** False for the Finder's *Catat lokasi* (T13.4, P-84): the same lock, worded for recording. */
+    val task: Boolean = true,
+)
 
 data class LocationChange(val location: String?, val before: Int, val after: Int)
 
@@ -99,14 +105,14 @@ data class StockFlow(
         if (scanned.isEmpty()) return fail(R.string.err_scan_shelf)
         val expected = lock?.location ?: lock?.let { recordedLocations(stocks, it.sku).firstOrNull() }
         if (lock != null && expected != null && !sameLocation(scanned, expected)) {
-            return fail(R.string.err_task_for, expected, scanned)
+            return fail(if (lock.task) R.string.err_task_for else R.string.err_record_for, expected, scanned)
         }
         return copy(step = StockStep.ITEM, location = canonicalLocation(stocks, scanned), error = null)
     }
 
     fun chooseItem(found: StockItem, stocks: List<StockRow>): StockFlow {
         if (lock != null && !found.sku.equals(lock.sku, ignoreCase = true)) {
-            return fail(R.string.err_task_for, lock.sku, found.sku)
+            return fail(if (lock.task) R.string.err_task_for else R.string.err_record_for, lock.sku, found.sku)
         }
         val withItem = copy(item = found, error = null, mismatch = null)
         if (single) {

@@ -148,6 +148,28 @@
     <string name="no_scans">No items scanned yet</string>
     <string name="finder_field">Scan or type SKU / name</string>
 
+    <!-- Finder tray (T13.4) -->
+    <string name="tray_total">Total: %1$d</string>
+    <string name="tray_no_stock">No stock recorded yet</string>
+    <string name="tray_no_stock_hint">Nobody has recorded where this item is kept or how many there are.</string>
+    <string name="tray_record">Record location</string>
+    <string name="tray_record_hint">Recording %1$s: scan its location, then the item, then count.</string>
+    <string name="tray_parts_title">Made from:</string>
+    <string name="tray_part_qty">%1$d× per item</string>
+    <string name="tray_parts_loading">Loading the parts…</string>
+    <string name="tray_parts_failed">Couldn\'t load the parts.</string>
+    <string name="tray_expand">Expand</string>
+    <string name="tray_collapse">Collapse</string>
+    <string name="finder_location_row">📍 Location %1$s · items: %2$d</string>
+    <string name="location_sheet_title">Location %1$s</string>
+    <string name="location_sheet_empty">No stock recorded here.</string>
+    <string name="err_record_for">You\'re recording %1$s, not %2$s.</string>
+    <string name="settings_map">Warehouse map</string>
+    <string name="settings_map_hint">Show the floor plan in the Finder, when the server allows it. The console can set this per device.</string>
+    <string name="tray_not_on_map">%1$s · not on the map</string>
+    <string name="map_floor_chip">%1$s · %2$d</string>
+    <string name="map_description">Floor plan of %1$s</string>
+
     <!-- Stockkeeping (Lokasi = where, Rak = the shelf scanned) -->
     <string name="stock_receive">Receive</string>
     <string name="stock_receive_hint">Put new stock on a shelf</string>
@@ -323,4 +345,18 @@
     <string name="take_over_text">%1$s is working on this order. The order and what was picked for it move to you; stock does not change.</string>
     <string name="msg_taken_over">%1$s is yours now.</string>
     <string name="fail_take_over">Failed to take over the order.</string>
+
+    <!-- Device enrollment by QR (T8.3) -->
+    <string name="enroll_title">Enroll by QR</string>
+    <string name="enroll_hint">In the console: Devices → Enroll a device. Scan its QR or type its code.</string>
+    <string name="enroll_field">Enrollment code</string>
+    <string name="enroll_action">Enroll</string>
+    <string name="enroll_working">Enrolling…</string>
+    <string name="enroll_done">Enrolled and approved. A worker can log in now.</string>
+    <string name="enroll_not_a_code">This is not an enrollment code.</string>
+    <string name="enroll_code_invalid">Code unknown, used or expired. Create a new one in the console.</string>
+    <string name="enroll_too_many">Too many tries. Wait a minute.</string>
+    <string name="enroll_revoked">This device was revoked. Reinstall the app to enroll it as a new device.</string>
+    <string name="enroll_unreachable">Server %1$s is not reachable.</string>
+    <string name="enroll_failed">Enrollment failed (%1$s).</string>
 </resources>

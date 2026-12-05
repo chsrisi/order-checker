@@ -152,6 +152,28 @@
     <string name="no_scans">Belum ada yang di-scan</string>
     <string name="finder_field">Scan atau ketik SKU / nama</string>
 
+    <!-- Finder tray (T13.4) -->
+    <string name="tray_total">Total: %1$d</string>
+    <string name="tray_no_stock">Stok belum dicatat</string>
+    <string name="tray_no_stock_hint">Belum ada yang mencatat di mana barang ini disimpan dan berapa jumlahnya.</string>
+    <string name="tray_record">Catat lokasi</string>
+    <string name="tray_record_hint">Catat %1$s: scan lokasinya, lalu barangnya, lalu hitung.</string>
+    <string name="tray_parts_title">Dirakit dari:</string>
+    <string name="tray_part_qty">%1$d× per barang</string>
+    <string name="tray_parts_loading">Memuat komponen…</string>
+    <string name="tray_parts_failed">Komponen tidak bisa dimuat.</string>
+    <string name="tray_expand">Perbesar</string>
+    <string name="tray_collapse">Perkecil</string>
+    <string name="finder_location_row">📍 Lokasi %1$s · barang: %2$d</string>
+    <string name="location_sheet_title">Lokasi %1$s</string>
+    <string name="location_sheet_empty">Tidak ada stok tercatat di sini.</string>
+    <string name="err_record_for">Yang dicatat %1$s, bukan %2$s.</string>
+    <string name="settings_map">Peta gudang</string>
+    <string name="settings_map_hint">Tampilkan denah lantai di Finder, jika server mengizinkan. Konsol bisa mengatur ini per perangkat.</string>
+    <string name="tray_not_on_map">%1$s · tidak ada di denah</string>
+    <string name="map_floor_chip">%1$s · %2$d</string>
+    <string name="map_description">Denah %1$s</string>
+
     <!-- Stockkeeping (Lokasi = where, Rak = the shelf scanned) -->
     <string name="stock_receive">Terima</string>
     <string name="stock_receive_hint">Taruh stok baru di rak</string>
@@ -327,4 +349,18 @@
     <string name="take_over_text">Pesanan ini sedang dikerjakan %1$s. Pesanan dan barang yang sudah diambil untuknya pindah ke Anda; stok tidak berubah.</string>
     <string name="msg_taken_over">%1$s sekarang milik Anda.</string>
     <string name="fail_take_over">Gagal mengambil alih pesanan.</string>
+
+    <!-- Device enrollment by QR (T8.3) -->
+    <string name="enroll_title">Daftar dengan QR</string>
+    <string name="enroll_hint">Di konsol: Perangkat → Daftarkan perangkat. Scan QR-nya atau ketik kodenya.</string>
+    <string name="enroll_field">Kode pendaftaran</string>
+    <string name="enroll_action">Daftar</string>
+    <string name="enroll_working">Mendaftarkan…</string>
+    <string name="enroll_done">Terdaftar dan disetujui. Pekerja sekarang bisa login.</string>
+    <string name="enroll_not_a_code">Ini bukan kode pendaftaran.</string>
+    <string name="enroll_code_invalid">Kode tidak dikenal, sudah dipakai, atau kedaluwarsa. Buat kode baru di konsol.</string>
+    <string name="enroll_too_many">Terlalu banyak percobaan. Tunggu satu menit.</string>
+    <string name="enroll_revoked">Perangkat ini sudah di-revoke. Instal ulang aplikasi untuk mendaftar sebagai perangkat baru.</string>
+    <string name="enroll_unreachable">Server %1$s tidak terjangkau.</string>
+    <string name="enroll_failed">Pendaftaran gagal (%1$s).</string>
 </resources>

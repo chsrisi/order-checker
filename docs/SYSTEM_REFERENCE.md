@@ -150,7 +150,12 @@ CHECK `ck_users_language`; NULL = Indonesian).
 **`auth.audit_log`** (T11.3, P-51): `id` bigint PK; `at` (indexed); `actor` (username, or `cli`
 for a server script); `action` (`account.create.admin`, `account.create.dev`,
 `account.reset.admin`, `account.reset.dev`, `account.remove.admin`, …; `order.take_over`,
-`order.release`, `order.reassign` with `inputs` `{order_sn, from, to}`, T12.4); `target`; `inputs`
+`order.release`, `order.reassign` with `inputs` `{order_sn, from, to}`, T12.4; device actions
+since T8.4b (`services/device_audit.py`, DC11), target = device id: `device.approve`,
+`device.revoke`, `device.rename`, `device.config`, `device.assign`, `device.assign_cancel`,
+`device.logout`, `device.command`, `device.command_cancel`, and `device.command_ack` with actor
+`device:<id>`, `ok` false for a failed command, `result` its detail; login requests stay
+log-only); `target`; `inputs`
 JSONB (never a password, token or code); `ok`; `result`. Written by the service functions
 (`services/account_service.py`), so the console and the scripts leave the same rows. Kept
 indefinitely.
@@ -164,7 +169,10 @@ the refresh-cleanup task once `expires_at` passed, and with the user.
 
 **`auth.devices`** (T6.6): `id` PK (uuid hex); `public_key` UNIQUE (base64 DER SPKI, P-256);
 `status` `pending`|`active`|`revoked` (CHECK); `label`, `model`, `android_version`,
-`app_version_code`; `token_hash` (unused until T8.2); `current_username` FK → users
+`app_version_code`; `token_hash` (SHA-256 hex of the device's update token, T8.2: written when
+an `active` device asks with `needs_token`, replaced on each new issue, cleared on revoke);
+`config` JSONB nullable (T8.5: the settings pushed to the app, only the keys set:
+`server_profile` `{primary, fallback}`, `scan_input`, `scan_suffix`, `warehouse_map` (T13.8)); `current_username` FK → users
 `ON DELETE SET NULL` (the SQL word `current_user` is reserved); `enrolled_at`, `last_seen_at`.
 `auth.sessions.device_id` FK → devices `ON DELETE SET NULL` (indexed, NULL for v1 and admin).
 
@@ -228,7 +236,7 @@ reaching 0 is deleted.
 structured since T4.3: `sku` (indexed), `location`, `delta`, `before`, `after`, `reason`,
 `actor`, `ref_type`, `ref_id`. Reasons: `adjust_set`, `adjust_add`, `transfer_out`,
 `transfer_in`, `pick`, `pick_shortfall`, `pick_restore`, `mode_merge`, `cutover_clear`,
-`migration_merge`, `task_cancel_keep` (meanings: OPERATIONS "Stock audit log"). `ref_type`:
+`migration_merge`, `task_cancel_keep`, `drop_empty` (meanings: OPERATIONS "Stock audit log"). `ref_type`:
 `pick_entry` (order and v1 picks), `task` (every stock change a task causes), `transfer`,
 `pick_entries` (cutover).
 
@@ -269,6 +277,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `e5b8f3a1c2d4` | `auth.devices`, `sessions.device_id` (additive) |
 | `f6c9a4b2d3e5` | app-written timestamps become `timestamptz` (values kept as UTC) |
 | `a7d1c3e5f2b4` | `orders.tasks`, `orders.task_lines`, `pick_item_entries.task_line_id`; `owner_user` nullable for task picks only (CHECK). Downgrade deletes task picks without returning stock |
+| `d7e9a1c3b5f2` | `auth.devices.config` JSONB nullable (T8.5, additive; downgrade drops the pushed settings, the apps keep what they applied) |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -291,7 +300,10 @@ previous release tag.
 | `device_assign_index` | sorted set of the assignments' JSON by expiry | none (members removed on collect, cancel, replace, expiry) | admins; the expiry sweeper |
 | `device_assign_last:<device>` | last assignment's outcome (JSON) | 3600 s | admin actions, polls, sweeper |
 | `device_logout_reason:<device>` | `{kind: logout\|switch, admin, username}` | 24 h; read once (`GETDEL`) | admin logout or switch that ended a session |
-| `device_state_rate:<device>`, `device_state_nonce:<device>:<nonce>`, `device_seen:<device>` | poll limit, seen nonces, "reachable" | 2 s; 600 s; 30 s | device state polls |
+| `device_state_rate:<device>`, `device_state_nonce:<device>:<nonce>`, `device_seen:<device>` | poll limit, seen nonces (polls and acks), "reachable" | 2 s; 600 s; 30 s | device state polls |
+| `device_cmd:<device>:<kind>` | a waiting command (JSON), one per kind, until acked | `DEVICE_COMMAND_TTL_SECONDS` (86400) | admin commands (T8.4b), acks |
+| `device_cmd_last:<device>` | how the last command ended (JSON) | 3600 s | acks, cancels |
+| `device_enroll:<code>`, `device_enroll_admin:<admin>`, `device_enroll_rate:<ip>` | an enrollment code (admin, time), the admin's live code, attempts | 600 s; 600 s; 60 s | `POST /admin/devices/enrollment-code`, `/v2/device/enroll` (T8.3) |
 
 Redis needs ≥ 6.2 (`GETDEL`). Compose ships `redis:8.8-alpine`.
 
@@ -492,6 +504,9 @@ permissions"). The per-route guard table is `backend/tests/contracts/route_roles
 | `/v2` order picks and unassign | own orders | no (403) |
 | `/v2/tasks`: list, count, pick, unassign, can't finish | own (assigned) tasks; others' are 404 | no (403) |
 | `/admin/tasks`, `/admin/order-tasks`: create, list, detail, cancel, reassign, close | – | yes |
+| `/v2/items/{sku}/parts` (T13.3), `GET /v2/layout` (T13.6) | yes | yes |
+| `POST /v2/events` (T13.6) | yes | yes |
+| `/admin/stock/unrecorded` (T13.2) | – | yes |
 | Outbound scans: list (open) | own | all open |
 | Outbound: create scan | yes | v1 route: yes; `/v2`: no (403) |
 | Outbound: close period, clear all, history, exports | – | yes |
@@ -868,6 +883,14 @@ user deletion/reset uses code 1008. A failed send drops that socket.
   the item name and, for a `ref_type = pick_entry` row, the entry's `order_sn` while the entry
   exists. `task_id` names the task: from `ref_id` on a `ref_type = task` row (a count), or
   through the pick entry's task line (a task pick, its return, `task_cancel_keep`). Legacy rows (before T4.3) have only `message`. The console's Stock & finder reads it.
+- `GET /admin/stock/unrecorded` (`queries/stock_coverage.py`, T13.2, P-80): one recursive SQL
+  statement resolves the order lines with `ship_by` in the last `days` the way
+  `order_payload._components` does (the listing's marketplace BOM by `model_id or item_id`, else
+  the line's `model_sku or item_sku`, then standard BOMs with at least one detail down to parts)
+  and reports which parts have stock > 0 at a location. This is the location coverage of
+  V2_STOCK_DELTA MQ9; `test_stock_coverage_pg.py` checks it against the payload code on the dev
+  seed. A BOM cycle ends the expansion (the payload code instead keeps the repeated item as a
+  part).
 - `GET /admin/lookup?label=` (`queries/history.lookup_label`): orders whose SN or a tracking
   number equals the label and the scans of it, open or closed; trimmed, then exact, at
   most 10 orders and 20 scans, and the History `day` it left on. The console's History answers "did it leave?" from it.
@@ -936,12 +959,51 @@ committed export `backend/openapi/v2.json`.
   `/admin/order-tasks` for admins. Order-tasks are derived per request (`task_service.order_tasks`,
   the apps' R4.3 rule: every required SKU exact, none extra). `tasks_update` is sent with
   `send_to_user(..., min_contract=2)`, so v1 sockets never get it; admins get the default list.
+- Warehouse layout (T13.5, T13.6; `layout_data.py`, `services/layout_service.py`,
+  `routers/v2/layout.py`): `GET /v2/layout` (any login, not version-gated, so the console can
+  read it) serves `warehouse-layout.json` merged with `cluster-locations.json` from
+  `WAREHOUSE_DATA_DIR`. Both are validated together on every change (by size and mtime); a
+  pair that breaks a rule answers 503 `layout_invalid` and is never served in part. ETag = hash
+  of the served bytes. `features.warehouse_map` in `/meta` (`WAREHOUSE_MAP`) only tells the
+  app whether to draw the map. `POST /v2/events` (version-gated) writes `client_event` log
+  lines for the map trial.
 - `config.CLIENT_CONTRACT = 2`, `/meta` reports `{min: 1, max: 2}`.
 - OTA (T6.5, `routers/client_release.py`): `GET /v2/client/latest` and
-  `GET /v2/client/apk/{version_code}`, public and ungated. Files in `CLIENT_RELEASES_DIR`
+  `GET /v2/client/apk/{version_code}`, ungated, no user login. They read `X-Device-Token`
+  (T8.2, `update_access` in the router): the token of an `active` device (checked in
+  PostgreSQL only, so Redis being down never blocks an update). `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`
+  (default false) decides whether a request without one is still served; an unknown token while
+  it is off is logged at most once an hour. A download logs `client_update.download` with the
+  device. The app collects its token through `needs_token` on register or the state poll and
+  keeps it AES-GCM encrypted with its own Keystore key (`oc_update_token`). Files in `CLIENT_RELEASES_DIR`
   (`orderchecker-<code>.apk`, `latest.json`), written only by `scripts.publish_client_release`
   (higher versionCode required, SHA-256 checked after copy, metadata replaced atomically last);
   compose mounts `RELEASES_VOLUME` read-only.
+- QR enrollment (T8.3, `services/device_enroll_service.py`, `managers/device_enroll_manager.py`):
+  the console's code (Crockford base32, one per admin, 10 min) is shown as a QR drawn with
+  `bwip-js` (`frontend/admin-web/src/lib/qr.ts`). `/v2/device/enroll` checks the rate limit and
+  the key's signature, refuses a revoked key without using the code, then consumes it and
+  `queries.enroll_device` makes the device `active` (no session bound), issues its update token
+  and answers its config. Audited as `device.enroll` under the admin who made the code. The app
+  (`device/DeviceEnroller.kt`, hidden settings → Enroll by QR) posts to the QR's address, stores
+  token and registration, takes the QR's address as its server when no profile is pushed, and
+  applies the config.
+- Device commands (T8.4b, `services/device_command_service.py`,
+  `managers/device_command_manager.py`): `update_now` and `refresh_config` wait in Redis until the
+  device acks them; delivered by `conn_mgr.send_to_sessions` to the v2 sockets of the device's
+  live sessions (`queries.session_ids_of_device`), on a v2 socket's connect
+  (`routers/websocket.py` `_deliver_device_commands`), and in every state answer. The ack is
+  signed like the poll and shares its nonce store. The app (`device/DeviceCommandRunner.kt`)
+  skips ids it handled, waits for an idle scan queue before an update, and acks before the
+  install starts.
+- Device config (T8.5, `services/device_config_service.py`): `PUT /admin/devices/{id}/config`
+  stores the settings (validated by `DeviceConfigSettings`, only set keys kept);
+  `GET /v2/device/config` answers them to the device holding a valid update token (always
+  required), adding `DEVICE_ACCESS_CLIENT_ID`/`_SECRET` to a pushed profile at answer time (never
+  stored per device). `version` = first 12 hex of SHA-256 over the canonical answer (label
+  included); register and state answers carry it as `config_version`. The app
+  (`device/DeviceConfigSync.kt`) fetches at start and when the version changes, applies scan
+  keys at once and a profile only after `probeProfile` reached one of its addresses.
 - Devices (T6.6, `routers/device.py`, `services/device_service.py`, `queries/devices.py`):
   `POST /v2/device/register` verifies an ECDSA P-256 signature over the caller's `sid`
   (`cryptography`), upserts by public key (new → `pending`, `revoked` → 403 and the calling
@@ -968,6 +1030,7 @@ committed export `backend/openapi/v2.json`.
 | `set_admin_password` | apply the configured `ADMIN_PASSWORD` to the existing admin; refuses defaults; revokes its refresh tokens |
 | `clear_open_pick_entries --confirm` | one-time T4.4 cutover: delete all order and v1 pick entries and their allocations **without** restoring stock (task picks are kept); logs `cutover_clear` |
 | `stock_merge_single [--confirm]` | merge multi-bin SKUs onto their first bin before switching to `single` (dry run without `--confirm`) |
+| `stock_drop_empty [--confirm]` | remove stock rows at exactly 0 with no location, each logged `drop_empty`; counts (and the kept negatives and located zeros) only without `--confirm` (T13.1) |
 | `release_unassigned_picks [--confirm]` | delete pick entries without an order (v1's pool; never task picks) and **restore** their stock; counts only without `--confirm` |
 | `shopee_order_probe [ORDER_SN ...]` | read-only: ask Shopee's `get_order_detail` for the given SNs (default a made-up one) and print the error envelope and each order's number and status, never buyer data (SHOPEE_CLAIM_DELTA CQ8) |
 | `seed_dev [--reset] [--scenario picking]` | synthetic orders/items for development; refuses under production rules |

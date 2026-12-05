@@ -19,8 +19,8 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import load_der_public_key
 
 from ..exceptions import DomainException
-from ..models import Device, DeviceRegisterRequest, User
-from . import auth_service, queries
+from ..models import Device, DeviceRegisterRequest, DeviceRegisterResponse, User
+from . import auth_service, device_audit, device_config_service, queries
 from .managers import conn_mgr
 
 logger = logging.getLogger("backend.services.device_service")
@@ -53,7 +53,7 @@ def verify_registration_proof(public_key_b64: str, signature_b64: str, sid: str)
     verify_signature(public_key_b64, signature_b64, sid)
 
 
-async def register(body: DeviceRegisterRequest, username: str, sid: str) -> Device:
+async def register(body: DeviceRegisterRequest, username: str, sid: str) -> DeviceRegisterResponse:
     await asyncio.to_thread(verify_registration_proof, body.public_key, body.signature, sid)
     try:
         device = await asyncio.to_thread(
@@ -84,7 +84,23 @@ async def register(body: DeviceRegisterRequest, username: str, sid: str) -> Devi
             "status": device.status,
         },
     )
-    return device
+    answer = DeviceRegisterResponse.model_validate(device)
+    answer.config_version = device_config_service.version(device)
+    if body.needs_token:
+        answer.device_token = await issue_token(device.id)
+    return answer
+
+
+async def issue_token(device_id: str) -> str | None:
+    """A fresh update token when the app asks for one and the device is ``active`` (T8.2,
+    P-69). Logged without the token."""
+    token = await asyncio.to_thread(queries.issue_device_token, device_id)
+    if token is not None:
+        logger.info(
+            "device_token_issued",
+            extra={"event": "device.token.issued", "device_id": device_id},
+        )
+    return token
 
 
 async def set_status(device_id: str, status: str, admin: str) -> Device:
@@ -117,6 +133,13 @@ async def set_status(device_id: str, status: str, admin: str) -> Device:
             "sessions_revoked": len(sids),
         },
     )
+    if changed:
+        await device_audit.record(
+            admin,
+            "device.approve" if status == "active" else "device.revoke",
+            device.id,
+            {"worker": device.current_username, "sessions_revoked": len(sids)},
+        )
     return device
 
 

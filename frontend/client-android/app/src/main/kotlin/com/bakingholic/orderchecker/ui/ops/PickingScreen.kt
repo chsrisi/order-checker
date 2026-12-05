@@ -186,7 +186,7 @@ private fun InputTab(
             if (order == null) {
                 Text(stringResource(R.string.no_order_selected), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 8.dp))
             } else {
-                OrderCard(order, picks, selected = true, open = open, onSelect = { }, onLine = onLine, onRemove = onRemove)
+                OrderCard(order, picks, selected = true, open = open, onSelect = { }, onLine = onLine, onRemove = onRemove, showLocation = ops.locations.collectAsStateWithLifecycle().value::displayLocations)
             }
         }
     }
@@ -296,6 +296,7 @@ private fun ListTab(
             onSelect = { ops.selectOrder(order.orderSn); onSearched() },
             onLine = onLine,
             onRemove = onRemove,
+            showLocation = ops.locations.collectAsStateWithLifecycle().value::displayLocations,
         )
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
@@ -336,6 +337,8 @@ private fun OrderCard(
     onRemove: (LineRef) -> Unit,
     expanded: Boolean = true,
     onToggle: (() -> Unit)? = null,
+    /** The line's locations with their labels (T13.8). */
+    showLocation: (String) -> String = { it },
 ) {
     val p = progress(order, picks)
     val stateColor = when (p.state) {
@@ -385,7 +388,7 @@ private fun OrderCard(
                 Column(Modifier.weight(1f)) {
                     Text(line.name ?: stringResource(R.string.unknown_item))
                     val sku = skuLabel(line.sku).asString()
-                    Text(line.location?.let { "$sku ($it)" } ?: sku, style = MaterialTheme.typography.bodySmall)
+                    Text(line.location?.let { "$sku (${showLocation(it)})" } ?: sku, style = MaterialTheme.typography.bodySmall)
                 }
                 Text(stringResource(R.string.picked_of, line.picked, line.required), color = color, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
             }
