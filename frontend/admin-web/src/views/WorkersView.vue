@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WorkerDot from '../components/WorkerDot.vue'
 import { computed, h, ref } from 'vue'
 import {
   NAlert,
@@ -142,7 +143,7 @@ function deviceTags(name: string) {
 }
 
 const columns = computed<DataTableColumns<Worker>>(() => [
-  { title: t('worker.col.worker'), key: 'username', render: (w) => h(NText, { strong: true }, () => w.username) },
+  { title: t('worker.col.worker'), key: 'username', render: (w) => h(NText, { strong: true }, () => [h(WorkerDot, { name: w.username }), w.username]) },
   { title: t('worker.col.devices'), key: 'devices', render: (w) => deviceTags(w.username) },
   { title: t('worker.col.language'), key: 'language', render: (w) => languagePicker(w) },
   {
@@ -176,7 +177,7 @@ const columns = computed<DataTableColumns<Worker>>(() => [
     <div v-else-if="mobile" class="cards">
       <NCard v-for="w in rows" :key="w.username" size="small">
         <div class="card-head">
-          <NText strong>{{ w.username }}</NText>
+          <NText strong><WorkerDot :name="w.username" />{{ w.username }}</NText>
           <NDropdown trigger="click" :options="menu" @select="(key: string) => onAction(key, w.username)">
             <NButton size="small" quaternary :aria-label="t('common.actions')">⋯</NButton>
           </NDropdown>

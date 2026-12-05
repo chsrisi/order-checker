@@ -1102,6 +1102,15 @@ on). The client does not read `GET /meta`.
   or from `BASE`/`BASE_URL`/`WS_URL` (defaults `/`, i.e. same origin).
 - The admin app does not read `GET /meta` yet.
 
+### 12.3 Console (`frontend/admin-web`)
+
+- **Worker colours** (T15.1, CONSOLE_UX_DELTA, P-92): `lib/workerColor.ts` hashes a username
+  (FNV-1a) to one of 12 palette entries (light and dark variants, each at least 3:1 on the
+  card background). `stores/workerColors.ts` walks the sorted worker list (`/admin/users`, loaded
+  once if no page has) and moves a clash to the next free entry; a name outside the list uses
+  the plain hash. Nothing is stored, so a colour can change when a worker is added or deleted.
+  Shown as the order card's left line (`cardLineStyle`) and as `WorkerDot.vue` before names.
+
 ---
 
 ## 13. Tests and CI
