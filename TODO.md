@@ -180,12 +180,11 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   tracking number appears, which `district_info` level is the city). Then MARKETPLACE_REVIEW §5
   questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
 
-- **Worker colours (planning soon).** Each worker gets a colour (derived from the username, e.g.
-  a hash to a fixed palette, so it needs no storage), and the console's order card gets a thin
-  colour line on its left edge showing who claimed the order. Today the card shows the
-  username as text (`frontend/admin-web/src/components/orders/OrderCard.vue`, `owner_user`;
-  unclaimed cards have `.card.unclaimed`). Open for the spec: palette size and collisions,
-  contrast in dark mode, whether the Android app and History use the same colours.
+- **Worker colours and order jump: spec drafted (2026-12-05), questions open.**
+  `docs/CONSOLE_UX_SPEC.md`: WC (a colour per worker from the username, a line on the order
+  card's left edge; WC1–WC6) and OJ (an order number on Tasks opens Orders → Ongoing, scrolls
+  to the order and highlights it; today it only opens `/orders`, and mobile cards have no link;
+  OJ1–OJ5). Next: answers as `CONSOLE_UX_DELTA.md` round 1, then step 15.
 - **Dependabot PRs (first batch, 2026-12-05): to review.** #36 (checkout 4.4.0 → 7.0.1 in the
   Flutter job), #37 (`ty` 0.0.61 → 0.0.112: may bring new diagnostics), #38 (console npm minor
   and patch), #39 (TypeScript 5.9 → 7.0: fails, `openapi-typescript` doesn't accept 7), #40
