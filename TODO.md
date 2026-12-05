@@ -26,13 +26,15 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 The next `dev` → `master` release carries what came after v0.7.0: the rest of step 8
 (T8.2–T8.5), steps 10–13, this close-out, and Android 2.5.0 (versionCode 9). Checklist: `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md`.
 
-- [ ] Release branch: backend version bump (0.7.0 → next) and `uv lock`; release notes; a
-      `DEPLOY_RUNBOOK.md` §4 section (migrations since v0.7.0: `b8e2d4f6a1c3` user language,
-      `c3f5a7b9d1e2` roles and audit log, `d7e9a1c3b5f2` device config).
+- [x] Release branch `release/v0.8.0` (2026-12-05): backend 0.8.0 and `uv lock`; release notes
+      and the `DEPLOY_RUNBOOK.md` §4 "v0.8.0" section (migrations `b8e2d4f6a1c3`, `c3f5a7b9d1e2`,
+      `d7e9a1c3b5f2`); step 8's settings added to `.env.example`.
+- [ ] Release PR `dev` → `master` reviewed and merged; tag `v0.8.0` (maintainer).
+- [ ] Deploy outside operating hours (DEPLOY_RUNBOOK §1, §2 and "v0.8.0").
 - [ ] `master` loses `backend/requirements.txt` and `backend/requirements-dev.txt` with this
       merge (removed on `dev` by the uv build, de19f75).
-- [ ] After deploy, on the server: the T13.1 dry run and `--confirm`, and the layout files with
-      `WAREHOUSE_MAP` off (§3 "On the server").
+- [ ] After deploy, on the server: the T13.1 dry run and `--confirm` (DEPLOY_RUNBOOK "v0.8.0"
+      step 5); the layout files are copied before the window (its step 3).
 - [ ] Publish Android 2.5.0 (versionCode 9) after the deploy (OPERATIONS "Publishing a client
       release").
 

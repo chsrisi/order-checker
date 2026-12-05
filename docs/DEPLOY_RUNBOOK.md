@@ -76,6 +76,73 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
+### v0.8.0: device control, per-worker language, dev account and imports, order claims, Finder tray and warehouse map (no relogin)
+
+Contract v1 is unchanged (`client_v1.json` identical to v0.7.0); contract v2 only grows (new
+routes, and an optional `X-Device-Token` header on the update endpoints). Nobody logs in again:
+access tokens gain a `lang` claim, and permissions are read from the account, not the token.
+
+Migrations, in order, all additive for v1:
+
+- `b8e2d4f6a1c3` (down revision `a7d1c3e5f2b4`): `auth.users.language`, nullable, CHECK
+  `'id'` or `'en'` (NULL = Indonesian).
+- `c3f5a7b9d1e2` (down revision `b8e2d4f6a1c3`): CHECK on `auth.users.scope` (`client`,
+  `admin`, `dev`) and the table `auth.audit_log`. **It fails if any account has another role**:
+  check first (step 1).
+- `d7e9a1c3b5f2` (down revision `c3f5a7b9d1e2`): `auth.devices.config` JSONB, nullable.
+
+Rollback: delete a `dev` account first if one was created (on v0.7.0 it would be a role with no
+permissions), then `alembic downgrade a7d1c3e5f2b4` and check out `v0.7.0`. Lost on the way
+down: the workers' languages, the audit log and the settings pushed to devices. Android builds
+from 7 (2.3.0) on call routes that arrive with this release (`/v2/me`, the takeover, the device
+config, the layout); after a rollback they lose those features, so publish 2.5.0 only once this
+deploy has held.
+
+**Before the window** (on the server, nothing restarts):
+
+1. Roles: `docker compose -f compose.yaml -f compose.prod.yaml exec db psql -U postgres -d bakingholic -c "SELECT scope, count(*) FROM auth.users GROUP BY 1"`.
+   Only `client` and `admin` may appear. Anything else: stop and ask.
+2. The image build now installs with uv: it pulls `ghcr.io/astral-sh/uv:0.13.10` and reads
+   `pyproject.toml` + `uv.lock` (no `requirements.txt` any more). The server needs to reach
+   `ghcr.io` during `up --build`.
+3. Warehouse layout (T13.5, T13.6): after checking out the tag, `mkdir -p data/warehouse` next
+   to `data/keys` and copy `../tools/warehouse-layout/warehouse-layout.json` and
+   `cluster-locations.json` into it. It is mounted read-only (`WAREHOUSE_VOLUME`). Without the
+   files, `/v2/layout` answers 404 `layout_missing` and no labels show; nothing else changes.
+4. `.env`, all optional with safe defaults (OPERATIONS): leave `WAREHOUSE_MAP=false` (the map
+   trial comes later) and `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN=false` (closing update access is
+   its own later window). Set `DEVICE_ENROLL_ADDRESS=http://192.168.1.50:8000` if enrollment
+   by QR should work on device day 2.
+
+**In the window:** §2. The log shows the three migrations, then `startup_config_accepted`.
+`up -d --build` also rebuilds the admin web image (console changes).
+
+**After the deploy** (same window, or another quiet time):
+
+5. Empty stock rows (T13.1, MQ17): `docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.stock_drop_empty`
+   counts them (expect 931); the same command with `--confirm` removes them, logged
+   `drop_empty`. Rows with stock or a location are never touched.
+6. Dev account (T11.3), if wanted now: `docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.create_account <username> --role dev`
+   (asks the password twice).
+7. Smoke test, in addition to §2:
+   - `curl -s http://192.168.1.50:8000/v2/meta`: `"server_version":"0.8.0"`, and
+     `features.warehouse_map` false
+   - console: Warehouse → Stock & finder shows labels such as *L2 Cluster 1 · 203* (with the layout
+     files) and the *Belum dicatat* tab (T13.2: 30 / 355 before any recording); Warehouse →
+     Import loads; Devices shows "Update token" per device
+   - the account menu's language switch saves (per worker now)
+8. Then publish Android 2.5.0 (versionCode 9) as RELEASE.md §5, without raising
+   `--min-supported`.
+
+Release notes: workers choose their own language (Indonesian by default), on the scanner and in
+the console; admins see who holds an order and can release or reassign it, and workers can take
+one over; a scanned order unknown to the server is fetched from Shopee on claim; scans queue on
+the scanner instead of blocking; the console gets Warehouse → Import, a dev account with the log
+viewer and Shopee tools, the Shopee IP warning, location labels and the list of sold parts with
+no location; devices get per-device settings, *Update now* and QR enrollment from the console;
+the scanner's Finder shows each location with its quantity, an assembled item's parts, and a
+*Catat lokasi* shortcut (the map stays off until its trial). Nothing changes for the v1 app.
+
 ### v0.7.0: v2 parity, tasks, worker switch, time-zone aware timestamps (no relogin, no client change)
 
 Contract v1 is unchanged (`client_v1.json` identical to v0.6.0); contract v2 only gains
