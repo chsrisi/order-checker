@@ -1,5 +1,9 @@
 # v2 Stockkeeping, Stock & finder, and the warehouse map
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 Review and spec (planning flow step 1), 2026-11-27, checked against `4afbbd6` (`dev` at
 `7ed521a` plus the tasks docs). No code changes. It covers three related things:
 

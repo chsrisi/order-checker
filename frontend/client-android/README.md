@@ -35,7 +35,7 @@ the backend refuses a lower or equal code, and Android refuses downgrades.
 
 ## Release signing
 
-The key is generated and kept by the maintainer (`docs/V2_SPEC.md` §12). Create
+The key is generated and kept by the maintainer (`docs/archive/V2_SPEC.md` §12). Create
 `keystore.properties` in this directory (git-ignored):
 
 ```properties
@@ -74,7 +74,7 @@ device-local; a removed name comes back on that worker's next login.
 
 ## Language (Indonesian default)
 
-The language belongs to the **worker** (`docs/V2_LOCALIZATION_DELTA.md` rounds 4-5, T10.8).
+The language belongs to the **worker** (`docs/archive/V2_LOCALIZATION_DELTA.md` rounds 4-5, T10.8).
 The device's system language is ignored.
 
 - The server puts it in the access token's `lang` claim (`AccessClaims.language`; missing or
@@ -106,7 +106,7 @@ The device's system language is ignored.
   or a name. Unit tests read it in English with `.en` (`core/English.kt`).
 - `HardcodedTextTest` fails on a literal with letters passed to `Text(…)`, a `label`/`title`/
   `contentDescription`, `say(…)` or `ScanFeedback`; interpolations and symbols are fine.
-- Words: the glossary in `docs/V2_LOCALIZATION_DELTA.md` (rounds 1-2). A **"Close" button** is
+- Words: the glossary in `docs/archive/V2_LOCALIZATION_DELTA.md` (rounds 1-2). A **"Close" button** is
   `R.string.action_close`, "Close" in both languages.
 - Server errors (T10.4): `net/ServerError.kt` maps the error `code` the backend sends on /v2
   (docs/API.md "Error codes") to a `code_*` resource, filling `params` in order;

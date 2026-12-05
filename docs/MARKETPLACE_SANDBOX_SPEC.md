@@ -1,5 +1,9 @@
 # Marketplace sandbox spec: TikTok Shop / Tokopedia API probe
 
+> **2026-12-05: active again** ([V2_DELTA](archive/V2_DELTA.md) Delta 18). The TikTok Shop
+> developer approval came through, so real sandbox calls can be made. The "parked" notes
+> below are history; the integration itself stays v3 (Delta 17). Open items: [TODO.md](../TODO.md) §5.
+>
 > **2026-12-02: parked, v3 (V2_DELTA Delta 17).** The developer registration is more hassle than
 > expected; resume from here in v3. Nothing below is lost: harness, saved pages and findings stay.
 >

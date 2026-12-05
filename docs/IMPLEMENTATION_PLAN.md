@@ -1,8 +1,10 @@
 # Implementation plan and task guideline
 
-Status: **steps 0–5 and TF.* done** (v0.4.0 and v0.5.0 released). **Steps 6–8 (v2) are planned,
-not started** (§7, as of 2026-11-22). Work begins only when the maintainer says so, either one step at a time or one
-task at a time.
+Status (2026-12-05): **v2 is closed** ([V2_DELTA](archive/V2_DELTA.md) Delta 18). Steps 0–13
+are written below; the §7 tracker says which tasks are done. Every task that is not fully done,
+and the backlog that was §5, is carried in [TODO.md](../TODO.md) for the maintainer's review. New
+work is planned as step 14 onwards, without a `V2_` prefix. Work begins only when the maintainer
+says so, either one step at a time or one task at a time.
 
 This plan turns the decisions in these files into tasks:
 
@@ -10,7 +12,7 @@ This plan turns the decisions in these files into tasks:
 - [archive/BRANCH_SPLIT_DELTA.md](archive/BRANCH_SPLIT_DELTA.md) (decision rounds D1–D5; the latest round wins)
 - [archive/STOCK_MODEL_DISCUSSION.md](archive/STOCK_MODEL_DISCUSSION.md)
 
-Steps 6–8 come from [V2_SPEC.md](V2_SPEC.md), [V2_DELTA.md](V2_DELTA.md) (rounds D1–D4) and
+Steps 6–8 come from [V2_SPEC.md](archive/V2_SPEC.md), [V2_DELTA.md](archive/V2_DELTA.md) (rounds D1–D4) and
 [V2_SERVER_ADDRESS.md](V2_SERVER_ADDRESS.md). Precedence there: **V2_DELTA > this plan >
 V2_SPEC**.
 
@@ -995,7 +997,7 @@ stay possible. They are not a layout.
 #### Stock and map (T6.15e, T6.15d, T6.25, T6.26; V2_STOCK_SPEC, V2_STOCK_DELTA)
 
 > **2026-12-04: T6.15d, T6.25 and T6.26 are superseded by step 13** (Finder tray and cluster
-> map, [FINDER_MAP_SPEC.md](FINDER_MAP_SPEC.md), V2_STOCK_DELTA rounds 3–9). Kept below as
+> map, [FINDER_MAP_SPEC.md](archive/FINDER_MAP_SPEC.md), V2_STOCK_DELTA rounds 3–9). Kept below as
 > history; T6.15e stays as built.
 
 Precedence: V2_STOCK_DELTA > this plan > V2_STOCK_SPEC > WAREHOUSE_MAP_SPEC. Order: T6.15e and
@@ -1935,7 +1937,7 @@ Planning defaults: P-79–P-91 in §2 (P-69–P-78 are taken by step 8 on `feat/
   - package chunk size (docs say 10, code says 50)
   - Known Limitation #6's references to `AGENTS.md` / `GEMINI.md`
   - document or retire the `STOCK_SINGLE_LOCATION_BYPASS` alias (covered by T2.9)
-- **TH.3** Drop the Windows operator client ([V2_DELTA.md](V2_DELTA.md) D1, ex V2-2):
+- **TH.3** Drop the Windows operator client ([V2_DELTA.md](archive/V2_DELTA.md) D1, ex V2-2):
   - Delete `frontend/client/windows/`.
   - Supported targets become: operator client **Android only**, admin **web only**. Update
     KNOWN_LIMITATIONS #7 and #8, SYSTEM_REFERENCE §1/§2/§12.1, ARCHITECTURE "Frontends",
@@ -1946,99 +1948,9 @@ Planning defaults: P-79–P-91 in §2 (P-69–P-78 are taken by step 8 on `feat/
 
 ## 5. Backlog (not scheduled)
 
-**Next up (added 2026-11-26, to be specced soon, not yet planned). Order (V2_DELTA Delta 13):**
-worker-list deletion and the theme toggle, then the worker-switch spec (with step 8), then the
-tasks spec. Stockkeeping, Stock & finder and localization (Android first) come close together.
-Later: barcode rules (after localization), then marketplaces and UOM at the same priority.
-**2026-12-01 (Delta 16):** localization is next, Indonesian by default; spec
-[V2_LOCALIZATION_SPEC.md](V2_LOCALIZATION_SPEC.md), planned as step 10
-([V2_LOCALIZATION_DELTA.md](V2_LOCALIZATION_DELTA.md)). The marketplace
-sandbox runs in parallel ([MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md)).
-
-
-- **Worker session switch from the console.** The admin switches which worker is logged in on
-  a device, from the console. Scope to settle in its brief: switch the worker on the device
-  directly, or end the session and preselect a worker on the login screen. Builds on Devices
-  (T7.10), log out everywhere (T6.2) and login requests (T6.21–T6.23).
-  Its spec brings step 8 forward (device trust T8.1, device commands T8.4; Delta 13).
-  **Planned 2026-11-27:** step 8 "Worker switch" (T8.1, T8.4a, T8.6, T8.7); spec and delta
-  [V2_WORKER_SWITCH_SPEC.md](V2_WORKER_SWITCH_SPEC.md), [V2_WORKER_SWITCH_DELTA.md](V2_WORKER_SWITCH_DELTA.md).
-- **Operations phones as devices, camera scanning** (maintainer, 2026-12-04; after step 8).
-  An ordinary phone runs the order checker and scans with its camera through an image
-  barcode-reader library (a new runtime dependency: its own spec). The MT67's camera can use it
-  too. Starting recommendation (V2_DEVICE_CONTROL_DELTA DC14): CameraX + `zxing-cpp`'s Android
-  wrapper (no Google Play Services); alternative ML Kit with the bundled model. Step 8 prepares it: scan input in the per-device config (`wedge` | `camera`), enrollment
-  through one scan-input interface with a typed-code fallback
-  ([V2_DEVICE_CONTROL_SPEC.md](V2_DEVICE_CONTROL_SPEC.md) DC8, DC12). Open for its spec: layouts on
-  a phone screen, a phone on mobile data (needs stage 2), the library choice.
-- ~~**Edit the "previously logged in" worker list from the client's hidden settings.**~~
-  **Done 2026-11-27:** Remove per name, Remove all with a confirmation (V2_UX §2.7).
-  Device-local only, no backend change.
-- **New feature: tasks.** An admin assigns a stockkeeping task or a manual (offline) picking
-  task to a worker; it completes implicitly. **Planned 2026-11-27:** step 9 (T9.1–T9.4); spec
-  and delta [V2_TASKS_SPEC.md](V2_TASKS_SPEC.md), [V2_TASKS_DELTA.md](V2_TASKS_DELTA.md).
-- ~~**Console light/dark toggle**~~ **Done 2026-11-27** (V2_ORDERS_SPEC §12): account menu →
-  Theme, *System*, *Light* and *Dark*, remembered per browser. Front end only.
-- **Localization, Indonesian (default) and English** (V2_ORDERS_SPEC §12): every string, dates,
-  Shopee status names and plurals. Both apps, Android first (Q86). **Specced 2026-12-01:**
-  [V2_LOCALIZATION_SPEC.md](V2_LOCALIZATION_SPEC.md). **Planned 2026-12-01:** step 10
-  (T10.1–T10.6); decisions in [V2_LOCALIZATION_DELTA.md](V2_LOCALIZATION_DELTA.md).
-  **Per worker (2026-12-02):** spec §7, delta rounds 4–5, T10.7–T10.9.
-- **Finder** (client and console): proposal in V2_UX §3.1 (Q84). Not now.
-- **Admin BOM view deprecation** (Q85): goes with the Flutter admin (T7.11); the BOM backend stays.
-
-**Parked:**
-
-- **v3 (V2_DELTA Delta 17):** the marketplace integration and the Shopee sync refactor below
-  move to v3. v2 closes after a selection of the remaining features (Q87), with a docs clean-up,
-  archive and backlog trim, in line with the v1 sunset.
-- **Tokopedia / TikTok Shop integration.** Draft assessment in `MARKETPLACE_REVIEW.md`, waiting
-  for the maintainer's review. After "barcode rules as configuration" (V2_ORDERS_SPEC §12),
-  which comes after localization (V2_DELTA Delta 13). UOM stock logic (Q82) has the same
-  priority: both need the modernised barcode system first. **2026-12-01 (Delta 16):** API
-  sandbox testing runs now, in parallel, with no backend change:
-  [MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md), harness `tools/marketplace-sandbox/`.
-  **2026-12-02 (Delta 17): parked, v3.** Docs-only findings in
-  [MARKETPLACE_SANDBOX_FINDINGS.md](MARKETPLACE_SANDBOX_FINDINGS.md); no call made (developer
-  registration pending).
-- **Stock sync with marketplaces** (Delta 16, not in the near future): push our stock levels to
-  Shopee and Tokopedia / TikTok Shop. Needs each marketplace's stock endpoints, a mapping from
-  our SKUs (and BOMs: a bundle's sellable quantity comes from its components) to their listings,
-  and the stock system used in full (every movement recorded, so the pushed number is right).
-  After the marketplace integration and UOM.
-
-- **Client v2 (next client major).**
-  - Unlimited reconnect backoff (F-H8).
-  - URL-encode queries.
-  - Parse WS frames by `type` first.
-  - Remove the Register button.
-  - Use `/meta` (versions, location mode UX).
-  - Typed API client generated from OpenAPI, and `AppState` split per feature.
-  - Compare resolved SKUs in the over-quantity warning.
-  - Clear orders and picks on logout.
-  - Ship side by side with v1 through `/v2` routes only where operations change (A-5).
-  - **→ Scheduled as steps 6–8.** A-5 is superseded by V2-5 + V2_DELTA D1 (the `/v2` mirror
-    of the client surface). Every item above is folded into T6.11 and T6.15.
-- Move Shopee sync off the request path to a scheduled worker; consider Shopee push
-  notifications. Review the sync flow first (V2_DELTA Q25, pinned; 4–5 s today). **Partly done:**
-  the server auto-syncs in the background every `SHOPEE_AUTO_SYNC_SECONDS` (V2_ORDERS_DELTA Q48,
-  `auto_sync_task`); a requested sync (`GET /shopee/orders`) still runs on the request path.
-  **2026-12-02:** reviewed in [SHOPEE_SYNC_REVIEW.md](SHOPEE_SYNC_REVIEW.md) (measure, one-order
-  lookup on claim, incremental sync, KL #17); questions SR1–SR7 open. **Parked, v3** with the
-  marketplace work (Delta 17). **2026-12-04:** S5 (one-order lookup on claim) brought forward to
-  step 12 (T12.1, SHOPEE_CLAIM_DELTA); the rest stays parked.
-- v2 stage 2: domain via Cloudflare Tunnel (maintainer runbook, V2_SERVER_ADDRESS §7). It needs
-  T6.11's profile and a `compose.tunnel.yaml` + Uvicorn proxy-headers task, to be planned
-  then. **Partly done:** `backend/compose.tunnel.yaml` exists (commit `7849492`); Uvicorn still
-  runs without `--proxy-headers` (`backend/Dockerfile`), and the runbook itself is not done.
-- Multi-worker readiness: Redis pub/sub fan-out and a distributed sync lock.
-- Admin shortfall/reconciliation report (Q5).
-- Picking (V2_PICKING_DELTA): supplier barcodes in the List search (Q80); cancelled orders with
-  picks (Q65); choosing the bin of a pick or of an unassign (Q68); the v1-retirement clean-up (R1.4).
-- Stock logic by unit of measure (UOM): quantities are plain numbers today (V2_PICKING_DELTA Q82;
-  needs its own spec).
-- ~~`timestamptz` migration.~~ **Done** (V2_ORDERS_DELTA Q54, migration `f6c9a4b2d3e5`).
-- Promote the structured `StocksLog` to the stock source of truth (only if needed).
+**Moved to [TODO.md](../TODO.md) §6 (parked) and §7 (backlog) on 2026-12-05**, when v2 closed
+(V2_DELTA Delta 18), sorted by area. The list as it stood is in git history (the commit before
+the close-out). New backlog items go to TODO.md.
 
 ---
 

@@ -1,5 +1,9 @@
 # v2 login request: ask an admin to approve a login
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 Spec scaffold (planning flow step 1), 2026-11-25, checked against `63ee40b`. Built as
 T6.21–T6.23 and T7.12. Decisions are in
 [V2_LOGIN_REQUEST_DELTA.md](V2_LOGIN_REQUEST_DELTA.md), which wins over this file.

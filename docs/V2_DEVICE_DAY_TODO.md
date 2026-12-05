@@ -6,9 +6,12 @@ v1 retirement come later.
 
 **Device day 2: postponed again (2026-12-01, V2_DELTA Delta 16).**
 
+**Device day 2 runs on Android 2.5.0 (versionCode 9)** (2026-12-05): steps 8 and 13 and the scan
+queue ship in it; everything still to check is also listed in [TODO.md](../TODO.md) §3.
+
 **Device day 1: 2026-11-28**, on v0.7.0. Everything done except recording the device facts
 (model, build), which follow on day 2. **Both scanners now run v2, build 3 (2.1.0)**, tested and
-used in operation; v1 is sunset after one observed operating week (V2_DELTA Delta 15). Findings and fixes: "Device day 1 findings" below.
+used in operation; v1 was to be sunset after one observed operating week (V2_DELTA Delta 15); since Delta 18 (2026-12-05) it retires with the v3 release. Findings and fixes: "Device day 1 findings" below.
 
 The release APK allows plain HTTP only to `192.168.1.50`, so the device talks to production.
 Use a **test operator account** throughout: "log out everywhere" logs that account out on every

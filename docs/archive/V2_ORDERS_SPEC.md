@@ -1,8 +1,12 @@
 # Admin console "Orders" page: spec and background for a UI brainstorm
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 Files:
 
-- [`prototypes/orders/admin-orders-r4.html`](prototypes/orders/admin-orders-r4.html): the round 4
+- [`prototypes/orders/admin-orders-r4.html`](../prototypes/orders/admin-orders-r4.html): the round 4
   prototype (§13), standalone with the mock data inlined. Open it in a browser; below 768 px it
   switches to the mobile layout. Actions are simulated in memory. A switch toggles *Paired rows*
   (round 2) and *Two lists* (round 1), and *Simulate an outbound scan* adds a scan the way a live

@@ -1,5 +1,9 @@
 # Warehouse floor map: proof of concept for the operator app
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 > **Reworked 2026-12-04** in [FINDER_MAP_SPEC.md](FINDER_MAP_SPEC.md): the entry point is the
 > Finder's item tray, and the layout has **clusters** (racks and shelves), not rooms and walls.
 > Read that spec first; this file stays as the original POC text.

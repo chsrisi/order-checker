@@ -1,8 +1,10 @@
 # System reference
 
-State as of **2026-11-22**, branch `feat/v2-step6` (on top of `v0.5.0`): backend `0.6.0`
-(`backend/pyproject.toml`), operator client contracts **v1** (root, frozen) and **v2** (`/v2`,
-§10A), Alembic head `a7d1c3e5f2b4` (tasks, T9.1, 2026-11-27).
+Header checked **2026-12-05** at `dev` `de0cc4d` (v2 closed): backend `0.7.0`
+(`backend/pyproject.toml`; the next release bumps it), operator client contracts **v1** (root,
+frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `d7e9a1c3b5f2` (device
+config, T8.5), Android app 2.5.0 (versionCode 9). Sections carry their own dates where they
+were last brought up to date.
 
 This file describes what the code does now, precisely enough to reason about behaviour
 without reading the source. It complements the other guides and does not repeat them:
@@ -15,7 +17,8 @@ without reading the source. It complements the other guides and does not repeat 
 | Test layers and commands | [TESTING.md](TESTING.md) |
 | Release / maintenance window | [RELEASE.md](RELEASE.md) |
 | Policies, known limitations | [../KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md) |
-| Task plan and tracker (T3.5, T3.6 still open) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
+| Task plan and tracker | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
+| Everything not fully done (since v2 closed) | [../TODO.md](../TODO.md) |
 | Reviews and decision logs (history, not maintained) | [archive/](archive/README.md) |
 
 When this file and the code disagree, the code wins; fix this file in the same change.

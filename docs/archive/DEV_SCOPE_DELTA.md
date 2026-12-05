@@ -1,5 +1,9 @@
 # Dev account, permissions and maintenance tools: decisions
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 Decision rounds on [DEV_SCOPE_SPEC.md](DEV_SCOPE_SPEC.md). Later rounds win; precedence:
 **delta > plan > spec**.
 

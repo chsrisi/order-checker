@@ -1,5 +1,9 @@
 # v2 picking: pick straight into the order
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 Spec (planning flow step 1), 2026-11-24. The code was read at `74d0692` (`feat/v2-orders-auto-close`).
 Nothing is implemented. Findings marked *(read)* come from reading the code, not from a failing
 test. Decisions are in [V2_PICKING_DELTA.md](V2_PICKING_DELTA.md), which wins over this file.

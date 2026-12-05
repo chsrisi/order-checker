@@ -1,8 +1,12 @@
 # Shopee claim delta: refresh fix, scan queue, claim holder and takeover
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 Decisions on [SHOPEE_SYNC_REFRESH_REVIEW.md](SHOPEE_SYNC_REFRESH_REVIEW.md), one dated round per
 maintainer reply. Precedence: **this delta > IMPLEMENTATION_PLAN step 12 > the review**. Related:
-[SHOPEE_SYNC_REVIEW.md](SHOPEE_SYNC_REVIEW.md) (Q25, parked for v3), V2_DELTA Delta 17,
+[SHOPEE_SYNC_REVIEW.md](../SHOPEE_SYNC_REVIEW.md) (Q25, parked for v3), V2_DELTA Delta 17,
 KNOWN_LIMITATIONS #17 and #18.
 
 ## Round 1 (2026-12-04)
