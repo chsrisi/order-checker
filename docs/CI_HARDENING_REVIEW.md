@@ -5,7 +5,8 @@ checked against `dev` at **4ecf0dd** (v0.8.0 release prep). Every claim below wa
 code or by running the tool locally on 2026-12-05. Where the spec and the repo differ, the repo
 wins (spec §2.1). Precedence once decided: delta > plan > this review > spec.
 
-Status: **reviewed, implementation later** (TODO.md §5). No code changes in this review.
+Status: **reviewed; questions decided** in [CI_HARDENING_DELTA.md](CI_HARDENING_DELTA.md) round 1
+(2026-12-05). Implementation later (TODO.md §5). No code changes in this review.
 
 ## 0. Maintainer decisions already given (2026-12-05)
 

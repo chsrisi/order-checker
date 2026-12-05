@@ -195,9 +195,10 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 - **CI hardening (reviewed 2026-12-05; implement later).** Spec `docs/CI_HARDENING_SPEC.md`,
   checked against the code in `docs/CI_HARDENING_REVIEW.md`. `ty` as the backend type checker
   (55 errors today); Flutter CI out of scope. WS2 (migration drift) and WS5 (OpenAPI drift) are
-  already enforced by tests. Questions CQ1–CQ5 there. **CQ1 is urgent**: `pip-audit` finds 46
-  advisories in six locked runtime packages (aiohttp, pyjwt, anyio, brotli, cryptography,
-  multidict), all with fixed versions: a lock bump and a patch release.
+  already enforced by tests. Questions decided in `docs/CI_HARDENING_DELTA.md` round 1. First:
+  **CQ1**, the lock bump for 46 `pip-audit` advisories in six runtime packages (aiohttp, pyjwt,
+  anyio, brotli, cryptography, multidict) and a patch release v0.8.1. After WS7: a guide for
+  making `ci-ok` the only required check (CQ5).
 
 ## 6. Parked
 
