@@ -186,13 +186,10 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   username as text (`frontend/admin-web/src/components/orders/OrderCard.vue`, `owner_user`;
   unclaimed cards have `.card.unclaimed`). Open for the spec: palette size and collisions,
   contrast in dark mode, whether the Android app and History use the same colours.
-- **CI hardening: planned as step 14 (2026-12-05), T14.1 in progress.** Spec `docs/CI_HARDENING_SPEC.md`,
-  checked against the code in `docs/CI_HARDENING_REVIEW.md`. `ty` as the backend type checker
-  (55 errors today); Flutter CI out of scope. WS2 (migration drift) and WS5 (OpenAPI drift) are
-  already enforced by tests. Questions decided in `docs/CI_HARDENING_DELTA.md` round 1. CQ1 (the
-  dependency security updates) shipped in v0.8.1. Tasks T14.1–T14.6 in
-  `docs/IMPLEMENTATION_PLAN.md`; T14.6 is the guide for making `ci-ok` the only required check
-  (CQ5).
+- **CI hardening (step 14): T14.1–T14.6 built, T14.5 waiting for the merge of #45.** Left:
+  review the Dependabot PRs (#36–#42; maintainer, later), optionally the `run-integration`
+  label, then close the step (archive `CI_HARDENING_SPEC/REVIEW/DELTA` with a banner). Details
+  in the plan's §7 rows T14.1–T14.6.
 
 ## 6. Parked
 
@@ -284,6 +281,8 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 - **Multi-worker readiness**: Redis pub/sub fan-out and a distributed sync lock (ARCHITECTURE).
 - **Push server setting changes to the apps live** (KNOWN_LIMITATIONS #3; `/v2/meta` and the
   per-device config cover the rest).
+- **Console end-to-end tests** (CI hardening spec WS6 follow-up): Playwright against the
+  console in the admin image (nginx), added to the manual `integration` job.
 - **JWT signing keys 3072-bit** (Semgrep, T14.2): `key_manager` makes 2048-bit RSA keys, fine to
   2030 (NIST). A move changes new keys only; old ones age out. Suppressed with a
   `TODO(ci-hardening)`.

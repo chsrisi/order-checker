@@ -34,11 +34,12 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-addopts = "-ra --strict-markers --cov=src --cov-report=term-missing"
+addopts = "-ra --strict-markers --cov=src --cov-report=term-missing -m 'not smoke'"
 asyncio_mode = "auto"
 testpaths = ["tests"]
 markers = [
     "integration: requires PostgreSQL and Redis",
+    "smoke: against a running backend (SMOKE_BASE_URL); deselected by default, run with -m smoke",
 ]
 
 [tool.coverage.run]

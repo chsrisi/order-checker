@@ -89,6 +89,15 @@ uv run ty check                 # type check of src/ (T14.3)
 uv run python -m pytest
 ```
 
+The smoke tests (`tests/smoke/`, marker `smoke`) are deselected by default. They need a running
+backend: create the five schemas (`init-scripts/init.sql`), `alembic upgrade head`, start
+Uvicorn with `SHOPEE_AUTO_SYNC_SECONDS=0` and `ADMIN_USERNAME`/`ADMIN_PASSWORD`, then:
+
+```bash
+SMOKE_BASE_URL=http://127.0.0.1:8000 SMOKE_ADMIN_USERNAME=<admin> SMOKE_ADMIN_PASSWORD=<password> \
+  uv run python -m pytest -m smoke --no-cov
+```
+
 When running `pytest` directly on the host, use `python -m pytest` or `uv run python -m pytest` to ensure `PYTHONPATH` includes `backend` so imports from `src` resolve properly.
 
 Coverage is branch-aware and enforces the baseline configured in `pyproject.toml` (minimum 55%). Key test areas include:
@@ -191,7 +200,8 @@ add security scans, `ty`, the format check, console lint and a manual integratio
 | `security (pip-audit)` | Backend runtime dependencies from `uv.lock` (`uv export`, then `pip-audit --disable-pip --no-deps`) |
 | `security (npm audit)` | Console runtime dependencies, fails on high or critical |
 | `security (dependency review)` | PRs only: dependencies the PR adds or changes, fails on high (needs the dependency graph, on since 2026-12-05) |
-| `ci-ok` | Passes when every job above except `flutter` passed or was skipped (path filter, or dependency review outside PRs), and `changes` itself passed. The one check to require (CQ5) |
+| `integration (API smoke)` | **Manual only:** *Run workflow* on the Actions tab, or the label `run-integration` on a PR. PostgreSQL + Redis services, migrations, Uvicorn from the checkout (random admin password per run, auto-sync off, no Shopee credentials), then `pytest -m smoke` (`backend/tests/smoke/`): `/meta`, `/v2/meta`, JWKS, 401 without a token and with a wrong password, one admin read per console area. Not part of `ci-ok` |
+| `ci-ok` | Passes when every job above except `flutter` and `integration` passed or was skipped (path filter, or dependency review outside PRs), and `changes` itself passed. The one check to require (CQ5) |
 
 Run the migration gate locally against a disposable database:
 
