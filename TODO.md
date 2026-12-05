@@ -186,6 +186,19 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   tracking number appears, which `district_info` level is the city). Then MARKETPLACE_REVIEW §5
   questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
 
+- **Worker colours (planning soon).** Each worker gets a colour (derived from the username, e.g.
+  a hash to a fixed palette, so it needs no storage), and the console's order card gets a thin
+  colour line on its left edge showing who claimed the order. Today the card shows the
+  username as text (`frontend/admin-web/src/components/orders/OrderCard.vue`, `owner_user`;
+  unclaimed cards have `.card.unclaimed`). Open for the spec: palette size and collisions,
+  contrast in dark mode, whether the Android app and History use the same colours.
+- **CI hardening (reviewed 2026-12-05; implement later).** Spec `docs/CI_HARDENING_SPEC.md`,
+  checked against the code in `docs/CI_HARDENING_REVIEW.md`. `ty` as the backend type checker
+  (55 errors today); Flutter CI out of scope. WS2 (migration drift) and WS5 (OpenAPI drift) are
+  already enforced by tests. Questions CQ1–CQ5 there. **CQ1 is urgent**: `pip-audit` finds 46
+  advisories in six locked runtime packages (aiohttp, pyjwt, anyio, brotli, cryptography,
+  multidict), all with fixed versions: a lock bump and a patch release.
+
 ## 6. Parked
 
 ### v3 (with the v1 retirement, Delta 18)
