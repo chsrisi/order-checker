@@ -27,7 +27,7 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 CQ1, #30) and the CI hardening docs (#31). No migrations, no `.env` changes, no relogin, no app
 release. Checklist: `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md` §4 "v0.8.1".
 
-- [x] v0.8.0 merged (#29), tagged and deployed (2026-12-05); `stock_drop_empty` run and Android
+- [x] v0.8.0 merged (#29), tagged and deployed (2026-12-05); `stock_drop_empty` run (931, as expected) and Android
       2.5.0 (versionCode 9) published (maintainer, 2026-12-05).
 - [x] Release branch `release/v0.8.1` (2026-12-05): backend 0.8.1 and `uv lock`; the
       DEPLOY_RUNBOOK §4 "v0.8.1" section.
