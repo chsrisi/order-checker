@@ -93,7 +93,7 @@ const columns = computed<DataTableColumns<Device>>(() => [
       <NText depth="3">
         {{ t('devices.intro') }}
       </NText>
-      <NButton type="primary" secondary data-test="enroll" @click="enrolling = true">{{ t('device.enroll.button') }}</NButton>
+      <NButton type="primary" data-test="enroll" @click="enrolling = true">{{ t('device.enroll.button') }}</NButton>
     </NSpace>
     <NAlert v-if="devices.error" type="error" style="margin-top: 12px">{{ devices.error }}</NAlert>
     <NEmpty v-else-if="devices.loadedAt && rows.length === 0" :description="t('dashboard.noDevices')" style="margin: 24px 0" />
