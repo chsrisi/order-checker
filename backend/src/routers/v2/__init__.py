@@ -14,6 +14,8 @@ exempt: a client that is too old must still find its update.
 
 from __future__ import annotations
 
+from enum import Enum
+
 from fastapi import APIRouter, Depends, FastAPI, Header, Request
 from fastapi.routing import APIRoute
 
@@ -70,7 +72,7 @@ def require_client_version(
     return version
 
 
-def v2_tag(tag: str) -> str:
+def v2_tag(tag: str | Enum) -> str:
     return f"v2 · {tag}"
 
 

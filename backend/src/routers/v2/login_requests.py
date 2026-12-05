@@ -3,7 +3,7 @@ token: the device proves itself with its registered key on every call."""
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Request
 
@@ -24,7 +24,7 @@ router = APIRouter(
 )
 
 RequestId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
-RESPONSES = {
+RESPONSES: dict[int | str, dict[str, Any]] = {
     **GATE_RESPONSES,
     400: {"description": "X-Client-Version missing, bad signature or key, or nonce reused"},
     503: {"description": "Redis unavailable"},

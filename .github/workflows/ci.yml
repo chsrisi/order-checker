@@ -69,7 +69,7 @@ jobs:
           args: -color
 
   backend:
-    name: backend (lint, unit, contract, PostgreSQL)
+    name: backend (lint, types, unit, contract, PostgreSQL)
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
@@ -106,6 +106,10 @@ jobs:
           python-version: "3.14"
       - run: uv sync --locked
       - run: uv run ruff check src tests alembic scripts
+      - run: uv run ruff format --check src tests alembic scripts
+      # Type check (T14.3, CD1): `ty` over src/ ([tool.ty.src] in pyproject.toml). A
+      # suppression is per line, `# ty: ignore[<rule>]`, with the reason after it.
+      - run: uv run ty check
       - run: uv run python -m pytest
 
   migrations:
@@ -288,15 +292,12 @@ jobs:
   dependency-review:
     # Dependencies a PR adds or changes (uv, npm, Gradle, Actions), against GitHub's advisory
     # database. PRs only; skipped elsewhere, which ci-ok counts as passed.
-    # TODO(ci-hardening): continue-on-error until the maintainer turns on the dependency graph
-    # (TESTING.md "Repository settings"); the API answers 403 without it. Remove it then.
     name: security (dependency review)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        continue-on-error: true
         with:
           fail-on-severity: high
 

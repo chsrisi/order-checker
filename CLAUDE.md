@@ -77,7 +77,7 @@ with the v3 release. New features are normal features of the current version: no
   additively).
 - Every fix comes with a test that fails without it. Stock logic is tested in both
   `STOCK_LOCATION_MODE`s.
-- Definition of done: Ruff clean, full pytest including PostgreSQL integration tests, the
+- Definition of done: Ruff clean (lint and format), `ty check` clean, full pytest including PostgreSQL integration tests, the
   migration gate when migrations change, `flutter analyze && flutter test` in each touched app,
   docs updated in the same change (`docs/TESTING.md` has the commands).
 - When a planned task list exists (`docs/IMPLEMENTATION_PLAN.md`: steps 0–13, the last v2 step

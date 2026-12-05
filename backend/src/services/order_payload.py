@@ -52,7 +52,7 @@ class _Catalog:
         # shopee_id -> (name, multiplier, [(component_sku, qty)]), None for no BOM
         self.marketplace: dict[int, Optional[tuple[str, int, list[tuple[str, int]]]]] = {}
 
-    def load_marketplace(self, ids: Iterable[int]) -> None:
+    def load_marketplace(self, ids: Iterable[int | None]) -> None:
         missing = {i for i in ids if i and i not in self.marketplace}
         if not missing:
             return
@@ -218,7 +218,7 @@ def item_parts(
     totals: dict[str, int] = {}
     for leaf_sku, _, quantity, _ in catalog.standard_leaves(sku, 1):
         totals[leaf_sku] = totals.get(leaf_sku, 0) + quantity
-    names = {s: (catalog.items.get(s).item_name if catalog.items.get(s) else None) for s in totals}
+    names = {s: (it.item_name if (it := catalog.items.get(s)) else None) for s in totals}
     return True, [(s, names[s], q) for s, q in totals.items()]
 
 

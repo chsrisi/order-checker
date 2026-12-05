@@ -53,7 +53,7 @@ def build_task_responses(tasks: list[Task]) -> list[TaskResponse]:
         lines = [
             TaskLineResponse(
                 id=line.id,
-                kind=line.kind,
+                kind=line.kind,  # ty: ignore[invalid-argument-type]  # a CHECK constraint limits the column to the Literal
                 sku=line.sku,
                 item_name=names.get(line.sku),
                 qty=line.qty,
@@ -66,8 +66,8 @@ def build_task_responses(tasks: list[Task]) -> list[TaskResponse]:
         responses.append(
             TaskResponse(
                 id=task.id,
-                type=task.type,
-                status=task.status,
+                type=task.type,  # ty: ignore[invalid-argument-type]  # a CHECK constraint limits the column to the Literal
+                status=task.status,  # ty: ignore[invalid-argument-type]  # a CHECK constraint limits the column to the Literal
                 in_progress=any(per_sku.values()),
                 assigned_to=task.assigned_to,
                 assigned_name=task.assigned_name,
@@ -159,7 +159,7 @@ def order_tasks(username: Optional[str] = None) -> list[OrderTaskResponse]:
         result.append(
             OrderTaskResponse(
                 order_sn=order.order_sn,
-                owner_user=order.owner_user,
+                owner_user=order.owner_user,  # ty: ignore[invalid-argument-type]  # the query lists claimed orders only
                 ship_by=order.ship_by,
                 status=order.status,
                 state=state,

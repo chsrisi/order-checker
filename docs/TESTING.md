@@ -83,6 +83,9 @@ For a faster host-side loop (using `uv` or Python 3.14):
 
 ```bash
 cd backend
+uv run ruff check src tests alembic scripts
+uv run ruff format --check src tests alembic scripts
+uv run ty check                 # type check of src/ (T14.3)
 uv run python -m pytest
 ```
 
@@ -147,6 +150,13 @@ Ruff currently enforces syntax/name correctness and deterministic formatting.
 Modern typing/import rules are intentionally not enabled until the inherited
 cleanup can be reviewed as a separate mechanical change.
 
+`ty` (CI_HARDENING_DELTA CD1; `[tool.ty.src] include = ["src"]`) type-checks `src/`. Fix a
+finding where the fix is type-only or clearly behaviour-neutral. Where ty can't see an
+invariant (a CHECK constraint behind a `Literal`, a query that excludes NULLs, redis-py's
+stubs), suppress that one line with `# ty: ignore[<rule>]` followed by the reason. mypy-style
+`# type: ignore[...]` codes are not honoured by ty. `ty` is pre-1.0: a new version can bring new
+diagnostics, which is why Dependabot proposes it in a PR of its own.
+
 ## Release gate
 
 Before release, run Python compilation, Ruff, backend tests with coverage, both
@@ -171,7 +181,7 @@ add security scans, `ty`, the format check, console lint and a manual integratio
 |---|---|
 | `changes` | Path filter (PRs only): `backend` (`backend/**`, `tools/warehouse-layout/**`), `android` (`frontend/client-android/**`, `backend/openapi/**`), `admin-web` (`frontend/admin-web/**`, `backend/openapi/**`); a change under `.github/workflows/` runs them all |
 | `workflow-lint` | `actionlint` on `.github/workflows/` (locally: `podman run --rm -v "$PWD:/repo:ro,Z" -w /repo docker.io/rhysd/actionlint:1.7.12`) |
-| `backend` | `uv sync --locked` (fails when `uv.lock` is out of date with `pyproject.toml`), Ruff, the full pytest suite (unit + contract v1 + PostgreSQL integration) |
+| `backend` | `uv sync --locked` (fails when `uv.lock` is out of date with `pyproject.toml`), Ruff lint and `ruff format --check`, `ty check`, the full pytest suite (unit + contract v1 + PostgreSQL integration) |
 | `migrations` | `backend/scripts/ci_migration_gate.sh`: empty → head, and previous `v*` tag → head |
 | `android (client-android)` | Gradle `lint`, unit tests, debug build, unsigned release build |
 | `admin-web (Vue console)` | API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |
@@ -180,7 +190,7 @@ add security scans, `ty`, the format check, console lint and a manual integratio
 | `security (semgrep)` | SAST, `p/default`. Ignored paths in `.semgrepignore` (generated code, tests, archive, vendor docs, the v1 Flutter code). A false positive gets an inline `nosemgrep: <rule-id>` comment with the reason; in HTML/XML/Vue templates the comment must start with `nosemgrep` |
 | `security (pip-audit)` | Backend runtime dependencies from `uv.lock` (`uv export`, then `pip-audit --disable-pip --no-deps`) |
 | `security (npm audit)` | Console runtime dependencies, fails on high or critical |
-| `security (dependency review)` | PRs only: dependencies the PR adds or changes, fails on high. **Not blocking yet** (`continue-on-error`) until the dependency graph is on (see Repository settings) |
+| `security (dependency review)` | PRs only: dependencies the PR adds or changes, fails on high (needs the dependency graph, on since 2026-12-05) |
 | `ci-ok` | Passes when every job above except `flutter` passed or was skipped (path filter, or dependency review outside PRs), and `changes` itself passed. The one check to require (CQ5) |
 
 Run the migration gate locally against a disposable database:
@@ -209,10 +219,12 @@ comment; update both together (Dependabot does).
 
 ### Repository settings (maintainer; T14.6)
 
-GitHub settings are the maintainer's (CQ5). Today the ruleset **"Protect dev and master"**
-(targets `dev` and `master`: no deletion, no force push, PR required) requires four checks:
+GitHub settings are the maintainer's (CQ5). **Applied 2026-12-05:** the ruleset **"Protect dev
+and master"** (targets `dev` and `master`: no deletion, no force push, PR required) requires
+only `ci-ok`; the dependency graph and Dependabot alerts are on. The steps below are kept for
+the record, and for redoing them. Before, the ruleset required four checks:
 `backend (lint, unit, contract, PostgreSQL)`, `migration gate (previous release -> head)`,
-`flutter (admin)`, `flutter (client)`. Replace them with `ci-ok` alone:
+`flutter (admin)`, `flutter (client)`. Replacing them with `ci-ok` alone:
 
 1. GitHub → the repository → **Settings** → **Rules** → **Rulesets** → **Protect dev and
    master**.
@@ -243,10 +255,9 @@ merges (CQ4).
 
 For the security jobs (T14.2), **Settings** → **Advanced Security** (or **Code security**):
 
-1. Turn on the **Dependency graph** (off today: its API answers 404, and `security (dependency
-   review)` gets 403). Then tell the agent: the step's `continue-on-error: true` in `ci.yml`
-   comes out, so a high-severity dependency in a PR fails `ci-ok`.
-2. Turn on **Dependabot alerts** (off today; they need the dependency graph).
+1. Turn on the **Dependency graph**. Without it the API answers 404 and `security (dependency
+   review)` gets 403 (it ran with `continue-on-error` until then; removed in T14.3).
+2. Turn on **Dependabot alerts** (they need the dependency graph).
 3. **Dependabot security updates** may stay off: the weekly version updates and the
    `pip-audit`/`npm audit` jobs cover it.
 

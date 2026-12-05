@@ -32,6 +32,7 @@ from __future__ import annotations
 
 from ...exceptions import with_code
 
+import builtins
 import logging
 from dataclasses import dataclass
 from typing import Optional
@@ -167,7 +168,7 @@ class _Bins:
             else:
                 self.rows[row.location] = row
 
-    def list(self) -> list[Stock]:
+    def list(self) -> builtins.list[Stock]:
         return list(self.rows.values())
 
     def qty(self, location: Optional[str]) -> int:

@@ -35,13 +35,13 @@ logger = logging.getLogger("backend.services.device_command_service")
 
 
 def _for_device(c: Command) -> DeviceCommand:
-    return DeviceCommand(id=c.id, kind=c.kind)  # type: ignore[arg-type]
+    return DeviceCommand(id=c.id, kind=c.kind)  # ty: ignore[invalid-argument-type]  # a CHECK constraint limits the column to the Literal
 
 
 def admin_view(c: Command) -> AdminDeviceCommand:
     return AdminDeviceCommand(
         id=c.id,
-        kind=c.kind,  # type: ignore[arg-type]
+        kind=c.kind,  # ty: ignore[invalid-argument-type]  # a CHECK constraint limits the column to the Literal
         admin=c.admin,
         created_at=datetime.fromtimestamp(c.created_at, UTC),
         expires_at=datetime.fromtimestamp(c.expires_at, UTC),
@@ -49,7 +49,9 @@ def admin_view(c: Command) -> AdminDeviceCommand:
 
 
 def last_view(raw: dict) -> AdminDeviceLastCommand:
-    return AdminDeviceLastCommand(**{**raw, "at": datetime.fromtimestamp(raw["at"], UTC)})
+    return AdminDeviceLastCommand.model_validate(
+        {**raw, "at": datetime.fromtimestamp(raw["at"], UTC)}
+    )
 
 
 async def deliver(device_id: str, sid: str | None = None) -> int:
