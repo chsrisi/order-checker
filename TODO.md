@@ -23,20 +23,16 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ## 1. Release (next)
 
-The next `dev` → `master` release carries what came after v0.7.0: the rest of step 8
-(T8.2–T8.5), steps 10–13, this close-out, and Android 2.5.0 (versionCode 9). Checklist: `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md`.
+**v0.8.1**, a patch release: the security updates of six backend runtime packages (CI hardening
+CQ1, #30) and the CI hardening docs (#31). No migrations, no `.env` changes, no relogin, no app
+release. Checklist: `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md` §4 "v0.8.1".
 
-- [x] Release branch `release/v0.8.0` (2026-12-05): backend 0.8.0 and `uv lock`; release notes
-      and the `DEPLOY_RUNBOOK.md` §4 "v0.8.0" section (migrations `b8e2d4f6a1c3`, `c3f5a7b9d1e2`,
-      `d7e9a1c3b5f2`); step 8's settings added to `.env.example`.
-- [ ] Release PR `dev` → `master` reviewed and merged; tag `v0.8.0` (maintainer).
-- [ ] Deploy outside operating hours (DEPLOY_RUNBOOK §1, §2 and "v0.8.0").
-- [ ] `master` loses `backend/requirements.txt` and `backend/requirements-dev.txt` with this
-      merge (removed on `dev` by the uv build, de19f75).
-- [ ] After deploy, on the server: the T13.1 dry run and `--confirm` (DEPLOY_RUNBOOK "v0.8.0"
-      step 5); the layout files are copied before the window (its step 3).
-- [ ] Publish Android 2.5.0 (versionCode 9) after the deploy (OPERATIONS "Publishing a client
-      release").
+- [x] v0.8.0 merged (#29), tagged and deployed (2026-12-05); `stock_drop_empty` run (931, as expected) and Android
+      2.5.0 (versionCode 9) published (maintainer, 2026-12-05).
+- [x] Release branch `release/v0.8.1` (2026-12-05): backend 0.8.1 and `uv lock`; the
+      DEPLOY_RUNBOOK §4 "v0.8.1" section.
+- [ ] Release PR `dev` → `master` merged; tag `v0.8.1` (maintainer).
+- [ ] Deploy (DEPLOY_RUNBOOK §2 and "v0.8.1"): an image rebuild.
 
 ## 2. Open tracker rows
 
@@ -82,7 +78,6 @@ Run by the maintainer after the release is deployed (§3 "On the server").
 | T11.5 | built, acceptance open | Open the log viewer on the server. |
 | T11.6 | built, acceptance open | Your dry run of an import on a copy of real data before the first apply. |
 | T12.1 | done | Accept open: on the server, claim a made-up SN (404, one `shopee.claim_lookup` `found: false`); later, an order older than 2 days. |
-| T13.1 | built, acceptance open | Server: dry run (expect 931), then `--confirm`. |
 | T13.2 | built, acceptance open | Server: the *Belum dicatat* tab shows 30 / 355 before any recording. |
 
 ### 2.4 Waiting for your UX acceptance
@@ -137,7 +132,6 @@ The same waits as §2, grouped by where they happen.
 
 ### On the server (maintainer)
 
-- [ ] T13.1: `python -m scripts.stock_drop_empty` (dry run, expect 931), then `--confirm`.
 - [ ] T13.2: the *Belum dicatat* tab shows 30 / 355.
 - [ ] T13.5/T13.6: copy `tools/warehouse-layout/warehouse-layout.json` and
       `cluster-locations.json` to `data/warehouse/`, flag off; check the labels and floors.
@@ -185,6 +179,20 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   dead refresh token behaviour, real `product_id`/`sku_id` values, the status when the
   tracking number appears, which `district_info` level is the city). Then MARKETPLACE_REVIEW §5
   questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
+
+- **Worker colours (planning soon).** Each worker gets a colour (derived from the username, e.g.
+  a hash to a fixed palette, so it needs no storage), and the console's order card gets a thin
+  colour line on its left edge showing who claimed the order. Today the card shows the
+  username as text (`frontend/admin-web/src/components/orders/OrderCard.vue`, `owner_user`;
+  unclaimed cards have `.card.unclaimed`). Open for the spec: palette size and collisions,
+  contrast in dark mode, whether the Android app and History use the same colours.
+- **CI hardening (reviewed 2026-12-05; implement later).** Spec `docs/CI_HARDENING_SPEC.md`,
+  checked against the code in `docs/CI_HARDENING_REVIEW.md`. `ty` as the backend type checker
+  (55 errors today); Flutter CI out of scope. WS2 (migration drift) and WS5 (OpenAPI drift) are
+  already enforced by tests. Questions decided in `docs/CI_HARDENING_DELTA.md` round 1. First:
+  **CQ1**, the lock bump for 46 `pip-audit` advisories in six runtime packages (aiohttp, pyjwt,
+  anyio, brotli, cryptography, multidict) and a patch release v0.8.1. After WS7: a guide for
+  making `ci-ok` the only required check (CQ5).
 
 ## 6. Parked
 

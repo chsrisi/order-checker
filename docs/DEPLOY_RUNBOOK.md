@@ -76,6 +76,27 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
+### v0.8.1: security updates of backend dependencies (no relogin, no client change)
+
+Only `backend/pyproject.toml` and `uv.lock` change (CI hardening CQ1, #30): aiohttp 3.14.5,
+pyjwt 2.15.1, cryptography 50.0.2, anyio 4.16.0, brotli 1.2.1, multidict 6.9.1, yarl 1.25.1.
+Contracts v1 and v2 unchanged. Migrations: none (head stays `d7e9a1c3b5f2`). `.env` and
+secrets: none. Scripts: none. Nobody logs in again; access tokens issued by v0.8.0 stay valid
+(the token format is ours and unchanged; the tests cover issuing and checking).
+
+**In the window:** §2, an image rebuild (`up -d --build`). The log shows no migration, then
+`startup_config_accepted`.
+
+**Smoke test,** in addition to §2: `curl -s http://192.168.1.50:8000/v2/meta` shows
+`"server_version":"0.8.1"`; a worker who was logged in before the deploy keeps working on the
+scanner without logging in again (token check with the new pyjwt); a Shopee sync from the
+console succeeds (aiohttp).
+
+Rollback: check out `v0.8.0` and rebuild; no database step.
+
+Release notes: security updates of the server's libraries. Nothing changes for operators or
+admins.
+
 ### v0.8.0: device control, per-worker language, dev account and imports, order claims, Finder tray and warehouse map (no relogin)
 
 Contract v1 is unchanged (`client_v1.json` identical to v0.7.0); contract v2 only grows (new
