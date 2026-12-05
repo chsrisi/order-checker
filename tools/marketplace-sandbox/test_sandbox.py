@@ -3,6 +3,7 @@
 cd tools/marketplace-sandbox && uv run --with pytest python -m pytest -q
 """
 
+import email.message
 import hashlib
 import hmac
 import io
@@ -120,12 +121,6 @@ class _Resp(io.BytesIO):
     status = 200
     headers = None
 
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        return False
-
 
 def _client(**kw) -> Client:
     cfg = Config(app_key="k", app_secret="s", access_token="t", shop_cipher="c", service_id="svc")
@@ -140,9 +135,10 @@ def _capture(monkeypatch, body: dict, status: int = 200, headers: dict | None = 
         sent.append(req)
         raw = json.dumps(body).encode()
         if status != 200:
-            raise urllib.error.HTTPError(
-                req.full_url, status, "err", headers or {}, io.BytesIO(raw)
-            )
+            hdrs = email.message.Message()
+            for k, v in (headers or {}).items():
+                hdrs[k] = v
+            raise urllib.error.HTTPError(req.full_url, status, "err", hdrs, io.BytesIO(raw))
         return _Resp(raw)
 
     monkeypatch.setattr(tts_client.urllib.request, "urlopen", fake_urlopen)

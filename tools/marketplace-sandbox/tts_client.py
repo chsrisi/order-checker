@@ -217,15 +217,15 @@ class Client:
         started = time.monotonic()
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                status, raw, headers = resp.status, resp.read(), resp.headers
+                status, raw, resp_headers = resp.status, resp.read(), resp.headers
         except urllib.error.HTTPError as e:
-            status, raw, headers = e.code, e.read(), e.headers
+            status, raw, resp_headers = e.code, e.read(), e.headers
         elapsed = int((time.monotonic() - started) * 1000)
         try:
             envelope = json.loads(raw or b"{}")
         except json.JSONDecodeError:
             envelope = {"code": None, "message": raw[:500].decode(errors="replace")}
-        retry_after = headers.get("Retry-After") if headers else None
+        retry_after = resp_headers.get("Retry-After") if resp_headers else None
         result = Result(method, path, redact(url), status, elapsed, envelope, retry_after)
         # code 0 = success; errors also come with HTTP 401/403/404/408/429/5xx (Common errors).
         # 36009004 covers several failures: branch on the message, never on the code alone.
