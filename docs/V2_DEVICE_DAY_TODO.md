@@ -20,7 +20,7 @@ device.
 ## A. Before the window (your machine) ✅
 
 - [x] Release key generated (V2_SPEC §12.2), backed up, and the restore tested (§12.3)
-- [x] SHA-256 fingerprint recorded in RELEASE.md §4
+- [x] SHA-256 fingerprint recorded in RELEASE.md (now §5 "Signing key")
 - [x] `frontend/client-android/keystore.properties` (git-ignored) and `oc.settingsPin` in
       `~/.gradle/gradle.properties`
 - [x] 2.0.0 (versionCode 1) built; dummy update (versionCode 2) built
@@ -33,7 +33,7 @@ device.
 > longer has. Build 2.0.0 and the dummy update again, against a backend that includes T6.18.
 > Every published versionCode is permanent, so number them from the next unused code.
 
-## B. Deploy v0.6.0 (RELEASE.md §5 "v0.6.0")
+## B. Deploy v0.6.0 (DEPLOY_RUNBOOK.md "v0.6.0")
 
 - [x] Window announced, backup taken (database, Redis, `data/keys`)
 - [x] `backend/data/releases/client` created, v0.6.0 deployed, migrations `d4a7e2c9b1f0` and
@@ -135,7 +135,7 @@ device.
       TikTok Shop) without the seller dashboard; note what worked and what the printer needs
       (MARKETPLACE_SANDBOX_SPEC §5.4).
 - [ ] **If it goes badly:** `adb uninstall com.bakingholic.orderchecker` (v1 is unaffected).
-      Backend rollback: RELEASE.md §5 "v0.6.0"
+      Backend rollback: DEPLOY_RUNBOOK.md "v0.6.0"
 
 ## Device day 1 findings (2026-11-28)
 

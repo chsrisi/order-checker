@@ -24,10 +24,10 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 ## 1. Release (next)
 
 The next `dev` → `master` release carries what came after v0.7.0: the rest of step 8
-(T8.2–T8.5), steps 10–13, this close-out, and Android 2.5.0 (versionCode 9). Checklist: `docs/RELEASE.md` §1.
+(T8.2–T8.5), steps 10–13, this close-out, and Android 2.5.0 (versionCode 9). Checklist: `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md`.
 
 - [ ] Release branch: backend version bump (0.7.0 → next) and `uv lock`; release notes; a
-      `RELEASE.md` §5 window section (migrations since v0.7.0: `b8e2d4f6a1c3` user language,
+      `DEPLOY_RUNBOOK.md` §4 section (migrations since v0.7.0: `b8e2d4f6a1c3` user language,
       `c3f5a7b9d1e2` roles and audit log, `d7e9a1c3b5f2` device config).
 - [ ] `master` loses `backend/requirements.txt` and `backend/requirements-dev.txt` with this
       merge (removed on `dev` by the uv build, de19f75).
@@ -39,41 +39,80 @@ The next `dev` → `master` release carries what came after v0.7.0: the rest of 
 ## 2. Open tracker rows
 
 Rows of `docs/IMPLEMENTATION_PLAN.md` §7 whose status is not plain `done`, and `done` rows whose
-notes still name something open. What is left, in short; the row has the detail.
+notes still name something open, grouped by what they wait for. What is left, in short; the
+row has the detail.
+
+### 2.1 To close or decide
+
+The work looks finished or superseded, but the row was never marked done (✔? = evidence).
+Close it, or say what keeps it open.
+
+| Task | Tracker status | What is left |
+|---|---|---|
+| T6.15 | in progress | T6.15d Finder round 1: V2_STOCK_DELTA round 3 decided the Finder tray (T13.4) *is* Finder round 1 ✔? T6.15f: Device info with Log out is built; **the connection banner is not** (only the "Live updates" row in Device info; checked in the code 2026-12-05). Also folded into T6.11/T6.15 and never ticked item by item: the old backlog's "Client v2" list (unlimited reconnect backoff F-H8, URL-encoded queries, WS frames parsed by `type`, no Register button, `/meta`, a typed client, resolved SKUs in the over-quantity warning, orders cleared on logout). Close the row, or keep it for the banner. |
+| T7.3–T7.9 | in progress | The row says no placeholders are left (2026-12-01) ✔? Never marked done. The deprecated "two lists" switch on Orders is still in the code (V2_UX §2.5: "to be removed later"). |
+| T6.2 | done | "Not yet done: the emulator check of a v1 device after log out everywhere". V2_DEVICE_DAY_TODO E ticks "Revocation, v1" on device day 1 ✔? Update the row. |
+
+### 2.2 Waiting for device day 2
+
+Checks on the MT67s (build 9 / 2.5.0 unless noted); the list in §3 and `docs/V2_DEVICE_DAY_TODO.md`.
 
 | Task | Tracker status | What is left |
 |---|---|---|
 | T6.14 | in progress | The MT67 part (step 6) with the real key, on device day 2. |
-| T6.15 | in progress | T6.15d Finder round 1: V2_STOCK_DELTA round 3 decided the Finder tray (T13.4) *is* Finder round 1 ✔? T6.15f: Device info with Log out is built; **the connection banner is not** (only the "Live updates" row in Device info; checked in the code 2026-12-05). Also folded into T6.11/T6.15 and never ticked item by item: the old backlog's "Client v2" list (unlimited reconnect backoff F-H8, URL-encoded queries, WS frames parsed by `type`, no Register button, `/meta`, a typed client, resolved SKUs in the over-quantity warning, orders cleared on logout). Close the row, or keep it for the banner. |
 | T6.16 | in progress | Device day 2: record model and build (`getprop`, `wm size`, `wm density`); operators' feedback. |
-| T6.20 | built, final acceptance pinned | UX acceptance after the device day and operators' feedback (V2_PICKING_DELTA rounds 9–10). |
-| T7.3–T7.9 | in progress | The row says no placeholders are left (2026-12-01) ✔? Never marked done. The deprecated "two lists" switch on Orders is still in the code (V2_UX §2.5: "to be removed later"). |
-| T7.11 | todo | Retire the Flutter admin: waits for the v1 retirement, now with v3 (Delta 18). |
-| T7.13, T6.15e, T9.3, T9.4 | done (UX accepted) | Operations feedback "to come", as follow-up rounds, not open acceptance (Delta 16). Listed so the feedback has a place. |
-| T6.2 | done | "Not yet done: the emulator check of a v1 device after log out everywhere". V2_DEVICE_DAY_TODO E ticks "Revocation, v1" on device day 1 ✔? Update the row. |
-| T6.23, T7.12 | done | Final review of login requests pinned for after the device day (V2_LOGIN_REQUEST_DELTA round 2: L1–L9). |
 | T8.2 | built, acceptance open (build 9) | Device day 2: both MT67s show "Update token: yes". Closing public update access (`CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`) is a later, separate step. |
 | T8.3 | built, acceptance open (build 9) | Device day 2: DC9 (QR read off the monitor; Keystore AES-GCM after a restart). |
 | T8.4b | built, acceptance open (build 9) | *Update now* reaches a device that is logged in and one on the login screen. |
 | T8.5 | built, acceptance open (build 9) | A pushed profile moves a device without a relogin (device day 2, real addresses). |
-| T10.1, T10.2, T10.4, T10.5 | built, UX acceptance open | Your UX acceptance of the Indonesian texts (Android, console). |
-| T10.6 | built, UX acceptance open | `/tasks?task=99999` shows *Tugas tidak ditemukan.* / *Task not found.* |
 | T10.8 | built, acceptance open (build 7) | Per-worker language on the device; not checked on the short AVD. |
-| T10.9 | built, acceptance open | Two admins in two browsers; a worker's language at their next Android login. |
-| T11.1 | built, acceptance open | A look at the Shopee IP banner in a browser. |
-| T11.2 | built, acceptance open | The console as admin looks as before. |
+| T12.2 | built, acceptance open (build 8) | Scan queue on the device with a slow backend (V2_DEVICE_DAY_TODO E). |
+| T12.4 | built, acceptance open (build 8) | Worker B takes over worker A's order with a pick, removes it, A's app says the order left; console release and reassign. |
+
+### 2.3 Waiting for a check on the server
+
+Run by the maintainer after the release is deployed (§3 "On the server").
+
+| Task | Tracker status | What is left |
+|---|---|---|
 | T11.3 | built, acceptance open | Create the dev account on the server (`SELECT scope, count(*) FROM auth.users GROUP BY 1` first); console look. |
 | T11.4 | built, acceptance open | A real Shopee code exchange; whether Shopee accepts the console URL as `redirect`. |
 | T11.5 | built, acceptance open | Open the log viewer on the server. |
 | T11.6 | built, acceptance open | Your dry run of an import on a copy of real data before the first apply. |
 | T12.1 | done | Accept open: on the server, claim a made-up SN (404, one `shopee.claim_lookup` `found: false`); later, an order older than 2 days. |
-| T12.2 | built, acceptance open (build 8) | Scan queue on the device with a slow backend (V2_DEVICE_DAY_TODO E). |
-| T12.4 | built, acceptance open (build 8) | Worker B takes over worker A's order with a pick, removes it, A's app says the order left; console release and reassign. |
 | T13.1 | built, acceptance open | Server: dry run (expect 931), then `--confirm`. |
 | T13.2 | built, acceptance open | Server: the *Belum dicatat* tab shows 30 / 355 before any recording. |
+
+### 2.4 Waiting for your UX acceptance
+
+A look in the console or on the emulator.
+
+| Task | Tracker status | What is left |
+|---|---|---|
+| T10.1, T10.2, T10.4, T10.5 | built, UX acceptance open | Your UX acceptance of the Indonesian texts (Android, console). |
+| T10.6 | built, UX acceptance open | `/tasks?task=99999` shows *Tugas tidak ditemukan.* / *Task not found.* |
+| T10.9 | built, acceptance open | Two admins in two browsers; a worker's language at their next Android login. |
+| T11.1 | built, acceptance open | A look at the Shopee IP banner in a browser. |
+| T11.2 | built, acceptance open | The console as admin looks as before. |
 | T13.4 | built, acceptance open (build 9) | Your UX acceptance of the Finder tray. |
 | T13.7 | built, acceptance open | Your look at the Stock page with labels. |
 | T13.8 | built, acceptance open (build 9) | Your UX acceptance, then the floor trial (T6.16). Not built: the optional *Full map* screen (MQ1). |
+
+### 2.5 Pinned for operators' feedback
+
+Not open acceptance: reviewed once operators have used it (Delta 16, V2_PICKING_DELTA rounds 9–10, V2_LOGIN_REQUEST_DELTA round 2).
+
+| Task | Tracker status | What is left |
+|---|---|---|
+| T6.20 | built, final acceptance pinned | UX acceptance after the device day and operators' feedback (V2_PICKING_DELTA rounds 9–10). |
+| T6.23, T7.12 | done | Final review of login requests pinned for after the device day (V2_LOGIN_REQUEST_DELTA round 2: L1–L9). |
+| T7.13, T6.15e, T9.3, T9.4 | done (UX accepted) | Operations feedback "to come", as follow-up rounds, not open acceptance (Delta 16). Listed so the feedback has a place. |
+
+### 2.6 Waiting for v3
+
+| Task | Tracker status | What is left |
+|---|---|---|
+| T7.11 | todo | Retire the Flutter admin: waits for the v1 retirement, now with v3 (Delta 18). |
 
 ## 3. Acceptance waits
 

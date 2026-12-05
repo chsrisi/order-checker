@@ -15,7 +15,7 @@ without reading the source. It complements the other guides and does not repeat 
 | Configuration keys, deployment, secrets, logging, backups | [OPERATIONS.md](OPERATIONS.md), `backend/.env.example` |
 | Layering rules, high-level flows | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Test layers and commands | [TESTING.md](TESTING.md) |
-| Release / maintenance window | [RELEASE.md](RELEASE.md) |
+| Release checklist / deploy window and rollback | [RELEASE.md](RELEASE.md) / [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md) |
 | Policies, known limitations | [../KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md) |
 | Task plan and tracker | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
 | Everything not fully done (since v2 closed) | [../TODO.md](../TODO.md) |
@@ -1146,6 +1146,6 @@ plan says so.
 | a new `async def` touching the DB | `asyncio.to_thread`; `test_event_loop.py` |
 | a broadcast | send only after commit; keep `data` a list of objects |
 | a config key | `.env.example`, OPERATIONS, and `settings_guard` if it is unsafe in production |
-| token identity (`JWT_*`, `APP_ENV`, `data/keys`) | forced relogin; RELEASE.md window |
+| token identity (`JWT_*`, `APP_ENV`, `data/keys`) | forced relogin; DEPLOY_RUNBOOK.md window |
 | an admin endpoint | admin app + API.md; nginx proxy list if it is a new top-level path |
 | a user-facing error (v2, admin) | give it a `code` (`with_code` or `code=`), list it in API.md "Error codes", add it to the apps' translations (T10.4, T10.6); never reuse a code; `test_error_codes.py` checks the query layer and the list |

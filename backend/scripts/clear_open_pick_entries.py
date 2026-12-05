@@ -1,7 +1,7 @@
 """Q4 cutover (delta D5, T4.4): delete ALL open pick entries WITHOUT restoring stock.
 
 Run once, in the maintenance window that ships the allocation table, after operators have
-finished their open picks (docs/RELEASE.md). Entries from before that release carry no
+finished their open picks (docs/DEPLOY_RUNBOOK.md "Step 4"). Entries from before that release carry no
 allocation data, so a delete could not restore them correctly; clearing avoids guessing.
 
     docker compose -f compose.yaml -f compose.prod.yaml exec server \\

@@ -10,7 +10,8 @@ This directory is the maintained technical reference for the project.
 | [Operations](OPERATIONS.md) | Operators | Configuration, deployment, logging, backups, and troubleshooting |
 | [Testing](TESTING.md) | Contributors | Test layers, commands, fixtures, and coverage policy |
 | [Implementation plan](IMPLEMENTATION_PLAN.md) | Engineers / agents | Task breakdown, guardrails, definition of done, progress tracker |
-| [Release runbook](RELEASE.md) | Maintainers | Release PR checklist, maintenance window, rollback, release-specific steps |
+| [Release checklist](RELEASE.md) | Maintainers | From `dev` to production: prepare, release PR, tag, deploy, Android app releases, signing key |
+| [Deploy runbook](DEPLOY_RUNBOOK.md) | Maintainers | When to deploy (outside operating hours), the window, rollback, each release's own steps |
 | [TODO](../TODO.md) | Maintainer / agents | Everything not fully done: open tracker rows, acceptance waits, open questions, active and parked work, backlog (since v2 closed, 2026-12-05) |
 | [UX problems and screen briefs](V2_UX.md) | Maintainer / agents | Per-screen briefs and rounds for the Android app and the console; the Finder tray (§3.2) |
 | [Server address](V2_SERVER_ADDRESS.md) | Maintainer / agents | LAN vs domain; stage 1 is built, the stage 2 runbook (§7) is still to do |
