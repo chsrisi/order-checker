@@ -171,7 +171,7 @@ class ConnectionManager:
                         qty=entry.qty or 0,
                         order_sn=entry.order_sn,
                         timestamp=entry.timestamp,
-                        owner_user=entry.owner_user,
+                        owner_user=entry.owner_user,  # ty: ignore[invalid-argument-type]  # NOT_TASK: only task picks have no owner (ck_pick_item_entries_owner)
                         item_name=item_name,
                     )
                 )

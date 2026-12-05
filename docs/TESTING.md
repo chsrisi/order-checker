@@ -83,6 +83,9 @@ For a faster host-side loop (using `uv` or Python 3.14):
 
 ```bash
 cd backend
+uv run ruff check src tests alembic scripts
+uv run ruff format --check src tests alembic scripts
+uv run ty check                 # type check of src/ (T14.3)
 uv run python -m pytest
 ```
 
@@ -147,6 +150,13 @@ Ruff currently enforces syntax/name correctness and deterministic formatting.
 Modern typing/import rules are intentionally not enabled until the inherited
 cleanup can be reviewed as a separate mechanical change.
 
+`ty` (CI_HARDENING_DELTA CD1; `[tool.ty.src] include = ["src"]`) type-checks `src/`. Fix a
+finding where the fix is type-only or clearly behaviour-neutral. Where ty can't see an
+invariant (a CHECK constraint behind a `Literal`, a query that excludes NULLs, redis-py's
+stubs), suppress that one line with `# ty: ignore[<rule>]` followed by the reason. mypy-style
+`# type: ignore[...]` codes are not honoured by ty. `ty` is pre-1.0: a new version can bring new
+diagnostics, which is why Dependabot proposes it in a PR of its own.
+
 ## Release gate
 
 Before release, run Python compilation, Ruff, backend tests with coverage, both
@@ -171,7 +181,7 @@ add security scans, `ty`, the format check, console lint and a manual integratio
 |---|---|
 | `changes` | Path filter (PRs only): `backend` (`backend/**`, `tools/warehouse-layout/**`), `android` (`frontend/client-android/**`, `backend/openapi/**`), `admin-web` (`frontend/admin-web/**`, `backend/openapi/**`); a change under `.github/workflows/` runs them all |
 | `workflow-lint` | `actionlint` on `.github/workflows/` (locally: `podman run --rm -v "$PWD:/repo:ro,Z" -w /repo docker.io/rhysd/actionlint:1.7.12`) |
-| `backend` | `uv sync --locked` (fails when `uv.lock` is out of date with `pyproject.toml`), Ruff, the full pytest suite (unit + contract v1 + PostgreSQL integration) |
+| `backend` | `uv sync --locked` (fails when `uv.lock` is out of date with `pyproject.toml`), Ruff lint and `ruff format --check`, `ty check`, the full pytest suite (unit + contract v1 + PostgreSQL integration) |
 | `migrations` | `backend/scripts/ci_migration_gate.sh`: empty → head, and previous `v*` tag → head |
 | `android (client-android)` | Gradle `lint`, unit tests, debug build, unsigned release build |
 | `admin-web (Vue console)` | API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |

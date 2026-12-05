@@ -90,7 +90,11 @@ def _now() -> datetime:
 def _same_location(scanned: Optional[str], expected: Optional[str]) -> bool:
     """Trim and upper-case, nothing more: the location format is not fixed (room numbers
     today, V2_STOCK_DELTA R1.2)."""
-    norm = lambda v: _clean(v).upper() if _clean(v) is not None else None  # noqa: E731
+
+    def norm(v: Optional[str]) -> Optional[str]:
+        cleaned = _clean(v)
+        return cleaned.upper() if cleaned is not None else None
+
     return norm(scanned) == norm(expected)
 
 

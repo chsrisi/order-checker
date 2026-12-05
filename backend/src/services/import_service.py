@@ -821,7 +821,7 @@ def _upsert(db: Session, model, rows: list[dict], key: str, columns: Iterable[st
 
 
 def _delete(db: Session, stmt) -> int:
-    return db.execute(stmt).rowcount or 0
+    return db.execute(stmt).rowcount or 0  # ty: ignore[unresolved-attribute]  # DML returns a CursorResult
 
 
 def _stocks(db: Session, rows: list[dict], mode: str, report: Report, actor: str, ref: str):
@@ -902,7 +902,9 @@ def execute(db: Session, parsed: Parsed, mode: str, report: Report, actor: str, 
         _upsert(db, BOMHeader, parsed.bom_headers, "sku", ["quantity_standard", "factor_f5"])
         db.flush()
     if parsed.bom_details is not None:
-        header_ids = dict(db.execute(select(BOMHeader.sku, BOMHeader.id)).all())
+        header_ids = {
+            sku: hid for sku, hid in db.execute(select(BOMHeader.sku, BOMHeader.id)).all()
+        }
         if not seed:
             ids = list({header_ids[r["parent_sku"]] for r in parsed.bom_details})
             report.count("bom_details").deleted = _delete(

@@ -4,7 +4,7 @@ reassign, close as picked; claimed orders as read-only order-tasks. Mounted unde
 from __future__ import annotations
 
 import asyncio
-from typing import Annotated, List, Optional
+from typing import Annotated, Any, List, Optional
 
 from fastapi import APIRouter, Depends, Path, Query
 
@@ -25,7 +25,7 @@ from ..services import task_service
 
 tasks_router = APIRouter(tags=["admin · tasks"])
 
-ADMIN = {403: {"description": "Admin scope required"}}
+ADMIN: dict[int | str, dict[str, Any]] = {403: {"description": "Admin scope required"}}
 NOT_FOUND = {404: {"description": "Task not found"}}
 STATE = {409: {"description": "The task's status does not allow this"}}
 TaskId = Annotated[int, Path(ge=1)]

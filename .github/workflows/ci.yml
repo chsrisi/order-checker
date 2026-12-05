@@ -69,7 +69,7 @@ jobs:
           args: -color
 
   backend:
-    name: backend (lint, unit, contract, PostgreSQL)
+    name: backend (lint, types, unit, contract, PostgreSQL)
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
@@ -106,6 +106,10 @@ jobs:
           python-version: "3.14"
       - run: uv sync --locked
       - run: uv run ruff check src tests alembic scripts
+      - run: uv run ruff format --check src tests alembic scripts
+      # Type check (T14.3, CD1): `ty` over src/ ([tool.ty.src] in pyproject.toml). A
+      # suppression is per line, `# ty: ignore[<rule>]`, with the reason after it.
+      - run: uv run ty check
       - run: uv run python -m pytest
 
   migrations:

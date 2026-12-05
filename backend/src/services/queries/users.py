@@ -162,7 +162,7 @@ def set_password_and_revoke_sessions(
     all its sessions atomically."""
     with get_db() as db:
         user = db.execute(select(User).filter(User.username == username)).scalars().first()
-        if not _target_ok(user, admin_account):
+        if user is None or not _target_ok(user, admin_account):
             return False
         user.password_hash = password_hash
         _revoke_user_sessions(db, username)

@@ -1,6 +1,6 @@
 import logging
 from datetime import date, datetime
-from typing import List, Optional
+from typing import Any, List, Optional
 from fastapi import APIRouter, Depends, Path, Query, Response
 from fastapi.responses import StreamingResponse
 
@@ -153,7 +153,7 @@ def read_own_account(current_user: User = Depends(require_admin)):
     return AccountResponse(
         username=current_user.username,
         scope=current_user.scope,
-        language=current_user.language,
+        language=current_user.language,  # ty: ignore[invalid-argument-type]  # resolve_language (mode="before") maps NULL to the default
         permissions=sorted(permissions_of(current_user.scope)),
     )
 
@@ -190,7 +190,7 @@ async def list_devices(_admin: User = Depends(require_admin)):
     return await device_assignment_service.admin_devices()
 
 
-DEVICE_ACTION_RESPONSES = {
+DEVICE_ACTION_RESPONSES: dict[int | str, dict[str, Any]] = {
     403: {"description": "Admin scope required"},
     404: {"description": "Device not found"},
     409: {"description": "Not allowed from the device's current status"},
@@ -423,7 +423,7 @@ async def list_login_requests(_admin: User = Depends(require_admin)):
     return await login_request_service.pending()
 
 
-DECIDE_RESPONSES = {
+DECIDE_RESPONSES: dict[int | str, dict[str, Any]] = {
     403: {"description": "Admin scope required"},
     404: {"description": "Request expired, cancelled or unknown"},
     409: {"description": "Already decided"},

@@ -22,7 +22,7 @@ def _sku_candidate(token: str) -> Optional[str]:
     return candidate if re.fullmatch(r"[a-zA-Z]\d{2}_\d{3}", candidate) else None
 
 
-def _supplier_barcode(token: str) -> Optional[str]:
+def _supplier_barcode(token: str) -> str:
     # Check for new format: {alphanum:"prefix"}:[original hypen part]:{alphanum:"suffix"}
     match = re.fullmatch(r"[a-zA-Z0-9]+:(.+):[a-zA-Z0-9]+", token)
     target = match.group(1) if match else token

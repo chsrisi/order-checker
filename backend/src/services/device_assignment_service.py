@@ -115,14 +115,14 @@ async def _view(device: Device, online: set[str]) -> AdminDeviceResponse:
     if assignment is not None:
         extra["assignment"] = AdminDeviceAssignment(
             username=assignment.username,
-            mode=assignment.mode,  # type: ignore[arg-type]
+            mode=assignment.mode,  # ty: ignore[invalid-argument-type]  # a CHECK constraint limits the column to the Literal
             admin=assignment.admin,
             created_at=datetime.fromtimestamp(assignment.created_at, UTC),
             expires_at=datetime.fromtimestamp(assignment.expires_at, UTC),
         )
     if last is not None:
-        extra["last_assignment"] = AdminDeviceLastAssignment(
-            **{**last, "at": datetime.fromtimestamp(last["at"], UTC)}
+        extra["last_assignment"] = AdminDeviceLastAssignment.model_validate(
+            {**last, "at": datetime.fromtimestamp(last["at"], UTC)}
         )
     return AdminDeviceResponse.model_validate(device).model_copy(update=extra)
 
@@ -420,7 +420,7 @@ async def _hand_over(
     elif a.mode == "direct" and device.status != "active":
         reason = "device_not_approved"
     tokens = None
-    if reason is None and a.mode == "direct":
+    if reason is None and user is not None and a.mode == "direct":
         tokens = await asyncio.to_thread(
             start_bound_session, user, device.id, ip_address, "device-assignment"
         )
@@ -430,7 +430,7 @@ async def _hand_over(
         await _record(a, "invalid", reason=reason)
         return None
     await _record(a, "collected", old_worker=device.current_username)
-    return DeviceStateAssignment(username=a.username, mode=a.mode, tokens=tokens)  # type: ignore[arg-type]
+    return DeviceStateAssignment(username=a.username, mode=a.mode, tokens=tokens)  # ty: ignore[invalid-argument-type]  # a CHECK constraint limits the column to the Literal
 
 
 async def _record(a: Assignment, outcome: str, **extra: Any) -> None:
