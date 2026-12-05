@@ -1,6 +1,6 @@
 # System reference
 
-Header checked **2026-12-05** at `dev` `6b27a0c`: backend `0.8.1`
+Header checked **2026-12-05** at `dev` `61009b9`: backend `0.9.0`
 (`backend/pyproject.toml`), operator client contracts **v1** (root,
 frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `d7e9a1c3b5f2` (device
 config, T8.5), Android app 2.5.0 (versionCode 9). Sections carry their own dates where they
@@ -89,7 +89,7 @@ backend/
 frontend/client/              operator app: lib/{main,app_state,models}.dart, lib/screens/*
 frontend/admin/               admin web app: lib/{main,app_state,models,safe_storage*}.dart, lib/views/*,
                               nginx.conf.template, docker-entrypoint.sh
-.github/workflows/ci.yml      backend lint+tests, migration gate, flutter analyze/test per app
+.github/workflows/ci.yml      path-filtered jobs, security scans, ci-ok (TESTING.md "Continuous integration")
 ```
 
 ---
@@ -1102,6 +1102,26 @@ on). The client does not read `GET /meta`.
   or from `BASE`/`BASE_URL`/`WS_URL` (defaults `/`, i.e. same origin).
 - The admin app does not read `GET /meta` yet.
 
+### 12.3 Console (`frontend/admin-web`)
+
+- **Browser title** (`lib/pageTitle.ts`): *Order Checker Console*, with a ` (dev)` suffix when
+  the public `GET /meta` reports an `app_env` other than `production` (`development`,
+  `staging`). It is set once at start-up; while `/meta` is unreachable or `app_env` is empty the
+  plain title from `index.html` stays. The favicon (`public/favicon.svg`) is the Android launcher
+  icon's checkmark tile in #335C92.
+- **Worker colours** (T15.1, CONSOLE_UX_DELTA, P-92): `lib/workerColor.ts` hashes a username
+  (FNV-1a) to one of 12 palette entries (light and dark variants, each at least 3:1 on the
+  card background). `stores/workerColors.ts` walks the sorted worker list (`/admin/users`, loaded
+  once if no page has) and moves a clash to the next free entry; a name outside the list uses
+  the plain hash. Nothing is stored, so a colour can change when a worker is added or deleted.
+  Shown as the order card's left line (`cardLineStyle`) and as `WorkerDot.vue` before names.
+- **Deep links into Orders:** `?find=<order or label>` opens History with that search (Stock &
+  finder, Changes tab). `?sn=<order_sn>` (T15.2, Tasks) waits for the orders, then
+  `ordersBoard.reveal(sn)` clears only the filters that hide it, opens its status group and card
+  and sets `focus`; the view switches to Ongoing, scrolls to `[data-jump=sn]` (the paired row, or
+  the card in the other layouts), outlines it (`.oc-jump`, 2 s fade) and drops `sn` from the
+  URL. Not ongoing: History with that search.
+
 ---
 
 ## 13. Tests and CI
@@ -1111,8 +1131,12 @@ on). The client does not read `GET /meta`.
 - `backend/tests/integration/*_pg.py`: run only with `TEST_DATABASE_URL` pointing at a local
   database named `*_test`; schema from `alembic upgrade head`; covers locks, stock engine
   (both modes), sync, history, retention, outbound, migrations, seed.
-- CI (`.github/workflows/ci.yml`): `uv sync --locked`, Ruff, pytest with a
-  PostgreSQL service; migration gate; `flutter analyze` + `flutter test` per app.
+- CI (`.github/workflows/ci.yml`, hardened in step 14): a PR runs only the jobs whose files
+  changed. Backend: `uv sync --locked`, Ruff lint and format, `ty`, pytest with PostgreSQL;
+  migration gate; Android build and tests; console ESLint, `vue-tsc`, Vitest, build; security
+  scans (gitleaks, Semgrep, pip-audit, npm audit, dependency review); actionlint. `ci-ok` sums
+  them up and is the only required check. Flutter jobs run but don't count; a manual
+  `integration` job runs API smoke tests against a live backend. Details: TESTING.md.
 - Commands: TESTING.md and IMPLEMENTATION_PLAN §1.4.
 
 ---

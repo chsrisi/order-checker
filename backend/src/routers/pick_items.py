@@ -50,7 +50,7 @@ async def create_pie(
         qty=pie.qty or 0,
         order_sn=pie.order_sn,
         timestamp=pie.timestamp,
-        owner_user=pie.owner_user,
+        owner_user=pie.owner_user,  # ty: ignore[invalid-argument-type]  # NOT_TASK: only task picks have no owner (ck_pick_item_entries_owner)
         item_name=item_name,
     )
 
@@ -76,7 +76,7 @@ def get_pies(current_user: User = Depends(get_current_user)):
                 qty=entry.qty or 0,
                 order_sn=entry.order_sn,
                 timestamp=entry.timestamp,
-                owner_user=entry.owner_user,
+                owner_user=entry.owner_user,  # ty: ignore[invalid-argument-type]  # NOT_TASK: only task picks have no owner (ck_pick_item_entries_owner)
                 item_name=item_name,
             )
         )
@@ -115,7 +115,7 @@ async def assign_pie(
         qty=pie.qty or 0,
         order_sn=pie.order_sn,
         timestamp=pie.timestamp,
-        owner_user=pie.owner_user,
+        owner_user=pie.owner_user,  # ty: ignore[invalid-argument-type]  # NOT_TASK: only task picks have no owner (ck_pick_item_entries_owner)
         item_name=item_name,
     )
 

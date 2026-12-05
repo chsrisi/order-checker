@@ -286,7 +286,8 @@ def device_ids_for_sessions(sids: Iterable[str]) -> set[str]:
                 AuthSession.device_id.is_not(None),
             )
         )
-        return {row[0] for row in rows}
+        # The query already excludes NULL; the check narrows the type for ty.
+        return {device_id for (device_id,) in rows if device_id is not None}
 
 
 def session_ids_of_device(device_id: str) -> set[str]:

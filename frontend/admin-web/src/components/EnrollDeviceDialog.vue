@@ -74,7 +74,7 @@ onBeforeUnmount(() => clearInterval(timer))
     <div v-else-if="code" style="display: grid; justify-items: center; gap: 8px">
       <NText depth="3">{{ t('device.enroll.intro') }}</NText>
       <!-- bwip-js output: paths only, no text from outside (lib/qr.ts) -->
-      <div v-if="secondsLeft > 0" class="qr" data-test="qr" v-html="svg" />
+      <div v-if="secondsLeft > 0" class="qr" data-test="qr" v-html="svg" /><!-- eslint-disable-line vue/no-v-html -- bwip-js SVG, see above -->
       <NText strong style="font-size: 28px; letter-spacing: 2px; font-family: monospace" data-test="code">{{ groupCode(code.code) }}</NText>
       <NText v-if="secondsLeft > 0" depth="3">{{ t('device.enroll.left', { left: formatLeft(secondsLeft), address: code.address }) }}</NText>
       <NText v-else type="warning">{{ t('device.enroll.expired') }}</NText>

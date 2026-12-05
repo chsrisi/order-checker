@@ -1,25 +1,82 @@
-# CI for the branch model in docs/archive/BRANCH_SPLIT_REVIEW.md §4.1 / IMPLEMENTATION_PLAN T3.3.
-# Required checks and branch protection are repository settings (maintainer task).
+# CI for the branch model in docs/archive/BRANCH_SPLIT_REVIEW.md §4.1 / IMPLEMENTATION_PLAN T3.3,
+# hardened in step 14 (docs/archive/CI_HARDENING_SPEC.md, CI_HARDENING_DELTA.md; T14.1 here).
+# Required checks and branch protection are repository settings (maintainer task): `ci-ok` is
+# meant to be the only required check (CQ5).
+#
+# Pull requests run only the jobs whose files changed (`changes`); pushes to dev/master and
+# manual runs run everything. Every third-party action is pinned to a commit SHA, with its
+# version in the trailing comment.
 name: ci
 
 on:
   pull_request:
     branches: [dev, master]
+    # `labeled` so that adding `run-integration` starts the integration job (T14.5). Adding
+    # any other label also reruns CI; concurrency cancels the older run.
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [dev, master]
   workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs only; dev/master push runs always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  backend:
-    name: backend (lint, unit, contract, PostgreSQL)
+  changes:
+    name: changes (path filter)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # paths-filter lists a PR's files through the API
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      android: ${{ steps.filter.outputs.android }}
+      admin-web: ${{ steps.filter.outputs.admin-web }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          # backend tests read the warehouse layout files in tools/warehouse-layout/; the
+          # Android app and the console generate their API types from backend/openapi/.
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'tools/warehouse-layout/**'
+              - '.github/workflows/**'
+            android:
+              - 'frontend/client-android/**'
+              - 'backend/openapi/**'
+              - '.github/workflows/**'
+            admin-web:
+              - 'frontend/admin-web/**'
+              - 'backend/openapi/**'
+              - '.github/workflows/**'
+
+  workflow-lint:
+    name: workflow lint (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color
+
+  backend:
+    name: backend (lint, types, unit, contract, PostgreSQL)
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:18.4-alpine
@@ -44,17 +101,26 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.14"
       - run: uv sync --locked
       - run: uv run ruff check src tests alembic scripts
+      - run: uv run ruff format --check src tests alembic scripts
+      # Type check (T14.3, CD1): `ty` over src/ ([tool.ty.src] in pyproject.toml). A
+      # suppression is per line, `# ty: ignore[<rule>]`, with the reason after it.
+      - run: uv run ty check
       - run: uv run python -m pytest
 
   migrations:
     name: migration gate (previous release -> head)
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18.4-alpine
@@ -66,10 +132,11 @@ jobs:
           --health-cmd "pg_isready -U postgres -d bakingholic_test"
           --health-interval 2s --health-timeout 3s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v5
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.14"
       - run: backend/scripts/ci_migration_gate.sh
@@ -78,46 +145,61 @@ jobs:
 
   android:
     # v2 operator app (IMPLEMENTATION_PLAN T6.10). The release build is unsigned in CI until
-    # CI signing is set up (V2_SPEC §12.7): -Poc.unsignedRelease=true skips the signing config.
+    # CI signing is set up (archive/V2_SPEC.md §12.7): -Poc.unsignedRelease=true skips the
+    # signing config.
     name: android (client-android)
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: frontend/client-android
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: "platforms;android-37.2 build-tools;37.0.0"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - run: ./gradlew --no-daemon lint testDebugUnitTest assembleDebug assembleRelease -Poc.unsignedRelease=true
 
   admin-web:
-    # Vue console at /console/ (IMPLEMENTATION_PLAN T7.1). check:api fails when the committed
-    # API types differ from backend/openapi/admin.json (regenerate with `npm run gen:api`).
+    # Vue console at /console/ (IMPLEMENTATION_PLAN T7.1). ESLint (T14.4; eslint.config.js).
+    # check:api fails when the committed API types differ from backend/openapi/admin.json
+    # (regenerate with `npm run gen:api`).
     name: admin-web (Vue console)
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.admin-web == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend/admin-web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/admin-web/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm run check:api
       - run: npm run typecheck
       - run: npm test
       - run: npx vite build
 
   flutter:
+    # Frozen v1 apps: not path-filtered and not part of ci-ok (CI_HARDENING_DELTA CD2, CQ4);
+    # removed with v1 at the v3 release. Actions SHA-pinned at the versions the tags pointed to.
     name: flutter (${{ matrix.app }})
     runs-on: ubuntu-latest
     strategy:
@@ -128,8 +210,8 @@ jobs:
       run:
         working-directory: frontend/${{ matrix.app }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
           flutter-version: 3.47.5
@@ -138,3 +220,194 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+
+  # Security scans (IMPLEMENTATION_PLAN T14.2, spec WS1). Never path-filtered: a new advisory
+  # or a leaked secret matters whatever the PR touches. Separate jobs so each log stands alone.
+  gitleaks:
+    # Secret scan. A PR scans only its own commits; pushes and manual runs scan the full
+    # history. --redact keeps secrets out of the log; allowlist in .gitleaks.toml (CQ2).
+    name: security (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks (redacted)
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then range="origin/$BASE_REF..HEAD"; else range="--all"; fi
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" \
+            zricethezav/gitleaks:v8.30.1 git /repo --config /repo/.gitleaks.toml \
+            --redact --no-banner --log-opts="$range"
+
+  semgrep:
+    # SAST with the p/default rules. Ignored paths: .semgrepignore. Findings judged false
+    # positives carry an inline `nosemgrep: <rule>` with the reason.
+    name: security (semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -w /src \
+            semgrep/semgrep:1.188.0 semgrep scan --config p/default --error --metrics=off
+
+  pip-audit:
+    # Backend runtime dependencies from uv.lock. --disable-pip --no-deps: the exported list is
+    # fully pinned, so pip-audit checks it as is instead of resolving it again (review §2 WS1).
+    name: security (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - run: uv export --locked --no-dev --no-hashes --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
+      - run: uvx pip-audit@2.10.1 -r "$RUNNER_TEMP/requirements.txt" --disable-pip --no-deps --progress-spinner off
+
+  npm-audit:
+    # Console runtime dependencies (dev tooling excluded); fails on high or critical.
+    name: security (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend/admin-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: npm audit --omit=dev --audit-level=high
+
+  dependency-review:
+    # Dependencies a PR adds or changes (uv, npm, Gradle, Actions), against GitHub's advisory
+    # database. PRs only; skipped elsewhere, which ci-ok counts as passed.
+    name: security (dependency review)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  integration:
+    # API smoke test against a running backend (IMPLEMENTATION_PLAN T14.5, spec WS6): only by
+    # hand (workflow_dispatch) or on a PR with the label `run-integration`. Not part of ci-ok
+    # and not a required check. PostgreSQL and Redis as services, Uvicorn from the checkout,
+    # no Shopee credentials and auto-sync off, so nothing reaches Shopee.
+    name: integration (API smoke)
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-integration')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18.4-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: bakingholic_smoke
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bakingholic_smoke"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:8.8-alpine
+        ports: ["6379:6379"]
+    env:
+      APP_ENV: development
+      DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/bakingholic_smoke
+      REDIS_URL: redis://localhost:6379/0
+      LOG_TO_FILE: "false"
+      LOG_FORMAT: text
+      SHOPEE_AUTO_SYNC_SECONDS: "0"
+      ADMIN_USERNAME: smoke_admin
+      SMOKE_BASE_URL: http://127.0.0.1:8000
+      SMOKE_ADMIN_USERNAME: smoke_admin
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - run: uv sync --locked
+      - name: Admin password for this run only
+        run: |
+          pw="$(openssl rand -hex 16)"
+          echo "::add-mask::$pw"
+          { echo "ADMIN_PASSWORD=$pw"; echo "SMOKE_ADMIN_PASSWORD=$pw"; } >> "$GITHUB_ENV"
+      - name: Schemas (as init-scripts/init.sql), then migrate
+        run: |
+          uv run python - <<'PY'
+          import os
+          from sqlalchemy import create_engine, text
+          with create_engine(os.environ["DATABASE_URL"]).begin() as conn:
+              for schema in ("alembic", "auth", "orders", "shopee", "warehouse"):
+                  conn.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{schema}"'))
+          PY
+          uv run alembic upgrade head
+      - name: Start the backend
+        run: |
+          KEYS_DIR="$RUNNER_TEMP/keys" nohup uv run uvicorn src.main:app --host 127.0.0.1 \
+            --port 8000 > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -sf "$SMOKE_BASE_URL/meta" > /dev/null && exit 0
+            sleep 1
+          done
+          echo "::error::The backend did not answer /meta within 60 s."
+          cat "$RUNNER_TEMP/server.log"
+          exit 1
+      - run: uv run python -m pytest -m smoke --no-cov
+      - name: Backend log
+        if: always()
+        run: cat "$RUNNER_TEMP/server.log" || true
+
+  ci-ok:
+    # The one check to require (CQ5). A skipped job (path filter) counts as passed; a failed
+    # or cancelled one fails this. `changes` is listed too: if it failed, the jobs behind it
+    # would be skipped rather than failed. Not here: `flutter` (CQ4) and `integration` (manual).
+    name: ci-ok
+    if: always()
+    needs:
+      - changes
+      - workflow-lint
+      - backend
+      - migrations
+      - android
+      - admin-web
+      - gitleaks
+      - semgrep
+      - pip-audit
+      - npm-audit
+      - dependency-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All required jobs passed or were skipped
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS"
+          if [ "$FAILED" = "true" ]; then
+            echo "::error::A required job failed or was cancelled."
+            exit 1
+          fi

@@ -36,6 +36,7 @@ class AesGcmBox(private val key: () -> SecretKey) {
         val ivLength = sealed[0].toInt()
         val iv = sealed.copyOfRange(1, 1 + ivLength)
         val cipher = Cipher.getInstance(TRANSFORMATION)
+        // nosemgrep: kotlin.lang.security.gcm-detection.gcm-detection -- decrypts with the IV stored beside the ciphertext; Keystore makes a fresh random IV on every encrypt
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
         return cipher.doFinal(sealed, 1 + ivLength, sealed.size - 1 - ivLength)
     }

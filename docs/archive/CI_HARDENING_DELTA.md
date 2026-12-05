@@ -1,5 +1,10 @@
 # CI hardening: decision delta
 
+> **Archived 2026-12-05**: step 14 (CI hardening) is closed ([CI_HARDENING_DELTA](CI_HARDENING_DELTA.md)
+> round 2). A historical record, not maintained: what CI does now is in
+> [TESTING.md](../TESTING.md) "Continuous integration", and the follow-ups are in
+> [TODO.md](../../TODO.md).
+
 Decisions on [CI_HARDENING_SPEC.md](CI_HARDENING_SPEC.md) and its review
 [CI_HARDENING_REVIEW.md](CI_HARDENING_REVIEW.md). One dated round per maintainer reply; later
 rounds win. Precedence: delta > plan > review > spec.
@@ -22,3 +27,19 @@ Consequences:
   WS5 are skipped (review §2).
 - Open questions: none. Planning the CI work as an `IMPLEMENTATION_PLAN.md` step waits for the
   maintainer's go-ahead (TODO.md §5).
+
+## Round 2 (2026-12-05): step 14 closed
+
+| # | Outcome |
+|---|---|
+| CQ1 | Shipped in v0.8.1 (#30): six runtime packages updated, `pip-audit` clean. |
+| CQ5 | Applied by the maintainer: the ruleset "Protect dev and master" requires only `ci-ok`; the dependency graph and Dependabot alerts are on. |
+| T14.1–T14.6 | Built and merged: #34 (hygiene, path filter, `ci-ok`), #35 (security scans, Dependabot, settings guide), #43 (`ty`, format check), #44 (console ESLint), #45 (manual integration job). Plan §7 rows. |
+
+Consequences:
+
+- Follow-ups go to TODO.md: the Dependabot PRs (their own item), console end-to-end tests
+  (Playwright), 3072-bit signing keys, the console image as non-root (the two
+  `TODO(ci-hardening)` suppressions), the optional `run-integration` label.
+- This file, the spec and the review move to `docs/archive/`.
+

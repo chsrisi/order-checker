@@ -5,6 +5,9 @@ import { isLate, orderStateLabel, packageCoverage, pickupCode, progress, scansFo
 import { formatShort } from '../../lib/time'
 import { useOrdersBoard } from '../../stores/ordersBoard'
 import ClaimActions from './ClaimActions.vue'
+import WorkerDot from '../WorkerDot.vue'
+import { useWorkerColor } from '../../lib/useWorkerColor'
+import { cardLineStyle } from '../../lib/workerColor'
 import { useLayout } from '../../stores/layout'
 import { displayLocations } from '../../lib/locations'
 import { t } from '../../i18n'
@@ -28,6 +31,10 @@ const props = defineProps<{
 const emit = defineEmits<{ toggleTick: [] }>()
 
 const board = useOrdersBoard()
+const workerColor = useWorkerColor()
+const ownerLine = computed(() => cardLineStyle(workerColor(props.order.owner_user)))
+// Paired rows carry the jump mark and highlight themselves (T15.2).
+const jumpHere = computed(() => !board.paired && board.focus === props.order.order_sn)
 const layout = useLayout()
 void layout.ensure()
 const open = computed(() => board.isOpen(props.order))
@@ -44,7 +51,7 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
 </script>
 
 <template>
-  <div class="card" :class="{ done, unclaimed: !order.owner_user }">
+  <div class="card" :class="{ done, unclaimed: !order.owner_user, 'oc-jump': jumpHere }" :style="ownerLine" :data-jump="board.paired ? undefined : order.order_sn">
     <div class="head" role="button" tabindex="0" :aria-expanded="open" @click="board.toggleOpen(order)" @keyup.enter="board.toggleOpen(order)">
       <div class="tick" @click.stop>
         <NTooltip v-if="packed">
@@ -65,7 +72,7 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
             {{ t('order.partlyPacked') }}<template v-if="coverage">{{ t('order.packages', { scanned: coverage.scanned, total: coverage.total }) }}</template>
           </NTag>
           <NTag v-if="ticked && !packed" size="small" round>{{ t('order.ticked') }}</NTag>
-          <NText depth="3">{{ order.owner_user ?? t('order.unclaimed') }}</NText>
+          <NText depth="3"><WorkerDot :name="order.owner_user" />{{ order.owner_user ?? t('order.unclaimed') }}</NText>
           <NText depth="3">{{ t('order.shipBy', { date: formatShort(order.ship_by) }) }}</NText>
           <NTag v-if="late" size="small" type="error" :bordered="false" :title="t('order.lateTip')">{{ t('order.late') }}</NTag>
           <NText v-if="order.shipping_carrier" depth="3">· {{ order.shipping_carrier }}</NText>

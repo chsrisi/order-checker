@@ -25,8 +25,8 @@ def as_utc(value: datetime) -> datetime:
 
 def parse_utc_offset(raw: str) -> timezone:
     match = re.fullmatch(r"([+-])(\d{2}):([0-5]\d)", raw.strip())
-    offset = match and timedelta(hours=int(match[2]), minutes=int(match[3]))
-    if not match or offset > timedelta(hours=14):
+    offset = timedelta(hours=int(match[2]), minutes=int(match[3])) if match else None
+    if match is None or offset is None or offset > timedelta(hours=14):
         raise ValueError(f"not a UTC offset like +07:00: {raw!r}")
     return timezone(-offset if match[1] == "-" else offset)
 

@@ -13,6 +13,7 @@ logger = logging.getLogger("backend.services.queries.engine")
 SQLALCHEMY_DATABASE_URL: Optional[str] = get_config_value("DATABASE_URL")
 if not SQLALCHEMY_DATABASE_URL:
     SQLALCHEMY_DATABASE_URL = "sqlite:///./local.db"
+    # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure -- logs the built-in SQLite fallback path, never a configured URL
     logger.warning(
         "DATABASE_URL not found in env/secrets, defaulting to: %s",
         SQLALCHEMY_DATABASE_URL,

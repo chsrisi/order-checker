@@ -5,7 +5,7 @@ works a task; admins are refused (Q75). Gated by the client version like the res
 from __future__ import annotations
 
 import asyncio
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path
 
@@ -29,7 +29,10 @@ router = APIRouter(
 )
 
 TaskId = Annotated[int, Path(ge=1)]
-RESPONSES = {**GATE_RESPONSES, 403: {"description": "Admin accounts cannot work on tasks"}}
+RESPONSES: dict[int | str, dict[str, Any]] = {
+    **GATE_RESPONSES,
+    403: {"description": "Admin accounts cannot work on tasks"},
+}
 NOT_YOURS = {404: {"description": "Task not found or not assigned to the caller"}}
 
 

@@ -16,8 +16,13 @@ jsdom.
 npm ci
 npm run dev                    # http://localhost:5173/console/, API proxied to 127.0.0.1:8000
 OC_BACKEND=http://host:8000 npm run dev   # another backend
-npm run typecheck && npm test && npm run build
+npm run lint && npm run typecheck && npm test && npm run build
 ```
+
+ESLint (`eslint.config.js`, T14.4) runs the recommended rules of `@eslint/js`,
+`typescript-eslint` and `eslint-plugin-vue`, without the plugin's template layout rules: formatting
+is not linted. Suppress a finding only on its line, with the reason
+(`<!-- eslint-disable-line <rule> -- why -->` in a template).
 
 The dev server proxies the same paths as nginx (`/auth`, `/admin`, …, `/ws`), so the app is
 same-origin in development and production.
@@ -92,7 +97,7 @@ fails when the committed file is stale.
   `admins.manage`: create, reset, remove admin accounts; actions only on `admin` rows other than
   yourself, the server enforces the same) and Audit log (`views/AuditView.vue`, `audit.read`,
   paged back by `before`). `stores/devAccounts.ts`. `PasswordDialog` takes `minLength` (12 for
-  console accounts). Layout decided at UX acceptance (DQ14).
+  console accounts). Layout accepted 2026-12-05 (DQ14): tables on desktop, cards on a phone.
 - Logs (T11.5): Dev → Logs (`views/LogsView.vue`, `logs.read`; `stores/devLogs.ts`): filters,
   a row expands to its whole (server-masked) JSON line, "Older lines" pages by the server's
   cursor, auto-refresh every 10 s while switched on.
@@ -160,3 +165,8 @@ does `<html lang>`.
 Built in the admin image (`frontend/admin/Dockerfile`, `console` stage) from the named build
 context `admin-web`, and served by the same nginx (`nginx.conf.template`, `location ^~
 /console/`). See OPERATIONS "Frontend Admin Web Hosting & Deployment".
+
+The favicon (`public/favicon.svg`) is the Android launcher icon (`client-android`
+`drawable/ic_launcher.xml`, same `#335C92` tile); change both together. The browser title gets
+a `(dev)` suffix when `/meta` reports an `app_env` other than `production`
+(`lib/pageTitle.ts`), so a staging or local tab is easy to tell apart.

@@ -1,0 +1,60 @@
+# Dependabot version updates (IMPLEMENTATION_PLAN T14.2). PRs go to dev, like every feature
+# branch. Minor and patch updates are grouped per ecosystem; majors come one PR each.
+# A new release waits 7 days (cooldown) before Dependabot proposes it, so a hijacked
+# release is usually caught and yanked first. Security updates are not delayed.
+# No pub: the Flutter apps are frozen until v1 retires (docs/archive/CI_HARDENING_DELTA.md CD2).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /backend
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      # ty is pre-1.0: a new version can bring new diagnostics, so it gets its own PR.
+      ty:
+        patterns: ["ty"]
+      minor-and-patch:
+        update-types: [minor, patch]
+        exclude-patterns: ["ty"]
+
+  - package-ecosystem: npm
+    directory: /frontend/admin-web
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # TypeScript 7 is not accepted by openapi-typescript 7 (peer
+      # typescript ^5), which generates the API types (npm run gen:api). Lift this when
+      # openapi-typescript supports it (Dependabot PR #39, closed 2026-12-05).
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: gradle
+    directory: /frontend/client-android
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

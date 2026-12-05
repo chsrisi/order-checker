@@ -1,6 +1,6 @@
 from ...exceptions import with_code
 import logging
-from typing import List, Optional
+from typing import Any, List, Optional, Sequence
 from datetime import datetime, UTC
 from sqlalchemy import delete, func, or_, select, union, update
 
@@ -161,7 +161,7 @@ def close_outbound_items(contents: List[str], admin_username: str) -> dict:
             )
             matched_order_sns.update(tracking_matches)
 
-        done: list = []
+        done: Sequence[Any] = []
         if matched_order_sns:
             done = db.execute(
                 update(ShopeeOrder)
@@ -235,6 +235,7 @@ def close_shipped_outbound() -> dict:
 def clear_all_outbound_items() -> int:
     with get_db() as db:
         result = db.execute(delete(OutboundItem).returning(OutboundItem.id))
+        # nosemgrep: python.sqlalchemy.performance.performance-improvements.len-all-count -- counts the rows a DELETE ... RETURNING removed, not a SELECT
         count = len(result.all())
         db.commit()
         return count

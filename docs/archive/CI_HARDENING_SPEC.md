@@ -1,5 +1,10 @@
 # Spec: CI hardening (static analysis, security, drift checks)
 
+> **Archived 2026-12-05**: step 14 (CI hardening) is closed ([CI_HARDENING_DELTA](CI_HARDENING_DELTA.md)
+> round 2). A historical record, not maintained: what CI does now is in
+> [TESTING.md](../TESTING.md) "Continuous integration", and the follow-ups are in
+> [TODO.md](../../TODO.md).
+
 Status: ready for implementation
 Scope: `.github/workflows/` and the lint/type-check configs needed for each component. **CI only, no CD.** Do not add any deploy, publish, image push or release steps.
 

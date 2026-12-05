@@ -490,11 +490,11 @@ async def sync_shopee_orders(
     if refresh:
         cache_mgr.invalidate()
     elif cache_mgr.is_valid():
-        return await asyncio.to_thread(_orders_visible_to, username, scope)
+        return await asyncio.to_thread(_orders_visible_to, username, scope)  # ty: ignore[invalid-argument-type]  # username is None only for the console scope
 
     async with cache_mgr.lock:
         if cache_mgr.synced_since(asked) if refresh else cache_mgr.is_valid():
-            return await asyncio.to_thread(_orders_visible_to, username, scope)
+            return await asyncio.to_thread(_orders_visible_to, username, scope)  # ty: ignore[invalid-argument-type]  # username is None only for the console scope
         started = time.monotonic()
 
         now = int(time.time())

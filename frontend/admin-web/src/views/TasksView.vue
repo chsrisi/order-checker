@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   NAlert,
   NButton,
@@ -42,6 +42,8 @@ import {
   type TaskType,
 } from '../lib/tasks'
 import { errorText } from '../lib/errors'
+import WorkerDot from '../components/WorkerDot.vue'
+import { orderJumpLink } from '../lib/orderJump'
 
 const tasks = useTasks()
 const mobile = useIsMobile()
@@ -112,7 +114,7 @@ const closedColumns = computed<DataTableColumns<Task>>(() => [
   { title: t('tasks.col.closed'), key: 'closed_at', render: (task) => formatShort(task.closed_at) },
 ])
 const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
-  { title: t('tasks.col.order'), key: 'order_sn', render: (o) => h('a', { class: 'link', onClick: () => router.push('/orders') }, o.order_sn) },
+  { title: t('tasks.col.order'), key: 'order_sn', render: (o) => h(RouterLink, { to: orderJumpLink(o.order_sn), class: 'link' }, () => o.order_sn) },
   { title: t('tasks.col.progress'), key: 'state', render: (o) => h(NTag, { size: 'small', round: true, type: o.state === 'extra' ? 'error' : 'info' }, () => orderTaskLabel(o)) },
   { title: t('tasks.col.shipBy'), key: 'ship_by', render: (o) => formatShort(o.ship_by) },
 ])
@@ -144,7 +146,7 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
       </NEmpty>
       <section v-for="g in groups" :key="g.worker ?? '—'" class="group" :class="{ unassigned: g.worker === null }" :style="g.worker === null ? { borderLeftColor: theme.warningColor } : undefined">
         <div class="group-head">
-          <NText strong>{{ g.worker ?? t('tasks.unassigned') }}</NText>
+          <NText strong><WorkerDot :name="g.worker" />{{ g.worker ?? t('tasks.unassigned') }}</NText>
           <NText depth="3">
             {{ t('tasks.groupTasks', { n: g.open.length, count: g.open.length }) }}{{ t('tasks.groupOrders', { n: g.orders.length, count: g.orders.length }) }}
           </NText>
@@ -157,10 +159,12 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
             <div>{{ describe(task) }}</div>
             <div class="card-foot"><component :is="() => statusTag(task)" /><NText depth="3">{{ timeAgo(task.created_at) }}</NText></div>
           </NCard>
-          <NCard v-for="o in g.orders" :key="o.order_sn" size="small" class="card order">
-            <div>{{ o.order_sn }}</div>
-            <div class="card-foot"><NText depth="3">{{ orderTaskLabel(o) }}</NText><NText depth="3">{{ t('tasks.shipBy', { date: formatShort(o.ship_by) }) }}</NText></div>
-          </NCard>
+          <RouterLink v-for="o in g.orders" :key="o.order_sn" :to="orderJumpLink(o.order_sn)" class="card-link">
+            <NCard size="small" class="card order" hoverable>
+              <div>{{ o.order_sn }}</div>
+              <div class="card-foot"><NText depth="3">{{ orderTaskLabel(o) }}</NText><NText depth="3">{{ t('tasks.shipBy', { date: formatShort(o.ship_by) }) }}</NText></div>
+            </NCard>
+          </RouterLink>
         </template>
         <template v-else>
           <NDataTable v-if="g.open.length" :columns="taskColumns(false)" :data="g.open" size="small" :bordered="false" :row-key="(task: Task) => task.id" />
@@ -222,8 +226,12 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
   cursor: pointer;
 }
 .card.order {
-  cursor: default;
   opacity: 0.85;
+}
+.card-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
 }
 .card-foot {
   display: flex;

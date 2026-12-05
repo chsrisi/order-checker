@@ -71,8 +71,9 @@ async function confirm() {
     @update:show="emit('update:show', $event)"
     @after-leave="error = null"
   >
-    <!-- Our own text with <strong>; the scope (a tag) is escaped. -->
-    <NText tag="p" style="margin-top: 0"><span v-html="summary" /></NText>
+    <!-- Our own text with <strong>; the scope (a tag) is escaped (escapeHtml). -->
+    <!-- nosemgrep: javascript.vue.security.audit.xss.templates.avoid-v-html.avoid-v-html -->
+    <NText tag="p" style="margin-top: 0"><span v-html="summary" /></NText><!-- eslint-disable-line vue/no-v-html -- escaped, see above -->
     <NAlert v-for="p in partial" :key="p.sn" type="warning" :show-icon="false" style="margin-bottom: 8px">
       <span class="mono">{{ p.sn }}</span>{{ t('close.partial', { scanned: p.c.scanned, total: p.c.total }) }}
     </NAlert>

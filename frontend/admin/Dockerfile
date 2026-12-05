@@ -57,4 +57,5 @@ ENV WEB_PORT=80 \
 
 EXPOSE 80
 
+# nosemgrep: dockerfile.security.missing-user.missing-user -- TODO(ci-hardening): nginx master runs as root to bind port 80, workers drop to the nginx user; an unprivileged image is a separate change (TODO.md backlog)
 CMD ["nginx", "-g", "daemon off;"]
