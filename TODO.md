@@ -29,8 +29,7 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 migrations, no `.env` changes, no relogin, no app release. Checklist: `docs/RELEASE.md`; window:
 `docs/DEPLOY_RUNBOOK.md` §4 "v0.9.0".
 
-- [x] v0.8.1 merged (#33) and tagged (2026-12-05).
-- [ ] v0.8.1 deployed? Not confirmed; if not, the v0.9.0 window covers it.
+- [x] v0.8.1 merged (#33), tagged and deployed (2026-12-05).
 - [x] Release branch `release/v0.9.0` (2026-12-05): backend 0.9.0 and `uv lock`; the
       DEPLOY_RUNBOOK §4 "v0.9.0" section.
 - [ ] Release PR `dev` → `master` merged; tag `v0.9.0` (maintainer).

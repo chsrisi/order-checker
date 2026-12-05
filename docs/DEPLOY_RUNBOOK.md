@@ -92,8 +92,6 @@ pycryptodome 4 reads and writes unencrypted PEM keys as before (PKCS#1), and the
 makes its key with the new version (checked by the manual integration job on #42). No Android
 release: 2.5.0 (versionCode 9) keeps working.
 
-If v0.8.1 was never deployed, this window covers it too (its section below: nothing extra).
-
 **In the window:** §2, an image rebuild (`up -d --build`, backend and admin web image). The
 log shows no migration, then `startup_config_accepted`.
 
