@@ -76,6 +76,43 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
+### v0.9.0: console worker colours and order jump, library updates (no relogin, no client change)
+
+What changes: the console (worker colours T15.1, jump from Tasks to the order T15.2, the
+favicon and the `(dev)` title outside production, the Dev pages on a phone) and the backend's
+libraries (Dependabot #37, #41, #42): FastAPI 0.139 → 0.165, SQLAlchemy 2.0 → 2.1, Alembic
+1.18 → 1.20, pycryptodome 3.23 → 4.6, python-dotenv 1.2.4; FastAPI now pulls in
+`opentelemetry-api` (accepted 2026-12-05; nothing uses or exports it) and SQLAlchemy 2.1 drops
+`greenlet`. Backend code: type-only fixes (step 14, T14.3), no behaviour change. CI hardening
+(step 14) changes nothing on the server.
+
+Contracts v1 and v2 unchanged. Migrations: none (head stays `d7e9a1c3b5f2`). `.env` and
+secrets: none. Scripts: none. Nobody logs in again. The JWT signing keys on disk stay valid:
+pycryptodome 4 reads and writes unencrypted PEM keys as before (PKCS#1), and the next rotation
+makes its key with the new version (checked by the manual integration job on #42). No Android
+release: 2.5.0 (versionCode 9) keeps working.
+
+**In the window:** §2, an image rebuild (`up -d --build`, backend and admin web image). The
+log shows no migration, then `startup_config_accepted`.
+
+**Smoke test,** in addition to §2:
+
+- `curl -s http://192.168.1.50:8000/v2/meta` shows `"server_version":"0.9.0"`.
+- A scanner logged in before the deploy keeps working without logging in again (tokens checked
+  by the new libraries).
+- A Shopee sync from the console succeeds (FastAPI, SQLAlchemy 2.1 on the order tables).
+- Console: the browser tab says *Order Checker Console* **without** `(dev)` and shows the new
+  icon (reload with Ctrl+Shift+R if the old icon is cached); on Orders → Ongoing, a claimed
+  order has a thin colour line on its left for its worker; on Tasks, an order number opens
+  that order on Ongoing.
+
+Rollback: check out `v0.8.1` and rebuild; no database step.
+
+Release notes: in the console, each worker has a colour, shown as a thin line on the left of the
+orders they hold; an order number on Tasks opens that order on Ongoing; the browser tab has the
+app's icon; the Dev pages work on a phone. Server libraries updated. Nothing changes on the
+scanners.
+
 ### v0.8.1: security updates of backend dependencies (no relogin, no client change)
 
 Only `backend/pyproject.toml` and `uv.lock` change (CI hardening CQ1, #30): aiohttp 3.14.5,

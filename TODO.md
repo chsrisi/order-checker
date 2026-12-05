@@ -23,16 +23,18 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ## 1. Release (next)
 
-**v0.8.1**, a patch release: the security updates of six backend runtime packages (CI hardening
-CQ1, #30) and the CI hardening docs (#31). No migrations, no `.env` changes, no relogin, no app
-release. Checklist: `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md` §4 "v0.8.1".
+**v0.9.0**: the console's worker colours and order jump (step 15, T15.1, T15.2), the favicon and
+`(dev)` title, the Dev pages on a phone (#53), the backend library updates (Dependabot #37, #41,
+#42: FastAPI 0.165, SQLAlchemy 2.1, pycryptodome 4) and the CI hardening (step 14). No
+migrations, no `.env` changes, no relogin, no app release. Checklist: `docs/RELEASE.md`; window:
+`docs/DEPLOY_RUNBOOK.md` §4 "v0.9.0".
 
-- [x] v0.8.0 merged (#29), tagged and deployed (2026-12-05); `stock_drop_empty` run (931, as expected) and Android
-      2.5.0 (versionCode 9) published (maintainer, 2026-12-05).
-- [x] Release branch `release/v0.8.1` (2026-12-05): backend 0.8.1 and `uv lock`; the
-      DEPLOY_RUNBOOK §4 "v0.8.1" section.
-- [x] Release PR `dev` → `master` merged (#33); tag `v0.8.1` (2026-12-05).
-- [ ] Deploy (DEPLOY_RUNBOOK §2 and "v0.8.1"): an image rebuild.
+- [x] v0.8.1 merged (#33), tagged and deployed (2026-12-05).
+- [x] Release branch `release/v0.9.0` (2026-12-05): backend 0.9.0 and `uv lock`; the
+      DEPLOY_RUNBOOK §4 "v0.9.0" section.
+- [ ] Release PR `dev` → `master` merged; tag `v0.9.0` (maintainer).
+- [ ] Deploy (DEPLOY_RUNBOOK §2 and "v0.9.0"): an image rebuild; its smoke test includes the
+      console checks of T15.1 and T15.2.
 
 ## 2. Open tracker rows
 
