@@ -3,7 +3,7 @@
 Status (2026-12-05): **v2 is closed** ([V2_DELTA](archive/V2_DELTA.md) Delta 18). Steps 0–13
 are written below; the §7 tracker says which tasks are done. Every task that is not fully done,
 and the backlog that was §5, is carried in [TODO.md](../TODO.md) for the maintainer's review. New
-work is planned as step 14 onwards, without a `V2_` prefix. Work begins only when the maintainer
+work is planned as step 14 onwards, without a `V2_` prefix. Step 14: CI hardening. Work begins only when the maintainer
 says so, either one step at a time or one task at a time.
 
 This plan turns the decisions in these files into tasks:
@@ -1925,6 +1925,74 @@ Planning defaults: P-79–P-91 in §2 (P-69–P-78 are taken by step 8 on `feat/
 - Accept: lint, unit tests; emulator; then the floor **trial** on device day 2 (T6.16): do workers
   open the map, and how often is an item unrecorded (the events).
 
+### Step 14: CI hardening (CI_HARDENING_SPEC, CI_HARDENING_REVIEW, CI_HARDENING_DELTA)
+
+CI only, no CD: no deploy, publish, image push or signing step. Precedence: CI_HARDENING_DELTA >
+this plan > CI_HARDENING_REVIEW > CI_HARDENING_SPEC. Decided in delta round 1: `ty` as the
+backend type checker (CD1); Flutter CI untouched and outside `ci-ok` (CD2, CQ4); WS2 and WS5
+skipped, already enforced by `test_models_match_migrated_schema` and
+`test_exports_match_the_app` (CQ3, review §2); the dependency lock bump went first (CQ1, #30,
+v0.8.1). One PR per task, in this order: **T14.1 → T14.2 → T14.3 → T14.4 → T14.5**; T14.6 after
+T14.1 is green on `dev`. Every new check goes in green (spec §2.3): fix mechanical findings;
+suppress the rest per line with `TODO(ci-hardening)` and count them in the PR description.
+
+**T14.1 Pipeline hygiene and `ci-ok` (WS7)**
+- Change: `ci.yml`: concurrency cancels PR runs only; `timeout-minutes` on every new or changed
+  job; a `changes` job (`dorny/paths-filter`, PRs only) with outputs `backend` (`backend/**`,
+  `tools/warehouse-layout/**`: the layout tests read those files), `android`
+  (`frontend/client-android/**`, `backend/openapi/**`: the app generates from `v2.json`),
+  `admin-web` (`frontend/admin-web/**`, `backend/openapi/**`), each with
+  `.github/workflows/**`; jobs run when `github.event_name != 'pull_request'` or their output
+  is true. `workflow-lint` (actionlint, pinned image). `ci-ok` (`if: always()`, needs every job
+  but `flutter` and later `integration`, and `changes` itself). Every `uses:` outside `flutter`
+  pinned to a commit SHA with the version in a comment; `persist-credentials: false` on
+  checkout.
+- Tests: actionlint locally and in CI; the PR's own run (touches only the workflow, so every
+  filtered job runs).
+- Docs: TESTING.md CI table; RELEASE.md §2.
+- Accept: CI green on the PR and on `dev`; then a docs-only PR runs `changes`, `workflow-lint`,
+  `flutter` and `ci-ok` and skips the rest.
+
+**T14.2 Security scans (WS1)**
+- Change: `security` jobs (never path-filtered, all in `ci-ok`): gitleaks (pinned image,
+  `--redact`, PR commits only on PRs, full history otherwise; `.gitleaks.toml` allowlists
+  `docs/external/`, CQ2), Semgrep `p/default` (pinned image, `.semgrepignore`), pip-audit on the
+  exported lock with `--disable-pip --no-deps`, `npm audit --omit=dev --audit-level=high` in
+  admin-web; `dependency-review` on PRs (`fail-on-severity: high`); `.github/dependabot.yml`
+  (`github-actions`, `uv` /backend, `npm` /frontend/admin-web, `gradle`
+  /frontend/client-android; minor and patch grouped; `ty` in its own group; no `pub`).
+- Tests: a scratch branch with a fake AWS key fails gitleaks without printing it (then deleted).
+- Docs: TESTING.md; the PR lists maintainer actions (dependency graph, Dependabot alerts).
+- Accept: all scans green on the PR and on `dev`.
+
+**T14.3 Backend type checking and format check (WS3)**
+- Change: fix the 55 `ty` errors in `src/` (review §2 WS3) without behaviour changes; per-line
+  `# ty: ignore[<rule>]` with a reason only for third-party stub gaps (redis-py, SQLAlchemy
+  `rowcount`). `backend` job: `uv run ruff format --check src tests alembic scripts` and
+  `uv run ty check` after `ruff check`.
+- Tests: full pytest with PostgreSQL unchanged; a deliberate type error fails `backend`.
+- Docs: TESTING.md commands; CLAUDE.md definition of done gains `ty check`.
+
+**T14.4 admin-web lint (WS4, console only)**
+- Change: `eslint.config.js` (`@eslint/js`, `typescript-eslint`, `eslint-plugin-vue`
+  recommended; ignore `src/api/schema.d.ts`, `dist/`); `"lint": "eslint ."`; `npm run lint` in
+  `admin-web` after `npm ci`. Dev dependencies only. No Prettier.
+- Docs: TESTING.md, `frontend/admin-web/README.md`.
+
+**T14.5 Manual integration job (WS6)**
+- Change: an `integration` job on `workflow_dispatch` or the PR label `run-integration`
+  (`labeled` added to the PR event types); PostgreSQL and Redis service containers and
+  `uv run uvicorn`, no Shopee credentials; waits for `GET /meta`. A pytest module with a new
+  marker **`smoke`** (`integration` is taken by the PostgreSQL tests), excluded from the default
+  run: `/meta`, admin login, one read per main resource. Not in `ci-ok`.
+- Docs: TESTING.md. Playwright against the console (nginx image) is a later follow-up.
+
+**T14.6 Repository settings guide (CQ5)**
+- Change: after T14.1 is green on `dev`, a step-by-step guide for the maintainer: `ci-ok` as the
+  only required check on `dev` and `master`, the old per-job required checks removed; for
+  T14.2, dependency graph and Dependabot alerts on.
+- Docs: TESTING.md "Continuous integration" (or RELEASE.md), whichever the guide lands in.
+
 ### Housekeeping (any time; D2.1)
 
 - **TH.1**
@@ -2136,3 +2204,9 @@ same change as the task.
 | T13.6 | done | 2026-12-04: `services/layout_service.py` (reads both files from `WAREHOUSE_DATA_DIR`, validates together, merges, caches by size and mtime, ETag = hash), `routers/v2/layout.py`: `GET /v2/layout` (any login, not gated; 304; 404 `layout_missing`; 503 `layout_invalid`, never half-served) and `POST /v2/events` (gated, fixed names, ≤ 8 scalar props, one `client_event` log line). **One change to P-88:** events answer 200 `{recorded: true}`, not 204, because the v2 contract requires a 200 on every operation the app calls. `WAREHOUSE_MAP` → `features.warehouse_map`; `WAREHOUSE_VOLUME` in `compose.yaml`; `.env.example`. `test_layout_routes.py` (merge and ETag/304, a changed file, an invalid pair and bad JSON → 503 with a log line, missing → 404, login needed, the flag in `/meta` and `/v2/meta`, events logged and refused). `client_v1.json` unchanged; `client_v2.json` +2. OPERATIONS (settings, "Warehouse layout"), API.md (routes, codes), SYSTEM_REFERENCE. Accept: the maintainer copies the files to the server with the flag off |
 | T13.7 | built, acceptance open | 2026-12-04: `lib/locations.ts` (`labelIndex`, `displayLocation`, `displayLocations`, `labelOf`, `locationFromInput`; exact and prefix rules), `stores/layout.ts` (ETag revalidation, ids without a layout); labels in Stock & finder (table, picker, search, item card, changes), Orders (pick lines), Tasks (detail, count dialog); `lib/stock.ts` `filterStock`/`describeChange` take the label. Server: `layout_data.LabelIndex`, `layout_service.label_lookup`, stock CSV gains `Location Label`. Tests: `locations.test.ts`, `layout.test.ts` (304 path), `stock.test.ts` (search by label, change text), backend `test_layout_data.py` and `test_layout_routes.py` (CSV). 154 console tests. Console README, V2_UX §2.11, API.md. Accept: your look at the Stock page |
 | T13.8 | built, acceptance open (build 9 / 2.5.0) | 2026-12-04: `ops/WarehouseLayout.kt` (model, `LocationIndex`: exact and prefix matchers, `displayLocation(s)`, `fromInput`; `regionAt`, `mapPlan`), `ops/LayoutStore.kt` (10-minute refresh, file cache for offline), `ui/ops/FloorMap.kt` (clusters, landmarks, floor, outlines; highlight = fill + thick outline + bold label tag; plain labels only where they fit; zoom, pan, tap), the tray's map with floor chips, *not on the map*, cluster tap → location tray, parts' clusters; labels and typed labels in Finder, Stockkeeping (also count tasks) and Picking; trial events (`OpsController.event`); *Peta gudang* switch in the hidden settings (`ScanPrefs.mapOnDevice`, on by default) and `mapShown` = flag and switch. **Not done:** the separate *Full map* screen (MQ1, optional). **After merging step 8 (2026-12-05):** `warehouse_map` is a T8.5 device key (model, console form *Peta gudang* Ikuti perangkat / Nyala / Mati, `DeviceConfigSync` sets the switch; joins `config_version` only once set), and `LayoutStore` sends the ETag (`ApiResponse.etag`, 304 keeps the copy; `test_device_config_pg`, `devices.test.ts`, `DeviceConfigSyncTest`, `LayoutStoreTest`). `WarehouseLayoutTest`, `LayoutStoreTest`, `MapShownTest`, `OpsControllerTest` (events); 225 unit tests, lint clean. **Emulator, 2026-12-04** (API 30, local backend with `WAREHOUSE_MAP=true` and the committed layout): an item at `203` shows *L2 Cluster 1 · 203* and the highlighted cluster; the cookie kit shows chips for Lantai 2 and 3 and its parts; tapping `301` opens its location tray; *Catat lokasi* on an unrecorded item with the location typed as *L2 Cluster 5* recorded 7 at `210` and the tray redrew with the map; the six events reached `backend.log`. Found and fixed there: a highlighted label overflowing a narrow cluster (now on its own tag) and landmark labels overlapping (now only where they fit). V2_UX §3.2, client-android README. Accept: your UX acceptance, then the floor trial (T6.16) |
+| T14.1 | in progress | 2026-12-05: `ci.yml`: `changes` (dorny/paths-filter v4.0.3; backend also on `tools/warehouse-layout/**`, android and admin-web also on `backend/openapi/**`), `workflow-lint` (actionlint 1.7.12, clean locally), `ci-ok`; PR-only cancel; timeouts; every `uses:` outside `flutter` SHA-pinned (checkout v7.0.1, setup-uv v10.4.2, setup-java v6.3.0, setup-android v4.0.4, setup-gradle v6.4.1, setup-node v7.2.0); `persist-credentials: false`. TESTING.md, RELEASE.md §2. Accept: green on the PR and `dev`, then a docs-only PR skips the filtered jobs |
+| T14.2 | todo | |
+| T14.3 | todo | |
+| T14.4 | todo | |
+| T14.5 | todo | |
+| T14.6 | todo | After T14.1 is green on `dev` |

@@ -1,5 +1,11 @@
-# CI for the branch model in docs/archive/BRANCH_SPLIT_REVIEW.md §4.1 / IMPLEMENTATION_PLAN T3.3.
-# Required checks and branch protection are repository settings (maintainer task).
+# CI for the branch model in docs/archive/BRANCH_SPLIT_REVIEW.md §4.1 / IMPLEMENTATION_PLAN T3.3,
+# hardened in step 14 (docs/CI_HARDENING_SPEC.md, CI_HARDENING_DELTA.md; T14.1 here).
+# Required checks and branch protection are repository settings (maintainer task): `ci-ok` is
+# meant to be the only required check (CQ5).
+#
+# Pull requests run only the jobs whose files changed (`changes`); pushes to dev/master and
+# manual runs run everything. Every third-party action is pinned to a commit SHA, with its
+# version in the trailing comment.
 name: ci
 
 on:
@@ -11,15 +17,63 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs only; dev/master push runs always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    name: changes (path filter)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # paths-filter lists a PR's files through the API
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      android: ${{ steps.filter.outputs.android }}
+      admin-web: ${{ steps.filter.outputs.admin-web }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          # backend tests read the warehouse layout files in tools/warehouse-layout/; the
+          # Android app and the console generate their API types from backend/openapi/.
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'tools/warehouse-layout/**'
+              - '.github/workflows/**'
+            android:
+              - 'frontend/client-android/**'
+              - 'backend/openapi/**'
+              - '.github/workflows/**'
+            admin-web:
+              - 'frontend/admin-web/**'
+              - 'backend/openapi/**'
+              - '.github/workflows/**'
+
+  workflow-lint:
+    name: workflow lint (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color
+
   backend:
     name: backend (lint, unit, contract, PostgreSQL)
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:18.4-alpine
@@ -44,8 +98,10 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.14"
       - run: uv sync --locked
@@ -54,7 +110,10 @@ jobs:
 
   migrations:
     name: migration gate (previous release -> head)
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18.4-alpine
@@ -66,10 +125,11 @@ jobs:
           --health-cmd "pg_isready -U postgres -d bakingholic_test"
           --health-interval 2s --health-timeout 3s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v5
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.14"
       - run: backend/scripts/ci_migration_gate.sh
@@ -78,35 +138,46 @@ jobs:
 
   android:
     # v2 operator app (IMPLEMENTATION_PLAN T6.10). The release build is unsigned in CI until
-    # CI signing is set up (V2_SPEC §12.7): -Poc.unsignedRelease=true skips the signing config.
+    # CI signing is set up (archive/V2_SPEC.md §12.7): -Poc.unsignedRelease=true skips the
+    # signing config.
     name: android (client-android)
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: frontend/client-android
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: "platforms;android-37.2 build-tools;37.0.0"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - run: ./gradlew --no-daemon lint testDebugUnitTest assembleDebug assembleRelease -Poc.unsignedRelease=true
 
   admin-web:
     # Vue console at /console/ (IMPLEMENTATION_PLAN T7.1). check:api fails when the committed
     # API types differ from backend/openapi/admin.json (regenerate with `npm run gen:api`).
     name: admin-web (Vue console)
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.admin-web == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend/admin-web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -118,6 +189,8 @@ jobs:
       - run: npx vite build
 
   flutter:
+    # Frozen v1 apps: left as they are and not part of ci-ok (CI_HARDENING_DELTA CD2, CQ4);
+    # removed with v1 at the v3 release.
     name: flutter (${{ matrix.app }})
     runs-on: ubuntu-latest
     strategy:
@@ -138,3 +211,24 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+
+  ci-ok:
+    # The one check to require (CQ5). A skipped job (path filter) counts as passed; a failed
+    # or cancelled one fails this. `changes` is listed too: if it failed, the jobs behind it
+    # would be skipped rather than failed.
+    name: ci-ok
+    if: always()
+    needs: [changes, workflow-lint, backend, migrations, android, admin-web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All required jobs passed or were skipped
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS"
+          if [ "$FAILED" = "true" ]; then
+            echo "::error::A required job failed or was cancelled."
+            exit 1
+          fi
