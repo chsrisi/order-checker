@@ -1,5 +1,9 @@
 # Localization spec: Indonesian (default) and English
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 > **Status: answered (2026-12-01); decisions in [V2_LOCALIZATION_DELTA.md](V2_LOCALIZATION_DELTA.md)
 > round 1, plan in IMPLEMENTATION_PLAN step 10. The delta wins where they differ.** Checked against `dev` @
 > `b8a6f3c`. No code changes. Scope from V2_DELTA Delta 13 (Q86: both apps, Android first) and

@@ -214,7 +214,7 @@ classic admin. Notes for you to try:
 Picking has **Input** (Order: the scan box; Item: SKU, quantity, Submit Scan, the order's card)
 and **List** (scan or search; expanded cards; *Picked · n* collapsed at the bottom). A tap on a
 line selects its order and shows Remove → Unassign, which returns stock at once. Replaces the
-unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md](V2_PICKING_DELTA.md).
+unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md](archive/V2_PICKING_DELTA.md).
 
 **Scan queue: built (2026-12-04, T12.2, SHOPEE_CLAIM_DELTA CQ2).** The Picking order scan and
 Outbound no longer drop or refuse a scan while the previous one saves. Each scan gets a line
@@ -303,7 +303,7 @@ picks) and **Lepas** (release, with a confirm; disabled while the order has pick
 - Scans and orders closed before v0.4 have no close time and do not appear in *By close*.
 
 **Round 2: Ongoing rebuilt from the round 4 prototype (2026-11-24).** Spec and edge cases:
-[V2_ORDERS_SPEC.md](V2_ORDERS_SPEC.md) §9–§13; decisions: [V2_ORDERS_DELTA.md](V2_ORDERS_DELTA.md).
+[V2_ORDERS_SPEC.md](archive/V2_ORDERS_SPEC.md) §9–§13; decisions: [V2_ORDERS_DELTA.md](archive/V2_ORDERS_DELTA.md).
 
 - **Desktop paired rows** (Q47): each ongoing order beside the open scans that pack it, one
   shared scroll. Scans that match no ongoing order come first, under *⚠ Scans with no ongoing
@@ -384,7 +384,7 @@ picks) and **Lepas** (release, with a confirm; disabled while the order has pick
   screen. The console (T7.12) shows a header button and cards on the Dashboard.
 - **Backend change:** login requests (T6.21, T6.22).
 
-**Round 1: built (2026-11-25), not yet accepted.**
+**Round 1: built (2026-11-25), not yet accepted.** Good on the emulator (2026-11-27); the final review is pinned for after the device day (V2_LOGIN_REQUEST_DELTA round 2; TODO.md).
 
 **Worker switch from the console (T8.7, V2_WORKER_SWITCH_DELTA W1, W5, W8; built 2026-11-27).**
 - The login screen asks the server every 5 s whether the admin switched this scanner, only
@@ -579,7 +579,7 @@ the device is approved and a worker can log in. A revoked scanner is told to rei
 | UX-T7 | Quick reasons for *Can't finish*? | **Yes**, three plus free text; the admin sees the text. |
 
 **Round 1: brief and recommendations UX-T4–T7 accepted (2026-11-27); built (2026-11-27), not yet
-accepted.** As built:
+accepted.** **Accepted 2026-12-01** (V2_DELTA Delta 16); operations feedback comes as follow-up rounds. As built:
 - the list shows manual tasks first (oldest first), then claimed orders by ship-by: an order has
   no "assigned at" time to merge on;
 - the pick-task screen has no List tab: a task has one list of lines, shown under the scan
@@ -654,8 +654,9 @@ accepted.** As built:
     one result counts as found, and its name is shown on the next step.
   - Locations are compared case-insensitively but sent with the spelling on record, so a scan
     never makes a second bin that differs only in case.
-- **Later (T6.26):** when the map layout is loaded, a location that is on no room gets a warning
-  ("203A isn't on the map: use it anyway?").
+- **Later (T6.26, superseded by T13.8):** when the map layout is loaded, a location that is on no room gets a warning
+  ("203A isn't on the map: use it anyway?"). **Not built** (2026-12-05): T13.8 shows labels here but
+  no warning; carried in TODO.md §7.
 - **Backend change:** none (`/v2/stocks/update`, `/v2/items/find`, the stock snapshot).
 - **Questions for this brief:**
 
@@ -666,7 +667,7 @@ accepted.** As built:
   | K3 | Single mode, an item recorded elsewhere: *Use 201* / *Move it first*? | **Yes**, as above. Never move silently. |
   | K4 | The "large change" warning at 50 %? | **Yes**, a fixed rule for round 1; a setting if it's wrong. |
 
-**Round 1: built (2026-11-27), checked on the emulator in `single` mode; waiting for your UX acceptance.**
+**Round 1: built (2026-11-27), checked on the emulator in `single` mode; waiting for your UX acceptance.** **Accepted 2026-12-01** (V2_DELTA Delta 16); operations feedback comes as follow-up rounds.
 
 ### 2.11 Admin Stock & finder (T7.13, V2_STOCK_SPEC §3.3)
 
@@ -731,7 +732,7 @@ accepted.** As built:
   | F8 | A link from an order or task in Changes to that order or task? | **Yes**: orders open the Orders lookup, tasks the task detail (after step 9). |
 
 **Round 1: built (2026-11-27), checked in the browser (desktop and phone width) against a local
-`single`-mode backend; waiting for your UX acceptance.** What was built:
+`single`-mode backend; waiting for your UX acceptance.** **Accepted 2026-12-01** (V2_DELTA Delta 16); operations feedback comes as follow-up rounds. What was built:
 - Warehouse → *Stock & finder* is now a real page.
 - Stock tab: the table on desktop and cards on mobile. The search and chips work as briefed.
   A barcode is looked up through `/items/find` only when the text matches nothing in the table.
@@ -785,7 +786,7 @@ accepted.** As built:
 | UX-T3 | Show bundle components while entering a pick line? | **Yes**, collapsed under the line, so the admin sees what the worker will pick (the task stores exactly that). |
 
 **Round 1: brief and recommendations UX-T1–T3 accepted (2026-11-27); built (2026-11-27), not yet
-accepted.** Bundle components show as one small line under the entry ("Bundle, picked as: …").
+accepted.** **Accepted 2026-12-01** (V2_DELTA Delta 16); operations feedback comes as follow-up rounds. Bundle components show as one small line under the entry ("Bundle, picked as: …").
 
 ## 3. Later (not scheduled)
 

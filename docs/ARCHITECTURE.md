@@ -135,8 +135,9 @@ belongs to an order and unassign returns stock directly. Each operation is one t
 and `stocks_update` / `pick_item_entries_update` are broadcast after the commit. Rules and log
 reasons: OPERATIONS "Inventory".
 
-Synchronizing the active mode to client frontends is scheduled under the future **Sync
-Milestone**, alongside Over-The-Air (OTA) updates.
+The v2 apps read the active mode and feature flags from `/v2/meta`, the Android app updates over
+the air (`/v2/client/latest`), and the console pushes per-device settings (T8.5). Pushing a
+server setting change to running apps live is still open (KNOWN_LIMITATIONS #3; TODO.md).
 
 ## Data ownership
 

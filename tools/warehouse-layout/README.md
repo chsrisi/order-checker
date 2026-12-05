@@ -1,7 +1,7 @@
 # Warehouse floor layout
 
 Sources for the warehouse map: the Finder tray and the cluster map
-(`docs/FINDER_MAP_SPEC.md`, decisions in `docs/V2_STOCK_DELTA.md` rounds 3–9, plan step 13).
+(`docs/archive/FINDER_MAP_SPEC.md`, decisions in `docs/archive/V2_STOCK_DELTA.md` rounds 3–9, plan step 13).
 
 | File | What it is | Edited by |
 |---|---|---|

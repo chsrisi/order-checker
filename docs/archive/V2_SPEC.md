@@ -1,5 +1,9 @@
 # Order Checker v2 — frontend change, dual-contract backend, OTA
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 Status: **draft for discussion** (2026-11-21). Written by the maintainer with Claude (chat) from the
 docs bundle only (README, docs/*, KNOWN_LIMITATIONS). **Nothing here has been checked against the
 code.** Every claim about current behaviour must be verified before it drives a task; lines marked

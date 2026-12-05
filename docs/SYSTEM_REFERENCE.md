@@ -1,8 +1,10 @@
 # System reference
 
-State as of **2026-11-22**, branch `feat/v2-step6` (on top of `v0.5.0`): backend `0.6.0`
-(`backend/pyproject.toml`), operator client contracts **v1** (root, frozen) and **v2** (`/v2`,
-§10A), Alembic head `a7d1c3e5f2b4` (tasks, T9.1, 2026-11-27).
+Header checked **2026-12-05** at `dev` `de0cc4d` (v2 closed): backend `0.7.0`
+(`backend/pyproject.toml`; the next release bumps it), operator client contracts **v1** (root,
+frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `d7e9a1c3b5f2` (device
+config, T8.5), Android app 2.5.0 (versionCode 9). Sections carry their own dates where they
+were last brought up to date.
 
 This file describes what the code does now, precisely enough to reason about behaviour
 without reading the source. It complements the other guides and does not repeat them:
@@ -13,9 +15,10 @@ without reading the source. It complements the other guides and does not repeat 
 | Configuration keys, deployment, secrets, logging, backups | [OPERATIONS.md](OPERATIONS.md), `backend/.env.example` |
 | Layering rules, high-level flows | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Test layers and commands | [TESTING.md](TESTING.md) |
-| Release / maintenance window | [RELEASE.md](RELEASE.md) |
+| Release checklist / deploy window and rollback | [RELEASE.md](RELEASE.md) / [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md) |
 | Policies, known limitations | [../KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md) |
-| Task plan and tracker (T3.5, T3.6 still open) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
+| Task plan and tracker | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
+| Everything not fully done (since v2 closed) | [../TODO.md](../TODO.md) |
 | Reviews and decision logs (history, not maintained) | [archive/](archive/README.md) |
 
 When this file and the code disagree, the code wins; fix this file in the same change.
@@ -1143,6 +1146,6 @@ plan says so.
 | a new `async def` touching the DB | `asyncio.to_thread`; `test_event_loop.py` |
 | a broadcast | send only after commit; keep `data` a list of objects |
 | a config key | `.env.example`, OPERATIONS, and `settings_guard` if it is unsafe in production |
-| token identity (`JWT_*`, `APP_ENV`, `data/keys`) | forced relogin; RELEASE.md window |
+| token identity (`JWT_*`, `APP_ENV`, `data/keys`) | forced relogin; DEPLOY_RUNBOOK.md window |
 | an admin endpoint | admin app + API.md; nginx proxy list if it is a new top-level path |
 | a user-facing error (v2, admin) | give it a `code` (`with_code` or `code=`), list it in API.md "Error codes", add it to the apps' translations (T10.4, T10.6); never reuse a code; `test_error_codes.py` checks the query layer and the list |

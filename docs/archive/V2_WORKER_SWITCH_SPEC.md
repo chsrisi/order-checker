@@ -1,5 +1,9 @@
 # v2 worker switch from the console (with step 8 brought forward)
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 Spec (planning flow step 1), 2026-11-27, checked against `df70711` (branch
 `feat/v2-worker-list-theme`). No code changes. Background: IMPLEMENTATION_PLAN §5 "next up",
 V2_DELTA Delta 13 (step 8 brought forward), V2_SPEC §4A, the login-request spec and delta.

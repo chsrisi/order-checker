@@ -1,5 +1,9 @@
 # Marketplace sandbox findings: session 1
 
+> **2026-12-05: active again** ([V2_DELTA](archive/V2_DELTA.md) Delta 18). The TikTok Shop
+> developer approval came through, so real sandbox calls can be made. The "parked" notes
+> below are history; the integration itself stays v3 (Delta 17). Open items: [TODO.md](../TODO.md) §5.
+>
 > Working copy of [the template](MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md). Feeds [MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md)
 > §4 (ticks), §6 (findings) and §7 (answers).
 >

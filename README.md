@@ -1,8 +1,8 @@
 # Order Checker
 
 Internal order-fulfillment and warehouse tooling for Bakingholic. The repository
-contains a FastAPI backend plus separate Flutter apps for warehouse operators and
-administrators.
+contains a FastAPI backend, the Kotlin operator app for the Android scanners, the Vue admin
+console, and the v1 Flutter apps that retire with v3.
 
 ## What it does
 
@@ -16,10 +16,10 @@ administrators.
 
 ```text
 backend/          FastAPI API, SQLAlchemy models, Alembic migrations, Docker stack
-frontend/client/  Flutter operator app v1 (Android only), contract v1, frozen
+frontend/client/  Flutter operator app v1 (Android only), contract v1, frozen; retires with v3
 frontend/client-android/  Kotlin + Compose operator app v2 (Android 11+), contract v2, OTA updates
-frontend/admin/   Flutter administration app (web, served by nginx)
-frontend/admin-web/  Vue admin console v2, served at /console/ by the same nginx (in progress)
+frontend/admin/   Flutter administration app (web, served by nginx); retires with v1
+frontend/admin-web/  Vue admin console, served at /console/ by the same nginx (the main admin)
 docs/             Architecture, API, operations, testing, and review guides
 ```
 
@@ -89,4 +89,5 @@ cd frontend/admin-web && npm ci && npm run check:api && npm run typecheck && npm
 Start with the [documentation index](docs/PROJECT.md), or jump to the
 [system reference](docs/SYSTEM_REFERENCE.md), [architecture](docs/ARCHITECTURE.md),
 [API](docs/API.md), [operations](docs/OPERATIONS.md) and [testing](docs/TESTING.md).
-Past reviews and decision logs are in [docs/archive](docs/archive/README.md).
+Past reviews and decision logs (including the v2 specs, closed 2026-12-05) are in
+[docs/archive](docs/archive/README.md). What is still open: [TODO.md](TODO.md).

@@ -137,7 +137,7 @@ does `<html lang>`.
   In a template, `t` must not be shadowed: name loop and callback variables `task`, `tag`, not
   `t`. Text built in a store or a lib function is translated when it is built; table columns and
   dropdown options are `computed` (or functions), so they follow a language change.
-- Words: the glossary in `docs/V2_LOCALIZATION_DELTA.md`. A **button labelled just "Close"**
+- Words: the glossary in `docs/archive/V2_LOCALIZATION_DELTA.md`. A **button labelled just "Close"**
   stays "Close" in both languages (`common.close`); a longer label or a sentence says *Tutup*
   ("Tutup semua 12 scan…"). Dashboard, Approve and Revoke stay English (round 3, LQ14). Shopee statuses come from
   `statusLabel()` (the agreed table; an unknown status is title-cased as it came).

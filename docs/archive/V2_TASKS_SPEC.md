@@ -1,5 +1,9 @@
 # v2 tasks: work an admin hands to a worker
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 Spec (planning flow step 1), 2026-11-27, checked against `8064ef4` (branch
 `feat/v2-worker-list-theme`, PR #8). No code changes. Background: IMPLEMENTATION_PLAN §5 "next
 up", V2_DELTA Delta 13. Decisions: [V2_TASKS_DELTA.md](V2_TASKS_DELTA.md) (Round 1), which wins over this file. Planned as

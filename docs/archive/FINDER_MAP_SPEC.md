@@ -1,5 +1,9 @@
 # Finder tray and cluster map: reworked map spec
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 > **Status: spec, planned as IMPLEMENTATION_PLAN step 13 (T13.1–T13.8, 2026-12-04).** Checked against `dev` @ `6a21190`. Reworks
 > [WAREHOUSE_MAP_SPEC.md](WAREHOUSE_MAP_SPEC.md) (the chat POC) after the maintainer's corrections
 > of 2026-12-04. Decisions: [V2_STOCK_DELTA.md](V2_STOCK_DELTA.md) S3–S10, R1.3 and **round 3**

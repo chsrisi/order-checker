@@ -1,11 +1,15 @@
 # Shopee claim and refresh review: "order not found" after a refresh
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 > **Status: review, no code changes.** Written 2026-12-03, checked against `feat/worker-language`
 > @ `fa1c048` (v0.7.0 + localization work; the sync code is the same as on `v0.7.0`). Decisions:
 > [SHOPEE_CLAIM_DELTA.md](SHOPEE_CLAIM_DELTA.md) (round 1, 2026-12-04); plan step 12.
 > Claims about the Shopee API marked **verify** come from memory, not from the docs or a live call.
 >
-> **Relation to [SHOPEE_SYNC_REVIEW.md](SHOPEE_SYNC_REVIEW.md) (Q25, parked for v3 by V2_DELTA
+> **Relation to [SHOPEE_SYNC_REVIEW.md](../SHOPEE_SYNC_REVIEW.md) (Q25, parked for v3 by V2_DELTA
 > Delta 17).** That review was written a day earlier and this one did not know it. Options B and C
 > below are its **S5** (one-order lookup on claim) and **S2** (incremental list by `update_time`).
 > New here: the skipped refresh **R1** (not in that review), the client side (R3, the silent drop

@@ -1,5 +1,9 @@
 # Dev account, permissions and maintenance tools: spec
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 Status: **spec, decisions in [DEV_SCOPE_DELTA.md](DEV_SCOPE_DELTA.md)** (round 1, 2026-12-04). Checked against `dev` @ `bf357d7`, plus
 `feat/worker-language` (T10.7–T10.9, not merged yet). No code changes in this document.
 

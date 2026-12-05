@@ -129,12 +129,12 @@ This document tracks known architectural, library, and system limitations within
 - **Policy**:
   - The client-facing API is **contract v1**. The exact surface is listed in `docs/SYSTEM_REFERENCE.md` §10 (originally `docs/archive/BRANCH_SPLIT_REVIEW.md` §2).
   - Keep client API changes to a minimum. Only **additive** changes are allowed: new optional response fields, new endpoints, timezone offsets on datetimes, and new WebSocket event types whose `data` is a JSON **array of objects**.
-  - **Breaking changes require a major version bump** and a manual client rollout. Examples: renaming or removing a path, field, or WS command; success codes other than `200`; making a field nullable; sending non-list WS `data` to client sockets; changing `acquire` 404 semantics. During the rollout the backend must serve the old and new contracts side by side, using path-versioned `/v2/...` routes that mirror the whole operator-client surface (V2-5 + `docs/V2_DELTA.md` D1, superseding A-5's "changed operations only"). Contract v2 is guarded by `tests/test_client_contract_v2.py` (snapshot `tests/contracts/client_v2.json`).
+  - **Breaking changes require a major version bump** and a manual client rollout. Examples: renaming or removing a path, field, or WS command; success codes other than `200`; making a field nullable; sending non-list WS `data` to client sockets; changing `acquire` 404 semantics. During the rollout the backend must serve the old and new contracts side by side, using path-versioned `/v2/...` routes that mirror the whole operator-client surface (V2-5 + `docs/archive/V2_DELTA.md` D1, superseding A-5's "changed operations only"). Contract v2 is guarded by `tests/test_client_contract_v2.py` (snapshot `tests/contracts/client_v2.json`).
   - Supported targets: operator client on **Android** only (the client web and Windows builds are dropped); admin on **web only** (the admin Windows build is dropped). The admin app ships with the backend, so the whole admin API may change as needed between releases. Backend internals may change freely too.
   - **Production is not strictly uptime-sensitive.** Short outages and maintenance windows are acceptable. After a backend restart longer than about 10 s, the client WebSocket stops retrying, and operators must tap *retry* on the connection banner. This is an operational note, not a deploy constraint.
-  - Deploy constraints that still apply: keep the WS handshake rejection as HTTP 403. Do not change `JWT_ISSUER`/`JWT_AUDIENCE` (or `APP_ENV`, which sets their defaults) and do not replace `data/keys` outside a planned forced-relogin window (`docs/RELEASE.md`). Backend version bumps no longer change token identity (T3.1). **Exception: v0.6.0** adds sessions and makes the `sid` claim required, so every device logs in once in that window (RELEASE.md "v0.6.0").
+  - Deploy constraints that still apply: keep the WS handshake rejection as HTTP 403. Do not change `JWT_ISSUER`/`JWT_AUDIENCE` (or `APP_ENV`, which sets their defaults) and do not replace `data/keys` outside a planned forced-relogin window (`docs/DEPLOY_RUNBOOK.md`). Backend version bumps no longer change token identity (T3.1). **Exception: v0.6.0** adds sessions and makes the `sid` claim required, so every device logs in once in that window (DEPLOY_RUNBOOK.md "v0.6.0").
   - Decisions after the initial review are recorded in `docs/archive/BRANCH_SPLIT_DELTA.md` (archived 2026-11-21).
-- **Future Path**: v0.6.0 serves contract v2 under `/v2` for the Kotlin operator app, which updates over the air (OPERATIONS "Publishing a client release") and negotiates via `/v2/meta` and `X-Client-Version`. v1 stays frozen until no v1 build remains in the field. **Status 2026-11-28:** both scanners run v2 (build 3); v1 is sunset after one observed operating week, then removed (V2_DELTA Delta 15). v1 clients will never call `/meta`.
+- **Future Path**: v0.6.0 serves contract v2 under `/v2` for the Kotlin operator app, which updates over the air (OPERATIONS "Publishing a client release") and negotiates via `/v2/meta` and `X-Client-Version`. v1 stays frozen until no v1 build remains in the field. **Status 2026-11-28:** both scanners run v2 (build 3). **2026-12-05 (V2_DELTA Delta 18): v1 retires with the v3 release** (replacing Delta 15's "after one observed operating week"); the clean-up below and V2_PICKING_DELTA R1.4 go with it (TODO.md §6). v1 clients will never call `/meta`.
 - **Versioning**: the backend (server) version and the API contract version are separate. The server version is SemVer per release (`pyproject.toml`, `server_version` in `/meta`); the contract version is an integer (`/v1`, `/v2`, `client_contract` in `/meta`) that changes only on a breaking operator-API change. The admin API is unversioned (it ships with the backend).
 - **Cleanup when v1 is sunset** (versioning will be entirely cleaned up then): remove the deprecated `api_version` field from `/meta` and `/v2/meta` (a coordinated v2 snapshot change), the `config.API_VERSION` alias, and the `API_VERSION` environment name (rename the dev override to `SERVER_VERSION`).
 - **Code References**:
@@ -232,7 +232,7 @@ This document tracks known architectural, library, and system limitations within
 - **Impact**: Recorded stock is too low once the goods are back on the shelf. An operator can
   correct the count in Stockkeeping. Deleting the pick afterwards would count it twice.
 - **Countermeasure (not applied)**: a list of cancelled orders with picks, where the operator
-  unassigns them (`docs/V2_PICKING_DELTA.md` Q65). Not automatic: only a person knows whether the
+  unassigns them (`docs/archive/V2_PICKING_DELTA.md` Q65). Not automatic: only a person knows whether the
   goods are back.
 - **Code References**: `backend/src/services/queries/orders.py` (`active_orders_query`),
   `backend/src/services/queries/pick_items.py` (`_active_order`)
@@ -245,7 +245,7 @@ This document tracks known architectural, library, and system limitations within
   the shelf. The SKU's total stays right. `single` mode is not affected.
 - **Countermeasure**: transfer the stock in Stockkeeping. For future reference, not planned:
   (a) determine the bin when picking (scan or choose it), or (b) have the operator choose the bin
-  when unassigning (`docs/V2_PICKING_DELTA.md` Round 2, Q68).
+  when unassigning (`docs/archive/V2_PICKING_DELTA.md` Round 2, Q68).
 - **Code References**: `backend/src/services/queries/stocks.py` (`deduction_order`,
   `deduct_for_pick`, `restore_target`)
 

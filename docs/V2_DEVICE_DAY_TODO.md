@@ -6,9 +6,12 @@ v1 retirement come later.
 
 **Device day 2: postponed again (2026-12-01, V2_DELTA Delta 16).**
 
+**Device day 2 runs on Android 2.5.0 (versionCode 9)** (2026-12-05): steps 8 and 13 and the scan
+queue ship in it; everything still to check is also listed in [TODO.md](../TODO.md) §3.
+
 **Device day 1: 2026-11-28**, on v0.7.0. Everything done except recording the device facts
 (model, build), which follow on day 2. **Both scanners now run v2, build 3 (2.1.0)**, tested and
-used in operation; v1 is sunset after one observed operating week (V2_DELTA Delta 15). Findings and fixes: "Device day 1 findings" below.
+used in operation; v1 was to be sunset after one observed operating week (V2_DELTA Delta 15); since Delta 18 (2026-12-05) it retires with the v3 release. Findings and fixes: "Device day 1 findings" below.
 
 The release APK allows plain HTTP only to `192.168.1.50`, so the device talks to production.
 Use a **test operator account** throughout: "log out everywhere" logs that account out on every
@@ -17,7 +20,7 @@ device.
 ## A. Before the window (your machine) ✅
 
 - [x] Release key generated (V2_SPEC §12.2), backed up, and the restore tested (§12.3)
-- [x] SHA-256 fingerprint recorded in RELEASE.md §4
+- [x] SHA-256 fingerprint recorded in RELEASE.md (now §5 "Signing key")
 - [x] `frontend/client-android/keystore.properties` (git-ignored) and `oc.settingsPin` in
       `~/.gradle/gradle.properties`
 - [x] 2.0.0 (versionCode 1) built; dummy update (versionCode 2) built
@@ -30,7 +33,7 @@ device.
 > longer has. Build 2.0.0 and the dummy update again, against a backend that includes T6.18.
 > Every published versionCode is permanent, so number them from the next unused code.
 
-## B. Deploy v0.6.0 (RELEASE.md §5 "v0.6.0")
+## B. Deploy v0.6.0 (DEPLOY_RUNBOOK.md "v0.6.0")
 
 - [x] Window announced, backup taken (database, Redis, `data/keys`)
 - [x] `backend/data/releases/client` created, v0.6.0 deployed, migrations `d4a7e2c9b1f0` and
@@ -132,7 +135,7 @@ device.
       TikTok Shop) without the seller dashboard; note what worked and what the printer needs
       (MARKETPLACE_SANDBOX_SPEC §5.4).
 - [ ] **If it goes badly:** `adb uninstall com.bakingholic.orderchecker` (v1 is unaffected).
-      Backend rollback: RELEASE.md §5 "v0.6.0"
+      Backend rollback: DEPLOY_RUNBOOK.md "v0.6.0"
 
 ## Device day 1 findings (2026-11-28)
 

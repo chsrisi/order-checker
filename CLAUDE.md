@@ -58,15 +58,14 @@ one-line pointer here.
 2. `docs/SYSTEM_REFERENCE.md` for current behaviour, §15 for the change checklist.
 3. Task-specific guides via `docs/PROJECT.md`. `docs/archive/` is history, not current state.
 
-### Current focus (temporary, remove when the device day happens)
+### Current focus (temporary)
 
-Device day 2 (T6.14 MT67 part, T6.16) is **postponed** (`docs/V2_DELTA.md` Delta 16). Next is
-localization, Indonesian by default (plan step 10; `docs/V2_LOCALIZATION_DELTA.md`). The marketplace
-sandbox and the Shopee sync refactor are **parked for v3**; v2 closes after a selection of the
-remaining features (`docs/V2_DELTA.md` Delta 17, Q87). Plan step 12 (order claims,
-`docs/SHOPEE_CLAIM_DELTA.md`) is built; T12.2 and T12.4 wait for acceptance on a device. Screens stay **rebuilt for better UX,
-not ported** from Flutter (Delta 5). The maintainer's device checklist:
-`docs/V2_DEVICE_DAY_TODO.md`.
+**v2 is closed** (2026-12-05, `docs/archive/V2_DELTA.md` Delta 18). Everything not fully done
+is in `TODO.md` at the root: open tracker rows, acceptance waits, open questions, parked work
+and the backlog. Never treat a TODO item as done unless the maintainer said so. Next: the
+release to `master` (TODO.md §1), then device day 2 on Android 2.5.0 / versionCode 9
+(`docs/V2_DEVICE_DAY_TODO.md`). The marketplace review and sandbox are active again; v1 retires
+with the v3 release. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
 
@@ -81,13 +80,14 @@ not ported** from Flutter (Delta 5). The maintainer's device checklist:
 - Definition of done: Ruff clean, full pytest including PostgreSQL integration tests, the
   migration gate when migrations change, `flutter analyze && flutter test` in each touched app,
   docs updated in the same change (`docs/TESTING.md` has the commands).
-- When a planned task list exists (`docs/IMPLEMENTATION_PLAN.md`: steps 0–5 and TF.* done; steps 6–8 = v2),
-  update its §7 tracker in the same change as the task.
+- When a planned task list exists (`docs/IMPLEMENTATION_PLAN.md`: steps 0–13, the last v2 step
+  being 13; new steps continue from 14), update its §7 tracker in the same change as the task,
+  and `TODO.md` when an item there is planned or closed.
 
 ### Planning flow for a milestone
 
-How v0.4/v0.5 were planned (see `docs/archive/`) and how v2 is planned
-(`docs/V2_SPEC.md` → `docs/V2_DELTA.md`). Follow it for any multi-step change.
+How v0.4/v0.5 and v2 were planned (see `docs/archive/`, for v2 `V2_SPEC.md` → `V2_DELTA.md`).
+Follow it for any multi-step change.
 
 1. **Review / spec** (`docs/<NAME>_REVIEW.md` or `_SPEC.md`): name the commit it was checked
    against. Verify every claim about current behaviour in the code first; the code wins. Then

@@ -1,8 +1,12 @@
 # v2 Orders round 4: verification and decisions
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 This is the side discussion for the console Orders page redesign (planning flow step 3). The
 brainstorm is in [V2_ORDERS_SPEC.md](V2_ORDERS_SPEC.md) (§9–§13; called SPEC.md below, its name in Round 1), and the prototype is `prototypes/orders/admin-orders-r4.html`
-in this folder. The round 1 brief is [V2_UX.md](V2_UX.md) §2.5, with decisions Q39–Q42 in
+in this folder. The round 1 brief is [V2_UX.md](../V2_UX.md) §2.5, with decisions Q39–Q42 in
 [V2_DELTA.md](V2_DELTA.md) Delta 9.
 
 The code was checked against `0b20cf8` (`feat/v2-parity`, PR #6). Where this file and SPEC.md

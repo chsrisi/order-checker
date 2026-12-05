@@ -229,7 +229,7 @@ line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false`
 | `REFRESH_TTL_SECONDS` | int | `86400` | No | Lifetime of issued refresh tokens in seconds (default: 24 hours). |
 | `REFRESH_CLEANUP_INTERVAL_SECONDS` | int | `3600` | No | Interval in seconds for background task purging expired/revoked refresh tokens from PostgreSQL (default: 1 hour). |
 | `JWT_ALGORITHM` | string | `RS256` | No | Signing algorithm for JWT access and refresh tokens. |
-| `JWT_AUDIENCE` | string | `api.bakingholic:<APP_ENV>` | No | Required JWT `aud` claim. Per environment, so development tokens are never accepted by production. **Changing it logs every device out**, so do it only in a planned relogin window (`docs/RELEASE.md`). |
+| `JWT_AUDIENCE` | string | `api.bakingholic:<APP_ENV>` | No | Required JWT `aud` claim. Per environment, so development tokens are never accepted by production. **Changing it logs every device out**, so do it only in a planned relogin window (`docs/DEPLOY_RUNBOOK.md`). |
 | `JWT_ISSUER` | string | `auth.bakingholic:<APP_ENV>` | No | Required JWT `iss` claim; same rules as `JWT_AUDIENCE`. |
 | `JWT_LEEWAY_SECONDS` | float | `30.0` | No | Clock-skew leeway in seconds for JWT verification (`nbf`/`exp`). |
 | `WS_TICKET_TTL_SECONDS` | int | `30` | No | Validity duration in seconds for one-time WebSocket connection tickets generated via `/auth/ws-token`. |
@@ -444,7 +444,7 @@ access token is renewed as the server would.
 
 ### Cutover of legacy pick entries (one time)
 Entries created before the allocation table existed cannot be restored correctly. The release
-that ships it clears them once, without touching stock (`docs/RELEASE.md`, delta D5):
+that ships it clears them once, without touching stock (`docs/DEPLOY_RUNBOOK.md` "Step 4", delta D5):
 `python -m scripts.clear_open_pick_entries --confirm`.
 
 ---
@@ -646,7 +646,7 @@ The override:
 It needs Docker Compose v2.24.4 or later.
 
 To reach the database for maintenance, use `docker compose exec db psql -U postgres bakingholic`
-instead of publishing the port. For releases and maintenance windows, see `docs/RELEASE.md`.
+instead of publishing the port. For releases, see `docs/RELEASE.md` (checklist); for the maintenance window itself, `docs/DEPLOY_RUNBOOK.md`.
 After changing `.secrets/admin_password` for an **existing** admin account, run
 `docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.set_admin_password`
 (the startup seed only creates a missing admin).

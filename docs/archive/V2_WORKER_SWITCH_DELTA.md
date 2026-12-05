@@ -1,5 +1,9 @@
 # v2 worker switch: decisions
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 Decision delta for [V2_WORKER_SWITCH_SPEC.md](V2_WORKER_SWITCH_SPEC.md) (SPEC below). Where they
 disagree, this file wins, and later rounds win over earlier ones. Code checked at `df70711`.
 

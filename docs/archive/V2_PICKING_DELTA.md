@@ -1,5 +1,9 @@
 # v2 picking: decisions
 
+> **Archived 2026-12-05**: v2 is closed ([V2_DELTA](V2_DELTA.md) Delta 18). A historical record,
+> not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md), and what
+> is still open is carried in [TODO.md](../../TODO.md).
+
 Decision delta for [V2_PICKING_SPEC.md](V2_PICKING_SPEC.md) (SPEC below). Where they disagree,
 this file wins, and later rounds win over earlier ones. Code checked at `74d0692`.
 
@@ -117,7 +121,7 @@ the recorded bin is then the real one; (b) fixes only the return.
 
 **Still open:** Q70, on the mock. Nothing else blocks planning.
 
-**Mock built:** [prototypes/orders/client-picking-r1.html](prototypes/orders/client-picking-r1.html)
+**Mock built:** [prototypes/orders/client-picking-r1.html](../prototypes/orders/client-picking-r1.html)
 (open it in a browser). **Next:** your notes and Q70, then the plan tasks.
 
 ---
@@ -157,7 +161,7 @@ moves the order back up. The selected order's card stays at the top either way.
 - After a label scan the client switches to Item mode (as today). Selecting in List stays in List;
   Input then opens in Item mode.
 
-**Mock:** [prototypes/orders/client-picking-r2.html](prototypes/orders/client-picking-r2.html).
+**Mock:** [prototypes/orders/client-picking-r2.html](../prototypes/orders/client-picking-r2.html).
 r1 is kept only for comparison.
 
 | Ref | Question | Recommendation | Status |
