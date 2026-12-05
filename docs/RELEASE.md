@@ -27,8 +27,10 @@ of a release (KNOWN_LIMITATIONS #8).
 
 ## 2. Release PR (`dev` → `master`)
 
-- [ ] CI green: backend (with contract v1 and PostgreSQL), migration gate, both Flutter apps,
-      `android (client-android)`, `admin-web (Vue console)`.
+- [ ] CI green: `ci-ok` (backend with contract v1 and PostgreSQL, migration gate,
+      `android (client-android)`, `admin-web (Vue console)`, workflow lint). The release PR
+      changes many areas, so every job runs. The Flutter jobs are not part of `ci-ok` (v1 apps,
+      CI_HARDENING_DELTA CQ4).
 - [ ] **Contract v1 sign-off.** `backend/tests/contracts/client_v1.json` is unchanged, or every
       change is additive and explained in the PR. WS frames still carry `data` as a list of
       objects, and the WS handshake still rejects with 403.

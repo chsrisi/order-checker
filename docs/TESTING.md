@@ -162,15 +162,21 @@ production rows into fixtures.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on pull requests and pushes to `dev` and `master`:
+`.github/workflows/ci.yml` runs on pull requests and pushes to `dev` and `master`, and by hand
+(`workflow_dispatch`). On a pull request, `changes` runs only the jobs whose files changed;
+pushes and manual runs run every job. Hardened in step 14 (IMPLEMENTATION_PLAN; T14.2–T14.5
+add security scans, `ty`, the format check, console lint and a manual integration job).
 
 | Job | What it checks |
 |---|---|
+| `changes` | Path filter (PRs only): `backend` (`backend/**`, `tools/warehouse-layout/**`), `android` (`frontend/client-android/**`, `backend/openapi/**`), `admin-web` (`frontend/admin-web/**`, `backend/openapi/**`); a change under `.github/workflows/` runs them all |
+| `workflow-lint` | `actionlint` on `.github/workflows/` (locally: `podman run --rm -v "$PWD:/repo:ro,Z" -w /repo docker.io/rhysd/actionlint:1.7.12`) |
 | `backend` | `uv sync --locked` (fails when `uv.lock` is out of date with `pyproject.toml`), Ruff, the full pytest suite (unit + contract v1 + PostgreSQL integration) |
 | `migrations` | `backend/scripts/ci_migration_gate.sh`: empty → head, and previous `v*` tag → head |
 | `android (client-android)` | Gradle `lint`, unit tests, debug build, unsigned release build |
 | `admin-web (Vue console)` | API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |
-| `flutter (client/admin)` | `flutter analyze` and `flutter test` (with `.env` copied from `.env.example`) |
+| `flutter (client/admin)` | `flutter analyze` and `flutter test` (with `.env` copied from `.env.example`). Frozen v1 apps: not path-filtered, **not part of `ci-ok`** (CI_HARDENING_DELTA CQ4) |
+| `ci-ok` | Passes when every job above except `flutter` passed or was skipped by the filter, and `changes` itself passed. The one check to require (CQ5) |
 
 Run the migration gate locally against a disposable database:
 
@@ -179,5 +185,6 @@ TEST_DATABASE_URL=postgresql+psycopg://postgres:test@127.0.0.1:55432/bakingholic
   backend/scripts/ci_migration_gate.sh          # PREV_TAG=<ref> to test another base
 ```
 
-Making these checks *required* and protecting `dev`/`master` are GitHub repository settings
-(maintainer task).
+Making `ci-ok` the required check and protecting `dev`/`master` are GitHub repository settings
+(maintainer task; guide: T14.6). Actions are pinned to commit SHAs with the version in a
+trailing comment; update both together.
