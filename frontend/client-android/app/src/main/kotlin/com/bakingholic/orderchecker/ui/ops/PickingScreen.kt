@@ -1,5 +1,8 @@
 package com.bakingholic.orderchecker.ui.ops
 
+import androidx.compose.ui.res.stringResource
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.asString
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +69,7 @@ import com.bakingholic.orderchecker.ops.displayCode
 import com.bakingholic.orderchecker.ops.matchesOrder
 import com.bakingholic.orderchecker.ops.progress
 import com.bakingholic.orderchecker.ops.progressLabel
+import com.bakingholic.orderchecker.ops.skuLabel
 import com.bakingholic.orderchecker.ops.splitPicked
 import com.bakingholic.orderchecker.ops.validQty
 import com.bakingholic.orderchecker.scan.ScanSuffix
@@ -100,12 +104,12 @@ fun PickingScreen(ops: OpsController, suffix: ScanSuffix) {
     }
     Column(Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = tab) {
-            listOf("Input", "List").forEachIndexed { i, name ->
+            listOf("input" to R.string.tab_input, "list" to R.string.tab_list).forEachIndexed { i, (tag, name) ->
                 Tab(
                     selected = tab == i,
                     onClick = { tab = i; open = null },
-                    text = { Text(name) },
-                    modifier = Modifier.testTag("tab_${name.lowercase()}"),
+                    text = { Text(stringResource(name)) },
+                    modifier = Modifier.testTag("tab_$tag"),
                 )
             }
         }
@@ -123,9 +127,9 @@ fun PickingScreen(ops: OpsController, suffix: ScanSuffix) {
             // Removed elsewhere, or the order left the list: nothing to unassign any more.
             LaunchedEffect(ref) { removing = null; open = null; ops.requestRefocus() }
         } else {
-            val name = progress(order, picks).lines.firstOrNull { it.sku == ref.sku }?.name.orEmpty()
+            val name = progress(order, picks).lines.firstOrNull { it.sku == ref.sku }?.name ?: stringResource(R.string.unknown_item)
             UnassignDialog(
-                title = "Unassign from ${displayCode(order)}",
+                title = stringResource(R.string.unassign_from, displayCode(order)),
                 item = "${ref.sku} — $name",
                 max = max,
                 onDismiss = { removing = null; ops.requestRefocus() },
@@ -163,24 +167,26 @@ private fun InputTab(
                 onClick = { ops.setItemMode(false) },
                 shape = SegmentedButtonDefaults.itemShape(0, 2),
                 modifier = Modifier.testTag("mode_order"),
-            ) { Text("Order") }
+            ) { Text(stringResource(R.string.label_order)) }
             SegmentedButton(
                 selected = itemMode,
                 onClick = { ops.setItemMode(true) },
                 enabled = selected != null,
                 shape = SegmentedButtonDefaults.itemShape(1, 2),
                 modifier = Modifier.testTag("mode_item"),
-            ) { Text("Item") }
+            ) { Text(stringResource(R.string.label_item)) }
         }
+        // Order scans stay visible in both modes: a red one must not hide behind the Item mode.
+        ScanQueueLines(ops.orderQueue, onTakeOver = ops::takeOver)
         if (!itemMode) {
             OrderScan(ops, suffix)
         } else {
             ItemScan(ops, suffix, onScanned)
             val order = orders.firstOrNull { it.orderSn == selected }
             if (order == null) {
-                Text("No order selected", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 8.dp))
+                Text(stringResource(R.string.no_order_selected), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 8.dp))
             } else {
-                OrderCard(order, picks, selected = true, open = open, onSelect = { }, onLine = onLine, onRemove = onRemove)
+                OrderCard(order, picks, selected = true, open = open, onSelect = { }, onLine = onLine, onRemove = onRemove, showLocation = ops.locations.collectAsStateWithLifecycle().value::displayLocations)
             }
         }
     }
@@ -188,10 +194,10 @@ private fun InputTab(
 
 @Composable
 private fun OrderScan(ops: OpsController, suffix: ScanSuffix) {
-    val saving by ops.saving.collectAsStateWithLifecycle()
     val scan = rememberScanFieldState()
     RefocusOn(ops, scan)
-    ScanField(state = scan, suffix = suffix, label = "Scan order label", onScan = { if (!saving) ops.acquire(it.value) })
+    // Every scan is queued (T12.2): none is dropped while the previous claim is still saving.
+    ScanField(state = scan, suffix = suffix, label = stringResource(R.string.scan_order_label), onScan = { ops.acquire(it.value) })
 }
 
 /** SKU and quantity side by side (v1): the SKU scan's Enter moves on to the quantity. */
@@ -224,7 +230,7 @@ private fun ItemScan(ops: OpsController, suffix: ScanSuffix, onScanned: () -> Un
         ScanField(
             state = scan,
             suffix = suffix,
-            label = "SKU", // stays enabled while saving: a disabled field cannot take the focus back
+            label = stringResource(R.string.label_sku), // stays enabled while saving: a disabled field cannot take the focus back
             keepText = true,
             refocusAfterScan = { false },
             onScan = {
@@ -239,7 +245,7 @@ private fun ItemScan(ops: OpsController, suffix: ScanSuffix, onScanned: () -> Un
         OutlinedTextField(
             value = qty,
             onValueChange = { v -> qty = v.copy(text = v.text.filter(Char::isDigit)) },
-            label = { Text("Qty") },
+            label = { Text(stringResource(R.string.label_qty)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
@@ -251,7 +257,7 @@ private fun ItemScan(ops: OpsController, suffix: ScanSuffix, onScanned: () -> Un
         enabled = ready,
         colors = ButtonDefaults.buttonColors(containerColor = submitOrange, contentColor = Color.White),
         modifier = Modifier.fillMaxWidth().testTag("pick_submit"),
-    ) { Text("Submit Scan") }
+    ) { Text(stringResource(R.string.submit_scan)) }
 }
 
 @Composable
@@ -290,30 +296,31 @@ private fun ListTab(
             onSelect = { ops.selectOrder(order.orderSn); onSearched() },
             onLine = onLine,
             onRemove = onRemove,
+            showLocation = ops.locations.collectAsStateWithLifecycle().value::displayLocations,
         )
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             // A scan here searches; it never selects or picks (Q77).
             ScanField(
-                state = scan, suffix = suffix, label = "Scan or search orders", keepText = true,
+                state = scan, suffix = suffix, label = stringResource(R.string.search_orders), keepText = true,
                 onScan = { onSearched() }, modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { scan.clear(); onSearched() }, modifier = Modifier.testTag("search_clear")) { Text("Clear") }
+            TextButton(onClick = { scan.clear(); onSearched() }, modifier = Modifier.testTag("search_clear")) { Text(stringResource(R.string.action_clear)) }
         }
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(todo, key = { it.orderSn }) { card(it, picked = false) }
             if (done.isNotEmpty()) {
                 item(key = "picked_divider") {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Picked · ${done.size}", color = green, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.picked_count, done.size), color = green, fontWeight = FontWeight.SemiBold)
                         HorizontalDivider()
                     }
                 }
             }
             items(done, key = { it.orderSn }) { card(it, picked = true) }
             if (todo.isEmpty() && done.isEmpty()) {
-                item(key = "empty") { Text(if (query.isBlank()) "No orders." else "No matching orders found", Modifier.padding(8.dp)) }
+                item(key = "empty") { Text(stringResource(if (query.isBlank()) R.string.no_orders else R.string.no_matching_orders), Modifier.padding(8.dp)) }
             }
         }
     }
@@ -330,6 +337,8 @@ private fun OrderCard(
     onRemove: (LineRef) -> Unit,
     expanded: Boolean = true,
     onToggle: (() -> Unit)? = null,
+    /** The line's locations with their labels (T13.8). */
+    showLocation: (String) -> String = { it },
 ) {
     val p = progress(order, picks)
     val stateColor = when (p.state) {
@@ -347,14 +356,15 @@ private fun OrderCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clickable(onClick = onSelect).padding(12.dp)) {
                 Text(code, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Text("${order.orderSn} · ship by ${order.shipBy.take(10)}", style = MaterialTheme.typography.bodySmall)
-                Text(progressLabel(p), color = stateColor, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.ship_by, order.orderSn, order.shipBy.take(10)), style = MaterialTheme.typography.bodySmall)
+                Text(progressLabel(p).asString(), color = stateColor, fontWeight = FontWeight.SemiBold)
             }
             if (onToggle != null) {
+                val toggleLabel = stringResource(if (expanded) R.string.hide_items else R.string.show_items, code)
                 TextButton(
                     onClick = onToggle,
                     modifier = Modifier.testTag("toggle_${order.orderSn}")
-                        .semantics { contentDescription = if (expanded) "Hide items of $code" else "Show items of $code" },
+                        .semantics { contentDescription = toggleLabel },
                 ) { Text(if (expanded) "▲" else "▼") }
             }
         }
@@ -376,17 +386,18 @@ private fun OrderCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(line.name)
-                    Text(line.location?.let { "${line.sku} ($it)" } ?: line.sku, style = MaterialTheme.typography.bodySmall)
+                    Text(line.name ?: stringResource(R.string.unknown_item))
+                    val sku = skuLabel(line.sku).asString()
+                    Text(line.location?.let { "$sku (${showLocation(it)})" } ?: sku, style = MaterialTheme.typography.bodySmall)
                 }
-                Text("${line.picked} / ${line.required}", color = color, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                Text(stringResource(R.string.picked_of, line.picked, line.required), color = color, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
             }
             if (open == ref && line.picked > 0) {
                 OutlinedButton(
                     onClick = { onRemove(ref) },
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.align(Alignment.End).padding(end = 12.dp, bottom = 6.dp).testTag("remove"),
-                ) { Text("Remove") }
+                ) { Text(stringResource(R.string.action_remove)) }
             }
         }
     }
@@ -409,21 +420,21 @@ internal fun UnassignDialog(title: String, item: String, max: Int, onDismiss: ()
                     OutlinedTextField(
                         value = text,
                         onValueChange = { v -> text = v.copy(text = v.text.filter(Char::isDigit)) },
-                        label = { Text("Quantity") },
+                        label = { Text(stringResource(R.string.label_quantity)) },
                         singleLine = true,
                         isError = qty == null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { qty?.let(onUnassign) }),
                         modifier = Modifier.width(120.dp).focusRequester(focus).testTag("unassign_qty"),
                     )
-                    Text("of $max")
+                    Text(stringResource(R.string.of_max, max))
                 }
-                Text("Goes back to stock.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.back_to_stock), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
-            TextButton(onClick = { qty?.let(onUnassign) }, enabled = qty != null, modifier = Modifier.testTag("unassign_ok")) { Text("Unassign") }
+            TextButton(onClick = { qty?.let(onUnassign) }, enabled = qty != null, modifier = Modifier.testTag("unassign_ok")) { Text(stringResource(R.string.action_unassign)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

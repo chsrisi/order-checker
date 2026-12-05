@@ -72,7 +72,10 @@ def test_gate_rejects_missing_or_malformed_version(client, releases, header):
     headers = {} if header is None else {"X-Client-Version": header}
     response = client.get("/v2/items/find?query=x", headers=headers)
     assert response.status_code == 400
-    assert response.json() == {"detail": "X-Client-Version header required"}
+    assert response.json() == {
+        "detail": "X-Client-Version header required",
+        "code": "client_version_required",
+    }
 
 
 def test_gate_answers_426_below_the_published_minimum(client, releases):
@@ -81,6 +84,7 @@ def test_gate_answers_426_below_the_published_minimum(client, releases):
     assert response.status_code == 426
     assert response.json() == {
         "detail": "Client update required",
+        "code": "client_update_required",
         "min_supported_version_code": 3,
     }
 

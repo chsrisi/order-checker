@@ -18,7 +18,7 @@ vi.mock('../api', () => ({
   }),
 }))
 
-const { secondsLeft, useShopeeConfig } = await import('./shopeeConfig')
+const { secondsLeft, shopeeAuthLink, useShopeeConfig } = await import('./shopeeConfig')
 
 describe('shopee config store', () => {
   beforeEach(() => {
@@ -59,5 +59,20 @@ describe('shopee config store', () => {
     await store.lock()
     expect(store.values).toBeNull()
     expect(calls.at(-1)).toMatchObject({ path: '/admin/shopee-config/lock', headers: { 'X-Config-Token': 'CFG' } })
+  })
+
+  it('exchanges an authorization code with the config token, then reloads the tokens (T11.4)', async () => {
+    const store = useShopeeConfig()
+    await store.unlock('pw', 1_000)
+    calls.length = 0
+    await store.exchange('CODE1', 88)
+    expect(calls[0]).toMatchObject({ method: 'POST', path: '/admin/shopee-config/exchange', body: { code: 'CODE1', shop_id: 88 }, headers: { 'X-Config-Token': 'CFG' } })
+    expect(calls[1]).toMatchObject({ method: 'GET', path: '/admin/shopee-config' })
+  })
+
+  it('builds the authorization link for a redirect back to the console (T11.4)', async () => {
+    reply = () => ({ url: 'https://shopee.test/api/v2/shop/auth_partner?x=1' })
+    expect(await shopeeAuthLink('https://ops.example/console/dev/shopee')).toBe('https://shopee.test/api/v2/shop/auth_partner?x=1')
+    expect(calls[0]?.path).toBe('/admin/dev/shopee/auth-link?redirect=https%3A%2F%2Fops.example%2Fconsole%2Fdev%2Fshopee')
   })
 })

@@ -1,29 +1,43 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { ApiError, errorDetail, type FetchFn, type TokenSource } from '../api/http'
+import { apiError, type FetchFn, type TokenSource } from '../api/http'
 import type { components } from '../api/schema'
+import { asLang, DEFAULT_LANG, setLanguage, t, type Key, type Lang } from '../i18n'
 
 type Token = components['schemas']['Token']
 
 /** sessionStorage key of the refresh token (P-20: closing the tab ends the session). */
 export const REFRESH_KEY = 'oc_console_refresh'
 
-export function tokenSubject(token: string): string | null {
+function tokenClaims(token: string): Record<string, unknown> | null {
   try {
     const part = token.split('.')[1]
     if (!part) return null
-    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'))
-    const sub = (JSON.parse(json) as { sub?: unknown }).sub
-    return typeof sub === 'string' ? sub : null
+    const claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as unknown
+    return claims && typeof claims === 'object' ? (claims as Record<string, unknown>) : null
   } catch {
     return null
   }
+}
+
+export function tokenSubject(token: string): string | null {
+  const sub = tokenClaims(token)?.sub
+  return typeof sub === 'string' ? sub : null
+}
+
+/** The account's language from the `lang` claim; a token without it means Indonesian (P-40). */
+export function tokenLanguage(token: string): Lang {
+  return asLang(tokenClaims(token)?.lang)
 }
 
 /**
  * Admin session (T7.2). The access token lives only in memory; the refresh token in
  * sessionStorage, so a reload keeps the session and closing the tab ends it. Concurrent 401s
  * share one refresh, and a failed refresh logs out.
+ *
+ * Language (T10.9, LQ16, LQ19): a session start (login, or `restore()` after a reload, which runs
+ * before mount) shows the token's `lang`; a later refresh keeps the language on screen, so a change
+ * made elsewhere applies at the next session start. Logging out returns to Indonesian.
  */
 export const useSession = defineStore('session', () => {
   const accessToken = ref<string | null>(null)
@@ -38,17 +52,19 @@ export const useSession = defineStore('session', () => {
   }
 
   function store(tokens: Token) {
+    if (status.value !== 'loggedIn') setLanguage(tokenLanguage(tokens.access_token))
     accessToken.value = tokens.access_token
     sessionStorage.setItem(REFRESH_KEY, tokens.refresh_token)
     status.value = 'loggedIn'
     notice.value = null
   }
 
-  function clear(message: string | null) {
+  function clear(message: Key | null) {
+    setLanguage(DEFAULT_LANG)
     accessToken.value = null
     sessionStorage.removeItem(REFRESH_KEY)
     status.value = 'loggedOut'
-    notice.value = message
+    notice.value = message && t(message)
   }
 
   async function post(path: string, body: unknown): Promise<Response> {
@@ -57,7 +73,7 @@ export const useSession = defineStore('session', () => {
 
   async function login(user: string, password: string) {
     const response = await post('/auth/admin', { username: user.trim(), password })
-    if (!response.ok) throw new ApiError(response.status, await errorDetail(response))
+    if (!response.ok) throw await apiError(response)
     store((await response.json()) as Token)
   }
 
@@ -65,7 +81,7 @@ export const useSession = defineStore('session', () => {
     refreshing ??= (async () => {
       const token = sessionStorage.getItem(REFRESH_KEY)
       if (!token) {
-        if (status.value !== 'loggedOut') clear(status.value === 'loggedIn' ? 'Session ended. Please log in again.' : null)
+        if (status.value !== 'loggedOut') clear(status.value === 'loggedIn' ? 'session.ended' : null)
         return false
       }
       try {
@@ -75,7 +91,7 @@ export const useSession = defineStore('session', () => {
           return true
         }
         if (response.status === 401 || response.status === 400) {
-          clear(status.value === 'loggedIn' ? 'Session ended. Please log in again.' : null)
+          clear(status.value === 'loggedIn' ? 'session.ended' : null)
           return false
         }
       } catch {

@@ -39,8 +39,12 @@ def test_resolve_barcode_to_item_scenarios():
     from src.models import WarehouseItem
     from unittest.mock import MagicMock, patch
 
-    mock_item_sku = WarehouseItem(sku="A01_001", item_name="Item SKU Candidate", supplier_barcode="SUPP-999")
-    mock_item_supp = WarehouseItem(sku="B02_002", item_name="Item Supp Barcode", supplier_barcode="00123")
+    mock_item_sku = WarehouseItem(
+        sku="A01_001", item_name="Item SKU Candidate", supplier_barcode="SUPP-999"
+    )
+    mock_item_supp = WarehouseItem(
+        sku="B02_002", item_name="Item Supp Barcode", supplier_barcode="00123"
+    )
 
     # Empty barcode returns None immediately
     assert resolve_barcode_to_item("") is None
@@ -65,7 +69,7 @@ def test_resolve_barcode_to_item_scenarios():
 
     with patch("src.services.queries.warehouse.get_db") as mock_get_db:
         mock_get_db.return_value.__enter__.return_value = mock_db
-        
+
         # Test SKU candidate resolution
         res1 = resolve_barcode_to_item("A01_001**EXTRA_TEXT")
         assert res1 == mock_item_sku
@@ -95,6 +99,3 @@ def test_warehouse_item_with_stocks_serialization():
     assert resp.sku == "SKU-TEST"
     assert resp.item_name == "Test Product"
     assert resp.location == "A1, B2"
-
-
-

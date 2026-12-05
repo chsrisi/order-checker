@@ -128,7 +128,7 @@ def test_create_route_requires_admin_and_validates(monkeypatch):
     try:
         ok = client.post("/admin/users", json={"username": "op_9", "password": "a-long-password"})
         assert ok.status_code == 200
-        assert ok.json() == {"username": "op_9", "scope": "client"}
+        assert ok.json() == {"username": "op_9", "scope": "client", "language": "id"}
         bad = client.post("/admin/users/bad%20name/password", json={"password": "a-long-password"})
         assert bad.status_code == 422
     finally:

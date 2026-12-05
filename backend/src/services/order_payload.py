@@ -11,6 +11,9 @@ The expansion matches the previous per-order implementation exactly:
 * BOM trees are flattened to leaves; a cycle or an empty BOM makes the node a leaf
 * components are summed per ``(sku, name, location)`` in first-seen order
 
+One deliberate change since: a line that resolves to no catalog item is named after the listing
+*and its variant* (``_listing_name``), so variants of one listing no longer merge.
+
 ``_Catalog.expand_line`` is the one standard-BOM expansion of a line, shared by orders and
 tasks (``expand_lines``, V2_TASKS_DELTA R1.4, P-28). A BOM generalization plugs in there.
 """
@@ -158,6 +161,14 @@ class _Catalog:
         return leaves
 
 
+def _listing_name(raw) -> Optional[str]:
+    """The Shopee name of a line that resolves to no catalog item: the listing name plus the
+    variant, so two variants of one listing stay two lines (BOM_RESOLUTION_TEST_REVIEW Q6)."""
+    if raw.item_name and raw.model_name:
+        return f"{raw.item_name} · {raw.model_name}"
+    return raw.item_name or raw.model_name
+
+
 def _components(order: ShopeeOrder, catalog: _Catalog) -> list[ShopeeOrderItemBOMResponse]:
     totals: dict[tuple[str, str, Optional[str]], int] = {}
     for raw in order.item_list or []:
@@ -166,7 +177,7 @@ def _components(order: ShopeeOrder, catalog: _Catalog) -> list[ShopeeOrderItemBO
         qty = raw.model_quantity_purchased or 1
         leaves = catalog.marketplace_leaves(shopee_id, qty) if shopee_id else None
         if leaves is None:
-            leaves = catalog.expand_line(sku, qty, raw.item_name)
+            leaves = catalog.expand_line(sku, qty, _listing_name(raw))
         for leaf_sku, name, quantity, location in leaves:
             key = (leaf_sku, name, location)
             totals[key] = totals.get(key, 0) + quantity
@@ -189,6 +200,26 @@ def expand_lines(db: Session, lines: Iterable[tuple[str, int]]) -> list[tuple[st
         for leaf_sku, _, quantity, _ in catalog.expand_line(sku, qty):
             totals[leaf_sku] = totals.get(leaf_sku, 0) + quantity
     return list(totals.items())
+
+
+def item_parts(
+    db: Session, sku: str
+) -> Optional[tuple[bool, list[tuple[str, Optional[str], int]]]]:
+    """T13.3 (P-81): what one item is made of, by the standard BOM down to parts, like an order
+    line by that SKU. ``(assembled, [(part_sku, name, quantity)])``; a plain item (no BOM, or a
+    BOM without details) is ``(False, [])``. None for an unknown SKU (exact match)."""
+    if db.get(WarehouseItem, sku) is None:
+        return None
+    catalog = _Catalog(db)
+    catalog.load_standard_closure([sku])
+    if not catalog.standard.get(sku):
+        return False, []
+    catalog.load_items(catalog.all_standard_skus())
+    totals: dict[str, int] = {}
+    for leaf_sku, _, quantity, _ in catalog.standard_leaves(sku, 1):
+        totals[leaf_sku] = totals.get(leaf_sku, 0) + quantity
+    names = {s: (catalog.items.get(s).item_name if catalog.items.get(s) else None) for s in totals}
+    return True, [(s, names[s], q) for s, q in totals.items()]
 
 
 def build_order_responses(db: Session, orders: list[ShopeeOrder]) -> list[ShopeeOrderResponse]:

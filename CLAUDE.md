@@ -58,12 +58,14 @@ one-line pointer here.
 2. `docs/SYSTEM_REFERENCE.md` for current behaviour, §15 for the change checklist.
 3. Task-specific guides via `docs/PROJECT.md`. `docs/archive/` is history, not current state.
 
-### Current focus (temporary, remove when the device day happens)
+### Current focus (temporary)
 
-The v2 device day (T6.14 MT67 part, T6.16) is **postponed**. Current work is feature parity for
-the Android client (T6.15) and the Vue admin (step 7), **rebuilt for better UX, not ported**
-from Flutter (`docs/V2_DELTA.md` Delta 5). The maintainer's device checklist:
-`docs/V2_DEVICE_DAY_TODO.md`.
+**v2 is closed** (2026-12-05, `docs/archive/V2_DELTA.md` Delta 18). Everything not fully done
+is in `TODO.md` at the root: open tracker rows, acceptance waits, open questions, parked work
+and the backlog. Never treat a TODO item as done unless the maintainer said so. Next: the
+release to `master` (TODO.md §1), then device day 2 on Android 2.5.0 / versionCode 9
+(`docs/V2_DEVICE_DAY_TODO.md`). The marketplace review and sandbox are active again; v1 retires
+with the v3 release. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
 
@@ -78,13 +80,14 @@ from Flutter (`docs/V2_DELTA.md` Delta 5). The maintainer's device checklist:
 - Definition of done: Ruff clean, full pytest including PostgreSQL integration tests, the
   migration gate when migrations change, `flutter analyze && flutter test` in each touched app,
   docs updated in the same change (`docs/TESTING.md` has the commands).
-- When a planned task list exists (`docs/IMPLEMENTATION_PLAN.md`: steps 0–5 and TF.* done; steps 6–8 = v2),
-  update its §7 tracker in the same change as the task.
+- When a planned task list exists (`docs/IMPLEMENTATION_PLAN.md`: steps 0–13, the last v2 step
+  being 13; new steps continue from 14), update its §7 tracker in the same change as the task,
+  and `TODO.md` when an item there is planned or closed.
 
 ### Planning flow for a milestone
 
-How v0.4/v0.5 were planned (see `docs/archive/`) and how v2 is planned
-(`docs/V2_SPEC.md` → `docs/V2_DELTA.md`). Follow it for any multi-step change.
+How v0.4/v0.5 and v2 were planned (see `docs/archive/`, for v2 `V2_SPEC.md` → `V2_DELTA.md`).
+Follow it for any multi-step change.
 
 1. **Review / spec** (`docs/<NAME>_REVIEW.md` or `_SPEC.md`): name the commit it was checked
    against. Verify every claim about current behaviour in the code first; the code wins. Then
@@ -108,7 +111,13 @@ How v0.4/v0.5 were planned (see `docs/archive/`) and how v2 is planned
 
 ### Environment notes for agents
 
+- This machine is for development only. Production and live data are on the server. To diagnose
+  a live issue, ask the maintainer for samples or give them the commands to run there. Don't
+  treat local logs or the local database as evidence of production behaviour.
 - The Docker socket may be unavailable; rootless Podman works for the PostgreSQL test
   database (`postgres:18.4-alpine`, any `*_test` database via `TEST_DATABASE_URL`).
+- Backend tests that fail only in the main checkout (for example `test_stock_queries.py`'s
+  single-location cases) are usually the maintainer's local `.env` leaking in. Re-run them from
+  a clean `git worktree` before treating them as real (`docs/TESTING.md`).
 - The admin web image is built from `frontend/admin/Dockerfile`; check nginx changes with
   `nginx -t` in an `nginx:alpine` container after the template's envsubst step.

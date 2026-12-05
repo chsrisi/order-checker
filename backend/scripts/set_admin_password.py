@@ -1,4 +1,4 @@
-"""Apply the configured ADMIN_PASSWORD to the existing admin account (docs/RELEASE.md).
+"""Apply the configured ADMIN_PASSWORD to the existing admin account (docs/DEPLOY_RUNBOOK.md "v0.4.0").
 
 The startup seed only *creates* the admin when it is missing, so an admin created long ago
 keeps its old password even after ADMIN_PASSWORD changes. Run this once after changing the

@@ -75,4 +75,3 @@ def test_cors_preflight_allows_localhost_on_any_port():
     assert response.status_code == 200
     assert response.headers.get("access-control-allow-origin") in ("http://localhost:44413", "*")
     assert "POST" in response.headers.get("access-control-allow-methods", "")
-

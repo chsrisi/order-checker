@@ -25,7 +25,6 @@ class ShopeeTokenManager:
             await self.set_token(key, fallback)
             return fallback
 
-
         return None
 
     async def set_token(self, key: str, value: str):

@@ -12,17 +12,23 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.device.EnrollResult
 import com.bakingholic.orderchecker.net.ServerProfile
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.settings.PinGate
@@ -43,32 +49,38 @@ fun SettingsScreen(
     knownWorkers: List<String> = emptyList(),
     onForgetWorker: (String) -> Unit = {},
     onForgetAllWorkers: () -> Unit = {},
+    mapOnDevice: Boolean = true,
+    onMapOnDeviceChange: (Boolean) -> Unit = {},
+    onEnroll: (String, (EnrollResult) -> Unit) -> Unit = { _, _ -> },
 ) {
-    var unlocked by remember { mutableStateOf(false) }
+    // Saveable: a recreate (a session ending while it is open changes the language) must not
+    // ask for the PIN again.
+    var unlocked by rememberSaveable { mutableStateOf(false) }
+    val saved = stringResource(R.string.settings_saved)
     Column(
         modifier = Modifier.fillMaxWidth().padding(24.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Settings", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
         if (!unlocked) {
             var pin by remember { mutableStateOf("") }
             var wrong by remember { mutableStateOf(false) }
-            if (!pinGate.enabled) Text("Settings are disabled in this build.")
+            if (!pinGate.enabled) Text(stringResource(R.string.settings_disabled))
             OutlinedTextField(
                 value = pin,
                 onValueChange = { pin = it },
-                label = { Text("PIN") },
+                label = { Text(stringResource(R.string.settings_pin)) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 modifier = Modifier.testTag("pin"),
             )
-            if (wrong) Text("Wrong PIN", color = MaterialTheme.colorScheme.error)
+            if (wrong) Text(stringResource(R.string.settings_wrong_pin), color = MaterialTheme.colorScheme.error)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { if (pinGate.accepts(pin)) unlocked = true else wrong = true }, modifier = Modifier.testTag("unlock")) {
-                    Text("Unlock")
+                    Text(stringResource(R.string.settings_unlock))
                 }
-                OutlinedButton(onClick = onClose) { Text("Cancel") }
+                OutlinedButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) }
             }
             return@Column
         }
@@ -77,15 +89,15 @@ fun SettingsScreen(
         var clientId by remember { mutableStateOf(profile.accessClientId.orEmpty()) }
         var clientSecret by remember { mutableStateOf(profile.accessClientSecret.orEmpty()) }
         var message by remember { mutableStateOf<String?>(null) }
-        Text("App $appVersion")
+        Text(stringResource(R.string.settings_app_version, appVersion))
         Text(deviceInfo)
-        OutlinedTextField(primary, { primary = it }, label = { Text("Primary address") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("primary"))
-        OutlinedTextField(fallback, { fallback = it }, label = { Text("Fallback address (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(clientId, { clientId = it }, label = { Text("Access client id (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(primary, { primary = it }, label = { Text(stringResource(R.string.settings_primary)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("primary"))
+        OutlinedTextField(fallback, { fallback = it }, label = { Text(stringResource(R.string.settings_fallback)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(clientId, { clientId = it }, label = { Text(stringResource(R.string.settings_client_id)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(
             clientSecret,
             { clientSecret = it },
-            label = { Text("Access client secret (optional)") },
+            label = { Text(stringResource(R.string.settings_client_secret)) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
@@ -100,14 +112,23 @@ fun SettingsScreen(
                         accessClientId = clientId.trim().ifBlank { null },
                         accessClientSecret = clientSecret.trim().ifBlank { null },
                     )
-                    onSave(updated) { error -> message = error ?: "Saved" }
+                    onSave(updated) { error -> message = error ?: saved }
                 },
                 modifier = Modifier.testTag("save_profile"),
-            ) { Text("Save") }
-            OutlinedButton(onClick = onCheckUpdate) { Text("Check for update now") }
+            ) { Text(stringResource(R.string.action_save)) }
+            OutlinedButton(onClick = onCheckUpdate) { Text(stringResource(R.string.settings_check_update)) }
         }
+        EnrollSection(onEnroll)
         ScannerTest(scanSuffix, onScanSuffixChange)
+        // T13.8 (P-91): this device's side of the warehouse map; the server's flag decides too.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_map), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_map_hint), style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = mapOnDevice, onCheckedChange = onMapOnDeviceChange, modifier = Modifier.testTag("settings_map"))
+        }
         KnownWorkersSection(knownWorkers, onForgetWorker, onForgetAllWorkers)
-        OutlinedButton(onClick = onClose, modifier = Modifier.testTag("close_settings")) { Text("Close") }
+        OutlinedButton(onClick = onClose, modifier = Modifier.testTag("close_settings")) { Text(stringResource(R.string.action_close)) }
     }
 }

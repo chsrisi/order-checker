@@ -304,9 +304,7 @@ async def test_failed_shopee_call_logs_no_credentials(monkeypatch, caplog):
             )
 
     monkeypatch.setattr(shopee_service.shopee_client_session, "session", Boom())
-    monkeypatch.setattr(
-        shopee_service, "get_config_value", lambda key, default=None: f"cfg-{key}"
-    )
+    monkeypatch.setattr(shopee_service, "get_config_value", lambda key, default=None: f"cfg-{key}")
     monkeypatch.setattr(
         shopee_service.token_mgr, "get_token", AsyncMock(return_value="LIVE_ACCESS_TOKEN")
     )

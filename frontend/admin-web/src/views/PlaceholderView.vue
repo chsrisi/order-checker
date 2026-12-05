@@ -3,16 +3,17 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { NButton, NResult } from 'naive-ui'
 import { allPages } from '../nav'
+import { t } from '../i18n'
 
 const route = useRoute()
 const page = computed(() => allPages.find((p) => p.name === route.name))
 </script>
 
 <template>
-  <NResult status="info" :title="page?.label ?? 'Coming soon'" description="This page is rebuilt in a later round.">
+  <NResult status="info" :title="page?.label ?? t('placeholder.title')" :description="t('placeholder.description')">
     <template #footer>
       <NButton tag="a" href="/" type="primary" secondary>
-        Open {{ page?.classic ?? 'it' }} in the classic admin
+        {{ t('placeholder.open', { page: page?.classic ?? t('placeholder.it') }) }}
       </NButton>
     </template>
   </NResult>

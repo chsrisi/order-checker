@@ -6,6 +6,7 @@ import jwt
 import pytest
 from fastapi import HTTPException
 
+from src.permissions import Perm
 from src.services import auth_service
 
 
@@ -95,7 +96,7 @@ def test_login_rejects_unknown_user(monkeypatch):
 def test_admin_login_rejects_client_scope(monkeypatch):
     monkeypatch.setattr(auth_service.queries, "get_user_data", lambda _: user())
     with pytest.raises(HTTPException) as exc:
-        auth_service.login_user("operator", "password", required_scope="admin")
+        auth_service.login_user("operator", "password", required_permission=Perm.CONSOLE)
     assert exc.value.status_code == 401
 
 
@@ -181,7 +182,7 @@ def test_refresh_rejects_already_used_token(monkeypatch):
 def test_get_tokens_starts_a_session_at_login(monkeypatch):
     expires = datetime.now(UTC) + timedelta(hours=1)
     created = []
-    monkeypatch.setattr(auth_service, "create_access_token", lambda u, sid: f"access:{sid}")
+    monkeypatch.setattr(auth_service, "create_access_token", lambda u, sid, **_: f"access:{sid}")
     monkeypatch.setattr(
         auth_service, "create_refresh_token", lambda u, sid: ("refresh", "jti", expires)
     )
@@ -198,7 +199,7 @@ def test_get_tokens_starts_a_session_at_login(monkeypatch):
 
 def test_get_tokens_rotation_fails_when_session_was_revoked(monkeypatch):
     expires = datetime.now(UTC) + timedelta(hours=1)
-    monkeypatch.setattr(auth_service, "create_access_token", lambda u, sid: "access")
+    monkeypatch.setattr(auth_service, "create_access_token", lambda u, sid, **_: "access")
     monkeypatch.setattr(
         auth_service, "create_refresh_token", lambda u, sid: ("refresh", "jti", expires)
     )

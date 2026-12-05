@@ -15,6 +15,9 @@ from .exceptions import (
     DomainException,
     client_upgrade_required_handler,
     domain_exception_handler,
+    CodedHTTPException,
+    coded_http_exception_handler,
+    add_error_body,
 )
 from .logging_config import configure_logging, request_id_context
 
@@ -43,7 +46,9 @@ from .routers import (
     client_release,
     device,
 )
-from .routers.v2 import include_v2, login_requests, order_picks
+from .routers.v2 import include_v2, login_requests, me as v2_me, order_claims, order_picks
+from .routers.v2 import items as v2_items
+from .routers.v2 import layout as v2_layout
 from .routers.v2 import tasks as v2_tasks
 
 load_dotenv(find_dotenv())
@@ -236,6 +241,7 @@ if _cors is not None:
     app.add_middleware(CORSMiddleware, **_cors)
 
 app.add_exception_handler(DomainException, domain_exception_handler)
+app.add_exception_handler(CodedHTTPException, coded_http_exception_handler)
 app.add_exception_handler(ClientUpgradeRequired, client_upgrade_required_handler)
 
 # Include separated sub-routers
@@ -253,8 +259,12 @@ app.include_router(client_release.router)
 app.include_router(device.router)
 app.include_router(meta.router)
 app.include_router(order_picks.router)
+app.include_router(order_claims.router)
+app.include_router(v2_items.router)
+app.include_router(v2_layout.router)
 app.include_router(login_requests.router)
 app.include_router(v2_tasks.router)
+app.include_router(v2_me.router)
 # Contract v2 mirrors the client operations registered above (T6.3).
 include_v2(
     app,
@@ -267,3 +277,12 @@ include_v2(
         meta.router,
     ],
 )
+# Error answers on /v2 and the admin API may carry a code (T10.3).
+_generate_openapi = app.openapi
+
+
+def _openapi_with_error_body():
+    return add_error_body(_generate_openapi())
+
+
+app.openapi = _openapi_with_error_body  # type: ignore[method-assign]

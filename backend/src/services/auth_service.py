@@ -16,8 +16,9 @@ from sqlalchemy.exc import IntegrityError
 
 from . import queries
 from .. import config
-from ..exceptions import DomainException
-from ..models import User, WSMessageType
+from ..exceptions import CodedHTTPException, DomainException
+from ..models import DEFAULT_LANGUAGE, User, WSMessageType, resolved_language
+from ..permissions import Perm, has
 from ..timezone import as_utc
 from ..config import (
     JWT_ALGORITHM,
@@ -123,17 +124,29 @@ def get_current_user(principal: Principal = Depends(get_current_principal)) -> U
     return principal.user
 
 
-def require_admin(current_user: User = Depends(get_current_user)) -> User:
-    if current_user.scope != "admin":
-        raise HTTPException(status_code=403, detail="Not authorized")
-    return current_user
+# What a refusal says, per permission; anything else is "Not authorized".
+_REFUSALS = {
+    # Contract v2: admins administer, they do not work on orders (V2_PICKING_DELTA Q69, Q75).
+    Perm.ORDERS_WORK: ("Admin accounts cannot work on orders", "admin_cannot_work_orders"),
+}
 
 
-def require_operator(current_user: User = Depends(get_current_user)) -> User:
-    """Contract v2: admins administer, they do not work on orders (V2_PICKING_DELTA Q69, Q75)."""
-    if current_user.scope == "admin":
-        raise HTTPException(status_code=403, detail="Admin accounts cannot work on orders")
-    return current_user
+def require(perm: Perm):
+    """A dependency that lets only accounts whose role has ``perm`` through (T11.2, P-47)."""
+
+    def guard(current_user: User = Depends(get_current_user)) -> User:
+        if not has(current_user, perm):
+            detail, code = _REFUSALS.get(perm, ("Not authorized", "account_not_allowed"))
+            raise CodedHTTPException(status_code=403, detail=detail, code=code)
+        return current_user
+
+    guard.__name__ = guard.__qualname__ = f"require_{perm.value.replace('.', '_')}"
+    return guard
+
+
+# The two guards most routes use, kept by name (P-47).
+require_admin = require(Perm.CONSOLE)
+require_operator = require(Perm.ORDERS_WORK)
 
 
 def get_password_hash(password: str) -> str:
@@ -148,11 +161,14 @@ def new_session_id() -> str:
     return secrets.token_hex(16)
 
 
-def create_access_token(username: str, sid: str) -> str:
+def create_access_token(username: str, sid: str, language: str = DEFAULT_LANGUAGE) -> str:
+    """``lang`` is the account's resolved language (P-40): the apps read it at session start
+    (V2_LOCALIZATION_DELTA LQ15), the server never does."""
     expire = datetime.now(UTC) + timedelta(seconds=ACCESS_TTL_SECONDS)
     to_encode = {
         "sub": username,
         "sid": sid,
+        "lang": language,
         "exp": expire,
         "type": "access",
         "jti": secrets.token_hex(16),
@@ -210,7 +226,8 @@ def get_tokens(
     logger.info(f"Generating tokens for user: {user.username} (scope: {user.scope})")
     new_session = sid is None
     session_id = (new_sid or new_session_id()) if new_session else sid
-    access_token = create_access_token(user.username, session_id)
+    language = resolved_language(getattr(user, "language", None))
+    access_token = create_access_token(user.username, session_id, language=language)
     refresh_token, jti, expire = create_refresh_token(user.username, session_id)
 
     if new_session:
@@ -226,7 +243,9 @@ def get_tokens(
         jti=jti, username=user.username, expires_at=expire, session_id=session_id
     ):
         # The session was revoked between consuming the old token and storing the new one.
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
+        )
     logger.debug(f"Refresh token stored in DB for user {user.username}, expires at {expire}")
 
     return {
@@ -277,10 +296,30 @@ async def admin_logout_user(username: str) -> int:
     return len(sids)
 
 
+async def set_language(username: str, language: str, *, client_only: bool) -> User:
+    """Store an account's language (T10.7, P-39). It reaches the apps in the ``lang`` claim of
+    the next token pair; admins' Workers lists refresh."""
+    user = await asyncio.to_thread(
+        queries.set_user_language, username, language, client_only=client_only
+    )
+    if user is None:
+        raise DomainException(
+            status_code=404,
+            detail="Client account not found",
+            code="worker_not_found",
+            params={"username": username},
+        )
+    logger.info(f"Language of {username} set to {language}")
+    await conn_mgr.broadcast(WSMessageType.USERS, scope="admin")
+    return user
+
+
 async def admin_reset_password(username: str, password: str) -> None:
     """Set a new password, revoke every refresh token and close the user's sockets."""
     password_hash = await asyncio.to_thread(get_password_hash, password)
-    if not await asyncio.to_thread(queries.set_password_and_revoke_sessions, username, password_hash):
+    if not await asyncio.to_thread(
+        queries.set_password_and_revoke_sessions, username, password_hash
+    ):
         raise DomainException(status_code=404, detail="User not found")
     logger.info(f"Password reset for {username}; sessions revoked")
     await conn_mgr.disconnect_user(username)
@@ -320,20 +359,21 @@ def _dummy_hash() -> str:
 async def login_throttled(
     username: str,
     password: str,
-    required_scope: str | None = None,
+    required_permission: Perm | None = None,
     ip_address: str | None = None,
     agent: str | None = None,
 ) -> dict:
     """Login with per-username failure throttling; Argon2 runs off the event loop."""
     if await login_throttle.is_locked(username):
-        raise HTTPException(
+        raise CodedHTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many failed login attempts. Try again later.",
+            code="too_many_attempts",
             headers={"Retry-After": str(login_throttle.window)},
         )
     try:
         tokens = await asyncio.to_thread(
-            login_user, username, password, required_scope, ip_address, agent
+            login_user, username, password, required_permission, ip_address, agent
         )
     except HTTPException as exc:
         if exc.status_code == status.HTTP_401_UNAUTHORIZED:
@@ -346,39 +386,42 @@ async def login_throttled(
 def login_user(
     username: str,
     password: str,
-    required_scope: str | None = None,
+    required_permission: Perm | None = None,
     ip_address: str | None = None,
     agent: str | None = None,
 ) -> dict:
-    logger.info(f"Login attempt for user: {username} (required scope: {required_scope})")
+    logger.info(f"Login attempt for user: {username} (required permission: {required_permission})")
     user = queries.get_user_data(username)
     if not user:
         logger.warning(f"Login failed: User {username} not found")
         # Same Argon2 cost as a real check, so response time does not reveal which
         # usernames exist (F-M17).
         verify_password(password, _dummy_hash())
-        raise HTTPException(
+        raise CodedHTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"} if required_scope else None,
+            code="invalid_credentials",
+            headers={"WWW-Authenticate": "Bearer"} if required_permission else None,
         )
 
-    if required_scope and user.scope != required_scope:
+    if required_permission and not has(user, required_permission):
         logger.warning(
-            f"Login failed: User {username} scope '{user.scope}' does not match required '{required_scope}'"
+            f"Login failed: User {username} role '{user.scope}' lacks '{required_permission}'"
         )
-        raise HTTPException(
+        raise CodedHTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
+            code="invalid_credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
     if not verify_password(password, user.password_hash or ""):
         logger.warning(f"Login failed: Incorrect password for user {username}")
-        raise HTTPException(
+        raise CodedHTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"} if required_scope else None,
+            code="invalid_credentials",
+            headers={"WWW-Authenticate": "Bearer"} if required_permission else None,
         )
 
     logger.info(f"User {username} logged in successfully")

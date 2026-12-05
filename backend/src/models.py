@@ -4,7 +4,20 @@ from enum import Enum as PyEnum
 from datetime import date, datetime, UTC
 from typing import List, Optional, Union, Annotated, Any, Literal
 
-from sqlalchemy import CheckConstraint, Integer, String, DateTime, ForeignKey, Boolean, BigInteger, Float, Index, text
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    Integer,
+    String,
+    DateTime,
+    ForeignKey,
+    Boolean,
+    BigInteger,
+    Float,
+    Index,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship, Mapped, mapped_column, DeclarativeBase
 from sqlalchemy.ext.associationproxy import association_proxy, AssociationProxy
 from pydantic import (
@@ -52,6 +65,8 @@ class WSMessageType(str, PyEnum):
     LOGIN_REQUESTS = "login_requests_update"
     DEVICES = "devices_update"  # admins only (T8.4a)
     TASKS = "tasks_update"  # v2 operator sockets and admins only, never v1 operators (T9.2)
+    SHOPEE_IP = "shopee_ip_update"  # admins only, on a change (T11.1)
+    DEVICE_COMMAND = "device_command"  # the device's own v2 sockets only (T8.4b)
     ERROR = "error"
 
 
@@ -84,16 +99,54 @@ class ShopeeLogisticsStatus(str, PyEnum):
 
 # SQLAlchemy Models ----
 # auth
+# The worker's language (V2_LOCALIZATION_DELTA rounds 4-5). NULL in the column means the default.
+LANGUAGES = ("id", "en")
+DEFAULT_LANGUAGE = "id"
+Language = Literal["id", "en"]
+
+
+def resolved_language(value: Optional[str]) -> str:
+    """The language an account uses: its own, or the default when unset or unknown."""
+    return value if value in LANGUAGES else DEFAULT_LANGUAGE
+
+
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = {"schema": "auth"}
+    __table_args__ = (
+        CheckConstraint("language IS NULL OR language IN ('id', 'en')", name="ck_users_language"),
+        CheckConstraint("scope IN ('client', 'admin', 'dev')", name="ck_users_scope"),
+        {"schema": "auth"},
+    )
     username: Mapped[str] = mapped_column(String, primary_key=True, index=True)
     password_hash: Mapped[str] = mapped_column(String)
-    scope: Mapped[str] = mapped_column(String)  # TODO: refactor to use scope based permissions
+    scope: Mapped[str] = mapped_column(String)  # the role; permissions in src/permissions.py
+    language: Mapped[Optional[str]] = mapped_column(String, nullable=True)
 
     orders: Mapped[List["ShopeeOrder"]] = relationship("ShopeeOrder", back_populates="owner")
     pies: Mapped[List["PickItemEntry"]] = relationship("PickItemEntry", back_populates="owner")
     outbounds: Mapped[List["OutboundItem"]] = relationship("OutboundItem", back_populates="owner")
+
+
+class AuditLog(Base):
+    """Maintenance actions (T11.3, DEV_SCOPE_DELTA DQ13, P-51): who did what, with which inputs
+    (never a password, token or code), and how it ended. Written by the service functions, so
+    the console and the scripts (actor ``cli``) leave the same rows. Kept indefinitely."""
+
+    __tablename__ = "audit_log"
+    __table_args__ = {"schema": "auth"}
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), index=True
+    )
+    actor: Mapped[str] = mapped_column(String)
+    action: Mapped[str] = mapped_column(String)
+    target: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    # JSONB on PostgreSQL (the migration); plain JSON where unit tests build the schema on SQLite.
+    inputs: Mapped[Optional[dict]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
+    ok: Mapped[bool] = mapped_column(Boolean)
+    result: Mapped[Optional[str]] = mapped_column(String, nullable=True)
 
 
 class AuthSession(Base):
@@ -107,7 +160,9 @@ class AuthSession(Base):
     __table_args__ = {"schema": "auth"}
     id: Mapped[str] = mapped_column(String, primary_key=True)
     username: Mapped[str] = mapped_column(ForeignKey("auth.users.username"), index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
@@ -129,9 +184,7 @@ class Device(Base):
 
     __tablename__ = "devices"
     __table_args__ = (
-        CheckConstraint(
-            "status IN ('pending', 'active', 'revoked')", name="ck_devices_status"
-        ),
+        CheckConstraint("status IN ('pending', 'active', 'revoked')", name="ck_devices_status"),
         {"schema": "auth"},
     )
     id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -143,11 +196,17 @@ class Device(Base):
     public_key: Mapped[str] = mapped_column(String, unique=True)
     status: Mapped[str] = mapped_column(String, default="pending")
     token_hash: Mapped[Optional[str]] = mapped_column(String)
+    # Settings pushed to the app (T8.5, P-73): only the keys set for this device.
+    config: Mapped[Optional[dict]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
     # The operator who last registered or used it. ("current_user" is reserved in SQL.)
     current_username: Mapped[Optional[str]] = mapped_column(
         ForeignKey("auth.users.username", ondelete="SET NULL")
     )
-    enrolled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    enrolled_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
@@ -165,6 +224,13 @@ class DeviceRegisterRequest(BaseModel):
             "access token, made with the Keystore private key."
         ),
     )
+    needs_token: bool = Field(
+        False,
+        description=(
+            "The app holds no update token (T8.2). An `active` device then gets a new "
+            "`device_token` in the answer; it replaces any earlier one."
+        ),
+    )
 
 
 class DeviceResponse(BaseModel):
@@ -179,6 +245,79 @@ class DeviceResponse(BaseModel):
     current_username: Optional[str] = None
     enrolled_at: UTCDateTime
     last_seen_at: Optional[UTCDateTime] = None
+
+
+DEVICE_TOKEN_DESCRIPTION = (
+    "Update token for `X-Device-Token` on `/v2/client/*` (T8.2). Only when the request said "
+    "`needs_token` and the device is `active`; shown once, the server keeps only its hash."
+)
+
+
+CONFIG_VERSION_DESCRIPTION = (
+    "Version of this device's config (T8.5, P-75). When it differs from the one the app "
+    "applied, fetch `GET /v2/device/config`."
+)
+
+
+class DeviceRegisterResponse(DeviceResponse):
+    device_token: Optional[str] = Field(None, description=DEVICE_TOKEN_DESCRIPTION)
+    config_version: Optional[str] = Field(None, description=CONFIG_VERSION_DESCRIPTION)
+
+
+ADDRESS_PATTERN = r"^https?://[^\s/?#]+(:[0-9]+)?/?$"
+
+
+class DeviceServerAddresses(BaseModel):
+    """The addresses of a pushed server profile (V2_SERVER_ADDRESS §4.2)."""
+
+    primary: str = Field(
+        max_length=200, pattern=ADDRESS_PATTERN, examples=["https://api.example.com"]
+    )
+    fallback: Optional[str] = Field(
+        None, max_length=200, pattern=ADDRESS_PATTERN, examples=["http://192.168.1.50:8000"]
+    )
+
+
+class DeviceConfigSettings(BaseModel):
+    """What the console can set per device (T8.5, P-73). A key left out (or null) is not
+    pushed: the app keeps its own value."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    server_profile: Optional[DeviceServerAddresses] = None
+    scan_input: Optional[Literal["wedge"]] = Field(
+        None,
+        description="How the device scans. Only `wedge` (a keyboard-wedge scanner) until the "
+        "camera reader exists (V2_DEVICE_CONTROL_DELTA DC8, DC12).",
+    )
+    scan_suffix: Optional[Literal["enter", "tab"]] = Field(
+        None, description="The key the wedge scanner sends after each barcode."
+    )
+    warehouse_map: Optional[bool] = Field(
+        None,
+        description="Whether this device shows the warehouse map in the Finder tray (T13.8, "
+        "P-91). The map also needs the server's `WAREHOUSE_MAP`.",
+    )
+
+
+class DeviceServerProfile(DeviceServerAddresses):
+    access_client_id: Optional[str] = Field(
+        None, description="Cloudflare Access service token id, from the server's settings."
+    )
+    access_client_secret: Optional[str] = Field(
+        None, description="Cloudflare Access service token secret, from the server's settings."
+    )
+
+
+class DeviceConfigResponse(BaseModel):
+    """The device's pushed settings (T8.5). Keys that are null are not pushed."""
+
+    version: str = Field(description=CONFIG_VERSION_DESCRIPTION)
+    label: Optional[str] = Field(None, description="The device's name in the console.")
+    server_profile: Optional[DeviceServerProfile] = None
+    scan_input: Optional[Literal["wedge"]] = None
+    scan_suffix: Optional[Literal["enter", "tab"]] = None
+    warehouse_map: Optional[bool] = None
 
 
 DEVICE_ASSIGN_MODES = ("direct", "preselect")
@@ -213,6 +352,14 @@ class AdminDeviceResponse(DeviceResponse):
     device would otherwise look stale."""
 
     online: bool = False
+    config: Optional[DeviceConfigSettings] = Field(
+        None, description="Settings pushed to this device (T8.5); null: nothing pushed."
+    )
+    has_update_token: bool = Field(
+        False,
+        description="The device holds an update token (T8.2, P-72). Public update access can "
+        "be closed once every device in use has one.",
+    )
     reachable: bool = Field(
         False,
         description=(
@@ -224,6 +371,45 @@ class AdminDeviceResponse(DeviceResponse):
         None, description="A worker switch waiting for the device to collect it."
     )
     last_assignment: Optional[AdminDeviceLastAssignment] = None
+    commands: List[AdminDeviceCommand] = Field(
+        default_factory=list, description="Commands waiting for the device (T8.4b)."
+    )
+    last_command: Optional[AdminDeviceLastCommand] = None
+
+
+DeviceCommandKind = Literal["update_now", "refresh_config"]
+
+
+class DeviceCommand(BaseModel):
+    """A command for the device (T8.4b, P-77). Delivered until acknowledged; ignore an `id`
+    already handled."""
+
+    id: str
+    kind: DeviceCommandKind = Field(
+        description="`update_now`: check for an update now and offer to install it. "
+        "`refresh_config`: fetch `GET /v2/device/config` again."
+    )
+
+
+class AdminDeviceCommand(DeviceCommand):
+    admin: str
+    created_at: UTCDateTime
+    expires_at: UTCDateTime
+
+
+class AdminDeviceLastCommand(BaseModel):
+    """How the device's last command ended, kept for an hour."""
+
+    id: str
+    kind: DeviceCommandKind
+    admin: str
+    outcome: Literal["done", "failed", "cancelled"]
+    detail: Optional[str] = Field(None, description="What the device reported, e.g. `up_to_date`.")
+    at: UTCDateTime
+
+
+class AdminDeviceCommandCreate(BaseModel):
+    kind: DeviceCommandKind
 
 
 class AdminDeviceUpdate(BaseModel):
@@ -260,7 +446,9 @@ class RefreshToken(Base):
     session_id: Mapped[str] = mapped_column(
         ForeignKey("auth.sessions.id", ondelete="CASCADE"), index=True
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     ip_address: Mapped[Optional[str]] = mapped_column(String)
@@ -281,8 +469,9 @@ class ShopeeOrder(Base):
     done_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     owner: Mapped[Optional["User"]] = relationship("User", back_populates="orders")
+    # Sorted, so "the first line" is the same on every read (BOM_RESOLUTION_TEST_REVIEW Q7).
     item_list: Mapped[List["ShopeeOrderItemList"]] = relationship(
-        "ShopeeOrderItemList", back_populates="order"
+        "ShopeeOrderItemList", back_populates="order", order_by="ShopeeOrderItemList.id"
     )
     recipient_address: Mapped["ShopeeOrderRecipientAddress"] = relationship(
         "ShopeeOrderRecipientAddress", back_populates="order"
@@ -342,7 +531,9 @@ class OutboundItem(Base):
     __table_args__ = {"schema": "orders"}
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     content: Mapped[str] = mapped_column(String, index=True)  # The scanned text
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     owner_user: Mapped[str] = mapped_column(ForeignKey("auth.users.username"))
     closed: Mapped[bool] = mapped_column(Boolean, default=False)
     closed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -391,7 +582,9 @@ class PickItemEntry(Base):
     order_sn: Mapped[Optional[str]] = mapped_column(
         ForeignKey("shopee.orders.order_sn"), nullable=True
     )
-    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    timestamp: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     # NULL only on a task pick whose worker was deleted (ck_pick_item_entries_owner).
     owner_user: Mapped[Optional[str]] = mapped_column(
         ForeignKey("auth.users.username"), nullable=True
@@ -425,7 +618,9 @@ class PickStockAllocation(Base):
     sku: Mapped[str] = mapped_column(String)
     location: Mapped[Optional[str]] = mapped_column(String)
     qty: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
 
     entry: Mapped["PickItemEntry"] = relationship("PickItemEntry", back_populates="allocations")
 
@@ -603,7 +798,9 @@ class StocksLog(Base):
     __table_args__ = {"schema": "warehouse"}
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     message: Mapped[str] = mapped_column(String)
-    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    timestamp: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     sku: Mapped[Optional[str]] = mapped_column(String, index=True)
     location: Mapped[Optional[str]] = mapped_column(String)
     delta: Mapped[Optional[int]] = mapped_column(Integer)
@@ -685,6 +882,7 @@ TAG_MAX_LENGTH = 64
 TAGS_MAX_ITEMS = 16
 CLOSE_MAX_ITEMS = 10_000
 
+
 class OutboundCreate(BaseModel):
     content: str = Field(
         min_length=1,
@@ -762,6 +960,10 @@ class DeviceStateRequest(BaseModel):
             "`oc-device:state:<device_id>:<nonce>`."
         ),
     )
+    needs_token: bool = Field(
+        False,
+        description="The app holds no update token (T8.2); see `device_token` in the answer.",
+    )
 
 
 class DeviceStateAssignment(BaseModel):
@@ -788,6 +990,77 @@ class DeviceStateResponse(BaseModel):
     logout_reason: Optional[DeviceLogoutReason] = Field(
         None,
         description="Why the device was last logged out by the admin, given once (W8).",
+    )
+    device_token: Optional[str] = Field(None, description=DEVICE_TOKEN_DESCRIPTION)
+    config_version: Optional[str] = Field(None, description=CONFIG_VERSION_DESCRIPTION)
+    commands: List[DeviceCommand] = Field(
+        default_factory=list,
+        description="Commands waiting for this device (T8.4b), until acknowledged.",
+    )
+
+
+class AdminEnrollmentCode(BaseModel):
+    """A one-time code to enroll a device (T8.3, P-78)."""
+
+    code: str = Field(description="8 characters, shown for typing.")
+    qr_text: str = Field(description="`oc-enroll:1:<address>:<code>`, drawn as the QR.")
+    address: str
+    expires_at: UTCDateTime
+
+
+class DeviceEnrollRequest(BaseModel):
+    """Enrollment by the code from the console (T8.3): proves the key by a signature over
+    ``oc-device:enroll:<code>``."""
+
+    code: str = Field(
+        min_length=4,
+        max_length=32,
+        description="As shown or scanned; case and dashes don't matter.",
+    )
+    public_key: str = Field(
+        max_length=1024, description="Base64 DER SubjectPublicKeyInfo of an EC P-256 key."
+    )
+    model: str = Field(max_length=128)
+    android_version: str = Field(max_length=32)
+    app_version_code: int = Field(ge=0)
+    signature: str = Field(
+        max_length=512,
+        description="Base64 DER ECDSA signature (SHA-256) over the UTF-8 string "
+        "`oc-device:enroll:<code>` (the code as sent).",
+    )
+
+
+class DeviceEnrollResponse(BaseModel):
+    device: DeviceResponse
+    device_token: str = Field(description=DEVICE_TOKEN_DESCRIPTION)
+    config: DeviceConfigResponse
+
+
+class DeviceAckRequest(BaseModel):
+    """A signature by the device key over
+    ``oc-device:ack:<device_id>:<command_id>:<nonce>``."""
+
+    device_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    command_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    result: Literal["done", "failed"]
+    detail: Optional[str] = Field(
+        None,
+        max_length=200,
+        description="Short and without secrets, e.g. `up_to_date`, `installing 9`, "
+        "`profile_unreachable`.",
+    )
+    nonce: str = Field(pattern=DEVICE_NONCE_PATTERN, description="As for `/v2/device/state`.")
+    signature: str = Field(
+        max_length=512,
+        description="Base64 DER ECDSA signature (SHA-256) over the UTF-8 string "
+        "`oc-device:ack:<device_id>:<command_id>:<nonce>`.",
+    )
+
+
+class DeviceAckResponse(BaseModel):
+    acknowledged: bool = Field(
+        description="False when the command was gone already (acked, replaced, cancelled or "
+        "expired); nothing to do either way."
     )
 
 
@@ -861,8 +1134,56 @@ class AdminPasswordReset(BaseModel):
 class UserResponse(BaseModel):
     username: str
     scope: str
+    language: Language = Field(
+        DEFAULT_LANGUAGE, description="The account's language; `id` when it never chose one."
+    )
+
+    @field_validator("language", mode="before")
+    @classmethod
+    def resolve_language(cls, v: Optional[str]) -> str:
+        return resolved_language(v)
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AccountResponse(UserResponse):
+    """The logged-in console account (T11.2, P-49): what it may do, so the console never
+    compares role names."""
+
+    permissions: list[str] = Field(
+        default_factory=list,
+        description="The role's permissions (`console`, `shopee.ip`, …), sorted.",
+        examples=[["console", "shopee.credentials", "shopee.ip"]],
+    )
+
+
+class AccountCreate(BaseModel):
+    """A new admin account (T11.3). The password rule (at least 12) is checked by the service,
+    so the console and the script answer the same coded error."""
+
+    username: str = Field(min_length=1, max_length=64, examples=["admin_ana"])
+    password: str = Field(min_length=1, max_length=256)
+
+
+class AuditEntry(BaseModel):
+    """One audit-log row (T11.3, P-51)."""
+
+    id: int
+    at: datetime
+    actor: str = Field(description="Username, or `cli` for a server script.")
+    action: str = Field(examples=["account.create.admin"])
+    target: Optional[str] = None
+    inputs: Optional[dict[str, Any]] = Field(
+        default=None, description="What was asked, without secrets."
+    )
+    ok: bool
+    result: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class LanguageUpdate(BaseModel):
+    language: Language = Field(description="`id` (Indonesian) or `en` (English).")
 
 
 class RefreshTokenRequest(BaseModel):
@@ -972,6 +1293,74 @@ class ShopeeConfigUnlockRequest(BaseModel):
     password: str = Field(
         min_length=1, max_length=256, description="Current administrator password."
     )
+
+
+class ShopeeCodeExchange(BaseModel):
+    """The one-time code from Shopee's authorization redirect (T11.4)."""
+
+    code: str = Field(min_length=1, max_length=256, description="Never logged or stored.")
+    shop_id: Optional[int] = Field(
+        default=None, ge=1, description="Defaults to the configured `SHOP_ID`."
+    )
+
+
+class LogPage(BaseModel):
+    """A page of the backend log, newest first (T11.5, P-54). Each entry is the log line's JSON
+    (``timestamp``, ``level``, ``logger``, ``message``, ``request_id`` and any extras), masked,
+    plus ``cursor``; a line that isn't JSON comes as ``{message, level, raw: true}``."""
+
+    entries: list[dict[str, Any]]
+    next: Optional[str] = Field(
+        default=None, description="Pass as `before` for older lines; null at the oldest."
+    )
+
+
+class ImportCount(BaseModel):
+    read: int = Field(description="Rows in the sheet (blank rows not counted)")
+    skipped: int = Field(description="Rows without a key or marked discontinued")
+    inserted: int
+    updated: int
+    deleted: int
+
+
+class ImportIssue(BaseModel):
+    code: str = Field(
+        description=(
+            "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, "
+            "`negative_stock`, `still_referenced`. Warnings: `duplicate_rows`, "
+            "`skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`."
+        )
+    )
+    part: Optional[str] = Field(
+        description="`items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, "
+        "`mp_details`, `shopee_items`, `bom`, `bom_marketplace`, or null"
+    )
+    count: int
+    values: list[str] = Field(description="Up to 20 of the values concerned")
+
+
+class ImportReport(BaseModel):
+    """A dry run or an apply of a warehouse import (T11.6, P-53)."""
+
+    import_id: Optional[str] = None
+    target: str
+    mode: str
+    applied: bool
+    confirm_required: bool = Field(
+        default=False, description="Apply needs `confirm` = the target's name (DQ9)"
+    )
+    sheets: dict[str, str] = Field(description="Part → the sheet it was read from")
+    tables: dict[str, ImportCount]
+    errors: list[ImportIssue]
+    warnings: list[ImportIssue]
+
+
+class ImportApply(BaseModel):
+    confirm: Optional[str] = Field(default=None, max_length=32)
+
+
+class ShopeeAuthLink(BaseModel):
+    url: str
 
 
 class ShopeeConfigUpdateRequest(BaseModel):
@@ -1232,6 +1621,22 @@ class TemporaryTokenResponse(BaseModel):
     expires_in: int = Field(description="Token lifetime in seconds.", examples=[120])
 
 
+class ShopeeIpStatus(BaseModel):
+    """The server's IP as Shopee last saw it (T11.1, P-44). All null when Shopee never refused
+    an IP. ``undeclared_since`` is set while Shopee refuses it (the console shows a warning)."""
+
+    ip: Optional[str] = Field(
+        default=None, description="The IP Shopee last named.", examples=["203.0.113.7"]
+    )
+    undeclared_since: Optional[str] = Field(
+        default=None,
+        description="UTC time of the first refusal in the current run; null once Shopee accepts the IP again.",
+    )
+    last_seen_at: Optional[str] = Field(
+        default=None, description="UTC time Shopee last named this IP in a refusal."
+    )
+
+
 class ShopeeConfigResponse(BaseModel):
     access_token: str
     refresh_token: str
@@ -1272,6 +1677,40 @@ class OutboundCloseResponse(BaseModel):
     orders_done: int = Field(ge=0, description="Orders marked complete.")
 
 
+class ItemPartResponse(BaseModel):
+    sku: str
+    item_name: Optional[str] = Field(default=None, description="Null when not in the catalogue.")
+    quantity: int = Field(description="How many go into one of the item.")
+
+
+class ItemPartsResponse(BaseModel):
+    """What one item is made of (T13.3, P-81): its standard BOM down to parts."""
+
+    sku: str
+    assembled: bool = Field(description="False for a plain item; then `parts` is empty.")
+    parts: List[ItemPartResponse]
+
+
+class UnrecordedPartResponse(BaseModel):
+    """A part that sold in the window with no located stock (T13.2)."""
+
+    sku: str
+    item_name: Optional[str] = Field(default=None, description="Null when not in the catalogue.")
+    lines: int = Field(description="Order lines in the window that need this part.")
+    unlocated_qty: int = Field(description="Stock recorded without a location (normally 0).")
+
+
+class LocationCoverageResponse(BaseModel):
+    """Location coverage of the parts that sell (T13.2, V2_STOCK_DELTA MQ9, MQ14)."""
+
+    days: int
+    sold: int = Field(description="Parts the orders of the window need.")
+    located: int = Field(description="Of those, parts with stock at a location.")
+    unrecorded: List[UnrecordedPartResponse] = Field(
+        description="The other parts, most order lines first."
+    )
+
+
 class StockChangeResponse(BaseModel):
     """One ``warehouse.stocks_log`` row for the console (T7.13). Rows from before T4.3 have only
     ``message``; the structured fields are then null."""
@@ -1288,8 +1727,8 @@ class StockChangeResponse(BaseModel):
         default=None,
         description=(
             "adjust_set, adjust_add, transfer_out, transfer_in, pick, pick_shortfall, "
-            "pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep; null "
-            "on legacy rows."
+            "pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep, "
+            "drop_empty; null on legacy rows."
         ),
     )
     actor: Optional[str] = None
@@ -1315,6 +1754,18 @@ class StockUpdateResponse(BaseModel):
 
 class ShopeeAcquireResponse(MessageResponse):
     order_sn: str
+
+
+class OrderHolderResponse(BaseModel):
+    """Who holds an order after a takeover, release or reassign (T12.4)."""
+
+    order_sn: str
+    owner_user: Optional[str] = None
+    previous_owner: Optional[str] = None
+
+
+class OrderReassignRequest(BaseModel):
+    username: Username
 
 
 # Shopee Response Models ----

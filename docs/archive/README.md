@@ -17,6 +17,42 @@ They are **not maintained** and do not describe the current system. For that, re
 | [BRANCH_SPLIT_REVIEW.md](BRANCH_SPLIT_REVIEW.md) | Branch-split readiness review: API/flow map, frozen client contract, findings (F-*), split plan | 2026-11-20, commit `187122c` |
 | [BRANCH_SPLIT_DELTA.md](BRANCH_SPLIT_DELTA.md) | Decisions taken after that review (A-*, D1–D5, P-*) | 2026-11-20 |
 | [STOCK_MODEL_DISCUSSION.md](STOCK_MODEL_DISCUSSION.md) | Pick deduction/restore design and location-mode policy (implemented in T4.3) | 2026-11-20 |
+| [legacy/](legacy/ORIGIN.md) | The old machine's helper scripts (`db_helper.py`, `shopee_get_token.py`) and notes, reference for `DEV_SCOPE_SPEC.md` §4; they don't run against today's code | copied 2026-12-02, in git 2026-12-04 |
+
+## Archived 2026-12-05: v2 close-out
+
+v2 closed with [V2_DELTA](V2_DELTA.md) Delta 18, at `dev` commit `de0cc4d` (backend 0.7.0 plus
+steps 8 and 10–13, Android 2.5.0 / versionCode 9). These specs, deltas and reviews describe work
+that is built. Their open questions and unfinished items are carried in
+[TODO.md](../../TODO.md); nothing in them is current behaviour.
+
+| File | What it was |
+|---|---|
+| [V2_SPEC.md](V2_SPEC.md) | v2 proposal: Kotlin client, Vue console, dual contract, OTA, signing guide (§12) |
+| [V2_DELTA.md](V2_DELTA.md) | v2 decision rounds D1–Delta 18 (v2 closed) and the v2 open-questions table |
+| [V2_ORDERS_SPEC.md](V2_ORDERS_SPEC.md) | Orders round 4: ongoing list, picking states, History |
+| [V2_ORDERS_DELTA.md](V2_ORDERS_DELTA.md) | Its decisions (Q44–Q58, F1–F11) |
+| [V2_PICKING_SPEC.md](V2_PICKING_SPEC.md) | Picking straight into orders, no pool |
+| [V2_PICKING_DELTA.md](V2_PICKING_DELTA.md) | Its decisions (Q59–Q83), R1.4 v1-retirement clean-up list |
+| [V2_LOGIN_REQUEST_SPEC.md](V2_LOGIN_REQUEST_SPEC.md) | Login requests approved from the console |
+| [V2_LOGIN_REQUEST_DELTA.md](V2_LOGIN_REQUEST_DELTA.md) | Its decisions (L1–L9) |
+| [V2_WORKER_SWITCH_SPEC.md](V2_WORKER_SWITCH_SPEC.md) | Device trust and switching the worker from the console |
+| [V2_WORKER_SWITCH_DELTA.md](V2_WORKER_SWITCH_DELTA.md) | Its decisions (W1–W9) |
+| [V2_TASKS_SPEC.md](V2_TASKS_SPEC.md) | Count and pick tasks |
+| [V2_TASKS_DELTA.md](V2_TASKS_DELTA.md) | Its decisions (T1–T13) |
+| [V2_STOCK_SPEC.md](V2_STOCK_SPEC.md) | Stockkeeping, Stock & finder, warehouse map |
+| [V2_STOCK_DELTA.md](V2_STOCK_DELTA.md) | Its decisions (S1–S12, rounds 3–9: map rework, coverage, MQ1–MQ18) |
+| [WAREHOUSE_MAP_SPEC.md](WAREHOUSE_MAP_SPEC.md) | Warehouse map POC (rooms, bin prefixes), superseded by FINDER_MAP_SPEC |
+| [FINDER_MAP_SPEC.md](FINDER_MAP_SPEC.md) | Finder tray and cluster map (plan step 13) |
+| [V2_LOCALIZATION_SPEC.md](V2_LOCALIZATION_SPEC.md) | Indonesian by default, per-worker language |
+| [V2_LOCALIZATION_DELTA.md](V2_LOCALIZATION_DELTA.md) | Its decisions and glossary (LQ1–LQ20) |
+| [V2_DEVICE_CONTROL_SPEC.md](V2_DEVICE_CONTROL_SPEC.md) | Update token, per-device config, device commands, QR enrollment (rest of step 8) |
+| [V2_DEVICE_CONTROL_DELTA.md](V2_DEVICE_CONTROL_DELTA.md) | Its decisions (DC1–DC14) |
+| [DEV_SCOPE_SPEC.md](DEV_SCOPE_SPEC.md) | Dev account, permissions and maintenance tools (step 11) |
+| [DEV_SCOPE_DELTA.md](DEV_SCOPE_DELTA.md) | Its decisions (DQ1–DQ20) |
+| [SHOPEE_SYNC_REFRESH_REVIEW.md](SHOPEE_SYNC_REFRESH_REVIEW.md) | "Order not found" after a refresh (RR1–RR5) |
+| [SHOPEE_CLAIM_DELTA.md](SHOPEE_CLAIM_DELTA.md) | Order claim decisions (CQ1–CQ9, step 12) |
+| [BOM_RESOLUTION_TEST_REVIEW.md](BOM_RESOLUTION_TEST_REVIEW.md) | BOM resolution test coverage, no-SKU lines (Q1–Q9) |
 
 Finding and decision IDs used across the code (`F-H3`, `A-10b`, `D4.3`, `P-4`, …) are
 defined in these files.

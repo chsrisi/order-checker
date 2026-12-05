@@ -84,6 +84,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/dev/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Console accounts
+         * @description Every account that can log in to the console (admins and devs), by name.
+         */
+        get: operations["list_accounts_admin_dev_accounts_get"];
+        put?: never;
+        /**
+         * Create an admin account
+         * @description A new **admin** (never a dev: those come only from `scripts.create_account`). Password at least 12 characters. 409 `username_taken`; 422 `invalid_username`, `password_too_short`. Audited.
+         */
+        post: operations["create_admin_admin_dev_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/dev/accounts/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an admin account
+         * @description Deletes an admin account (its sessions end). 404 `account_not_found` for anything but an admin; 409 `account_seeded` for `ADMIN_USERNAME`, `account_is_you` for yourself. Audited.
+         */
+        delete: operations["remove_admin_admin_dev_accounts__username__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/dev/accounts/{username}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset an admin's password
+         * @description Sets a new password and ends every session of that admin. 404 `account_not_found` for anything but an admin. Audited.
+         */
+        post: operations["reset_admin_password_admin_dev_accounts__username__password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/dev/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit log
+         * @description Maintenance actions, newest first. Page back with `before` = the smallest `id` seen.
+         */
+        get: operations["read_audit_admin_dev_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/dev/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Backend log
+         * @description Lines of `backend.log` and its rotated copies, newest first, masked (T11.5). Filters: `level` (minimum), `logger` (name prefix), `q` (text), `request_id`. Page back with `before` = the previous page's `next`. Read-only; no raw download.
+         */
+        get: operations["read_logs_admin_dev_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/dev/shopee/auth-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shopee shop-authorization link
+         * @description Signed `/api/v2/shop/auth_partner` URL (T11.4). Shopee sends the owner back to `redirect` with `code` and `shop_id`; paste the code into the exchange. The link expires a few minutes after it is made. 503 `shopee_not_configured`.
+         */
+        get: operations["shopee_auth_link_admin_dev_shopee_auth_link_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/devices": {
         parameters: {
             query?: never;
@@ -98,6 +222,26 @@ export interface paths {
         get: operations["list_devices_admin_devices_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/devices/enrollment-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a code to enroll a device
+         * @description A one-time code, valid 10 minutes, to show as a QR (`qr_text`) and as text (T8.3, P-78). A new code replaces this admin's previous one. The device that sends it with its key is enrolled as `active`. 409 `enrollment_not_configured` while `DEVICE_ENROLL_ADDRESS` is unset; 503 Redis down.
+         */
+        post: operations["create_enrollment_code_admin_devices_enrollment_code_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -163,6 +307,66 @@ export interface paths {
          * @description Drops the waiting assignment; idempotent. The device stays logged out.
          */
         delete: operations["cancel_device_assignment_admin_devices__device_id__assign_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/devices/{device_id}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a command to a device
+         * @description `update_now` (check for an update now and offer it to install) or `refresh_config` (fetch the pushed settings again) (T8.4b). Replaces a waiting command of the same kind. Delivered to the device's open sockets at once, otherwise at its next login or login-screen poll, within `DEVICE_COMMAND_TTL_SECONDS` (24 h). The device reports back; `last_command` shows how it ended.
+         */
+        post: operations["send_device_command_admin_devices__device_id__commands_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/devices/{device_id}/commands/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a waiting device command
+         * @description Idempotent (T8.4b).
+         */
+        delete: operations["cancel_device_command_admin_devices__device_id__commands__kind__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/devices/{device_id}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the settings pushed to a device
+         * @description Replaces the device's pushed settings (T8.5, P-73): `server_profile` (addresses; the Cloudflare service token comes from the server's settings), `scan_input` (only `wedge`), `scan_suffix`. A key left out or null is not pushed. The device fetches them at its next register or login-screen poll, or on `refresh_config`.
+         */
+        put: operations["set_device_config_admin_devices__device_id__config_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -328,6 +532,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a warehouse workbook (dry run)
+         * @description Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `shopee_items`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.
+         */
+        post: operations["upload_import_admin_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/imports/{import_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply an uploaded workbook
+         * @description Applies the file, target and mode of that upload in one transaction; the checks run again first. A seed outside development needs `confirm` = the target's name (400 `import_confirm_required`, DQ9). 404 `import_not_found` once applied or after an hour; 409 `import_busy`. Audited.
+         */
+        post: operations["apply_import_admin_imports__import_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/login-requests": {
         parameters: {
             query?: never;
@@ -408,6 +652,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your own account and permissions
+         * @description Who is logged in and what their role may do (T11.2). The console shows pages and actions by these permissions, never by role name.
+         */
+        get: operations["read_own_account_admin_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/me/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set your own language
+         * @description The console account menu (V2_LOCALIZATION_DELTA LQ17). Returned in the `lang` claim from the next token pair on.
+         */
+        put: operations["set_own_language_admin_me_language_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/order-tasks": {
         parameters: {
             query?: never;
@@ -446,6 +730,46 @@ export interface paths {
          * @description Stores new tokens in Redis and resets synchronization circuit/cache state.
          */
         post: operations["save_shopee_config_admin_shopee_config_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/shopee-config/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a Shopee authorization code
+         * @description After the shop owner authorized the app, Shopee's redirect carries a one-time `code`. This exchanges it for the first token pair and stores it like a save (T11.4). The tokens are never returned. 400 `shopee_code_rejected` (`error`), 502 `shopee_unreachable`, 503 `shopee_not_configured`. Audited.
+         */
+        post: operations["exchange_shopee_code_admin_shopee_config_exchange_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/shopee-config/ip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The server's IP as Shopee sees it
+         * @description Shopee Open API only accepts declared IPs. When Shopee refuses the server's IP (`source_ip_undeclared`), `undeclared_since` is set until a later call goes through; declare `ip` in the Shopee Open Platform. No unlock needed: it is not a credential. Live updates: the admin WebSocket frame `shopee_ip_update` carries `[this object]` on every change.
+         */
+        get: operations["get_shopee_ip_admin_shopee_config_ip_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -492,6 +816,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/shopee/orders/{order_sn}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a claimed order to another worker
+         * @description The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.
+         */
+        post: operations["reassign_admin_shopee_orders__order_sn__reassign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/shopee/orders/{order_sn}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release a claimed order
+         * @description The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.
+         */
+        post: operations["release_admin_shopee_orders__order_sn__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/stock-changes": {
         parameters: {
             query?: never;
@@ -504,6 +868,26 @@ export interface paths {
          * @description Every stock change from the stock log, newest first, paged (`X-Total-Count`). Filters: `sku` and `actor` (exact, case-insensitive), `reason` (repeatable), and a `from` / `to` time range (inclusive). Rows from before the structured log have only `message`.
          */
         get: operations["get_stock_changes_admin_stock_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stock/unrecorded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Parts to record
+         * @description Location coverage of the parts the orders of the last `days` need (by ship-by date), resolved like the order payload: the listing's marketplace BOM, else the line's SKU, then the standard BOM down to parts. Lists the parts without stock at a location, most order lines first.
+         */
+        get: operations["get_unrecorded_parts_admin_stock_unrecorded_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -675,6 +1059,26 @@ export interface paths {
          * @description Deletes a client account and its refresh tokens and outbound scans. Its pick entries are deleted with their stock restored, and its claimed orders are released.
          */
         delete: operations["delete_user_admin_users_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{username}/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an operator's language
+         * @description Sets a client account's language (`id` or `en`). It applies at that worker's next session start: the apps read the `lang` claim of the next token pair (V2_LOCALIZATION_DELTA LQ18, LQ19).
+         */
+        put: operations["set_user_language_admin_users__username__language_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -904,6 +1308,48 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccountCreate
+         * @description A new admin account (T11.3). The password rule (at least 12) is checked by the service,
+         *     so the console and the script answer the same coded error.
+         */
+        AccountCreate: {
+            /** Password */
+            password: string;
+            /**
+             * Username
+             * @example admin_ana
+             */
+            username: string;
+        };
+        /**
+         * AccountResponse
+         * @description The logged-in console account (T11.2, P-49): what it may do, so the console never
+         *     compares role names.
+         */
+        AccountResponse: {
+            /**
+             * Language
+             * @description The account's language; `id` when it never chose one.
+             * @default id
+             * @enum {string}
+             */
+            language: "id" | "en";
+            /**
+             * Permissions
+             * @description The role's permissions (`console`, `shopee.ip`, …), sorted.
+             * @example [
+             *       "console",
+             *       "shopee.credentials",
+             *       "shopee.ip"
+             *     ]
+             */
+            permissions?: string[];
+            /** Scope */
+            scope: string;
+            /** Username */
+            username: string;
+        };
         /** AdminDayDetailResponse */
         AdminDayDetailResponse: {
             /**
@@ -979,6 +1425,37 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** AdminDeviceCommand */
+        AdminDeviceCommand: {
+            /** Admin */
+            admin: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @description `update_now`: check for an update now and offer to install it. `refresh_config`: fetch `GET /v2/device/config` again.
+             * @enum {string}
+             */
+            kind: "update_now" | "refresh_config";
+        };
+        /** AdminDeviceCommandCreate */
+        AdminDeviceCommandCreate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "update_now" | "refresh_config";
+        };
         /**
          * AdminDeviceLastAssignment
          * @description What happened to the device's last assignment, kept for an hour.
@@ -1006,6 +1483,36 @@ export interface components {
             username: string;
         };
         /**
+         * AdminDeviceLastCommand
+         * @description How the device's last command ended, kept for an hour.
+         */
+        AdminDeviceLastCommand: {
+            /** Admin */
+            admin: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Detail
+             * @description What the device reported, e.g. `up_to_date`.
+             */
+            detail?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "update_now" | "refresh_config";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "done" | "failed" | "cancelled";
+        };
+        /**
          * AdminDeviceResponse
          * @description Admin listing: the device plus whether one of its sessions has a live socket now
          *     (V2_DELTA D8 / Q35). ``last_seen_at`` only moves on HTTP requests, so an idle but connected
@@ -1018,6 +1525,13 @@ export interface components {
             app_version_code?: number | null;
             /** @description A worker switch waiting for the device to collect it. */
             assignment?: components["schemas"]["AdminDeviceAssignment"] | null;
+            /**
+             * Commands
+             * @description Commands waiting for the device (T8.4b).
+             */
+            commands?: components["schemas"]["AdminDeviceCommand"][];
+            /** @description Settings pushed to this device (T8.5); null: nothing pushed. */
+            config?: components["schemas"]["DeviceConfigSettings"] | null;
             /** Current Username */
             current_username?: string | null;
             /**
@@ -1025,11 +1539,18 @@ export interface components {
              * Format: date-time
              */
             enrolled_at: string;
+            /**
+             * Has Update Token
+             * @description The device holds an update token (T8.2, P-72). Public update access can be closed once every device in use has one.
+             * @default false
+             */
+            has_update_token: boolean;
             /** Id */
             id: string;
             /** Label */
             label?: string | null;
             last_assignment?: components["schemas"]["AdminDeviceLastAssignment"] | null;
+            last_command?: components["schemas"]["AdminDeviceLastCommand"] | null;
             /** Last Seen At */
             last_seen_at?: string | null;
             /** Model */
@@ -1055,6 +1576,29 @@ export interface components {
              * @description The name the console shows, e.g. `MT67-2`. Empty or null clears it.
              */
             label?: string | null;
+        };
+        /**
+         * AdminEnrollmentCode
+         * @description A one-time code to enroll a device (T8.3, P-78).
+         */
+        AdminEnrollmentCode: {
+            /** Address */
+            address: string;
+            /**
+             * Code
+             * @description 8 characters, shown for typing.
+             */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Qr Text
+             * @description `oc-enroll:1:<address>:<code>`, drawn as the QR.
+             */
+            qr_text: string;
         };
         /** AdminLoginRequest */
         AdminLoginRequest: {
@@ -1191,6 +1735,42 @@ export interface components {
              */
             username: string;
         };
+        /**
+         * AuditEntry
+         * @description One audit-log row (T11.3, P-51).
+         */
+        AuditEntry: {
+            /**
+             * Action
+             * @example account.create.admin
+             */
+            action: string;
+            /**
+             * Actor
+             * @description Username, or `cli` for a server script.
+             */
+            actor: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Id */
+            id: number;
+            /**
+             * Inputs
+             * @description What was asked, without secrets.
+             */
+            inputs?: {
+                [key: string]: unknown;
+            } | null;
+            /** Ok */
+            ok: boolean;
+            /** Result */
+            result?: string | null;
+            /** Target */
+            target?: string | null;
+        };
         /** BOMHeadersResponse */
         BOMHeadersResponse: {
             /** Marketplace */
@@ -1239,6 +1819,22 @@ export interface components {
             /** Sku */
             sku: string;
         };
+        /** Body_upload_import_admin_imports_post */
+        Body_upload_import_admin_imports_post: {
+            /** File */
+            file: string;
+            /**
+             * Mode
+             * @default update
+             * @enum {string}
+             */
+            mode: "update" | "seed";
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "items" | "stocks" | "bom" | "bom_marketplace" | "shopee_items" | "all";
+        };
         /** ContractRange */
         ContractRange: {
             /** Max */
@@ -1253,10 +1849,202 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * DeviceConfigSettings
+         * @description What the console can set per device (T8.5, P-73). A key left out (or null) is not
+         *     pushed: the app keeps its own value.
+         */
+        DeviceConfigSettings: {
+            /**
+             * Scan Input
+             * @description How the device scans. Only `wedge` (a keyboard-wedge scanner) until the camera reader exists (V2_DEVICE_CONTROL_DELTA DC8, DC12).
+             */
+            scan_input?: "wedge" | null;
+            /**
+             * Scan Suffix
+             * @description The key the wedge scanner sends after each barcode.
+             */
+            scan_suffix?: ("enter" | "tab") | null;
+            server_profile?: components["schemas"]["DeviceServerAddresses"] | null;
+            /**
+             * Warehouse Map
+             * @description Whether this device shows the warehouse map in the Finder tray (T13.8, P-91). The map also needs the server's `WAREHOUSE_MAP`.
+             */
+            warehouse_map?: boolean | null;
+        };
+        /**
+         * DeviceServerAddresses
+         * @description The addresses of a pushed server profile (V2_SERVER_ADDRESS §4.2).
+         */
+        DeviceServerAddresses: {
+            /**
+             * Fallback
+             * @example http://192.168.1.50:8000
+             */
+            fallback?: string | null;
+            /**
+             * Primary
+             * @example https://api.example.com
+             */
+            primary: string;
+        };
+        /**
+         * ErrorBody
+         * @description An error answer on /v2 and the admin API (OpenAPI only; handlers build it as a dict).
+         */
+        ErrorBody: {
+            /**
+             * Code
+             * @description Stable snake_case error code (docs/API.md, "Error codes")
+             * @default null
+             */
+            code: string | null;
+            /**
+             * Detail
+             * @description English text; shown as it is when the app has no translation
+             */
+            detail: string;
+            /**
+             * Params
+             * @description Values the message names, as text (for example `sku`, `requested`)
+             * @default null
+             */
+            params: {
+                [key: string]: string;
+            } | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ImportApply */
+        ImportApply: {
+            /** Confirm */
+            confirm?: string | null;
+        };
+        /** ImportCount */
+        ImportCount: {
+            /** Deleted */
+            deleted: number;
+            /** Inserted */
+            inserted: number;
+            /**
+             * Read
+             * @description Rows in the sheet (blank rows not counted)
+             */
+            read: number;
+            /**
+             * Skipped
+             * @description Rows without a key or marked discontinued
+             */
+            skipped: number;
+            /** Updated */
+            updated: number;
+        };
+        /** ImportIssue */
+        ImportIssue: {
+            /**
+             * Code
+             * @description Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`. Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`.
+             */
+            code: string;
+            /** Count */
+            count: number;
+            /**
+             * Part
+             * @description `items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, `mp_details`, `shopee_items`, `bom`, `bom_marketplace`, or null
+             */
+            part: string | null;
+            /**
+             * Values
+             * @description Up to 20 of the values concerned
+             */
+            values: string[];
+        };
+        /**
+         * ImportReport
+         * @description A dry run or an apply of a warehouse import (T11.6, P-53).
+         */
+        ImportReport: {
+            /** Applied */
+            applied: boolean;
+            /**
+             * Confirm Required
+             * @description Apply needs `confirm` = the target's name (DQ9)
+             * @default false
+             */
+            confirm_required: boolean;
+            /** Errors */
+            errors: components["schemas"]["ImportIssue"][];
+            /** Import Id */
+            import_id?: string | null;
+            /** Mode */
+            mode: string;
+            /**
+             * Sheets
+             * @description Part → the sheet it was read from
+             */
+            sheets: {
+                [key: string]: string;
+            };
+            /** Tables */
+            tables: {
+                [key: string]: components["schemas"]["ImportCount"];
+            };
+            /** Target */
+            target: string;
+            /** Warnings */
+            warnings: components["schemas"]["ImportIssue"][];
+        };
+        /** LanguageUpdate */
+        LanguageUpdate: {
+            /**
+             * Language
+             * @description `id` (Indonesian) or `en` (English).
+             * @enum {string}
+             */
+            language: "id" | "en";
+        };
+        /**
+         * LocationCoverageResponse
+         * @description Location coverage of the parts that sell (T13.2, V2_STOCK_DELTA MQ9, MQ14).
+         */
+        LocationCoverageResponse: {
+            /** Days */
+            days: number;
+            /**
+             * Located
+             * @description Of those, parts with stock at a location.
+             */
+            located: number;
+            /**
+             * Sold
+             * @description Parts the orders of the window need.
+             */
+            sold: number;
+            /**
+             * Unrecorded
+             * @description The other parts, most order lines first.
+             */
+            unrecorded: components["schemas"]["UnrecordedPartResponse"][];
+        };
+        /**
+         * LogPage
+         * @description A page of the backend log, newest first (T11.5, P-54). Each entry is the log line's JSON
+         *     (``timestamp``, ``level``, ``logger``, ``message``, ``request_id`` and any extras), masked,
+         *     plus ``cursor``; a line that isn't JSON comes as ``{message, level, raw: true}``.
+         */
+        LogPage: {
+            /** Entries */
+            entries: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Next
+             * @description Pass as `before` for older lines; null at the oldest.
+             */
+            next?: string | null;
         };
         /** MessageResponse */
         MessageResponse: {
@@ -1285,6 +2073,23 @@ export interface components {
             server_version: string;
             /** Stock Location Mode */
             stock_location_mode: string;
+        };
+        /**
+         * OrderHolderResponse
+         * @description Who holds an order after a takeover, release or reassign (T12.4).
+         */
+        OrderHolderResponse: {
+            /** Order Sn */
+            order_sn: string;
+            /** Owner User */
+            owner_user?: string | null;
+            /** Previous Owner */
+            previous_owner?: string | null;
+        };
+        /** OrderReassignRequest */
+        OrderReassignRequest: {
+            /** Username */
+            username: string;
         };
         /**
          * OrderTaskResponse
@@ -1361,6 +2166,27 @@ export interface components {
              */
             refresh_token: string;
         };
+        /** ShopeeAuthLink */
+        ShopeeAuthLink: {
+            /** Url */
+            url: string;
+        };
+        /**
+         * ShopeeCodeExchange
+         * @description The one-time code from Shopee's authorization redirect (T11.4).
+         */
+        ShopeeCodeExchange: {
+            /**
+             * Code
+             * @description Never logged or stored.
+             */
+            code: string;
+            /**
+             * Shop Id
+             * @description Defaults to the configured `SHOP_ID`.
+             */
+            shop_id?: number | null;
+        };
         /** ShopeeConfigResponse */
         ShopeeConfigResponse: {
             /** Access Token */
@@ -1390,6 +2216,29 @@ export interface components {
              * @description Shopee refresh token; never returned in logs.
              */
             refresh_token: string;
+        };
+        /**
+         * ShopeeIpStatus
+         * @description The server's IP as Shopee last saw it (T11.1, P-44). All null when Shopee never refused
+         *     an IP. ``undeclared_since`` is set while Shopee refuses it (the console shows a warning).
+         */
+        ShopeeIpStatus: {
+            /**
+             * Ip
+             * @description The IP Shopee last named.
+             * @example 203.0.113.7
+             */
+            ip?: string | null;
+            /**
+             * Last Seen At
+             * @description UTC time Shopee last named this IP in a refusal.
+             */
+            last_seen_at?: string | null;
+            /**
+             * Undeclared Since
+             * @description UTC time of the first refusal in the current run; null once Shopee accepts the IP again.
+             */
+            undeclared_since?: string | null;
         };
         /** ShopeeOrderInfoResponse */
         ShopeeOrderInfoResponse: {
@@ -1485,7 +2334,7 @@ export interface components {
             order_sn?: string | null;
             /**
              * Reason
-             * @description adjust_set, adjust_add, transfer_out, transfer_in, pick, pick_shortfall, pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep; null on legacy rows.
+             * @description adjust_set, adjust_add, transfer_out, transfer_in, pick, pick_shortfall, pick_restore, mode_merge, cutover_clear, migration_merge, task_cancel_keep, drop_empty; null on legacy rows.
              */
             reason?: string | null;
             /** Ref Id */
@@ -1705,6 +2554,29 @@ export interface components {
              */
             token_type: "bearer";
         };
+        /**
+         * UnrecordedPartResponse
+         * @description A part that sold in the window with no located stock (T13.2).
+         */
+        UnrecordedPartResponse: {
+            /**
+             * Item Name
+             * @description Null when not in the catalogue.
+             */
+            item_name?: string | null;
+            /**
+             * Lines
+             * @description Order lines in the window that need this part.
+             */
+            lines: number;
+            /** Sku */
+            sku: string;
+            /**
+             * Unlocated Qty
+             * @description Stock recorded without a location (normally 0).
+             */
+            unlocated_qty: number;
+        };
         /** UserAuth */
         UserAuth: {
             /**
@@ -1720,6 +2592,13 @@ export interface components {
         };
         /** UserResponse */
         UserResponse: {
+            /**
+             * Language
+             * @description The account's language; `id` when it never chose one.
+             * @default id
+             * @enum {string}
+             */
+            language: "id" | "en";
             /** Scope */
             scope: string;
             /** Username */
@@ -1813,7 +2692,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };
@@ -1845,21 +2726,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Admin scope required */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description BOM not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1895,7 +2782,223 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_accounts_admin_dev_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"][];
+                };
+            };
+        };
+    };
+    create_admin_admin_dev_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_admin_admin_dev_accounts__username__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_admin_password_admin_dev_accounts__username__password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminPasswordReset"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_audit_admin_dev_audit_get: {
+        parameters: {
+            query?: {
+                before?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_logs_admin_dev_logs_get: {
+        parameters: {
+            query?: {
+                level?: ("DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL") | null;
+                logger?: string | null;
+                q?: string | null;
+                request_id?: string | null;
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shopee_auth_link_admin_dev_shopee_auth_link_get: {
+        parameters: {
+            query: {
+                redirect: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopeeAuthLink"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -1922,7 +3025,56 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_enrollment_code_admin_devices_enrollment_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminEnrollmentCode"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `enrollment_not_configured` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Redis unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };
@@ -1955,14 +3107,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Device not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2000,21 +3156,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Device not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Not allowed from the device's current status */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2056,21 +3218,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Device or client account not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Device is revoked, or not approved (direct mode) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2086,7 +3254,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };
@@ -2115,14 +3285,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Device not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2138,7 +3312,192 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    send_device_command_admin_devices__device_id__commands_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminDeviceCommandCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDeviceResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Device not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `device_is_revoked` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Redis unavailable (nothing sent) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    cancel_device_command_admin_devices__device_id__commands__kind__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "update_now" | "refresh_config";
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDeviceResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Device not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Redis unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_device_config_admin_devices__device_id__config_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceConfigSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDeviceResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Device not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -2167,21 +3526,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Device not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Device is revoked */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2219,21 +3584,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Device not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Not allowed from the device's current status */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2269,7 +3640,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };
@@ -2296,7 +3669,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };
@@ -2334,7 +3709,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2372,7 +3749,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2423,7 +3802,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2474,7 +3855,77 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_import_admin_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_import_admin_imports_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_import_admin_imports__import_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportApply"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2510,14 +3961,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Redis unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };
@@ -2546,21 +4001,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Request expired, cancelled or unknown */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Already decided */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2576,7 +4037,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };
@@ -2605,21 +4068,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Request expired, cancelled or unknown */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Already decided */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2635,7 +4104,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };
@@ -2665,7 +4136,80 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_own_account_admin_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_own_language_admin_me_language_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2703,7 +4247,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2742,7 +4288,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2785,7 +4333,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2794,6 +4344,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exchange_shopee_code_admin_shopee_config_exchange_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token returned by POST /admin/shopee-config/unlock. */
+                "X-Config-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopeeCodeExchange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Configuration session invalid or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_shopee_ip_admin_shopee_config_ip_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopeeIpStatus"];
                 };
             };
         };
@@ -2857,7 +4472,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2873,7 +4490,129 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reassign_admin_shopee_orders__order_sn__reassign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_sn: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderReassignRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderHolderResponse"];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order (`order_not_found`) or worker (`worker_not_found`) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order already completed (`order_completed`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_admin_shopee_orders__order_sn__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_sn: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderHolderResponse"];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order not found (`order_not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order completed (`order_completed`) or has picks (`order_has_picks`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -2913,7 +4652,50 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_unrecorded_parts_admin_stock_unrecorded_get: {
+        parameters: {
+            query?: {
+                /** @description Window in days, by ship-by date. */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationCoverageResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2953,7 +4735,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2993,21 +4777,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Admin scope required */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Item or worker not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3047,21 +4837,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Admin scope required */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Item or worker not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3099,14 +4895,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Task not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3148,21 +4948,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Task not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description The task's status does not allow this */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3200,21 +5006,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Task not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description The task's status does not allow this */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3256,21 +5068,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Task or worker not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description The task's status does not allow this */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3306,7 +5124,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };
@@ -3337,14 +5157,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Username already exists */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3382,14 +5206,71 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Client account not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_user_language_admin_users__username__language_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Client account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3427,14 +5308,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Client account not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3476,14 +5361,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Client account not found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3523,7 +5412,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3539,7 +5430,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };

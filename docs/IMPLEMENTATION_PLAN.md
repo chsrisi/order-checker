@@ -1,8 +1,10 @@
 # Implementation plan and task guideline
 
-Status: **steps 0–5 and TF.* done** (v0.4.0 and v0.5.0 released). **Steps 6–8 (v2) are planned,
-not started** (§7, as of 2026-11-22). Work begins only when the maintainer says so, either one step at a time or one
-task at a time.
+Status (2026-12-05): **v2 is closed** ([V2_DELTA](archive/V2_DELTA.md) Delta 18). Steps 0–13
+are written below; the §7 tracker says which tasks are done. Every task that is not fully done,
+and the backlog that was §5, is carried in [TODO.md](../TODO.md) for the maintainer's review. New
+work is planned as step 14 onwards, without a `V2_` prefix. Work begins only when the maintainer
+says so, either one step at a time or one task at a time.
 
 This plan turns the decisions in these files into tasks:
 
@@ -10,7 +12,7 @@ This plan turns the decisions in these files into tasks:
 - [archive/BRANCH_SPLIT_DELTA.md](archive/BRANCH_SPLIT_DELTA.md) (decision rounds D1–D5; the latest round wins)
 - [archive/STOCK_MODEL_DISCUSSION.md](archive/STOCK_MODEL_DISCUSSION.md)
 
-Steps 6–8 come from [V2_SPEC.md](V2_SPEC.md), [V2_DELTA.md](V2_DELTA.md) (rounds D1–D4) and
+Steps 6–8 come from [V2_SPEC.md](archive/V2_SPEC.md), [V2_DELTA.md](archive/V2_DELTA.md) (rounds D1–D4) and
 [V2_SERVER_ADDRESS.md](V2_SERVER_ADDRESS.md). Precedence there: **V2_DELTA > this plan >
 V2_SPEC**.
 
@@ -129,6 +131,65 @@ that applies unless you say otherwise.
 | P-31 | Task statuses (T9.1) | `open`, `blocked`, `done`, `cancelled`. The worker: pick, count, can't finish. The admin: create, cancel, reassign, close as picked (T8 default). | Add a stored `in_progress`. |
 | P-32 | Deleted worker (T9.1) | `assigned_to` is set to NULL (open tasks show as unassigned for reassignment); `assigned_name` keeps the name as text, so done tasks keep their history. | Block deleting a worker with open tasks. |
 | P-27 | `last_seen_at` from the state poll (T8.4a) | Written at most once per 60 s (as P-16); the console shows "logged out, reachable" when the device polled within 30 s without a live socket. | Leave the console's status as it is. |
+| P-33 | Outbound in Indonesian (T10.2) | ~~*Pengiriman*~~ **decided: "Pengiriman keluar"** (LOC DELTA R2, LQ11); fit checked at acceptance (LQ13) | – |
+| P-34 | Location vs bin (T10.2) | **Decided (LQ11):** *Lokasi* for where something is, *Rak* for the shelf scanned or walked to, by context | – |
+| P-35 | Worker (T10.2) | **Decided (LQ11):** *Pekerja* | – |
+| P-36 | Statuses without a maintainer label (T10.2, LQ10, **accepted**) | UNPAID *Belum bayar*, RETRY_SHIP *Kirim ulang*, TO_CONFIRM_RECEIVE *Menunggu diterima*, IN_CANCEL *Dalam pembatalan*, TO_RETURN *Pengembalian* | Shopee Seller Centre's own wording |
+| P-37 | Where the language is stored (T10.1, T10.5) | Android: plain `SharedPreferences` (read synchronously in `attachBaseContext`; DataStore is async), not a secret; console: `localStorage`, like the theme | DataStore read with `runBlocking` at start |
+| P-38 | Error code form (T10.3) | `code` is snake_case, stable, documented in API.md; optional, so an error without one is still valid; codes never reused for another meaning | Numeric codes |
+| P-39 | Endpoints for the worker's language (T10.7, LOC DELTA R4/R5) | Own choice: `PUT /v2/me/language` (operators, v2 only, version-gated; not mirrored, so `client_v1.json` stays byte-identical) and `PUT /admin/me/language` (console). An admin setting a worker's: `PUT /admin/users/{username}/language`. Body `{"language": "id" \| "en"}`; `GET /admin/users` gains `language` | One shared `/auth/me/language` mirrored at `/v2` (would add a path next to the frozen v1 auth routes) |
+| P-40 | The `lang` claim (T10.7, LQ15) | Always present on access tokens, the resolved value (`"id"` when the column is NULL). A token without it (an older server, a token minted before the deploy) means Indonesian | Only when set |
+| P-41 | Android: when the language is applied (T10.8, LQ16, LQ19) | `LanguageStore` keeps **the language on screen**, still read synchronously in `attachBaseContext` (P-37). Session start (login, approved request, direct switch) sets it from the new token's claim and recreates **before Home shows** if it changed; logout and "no session" set Indonesian. ~~`restore()` keeps it (same worker).~~ **Revised 2026-12-03 to match LQ19 (delta wins):** an app restart is a session start, so `restore()` applies the stored token's claim (no network); after a successful save the app refreshes once so the stored token carries the new claim. Refresh never changes it | Read the claim on every refresh |
+| P-42 | A save that fails (T10.8, T10.9) | Shows the error and keeps the old language. No local-only change, so the account and the screen never disagree | Apply locally and retry later |
+| P-43 | Android against an older server (T10.8) | `/v2/meta` `features.worker_language: true` (additive); without it the Device info switch is hidden and the app stays Indonesian | Show the switch and fail with the server's 404 |
+| P-44 | Shopee IP status storage (T11.1) | Redis hash `shopee:ip_status` `{ip, undeclared_since, last_seen_at}` (ISO UTC); `shopee:current_ip` is still written, so `GET /admin/shopee/config` keeps working until T11.4 | A database table |
+| P-45 | When the IP counts as declared again (T11.1, DEV DELTA R2) | Any parsed Shopee response (in `shopee_request` **and** `refresh_shopee_token`) whose `error` is not `source_ip_undeclared` clears `undeclared_since`; the IP stays as "last seen". `undeclared_since` keeps the first time of an unbroken run. Redis failures are logged, never break the call | Only a fully successful response clears it |
+| P-46 | How the console learns about it (T11.1) | New admin-only WS type `shopee_ip_update` (sent only on a change: set or cleared, never per call), plus `GET /admin/shopee/ip` at login and on reconnect. Operator sockets (v1 and v2) never get it; `client_v1.json` byte-identical. Dismiss = `sessionStorage` keyed by `undeclared_since`, so a new run shows again | Poll every minute |
+| P-47 | Permission model (T11.2, DQ1) | `src/permissions.py`: `Perm` (StrEnum) and `ROLE_PERMISSIONS` per spec §2 plus `shopee.ip` (admin, dev); `require(perm)` dependency; `require_admin`/`require_operator` stay as thin aliases (`require(CONSOLE)`/`require(ORDERS_WORK)`) so call sites change only where the meaning differs. An unknown scope has no permissions. WS broadcast `scope="admin"` becomes "has `console`" | Rename every call site |
+| P-48 | Valid roles in the database (T11.3) | Migration adds CHECK `ck_users_scope` (`client`, `admin`, `dev`); the maintainer runs `SELECT scope, count(*) FROM auth.users GROUP BY 1` on production first (in the task's Accept) | No CHECK |
+| P-49 | How the console knows what to show (T11.2) | `GET /admin/me` → `{username, scope, language, permissions[]}`; nav and routes check permissions, never `scope` names; the worker filters in `stores/workers.ts`/`lib/devices.ts` use "has no `orders.work`" → hidden | Hard-code by scope in the console |
+| P-50 | An admin touching a dev account (T11.3, DQ3) | Dev rows are left out of every list an admin gets (`/admin/users`, devices, sessions, login requests, USERS frames); any admin action naming a dev answers **404** `worker_not_found` (doesn't reveal it exists). A dev sees and manages admins | 403 |
+| P-51 | Audit log (T11.3, DQ13) | Table `auth.audit_log` (`id`, `at`, `actor`, `action`, `target`, `inputs` JSONB without secrets, `ok`, `result`), written by the service functions; actor `cli` for scripts; kept indefinitely; dev-only `GET /admin/dev/audit` (newest first, paged) | Log file only |
+| P-52 | Dev endpoints (T11.3–T11.6) | Under `/admin/dev/*`, each guarded by its own permission; the Shopee token endpoints keep the existing password unlock (config token) on top of `shopee.credentials` | No unlock for dev |
+| P-53 | Excel import flow (T11.6, DQ7, DQ9) | Upload (`.xlsx`, ≤ 20 MB) → stored under `data/imports/<id>.xlsx` → dry-run report with `import_id` → apply names that `import_id` (the same file, checked by hash), deleted after apply or 1 h. Seed mode in production needs `confirm=<target>`. One import at a time (Redis lock) | Upload again to apply |
+| P-54 | Log viewer reading (T11.5, DQ10) | Only `$LOG_DIR/backend.log` and `backend.log.1…N`, read from the end; ≤ 500 lines per page; filters: level (minimum), logger prefix, text, request id; non-JSON lines shown raw; masks JWTs (`eyJ…`), `shpk…`, and values of keys containing `token`, `password`, `secret`, `key` | Download the raw file |
+| P-55 | `scripts.create_account` (T11.3, DQ2) | `python -m scripts.create_account <username> --role admin\|dev [--reset]`; password from a prompt (`getpass`, twice), never argv; refuses an existing account unless `--reset`; writes the audit log | Password in an env var |
+| P-56 | Refresh that waits on a running sync (T12.1, review R1) | `cache_mgr` keeps the start time (`time.monotonic()`) of the last **successful** sync; `refresh=true` notes its request time before taking the lock and, inside it, returns early only if that sync started at or after the request. Otherwise it runs its own. In memory, like `_last_sync` (one process) | Always sync again after waiting (doubles Shopee calls when two refreshes meet) |
+| P-57 | One-order lookup on a missed claim (T12.1, S5, RR2, RR3) | In `shopee_service.acquire_order`, when the claim finds no row, the SN matches `^\d{6}` and the token circuit is closed: take `cache_mgr.lock`, re-check the row (a sync may have stored it meanwhile), `fetch_chunk_details([sn])`, store it with `sync_shopee_orders_to_db` (stale owners notified as after a sync), then claim again. An empty `order_list` → 404 as today; any Shopee failure → 404 + log `shopee.claim_lookup.failed` (never a new status on `acquire`). Log `shopee.claim_lookup` with `found` | `ON CONFLICT` upsert without the lock |
+| P-58 | Clients after T12.1 | No client change: both still refresh once on a 404, which now rarely happens | Remove the fallback in v2 |
+| P-59 | Scan queue scope (T12.2, CQ2) | Android, `OpsController`: the Picking **order** scan and **Outbound**. Not item mode (a SKU → quantity → confirm form), Stock, Tasks or Finder (a search: the latest wins). FIFO, one request at a time, so the server sees the scan order. A value already waiting is not queued again. In memory only | Queue every scanning screen |
+| P-60 | Queue lines (T12.2, CQ2) | Under the scan field, newest first, up to 5 with "+n more": orange "… queued" (also while sending), removed on success; red "… failed, please rescan" with the reason, kept until the same value succeeds or the worker taps ×. A timeout (the 20 s read timeout) or offline = failed. The order scan's 404 refresh runs inside the queue as an orange "… not found, refreshing" line; the blocking dialog goes. `saving` stays for the other screens | Red lines expire after a time |
+| P-61 | Expected 409s in the queue (T12.2) | Outbound `duplicate_scan`: a neutral grey "… already scanned" line that clears after 5 s (the label is recorded). A claim of an order you hold: success. `order_claimed_by_other`: red with the holder (T12.3) and, after T12.4, a Take over action | Every 409 red |
+| P-62 | Leaving with lines waiting (T12.2) | Logout, worker switch or leaving the screen with orange lines asks first ("n scans still sending"); a killed app loses them (documented in V2_UX) | Persist the queue |
+| P-63 | Holder name on a claim conflict (T12.3, CQ3) | `order_claimed_by_other` gains `params.owner` (the username) on v2 and `/admin`; v1's body stays byte-identical. Android and console strings: "Pesanan sedang dikerjakan {owner}." / "{owner} is working on this order." | A new code |
+| P-64 | Takeover route (T12.4, CQ3) | `POST /v2/shopee/orders/{order_sn}/takeover` (gated, operator only, v2 only): 200 with the new holder; 404 `order_not_found`; 409 `order_completed`; already yours → 200, nothing changes. An unclaimed order is claimed like `acquire` | `acquire?force=true` |
+| P-65 | Who may take over (T12.4, CQ3) | Any worker, after a confirm dialog naming the holder; no idle time | Only after N idle minutes |
+| P-66 | What a takeover moves (T12.4) | One transaction: the order's `owner_user` and its **order** pick entries' `owner_user` (task picks untouched) move to the new holder. Stock is unchanged. Merges by (order, SKU) are not needed because all entries move together | Leave the picks with the old holder |
+| P-67 | Who hears about it (T12.4) | `shopee_orders_update` to the old holder, the new holder and admins; the old holder's app already says the order left the list: `msg_order_gone` gains "or taken over" in both languages (the frame doesn't carry a reason). Logged to `auth.audit_log` (T11.3) as `order.take_over` with `{order_sn, from}` | A new WS frame with the reason |
+| P-68 | Console release and reassign (T12.4, CQ3) | `POST /admin/shopee/orders/{order_sn}/release` and `/reassign {username}` (gated with `require(Perm.…)` from `src/permissions.py` (T11.x), never a scope-string check; worker accounts only), same move as P-66 (release: owner and order picks to NULL is not allowed by `ck_pick_item_entries_owner`, so **release is refused while the order has picks**: 409 `order_has_picks`, reassign instead); audit log; frames as P-67. Orders page: Release / Reassign in the claimed order's menu | Release returns the picks to stock |
+| P-69 | Token delivery (T8.2, DC1) | An `active` device collects a token in the `register` answer (`device_token`) or the state-poll answer when its request says `needs_token: true`. Issuing replaces the old hash (a lost token heals at the next login or poll). 32 random bytes, base64url; the server keeps its SHA-256 only; never logged | Issue only on approve, re-issue from the console |
+| P-70 | Closing public access (T8.2, DC2) | `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN=false`. Off: a missing or wrong token is ignored (logged once per device per hour). On: no or unknown token → 401 `device_token_required`; a revoked device's token is cleared, so it is unknown too | Reject a wrong token even when off |
+| P-71 | Token on the device (T8.2) | AES-256-GCM key in the Android Keystore (its own alias), ciphertext in DataStore. Decrypt failure = no token (`needs_token: true`) | EncryptedSharedPreferences (deprecated) |
+| P-72 | Token in the console (T8.2) | `has_update_token` (additive) on `GET /admin/devices`; the Devices page shows "Update token: yes / no" | Not shown |
+| P-73 | Config storage (T8.5) | `auth.devices.config` JSONB, nullable: only the keys set for this device. Unset keys: the app keeps its own value. Keys: `server_profile` (`primary`, `fallback`), `scan_input` (`wedge`; `camera` refused until the camera reader exists), `scan_suffix`, `scan_accept_any`; `label` comes from the existing column | Global defaults table |
+| P-74 | Service token (T8.5) | The Cloudflare service token is **not** stored per device: `DEVICE_ACCESS_CLIENT_ID` / `DEVICE_ACCESS_CLIENT_SECRET` from the server's settings are added to the profile at answer time, when the device's config has a `server_profile` | Per-device service tokens |
+| P-75 | Config version (T8.5) | First 12 hex of SHA-256 over the canonical JSON of the answer; `config_version` in the `register` and state answers; the app fetches when it differs | Push on every change |
+| P-76 | Applying a pushed profile (T8.5) | The app calls `GET /meta` on the new primary (or fallback) first; if neither answers it keeps the old profile and reports `profile_unreachable` (ack of T8.4b, the log before that). Never logs the worker out | Apply blindly |
+| P-77 | Commands (T8.4b, DC6) | Redis, one per device and kind (a new one replaces), `DEVICE_COMMAND_TTL_SECONDS=86400`, id = UUID. Delivered as WS `device_command` to the device's live sessions and in the state answer (`commands`). Ack: signed `POST /v2/device/ack` (`oc-device:ack:<device_id>:<command_id>:<nonce>`, `result` done / failed, `detail`); ack deletes it, audits it, sends `devices_update` | A device socket; persistent command table |
+| P-78 | Enrollment code (T8.3, DC3–DC5) | 8 characters of Crockford base32, Redis `device:enroll:<code>` TTL 600 s, one live per admin (a new one replaces). QR text `oc-enroll:1:<address>:<code>`, `<address>` from `DEVICE_ENROLL_ADDRESS` (the console says so when unset); drawn with `bwip-js` (DC13). `POST /v2/device/enroll`: gated by `X-Client-Version`, signed over `oc-device:enroll:<code>`, 10 tries per minute per IP (429). New or `pending` key → `active`; `active` → stays, new token; `revoked` → 403 and the code stays usable | Code in the URL; profile in the QR |
+| P-79 | What the empty-row script removes (T13.1, MQ17) | Only rows with `stock = 0` **and** no location (NULL or blank). A negative row, or a row with a location, is never touched and is reported. Each removed row writes a `stocks_log` row (reason `drop_empty`, before = after = 0, actor `script:stock_drop_empty`), so the stock history still shows it. Without `--confirm` it only counts | Also remove 0 rows with a location (`multi` leftovers) |
+| P-80 | The to-record list (T13.2, MQ14) | The round 7 query (V2_STOCK_DELTA, FINDER_MAP_SPEC §7) as one SQL function in `queries/stocks.py`: parts of the order lines with `ship_by` in the last 90 days, resolved like `order_payload._components`, expanded through the standard BOM, without located stock (`stock > 0` with a location). Each row: SKU, name, order lines in 90 days, current quantity without a location (normally none). Sorted by lines, most first. The header shows the coverage (30 / 355). `GET /admin/stock/unrecorded`, `require(Perm.CONSOLE)` | Reuse `order_payload._Catalog` in Python |
+| P-81 | An item's parts (T13.3, MQ15) | `GET /v2/items/{sku}/parts` (v2 only: `/v2/items/find` shares the v1 handler, so a new field there would change v1). Answer: `{sku, assembled, parts: [{sku, item_name, quantity}]}`, the standard BOM expanded to parts for **one** item (`expand_lines`); a plain item → `assembled: false, parts: []`; unknown SKU → 404 `item_not_found` | `components` on `/v2/items/find` results |
+| P-82 | The tray (T13.4, MQ1, MQ2) | A modal bottom sheet, half height, draggable to full. Opens on a result tap, and directly when the search resolved one item exactly (barcode or SKU). Shows the name, the SKU and each location with its quantity from the stock snapshot (`repo.stocks`; rows at 0 hidden), live. With no stock: *Stok belum dicatat* and *Catat lokasi*. An assembled item: its parts, each with its locations and quantity, and *Catat lokasi* on a part with no stock. A new scan replaces the tray's item | A full screen per item |
+| P-83 | Bin lookup without the map (T13.4, MQ13 F2) | When the search text equals a location in the snapshot (trimmed, ignoring case), the results start with a row *📍 203 · n barang*. It opens a location sheet: the items stored there with quantities, each opening its tray. The item results stay below (`203` may also match item names) | The location sheet replaces the search |
+| P-84 | *Catat lokasi* (T13.4) | Opens Stockkeeping's **Count** for that item: `StockLock(sku, location = null, blind = false)`, so the worker scans the location, then the item is checked against the one chosen, and the recorded quantity shows. Leaving the flow returns to the Finder with the tray open | Receive instead of Count |
+| P-85 | Labels in the data (T13.5, MQ4, MQ11a, MQ12) | `data/warehouse/cluster-locations.json` (was `room-bins.json`): per cluster id `{locations: [...], label}`. The converter adds an entry for each newly named cluster with the default label `L{floor} Cluster {n}`, `n` in reading order (top row first, left to right) after the floor's existing labels; **it never rewrites a written label**. `Rak` (Lantai 1) gets location `101`. Unnamed clusters get no entry and hold no stock | Labels generated from the id at run time |
+| P-86 | Layout validation (T13.5, MQ3, MQ11c) | The converter and the server refuse: a cell outside the grid; the same location in two clusters; a label equal to another cluster's location or id; two clusters with the same label; an entry for a cluster that isn't drawn. The largest inside region with no name on each floor becomes `kind: "floor"` | A marker in `Layout.xlsx` |
+| P-87 | The layout endpoint (T13.6, MQ11d) | `GET /v2/layout`: any logged-in worker or admin (`Perm.ORDERS_WORK` or `Perm.CONSOLE`), **not version-gated** (like `/v2/meta`: the console has no `versionCode`). ETag from the content hash, `If-None-Match` → 304. No file → 404 `layout_missing`. `WAREHOUSE_MAP` (env, default off) as `features.warehouse_map` in `/meta` | Gated, plus an `/admin/layout` copy |
+| P-88 | Trial events (T13.6, S6) | `POST /v2/events {name, props}`: `name` from a fixed list (FINDER_MAP_SPEC §5), `props` at most 8 scalar values; one `client_event` log line with the user and device; 204. Unknown name → 422. No table | A table for events |
+| P-89 | How labels show (T13.7, T13.8, MQ11b) | **`L2 Cluster 3 · 203`** wherever a location is shown, on Android and in the console, through one `displayLocation(id)` per client; no layout or an unknown id → the id alone. CSV exports keep the id column and add `location_label`. v1 apps keep showing the id | The label alone |
+| P-90 | Typed labels (T13.8, T13.7, MQ11c) | `locationFromInput(text)` per V2_STOCK_DELTA round 9: trim, ignore case, collapse spaces; an id wins, then a label, else the text as typed. Used by Stockkeeping's location step, count tasks and the console's stock search | Ids only |
+| P-91 | The map's switch (T13.8, S5) | Shown when `features.warehouse_map` is on and the device's switch is on. The switch is a per-device setting from step 8's T8.5 if it has landed by then, otherwise the hidden-settings toggle of S5. Off → the tray shows text only. **Built (after merging step 8):** both: the hidden-settings switch, and `warehouse_map` in the device config pushed from the console, which sets that switch | Flag only |
 
 ---
 
@@ -600,7 +661,11 @@ flowchart TD
   T81 --> T84a["T8.4a device logout, assignment"]
   T84a --> T86["T8.6 console device actions"]
   T84a --> T87["T8.7 Android switch"]
-  DD --> S8["Step 8, rest: T8.2–T8.3, T8.4b, T8.5"]
+  DD --> T82["T8.2 device token, update endpoints"]
+  T82 --> T85["T8.5 device config"]
+  T85 --> T84b["T8.4b update_now, refresh_config, audit"]
+  T85 --> T83["T8.3 QR enrollment"]
+  T84b -.-> T83
   T620["T6.17–T6.20 picking"] --> T91["T9.1 task model, stock paths"]
   T91 --> T92["T9.2 task routes, tasks_update"]
   T92 --> T93["T9.3 console Tasks"]
@@ -931,6 +996,10 @@ stay possible. They are not a layout.
 
 #### Stock and map (T6.15e, T6.15d, T6.25, T6.26; V2_STOCK_SPEC, V2_STOCK_DELTA)
 
+> **2026-12-04: T6.15d, T6.25 and T6.26 are superseded by step 13** (Finder tray and cluster
+> map, [FINDER_MAP_SPEC.md](archive/FINDER_MAP_SPEC.md), V2_STOCK_DELTA rounds 3–9). Kept below as
+> history; T6.15e stays as built.
+
 Precedence: V2_STOCK_DELTA > this plan > V2_STOCK_SPEC > WAREHOUSE_MAP_SPEC. Order: T6.15e and
 T7.13 (briefs written together), then T6.15d, then T6.25 → T6.26. Designed for `single` mode
 first; `multi` stays tested.
@@ -1113,7 +1182,8 @@ device (Q20).
 - **T7.11 Retire the Flutter admin** once every v1 admin operation is covered in Vue and used for 2 weeks (Q8,
   pinned): Vue moves to `/` and `frontend/admin/` is removed. BOM inspection is to be
   deprecated, not rebuilt (V2_DELTA Delta 13, Q85: the view only, the BOM backend stays), so the
-  remaining gap is Stocks and Finder.
+  remaining gap is Stocks and Finder. **Closed by T7.13 (done 2026-12-01);** T7.11 now waits for
+  the v1 sunset and removal step (Delta 15).
 - **T7.13 Stock & finder round 1 (V2_STOCK_SPEC §3.3, S8).** Read-only stock table (search,
   filters, CSV export), the item card shared with T6.15d, and the item's change history from
   `stocks_log` through one additive, paged admin endpoint. Brief first, written with T6.15e's.
@@ -1126,7 +1196,7 @@ device (Q20).
 ### Step 8: device control (spec §4A, W5(b)–(d), Q9) — brought forward (V2_DELTA Delta 13)
 
 The worker switch from the console needs part of it: T8.1, T8.4a, T8.6 and T8.7 below. T8.2,
-T8.3, T8.4b and T8.5 stay later.
+T8.3, T8.4b and T8.5 follow under "Device control" (planned 2026-12-04).
 
 #### Worker switch (T8.1, T8.4a, T8.6, T8.7; V2_WORKER_SWITCH_SPEC, V2_WORKER_SWITCH_DELTA)
 
@@ -1193,19 +1263,97 @@ once the login-request work (T6.21–T6.23) is merged there.
 - Accept: emulator end to end with the console: switch while logged in, while logged out, and
   while the app is closed then opened within 10 minutes.
 
-#### Later in step 8
+#### Device control (T8.2, T8.5, T8.4b, T8.3; V2_DEVICE_CONTROL_SPEC, V2_DEVICE_CONTROL_DELTA)
 
-- **T8.2 Device credential on the update endpoints** (Q5 follow-up): approving issues a
-  **device token** (random, stored hashed in `auth.devices.token_hash`, kept by the device
-  encrypted with a Keystore key; moved here from T8.1 by W3). `/v2/client/*` also accepts it,
-  and the public access is removed once both devices have one. Revoking clears the token.
-- **T8.3 QR enrollment:** a short-lived code generated in the admin; the QR carries the server
-  profile too (V2_SERVER_ADDRESS §4.2).
-- **T8.4b Remaining device commands:** `update_now`, `refresh_config`, added to the device
-  state of T8.4a (a device WebSocket only if polling proves too slow); audit of user and
-  device.
-- **T8.5 Per-device config:** `GET /v2/device/config`, including server-profile pushes for
-  stage 2.
+The rest of step 8. Precedence: V2_DEVICE_CONTROL_DELTA > this plan > V2_DEVICE_CONTROL_SPEC.
+Order (DC10): T8.2 → T8.5 → T8.4b → T8.3, each backend first, then console, then Android in the
+same task. `client_v1.json` stays byte-identical throughout. Branch `feat/device-control` off
+`dev` at `6a21190`. Runs in parallel with the warehouse map (T6.25, T6.26): shared files are
+append-only, and whoever merges second rebases and regenerates the snapshots (SPEC §5).
+versionCode is bumped at release only. Acceptance of all four is on device day 2, with the map
+trial (DC9 is checked there).
+
+**T8.2 Device token on the update endpoints**
+- Goal: only approved devices can fetch updates once the maintainer closes public access, with
+  no app release tied to closing it.
+- Refs: SPEC §2 T8.2; DC1, DC2; V2_DELTA Q5, Q9; W3, W7; P-69–P-72.
+- Change: backend: `needs_token` (optional) on the register and state requests, `device_token`
+  (optional, once) in their answers for an `active` device; revoke clears `token_hash`; a
+  dependency on `/v2/client/latest` and `/apk/{version_code}` reads `X-Device-Token` and applies
+  P-70; `has_update_token` on the admin device list; OPERATIONS documents the setting and the
+  order (both devices show a token → flip it). Console: the Devices column. Android: P-71
+  storage, `needs_token` on register and poll, `X-Device-Token` on both update calls (the
+  checker's every-address loop unchanged).
+- Tests: issue on register and poll, only for `active`, only with `needs_token`; a second issue
+  replaces the first; revoke clears it; setting off: no, wrong and right token all served;
+  setting on: none or unknown → 401, revoked device → 401, valid → 200 for both routes; the token
+  never in a log line (caplog); `pending` device gets none; Android: storage round trip, decrypt
+  failure → `needs_token`, header sent on check and download, update still tried on every
+  address.
+- Docs: API (both v2 routes, register, state), SYSTEM_REFERENCE §4–5 and the OTA section,
+  OPERATIONS, admin-web README.
+- Accept: no migration; v2 snapshot additive; `client_v1.json` byte-identical; with the setting
+  off nothing changes for a build without T8.2.
+
+**T8.5 Per-device config**
+- Goal: the server can push the server profile and the scan settings to one device.
+- Refs: SPEC §2 T8.5; DC8, DC12; V2_SERVER_ADDRESS §4.2; P-73–P-76.
+- Change: migration `auth.devices.config` JSONB (additive). `GET /v2/device/config`
+  (device token, gated; 401 without a valid token whatever P-70's setting) → `{version,
+  server_profile?, scan_input?, scan_suffix?, scan_accept_any?, label?}`; `config_version` in the
+  register and state answers; `GET`/`PUT /admin/devices/{id}/config` (admin; validation:
+  addresses http(s), `scan_input` only `wedge`); `devices_update` on a change. Console: a Config
+  section in the device panel. Android: a scan-input setting read by `ScanField` (only `wedge`
+  implemented), `ScanPrefs` overridden by pushed values, the profile push with P-76, fetch at
+  start, after register, and on a version change.
+- Tests: migration up/down; validation each key; `camera` refused; service token added only with
+  a profile and never stored; version changes with content only; device without token 401;
+  revoked 401; admin round trip; Android: apply each key, unset keys keep local values, profile
+  kept when the new primary does not answer, no logout on a profile change.
+- Docs: API, SYSTEM_REFERENCE §5 and §10A, OPERATIONS (`DEVICE_ACCESS_CLIENT_*`), V2_UX device
+  panel, client-android README.
+- Accept: the migration gate; v2 snapshot additive; a profile pushed to the emulator moves it to
+  another address without a relogin.
+
+**T8.4b Device commands and audit**
+- Goal: the admin can make a device update now or reload its config, and every device action is
+  audited.
+- Refs: SPEC §2 T8.4b; DC6, DC7, DC11; P-77.
+- Change: `POST /admin/devices/{id}/commands` (`update_now` | `refresh_config`), `DELETE` to
+  cancel; delivery per P-77; signed `POST /v2/device/ack`; `pending_commands` on the admin device
+  list; `record_audit` for approve, revoke, logout, assign, cancel, rename, config edits, commands
+  and acks (DC11; login requests stay log-only). Console: two actions and a "waiting / done /
+  failed" line. Android: handle `device_command` on the socket and `commands` in the poll;
+  `update_now` = check and download now, install prompt when no scan is in progress;
+  `refresh_config` = T8.5's fetch; ack after each.
+- Tests: a new command replaces the old of its kind; expiry; delivered by socket when logged in,
+  by poll when not, once acked never again; ack signature, replay, another device's key; revoked
+  device gets none; audit rows for every action listed; Android: update_now with nothing newer
+  (ack done, "up to date"), with a build (download, prompt deferred during a scan), refresh.
+- Docs: API, SYSTEM_REFERENCE §5 and the audit section, V2_UX device panel, V2_WORKER_SWITCH_DELTA
+  pointer (R1.2 audit changed by DC11).
+- Accept: no migration; v2 snapshot additive; update_now from the console reaches the emulator
+  both logged in and on the login screen.
+
+**T8.3 QR enrollment**
+- Goal: a new or reinstalled device is set up by one scan (or a typed code): approved, with its
+  token and config.
+- Refs: SPEC §2 T8.3; DC3–DC5, DC9, DC12; V2_SPEC §4A.2; P-78.
+- Change: `POST /admin/devices/enrollment-code` (admin) → code, QR text, expiry;
+  `POST /v2/device/enroll` per P-78 → device, token, config; audit; `devices_update` when used.
+  Console: "Enroll a device" on Devices: the QR drawn with `bwip-js` (runtime dependency
+  approved, DC13; added in this task, QR symbology only imported), the code in large type, countdown, "enrolled:
+  <model>" live. Android: hidden settings → "Enroll by QR": one scan-input interface (wedge now,
+  typed code as the fallback; the camera plugs in later, DC12), then registration as `active`,
+  token stored, config applied.
+- Tests: code once, expiry, one per admin, wrong code and rate limit, signature, `pending` →
+  `active`, `active` stays and gets a new token, revoked → 403 and the code survives, the QR text
+  format; Android: parse the QR text (and reject others), typed code path, success applies token
+  and config.
+- Docs: API, SYSTEM_REFERENCE §5, OPERATIONS (`DEVICE_ENROLL_ADDRESS`), V2_UX, client-android
+  README, V2_DEVICE_DAY_TODO (enroll the MT67s, DC9 checks).
+- Accept: no migration; v2 snapshot additive; enrollment of a fresh emulator from the console
+  QR text; DC9 on device day 2.
 
 ### Step 9: tasks (V2_TASKS_SPEC, V2_TASKS_DELTA)
 
@@ -1274,6 +1422,509 @@ once PR #8 is merged.
 - Accept: emulator end to end with the console, in `single` mode (your production mode) and
   `multi` mode.
 
+### Step 10: localization, Indonesian default (V2_LOCALIZATION_SPEC, V2_LOCALIZATION_DELTA)
+
+Every user-visible string of the Android client and the Vue console in Indonesian (default) and
+English, chosen in the app. Precedence: V2_LOCALIZATION_DELTA > this plan >
+V2_LOCALIZATION_SPEC. Order: T10.1 → T10.2 → T10.3 → T10.4 (Android first, Q86); T10.5 after
+T10.2, T10.6 after T10.3 and T10.5; T10.7 → T10.8 and T10.9 (per-worker language, LOC DELTA
+rounds 4–5; the backend ships before the Android build). `client_v1.json` stays byte-identical; no new runtime
+dependency. Each Android task ships as a normal OTA build (LQ9). The maintainer reviews the
+Indonesian text as each task's UX acceptance (LQ8).
+
+**T10.1 Android: language foundation**
+- Goal: the app can show either language, chosen in hidden settings, Indonesian by default.
+- Refs: SPEC §4.1, L2, L3; LQ2, LQ3; P-37.
+- Change: `res/values/strings.xml` (Indonesian, the fallback) and `res/values-en/strings.xml`;
+  a `UiText` type (resource id + args, plurals) for messages built outside Compose
+  (`OpsController.say`/`failed`, `AppViewModel` login errors), resolved in the UI; hidden
+  settings → Language (Indonesia / English); the choice applied in
+  `MainActivity.attachBaseContext` (`createConfigurationContext`) and on change by recreating the
+  activity. Move a first slice of strings (shell, home, device info, settings) to prove the path.
+- Tests: key parity between `values/` and `values-en/` (same names, same format arguments);
+  `UiText` resolution; the setting survives a restart; default is Indonesian with an English
+  system language.
+- Docs: client-android README (adding a string), V2_UX §2.2 note.
+- Accept: emulator in both languages; the scanner test in hidden settings still works.
+
+**T10.2 Android: every string, the glossary and status labels**
+- Goal: no English literal left in the UI; Indonesian per the delta glossary.
+- Refs: DELTA glossary, LQ10, LQ11; L4, L7.
+- Change: every `Text("…")`, `say("…")`, fallback and dialog moved to resources (Picking,
+  Outbound, Stockkeeping, Finder, Tasks, login, update screens); English plurals as
+  `<plurals>`; a status label table keyed by the raw Shopee status (raw value as the fallback);
+  the login-request countdown formatted per language; Android lint `HardcodedText` (or a
+  unit test over the sources) to stop new literals in `Text(…)`.
+- Tests: parity test from T10.1; status table covers every `ShopeeOrderStatus`; the literal
+  check fails on a planted literal.
+- Docs: V2_UX briefs where screen text is quoted.
+- Accept: the maintainer reads every screen in Indonesian on the emulator (LQ8), including the
+  "Pengiriman keluar" tab at MT67 width (LQ13) and "Close" buttons kept in English (LOC DELTA R2);
+  OTA build.
+
+**T10.3 Backend: error codes on v2**
+- Goal: operator- and admin-facing errors carry a stable `code` (LQ4).
+- Refs: SPEC §4.3, L1, L8; P-38.
+- Change: `DomainException(status, detail, code=None)`; the handler adds `code` when set; a
+  small helper for the `HTTPException` sites that v2 routes reach; codes first for claim, pick,
+  unassign, outbound, stock (receive, count, move), tasks, login and login requests, device
+  state; an `ErrorBody` model with optional `code` in the v2 OpenAPI; a code list in API.md.
+  `detail` text unchanged.
+- Tests: each coded error returns its code on `/v2` and the unchanged body on v1 routes
+  (`client_v1.json` byte-identical); `client_v2.json` grows only by the optional field.
+- Docs: API.md (error codes), SYSTEM_REFERENCE §15 checklist line ("a new user-facing error
+  gets a code").
+- Accept: Ruff, full pytest with PostgreSQL; OpenAPI exports and the console `schema.d.ts`
+  regenerated.
+
+**T10.4 Android: translate error codes**
+- Goal: server errors shown in the chosen language.
+- Refs: LQ4; P-38.
+- Change: `ActionResult.Failed` keeps `code`; `failureText` maps known codes to resources,
+  else shows `detail` (an older server or a new error).
+- Tests: known code → resource; unknown code and no code → `detail`.
+- Accept: emulator: a claimed order, an over-pick and a wrong-shelf count in Indonesian; OTA build.
+
+**T10.5 Console: language foundation and every string**
+- Goal: the console in Indonesian by default, English in the account menu.
+- Refs: SPEC §4.2, L5–L7; LQ5, LQ7; P-37.
+- Change: `src/i18n/` with `t()`, `id.ts` (default) and `en.ts` typed so a missing key fails
+  `vue-tsc`; a plural helper (English forms; Indonesian one form); account menu → Language next
+  to Theme, remembered per browser like the theme (`lib/theme.ts` pattern); Naive UI `locale` /
+  `date-locale` (`idID`, `dateIdID`) on `NConfigProvider`; `<html lang>` follows; `lib/time.ts`
+  (`timeAgo`, `formatShort`, `formatDay`) and `formatLeft` per language with month tables;
+  `statusLabel()` becomes the status table (same as T10.2); every view, component, dialog and
+  `message.*` call moved to `t()`. CSV headers stay English (LQ7).
+- Tests: `time.test.ts` in both languages; dictionary key parity; `statusLabel` table; the
+  language choice persists; existing component tests updated.
+- Docs: admin-web README (adding a string), V2_UX §2.3 note.
+- Accept: desktop and phone width in both languages (D7), "Pengiriman keluar" in nav and
+  headings at phone width (LQ13); the maintainer's text review (LQ8).
+
+**T10.6 Console: translate error codes**
+- Goal: as T10.4, for the console's error messages.
+- Change: the API client keeps `code`; one `errorText(err)` mapping known codes, else `detail`.
+- Tests: mapping and fallback.
+- Accept: a refused action in both languages.
+
+**T10.7 Backend: the worker's language**
+- Goal: the language is stored per account and handed out with every token pair (LQ3 revised,
+  LQ15, LQ18).
+- Refs: SPEC §7; LOC DELTA R4/R5 (LQ3, LQ15, LQ18, LQ20); P-39, P-40, P-43.
+- Change: migration adding `auth.users.language` (nullable, `CHECK (language IN ('id','en'))`,
+  no backfill, LQ20); `User.language`; `create_access_token` takes the user's resolved language
+  and adds the `lang` claim (P-40), so login, admin login, refresh, approved login requests and
+  the direct switch all carry it (all go through `get_tokens`); the three endpoints of P-39
+  (scope checks: an operator only sets their own, `/admin/*` needs admin; unknown username 404;
+  an invalid value 422); `UserResponse.language`; `features.worker_language` in `/meta` and
+  `/v2/meta` (P-43); OpenAPI exports and the console `schema.d.ts` regenerated.
+- Tests: the claim on each of the five token paths, `"id"` for NULL; the claim follows a change
+  on the next refresh; each endpoint's success, scope refusal, 404 and 422; an operator cannot
+  set another account's; `client_v1.json` byte-identical, `client_v2.json` grows only by the
+  new path and the feature flag; migration up/down in the PostgreSQL gate.
+- Docs: API.md (endpoints, claim, flag), SYSTEM_REFERENCE (auth: claims; users table),
+  OPERATIONS if the release notes need a line.
+- Accept: Ruff, full pytest with PostgreSQL, the migration gate.
+
+**T10.8 Android: language per worker**
+- Goal: each worker sees their own language from the first Home frame; nobody's language before
+  login (LQ16, LQ17, LQ19).
+- Refs: SPEC §7.3; LOC DELTA R5; P-37, P-41, P-42, P-43.
+- Change: `AccessClaims` reads `lang`; session start (password login, approved request, direct
+  switch on the state poll) applies it before Home (P-41: the view model exposes the language,
+  `MainActivity` stores it and recreates); logout, a revoked device and "no session" at start go
+  back to Indonesian; **Device info** gets Language (Indonesia / English) above Log out, saved
+  with `PUT /v2/me/language` and applied on success (P-42), shown only when the server has
+  `features.worker_language` (P-43); the hidden-settings Language section is removed (LQ16).
+- Tests: claim parsing (present, missing, unknown value → Indonesian); the session-start rule
+  on each path and on logout (pure logic, no activity); a failed save keeps the language; the
+  switch is hidden without the flag; string parity still green.
+- Docs: client-android README, V2_UX (Device info), SYSTEM_REFERENCE §12.
+- Accept: emulator against a local backend: worker A (English) and B (Indonesian) take turns on
+  one device by password, approved request and admin switch; Home never shows in the wrong
+  language; after logout the login screen is Indonesian; the change survives an app restart
+  offline. OTA build (LQ9).
+
+**T10.9 Console: language per account**
+- Goal: the console shows the logged-in admin's language; admins can set a worker's (LQ17,
+  LQ18).
+- Refs: LOC DELTA R5; P-39, P-40, P-42.
+- Change: the session store reads `lang` from the access token and sets the language on login
+  and on `restore()` (before mount, so no flash); logout and the login page use Indonesian; the
+  account menu's Language saves with `PUT /admin/me/language` and applies on success (P-42); the
+  `localStorage` key `oc.console.language` is no longer read or written (LQ20); Workers view: a
+  language column and a set-language action (`PUT /admin/users/{username}/language`), with a
+  note that it applies at the worker's next login (LQ19).
+- Tests: claim → language on login and restore, missing claim → Indonesian; logout resets it;
+  a failed save keeps it; the Workers action calls the endpoint and refreshes the row; i18n
+  parity green.
+- Docs: admin-web README (i18n section), V2_UX §2.3 note.
+- Accept: two admin accounts with different languages in two browsers; a reload keeps each
+  account's language; a worker's language set in Workers shows on their next Android login.
+
+### Step 11: dev account, permissions and maintenance tools (DEV_SCOPE_SPEC, DEV_SCOPE_DELTA)
+
+A dev role above admin (in practice only the maintainer), permissions per role instead of
+scope-name checks, and the maintenance scripts as dev-only console actions calling the same
+service functions as their CLI. Precedence: DEV_SCOPE_DELTA > this plan > DEV_SCOPE_SPEC.
+Order: **T11.1 first and on its own** (DQ18); then T11.2 → T11.3 → T11.4, T11.5, T11.6 (any
+order). `client_v1.json` byte-identical throughout. Runtime dependencies `python-multipart`
+and `pandas` are approved for T11.6 only (DQ8). Step 12 (Shopee sync, the other review) may
+touch `shopee_service` in parallel: rebase over it, the hooks are in different functions.
+
+**T11.1 Shopee IP status and banner**
+- Goal: admins and devs see the server IP Shopee last saw, and a banner while Shopee rejects
+  it (DQ5, DQ15–DQ17).
+- Refs: DEV DELTA R1–R2; P-44, P-45, P-46.
+- Change: a small `ip_status` helper in `shopee_service` called at both parse sites
+  (`shopee_request` after `ShopeeResponse.model_validate`, `refresh_shopee_token` after
+  `ShopeeTokenResponse.model_validate`): `source_ip_undeclared` → store the IP (existing regex),
+  set `undeclared_since` if unset, `last_seen_at`; any other parsed response → clear
+  `undeclared_since`; broadcast `shopee_ip_update` to admins only on a change.
+  `GET /admin/shopee/ip` (`require_admin`, no unlock). Console: a store fed by that endpoint
+  and the frame; a warning banner in `AppShell` with the IP, since when, copy, a link-free hint
+  to declare it in the Shopee Open Platform, and dismiss (per tab, per run); Settings → Shopee
+  shows the IP line without unlocking. Strings in `id.ts`/`en.ts`.
+- Tests: helper: undeclared sets, a repeat keeps `undeclared_since`, a later error of another
+  kind and a success both clear, a 429 gateway path doesn't touch it, Redis down doesn't break
+  the call; the token-refresh site too; the frame is sent once per change and never to
+  operator sockets (WS contract); endpoint 200 for admin, 403 for an operator;
+  `client_v1.json` unchanged. Console: store, banner shows/hides/dismisses, parity.
+- Docs: API.md, SYSTEM_REFERENCE (Shopee, WS types, Redis keys), ARCHITECTURE Redis keys,
+  OPERATIONS § Shopee (what to do on the banner), admin-web README.
+- Accept: Ruff, full pytest with PostgreSQL, console checks; a mocked `source_ip_undeclared`
+  on a local backend shows the banner, the next good call clears it.
+
+**T11.2 Permissions per role (no behaviour change)**
+- Goal: every guard asks for a permission; nothing changes for `client` and `admin` (DQ1).
+- Refs: SPEC §1.1, §2; P-47, P-49.
+- Change: **first** a table-driven test over every route of the app × {anonymous, client,
+  admin} → today's status code (generated from `app.routes`, so a new route without an entry
+  fails). Then `src/permissions.py`, `require()`, the aliases, the inline checks of SPEC §1.1
+  (`outbound.py`, `pick_items.py`, `queries/tasks.py`, `websocket.py`, `login_user`'s
+  `required_scope` → "has `console`", the device and login-request services' "is a worker" →
+  "has `orders.work`"), the WS broadcast filter and the first snapshot's `is_admin`.
+  `GET /admin/me` (P-49). Console: session store loads permissions; nav, routes and the
+  worker filters use them.
+- Tests: the route table unchanged before and after; `ROLE_PERMISSIONS` per role; an unknown
+  scope gets 403 everywhere; WS contract tests unchanged; `client_v1.json` unchanged.
+- Docs: SYSTEM_REFERENCE (auth: roles and permissions), API.md (`/admin/me`), KNOWN_LIMITATIONS
+  if the TODO in `models.py` was referenced.
+- Accept: Ruff, full pytest with PostgreSQL, console checks; console login as admin looks
+  exactly as before.
+
+**T11.3 The dev role, admin accounts and the audit log**
+- Goal: one dev account created on the server; a dev manages admin accounts from the console;
+  admins never see the dev (DQ2–DQ4, DQ13).
+- Refs: DEV DELTA R1; P-48, P-50, P-51, P-52, P-55.
+- Change: migration: CHECK `ck_users_scope`, table `auth.audit_log`. `dev` in
+  `ROLE_PERMISSIONS`. `account_service`: create, reset password, remove admin accounts (dev
+  only; the seeded `ADMIN_USERNAME` account can be reset but not removed), writing the audit
+  log. `scripts.create_account` (P-55). Filters of P-50 on every admin list, frame and action.
+  `/admin/dev/accounts` (`admins.manage`), `/admin/dev/audit`. Console: Dev → Accounts and
+  Dev → Audit (plain tables; layout per DQ14 later).
+- Tests: CLI (prompt, refuse existing, `--reset`, audit row); admin can't list, reset, rename,
+  delete, switch to or approve a login request for a dev (404); dev can do all admin actions
+  and manage admins; dev can't work orders; CHECK refuses another value; migration up/down.
+- Docs: OPERATIONS (§ Admin & account initialization: `create_account`, the dev account),
+  SYSTEM_REFERENCE (users, audit log), API.md.
+- Accept: Ruff, full pytest with PostgreSQL, the migration gate, console checks; the
+  production scope query of P-48 before deploy.
+
+**T11.4 Shopee tokens to dev, auth-code exchange**
+- Goal: only a dev sees or changes the Shopee tokens, and gets the first token pair from the
+  console instead of `shopee_get_token.py` (DQ5, DQ6).
+- Refs: DEV DELTA R1; legacy `docs/archive/legacy/shopee_get_token.py`; P-51, P-52.
+- Change: `shopee_service.exchange_auth_code(code)` (signs `/api/v2/auth/token/get` like the
+  legacy script, stores the pair through `token_mgr`, resets circuit and cache like the
+  existing save, never returns the tokens; also hooked for P-45); `scripts.shopee_get_token
+  <code>` prints only "saved"; `admin_shopee` token endpoints move to `shopee.credentials`;
+  `GET /admin/dev/shopee/auth-link` builds the authorization URL; console Dev → Shopee:
+  link, code field, the existing token view/save (moved from Settings). Audit rows without
+  the code or tokens.
+- Tests: signature and body against the legacy script's; success stores and resets; a Shopee
+  error is returned as a coded error and stores nothing; admin now 403 on the token endpoints,
+  200 on the IP; audit row content has no secret.
+- Docs: OPERATIONS (§ Shopee token storage: the console flow replaces the manual one),
+  API.md, SYSTEM_REFERENCE.
+- Accept: Ruff, full pytest with PostgreSQL, console checks; the real exchange is done by the
+  maintainer against the sandbox (MARKETPLACE_SANDBOX_SPEC) or production.
+
+**T11.5 Log viewer**
+- Goal: a dev reads and filters the backend log in the console (DQ10, DQ11).
+- Refs: SPEC §5; P-54.
+- Change: `log_service.read(level, logger, q, request_id, before, limit)` over the files of
+  P-54 with masking; `GET /admin/dev/logs` (`logs.read`); console Dev → Logs: filters, newest
+  first, "load older", refresh and a 10 s auto-refresh toggle, a row expands to its JSON.
+- Tests: reading across a rotation boundary, filters, paging cursor, non-JSON lines, every
+  mask pattern, no file → empty; admin 403. Grep the code base for log calls that format
+  tokens or passwords; fix any found (each with a test).
+- Docs: OPERATIONS (§ Application logging), API.md.
+- Accept: Ruff, full pytest with PostgreSQL, console checks; the maintainer opens it on the
+  server.
+
+**T11.6 Excel import**
+- Goal: the legacy `db_helper.py` as a dev console action and a CLI (DQ7–DQ9, DQ12).
+- Refs: SPEC §1.5, §4; legacy `docs/archive/legacy/db_helper.py` and its README; P-51, P-53.
+- Change: add `pandas` and `python-multipart` (`uv add`, lock). Port the helper into
+  `services/import_service.py` against today's models: targets (`items`, `stocks`, `bom`,
+  `bom_marketplace`, `shopee_items`, `all`), update and seed modes, preflight checks, column
+  synonyms, sheet detection, the marketplace `shopee_id` rule; stock writes through today's
+  stock queries where they exist, respecting `STOCK_LOCATION_MODE`; one transaction per apply;
+  a structured report. `scripts.import_warehouse` (dry run by default, `--apply`, `--seed`, no
+  `--force` in the console). `/admin/dev/imports` upload → dry run → apply (P-53). Console
+  Dev → Import.
+- Tests: per target with small fixture workbooks: synonyms, sheet detection, the marketplace
+  rule (`Varian` set / empty), preflight failure, update vs seed, dry run writes nothing,
+  apply is atomic (a failing row rolls back all), the production seed confirmation, one
+  import at a time; stock targets in both `STOCK_LOCATION_MODE`s; the CLI and the endpoint
+  give the same report.
+- Docs: OPERATIONS (§ Importing warehouse data: the console and the CLI, the targets and
+  column names, replacing the legacy README), API.md, SYSTEM_REFERENCE.
+- Accept: Ruff, full pytest with PostgreSQL, console checks; the maintainer runs a dry run on
+  a copy of real data before the first apply.
+
+### Step 12: order claims (SHOPEE_SYNC_REFRESH_REVIEW, SHOPEE_CLAIM_DELTA)
+
+Workers who scan an order the server doesn't have yet can get "Order not found" even after the
+app's refresh, and a claim held by someone else gives no way forward. Precedence:
+SHOPEE_CLAIM_DELTA > this plan > SHOPEE_SYNC_REFRESH_REVIEW. Order: **T12.1 now, on its own**
+(CQ4); T12.2 → T12.3 → T12.4 after localization's current task. T12.4 needs T11.3 (audit log)
+and T12.3. `client_v1.json` byte-identical throughout; `client_v2.json` grows additively. Plan
+step 11 (T11.1) hooks other functions of `shopee_service`: whichever lands second rebases. The
+rest of the Shopee sync refactor (SHOPEE_SYNC_REVIEW) stays parked for v3 (Delta 17).
+
+**T12.1 Refresh fix and one-order lookup on a missed claim**
+- Goal: a scanned order that exists on Shopee is claimed on the first try, whatever its age and
+  whether a sync is running (review R1, R2; S5).
+- Refs: CLAIM DELTA R1 (CQ1, the Delta 17 revisit), R2 (CQ8, RR5); review §1–§3; P-56, P-57, P-58.
+- Change: `shopee_cache_manager.py`: start time of the last successful sync, `mark_synced(started)`.
+  `sync_shopee_orders`: note the request time for `refresh=true`, the in-lock check of P-56,
+  pass the run's start to `mark_synced`. `acquire_order`: the lookup of P-57 (SN shape check,
+  circuit check, lock, re-check, one-SN fetch, upsert, notify stale owners, claim again; a
+  Shopee failure is logged and answers 404).
+- Tests: **first** the race repro (a `refresh=true` call that waits behind a running sync must
+  fetch: fails on today's code), then: a sync that started after the request still short-cuts;
+  a failed sync never counts. Lookup: found → stored and claimed (PostgreSQL); empty list → 404,
+  nothing stored; Shopee 502 → 404, logged, circuit untouched; circuit open → 404 without a
+  call; an SN without the shape → 404 without a call; a sync storing the same order while the
+  lookup waits → no duplicate key, one row, claim succeeds (PostgreSQL, two threads); the order
+  claimed by someone else meanwhile → 409 as today. `client_v1.json` and `client_v2.json`
+  unchanged.
+- Docs: SYSTEM_REFERENCE §7.1 (refresh rule, the lookup), API.md (acquire: what a 404 now
+  means), KNOWN_LIMITATIONS #18 (the claim path no longer misses orders outside the window),
+  SHOPEE_SYNC_REVIEW banner (S5 done here).
+- Accept: Ruff, full pytest with PostgreSQL; before the tests are final, the maintainer runs
+  `python -m scripts.shopee_order_probe` on the server (CQ8, CLAIM DELTA R2) so the "unknown SN"
+  fake matches Shopee; after deploy, the maintainer claims a made-up SN (expect 404 and one
+  `shopee.claim_lookup` line with `found: false`) and, when one turns up, a real order older
+  than 2 days that the database lacks.
+
+**T12.2 Scan queue (Picking order scan, Outbound)**
+- Goal: no scan is silently dropped or refused because the previous one is still saving (CQ2).
+- Refs: CLAIM DELTA R1 (CQ2); review §7; P-59, P-60, P-61, P-62.
+- Change: Android: a `ScanQueue` in `ops/` (pure Kotlin: states queued, sending, failed,
+  done-neutral; FIFO; no duplicate waiting values), driven by `OpsController` for `acquire` and
+  `outbound`; queue lines under the scan field on Picking (Order mode) and Outbound, with ×
+  on red lines; the order scan's 404 refresh as a queue state; the blocking dialog removed for
+  claims; `OrderScan` stops checking `saving`; leave/logout/switch confirm. Strings in both
+  languages.
+- Tests: `ScanQueueTest` (order, one at a time, no duplicate, failure kept until the same value
+  succeeds or is dismissed, timeout and offline = failed, neutral duplicate clears),
+  `OpsControllerTest` (two order scans during a slow claim both reach the server in order; an
+  outbound `duplicate_scan` is neutral; a claim 404 → refresh → claim inside the queue), the
+  leave confirm. `HardcodedTextTest`, `StringResourcesTest` green.
+- Docs: V2_UX (the scan queue, replacing "Still saving" on these screens), SYSTEM_REFERENCE
+  (Android scan handling), Android README.
+- Accept: lint, unit tests; emulator against a local backend with an artificial delay: 5 fast
+  outbound scans all recorded, a failed one stays red, rescanning clears it; device day 2
+  checklist gains "10 fast outbound scans" and "two orders back to back".
+
+**T12.3 Who holds the order**
+- Goal: a worker who scans an order someone else holds sees who (CQ3).
+- Refs: CLAIM DELTA R1 (CQ3, the 409 finding); P-63.
+- Change: `queries.acquire_order` adds `owner` to the `order_claimed_by_other` params; API.md
+  code table; Android `ServerError` mapping and `code_order_claimed_by_other` with the name (both
+  languages); console `error.order_claimed_by_other` the same.
+- Tests: v2 and `/admin` bodies carry `params.owner`; v1 body byte-identical
+  (`client_v1.json`); Android `ServerErrorTest` and console `errors.test.ts` (param parity).
+- Docs: API.md, SYSTEM_REFERENCE (claim).
+- Accept: Ruff, full pytest with PostgreSQL, Android and console checks.
+
+**T12.4 Take over a claim; console release and reassign**
+- Goal: a held order can move to the worker who has it in hand, without an admin, and admins
+  can fix claims from the console (CQ3).
+- Refs: CLAIM DELTA R1 (CQ3, takeover moves the picks); P-61, P-64–P-68.
+- Change: `queries.transfer_order(order_sn, to)` (one transaction: order and its order picks,
+  row-locked; refuses a done order) used by `POST /v2/shopee/orders/{order_sn}/takeover`,
+  `/admin/shopee/orders/{order_sn}/release` (409 `order_has_picks` while it has picks) and
+  `/reassign`; audit log entries; frames per P-67. Android: the red claim line and the alert
+  offer "Ambil alih" with a confirm naming the holder; `msg_order_gone` text. Console: Release
+  / Reassign on a claimed order. New codes in API.md and both clients.
+- Tests: takeover moves the order and only its order picks (task picks stay); stock unchanged
+  in both `STOCK_LOCATION_MODE`s; the new holder can add to and remove the earlier picks; the
+  old holder's pick and unassign then get `order_not_claimed`; done → 409; unknown → 404; two
+  takeovers at once → one holder (PostgreSQL); release with picks → 409, without → owner NULL;
+  reassign to a non-worker → 404 `worker_not_found`; frames to the three audiences; audit rows;
+  `client_v1.json` unchanged, `client_v2.json` +1 route; `tests/contracts/route_roles.json`
+  regenerated for the three routes (`PYTHONPATH=. uv run python tests/test_route_roles.py
+  --write`). Android and console tests for the action and the confirm.
+- Docs: API.md, SYSTEM_REFERENCE (claims, picks, audit actions), V2_UX, console README.
+- Accept: Ruff, full pytest with PostgreSQL, Android and console checks; emulator: worker B
+  takes over worker A's order with a pick, removes that pick, and A's app says the order left
+  the list.
+
+### Step 13: Finder tray and cluster map (FINDER_MAP_SPEC, V2_STOCK_DELTA rounds 3–9)
+
+Replaces T6.15d, T6.25 and T6.26 (on hold since 2026-12-04). Tapping an item in the Finder opens
+a bottom tray that says where it is: as text first (F1), then on a cluster map (F2 data, F3
+drawing). Recording locations is the real gap: **30 of the 355 parts sold in the last 90 days
+are located (8.5 %)**, so the step also gives admins the to-do list and clears the 931 empty
+stock rows. Production runs `single`. Precedence: V2_STOCK_DELTA > this plan > FINDER_MAP_SPEC >
+WAREHOUSE_MAP_SPEC.
+
+Not in this step: the Picking route (MQ6, parked until locations are used extensively), finer
+positions (MQ10), label renaming in the console and names for unnamed clusters (MQ4), per-floor
+positioning (MQ5), Finder F3/F4, live search and recent searches (MQ13).
+
+```mermaid
+flowchart LR
+  T1["T13.1 empty-row script"]
+  T2["T13.2 parts to record (console)"]
+  T3["T13.3 an item's parts (v2)"] --> T4["T13.4 Finder tray (F1)"]
+  T5["T13.5 layout data v2"] --> T6["T13.6 layout server"]
+  T6 --> T7["T13.7 console labels"]
+  T6 --> T8["T13.8 map in the tray (F3)"]
+  T4 --> T8
+```
+
+Order: **T13.1 and T13.2 first** (they help operations record now, whatever the map's fate),
+then T13.3 → T13.4, then T13.5 → T13.6 → T13.7 and T13.8. A **V2_UX brief** for the tray (T13.4)
+and the map in it (T13.8) comes before each Android task, as for every screen rebuild.
+`client_v1.json` byte-identical throughout; `client_v2.json` grows additively (T13.3, T13.6).
+No migration. **Step 8** (`feat/device-control`) regenerates the same snapshots
+(`openapi/v2.json`, `client_v2.json`, `route_roles.json`, console `schema.d.ts`) and edits the
+same docs row in PROJECT.md: whichever merges second rebases and regenerates.
+
+Planning defaults: P-79–P-91 in §2 (P-69–P-78 are taken by step 8 on `feat/device-control`).
+
+**T13.1 Remove the empty stock rows (MQ17)**
+- Goal: the 931 rows with no stock and no location stop showing as "no location" (V2_STOCK_DELTA
+  rounds 6, 8).
+- Refs: STOCK DELTA R6 (MQ17), R8, R9; P-79.
+- Change: `scripts/stock_drop_empty.py` (like `stock_merge_single`): dry run reports the rows it
+  would remove, plus the untouched negatives and located 0 rows; `--confirm` removes them in one
+  transaction with their `stocks_log` rows. `drop_empty` added to `REASONS`.
+- Tests (both `STOCK_LOCATION_MODE`s, PostgreSQL): the dry run changes nothing; only `stock = 0`
+  rows with a NULL or blank location go; a negative row, a located 0 row and a row with stock
+  stay; one log row per removed row; a second run removes nothing; v1 `/items/find` for a removed
+  item then shows no location (as before).
+- Docs: OPERATIONS (maintenance scripts), SYSTEM_REFERENCE (stock reasons).
+- Accept: Ruff, full pytest; the maintainer runs the dry run on the server (expect 931), then
+  `--confirm`, then the §7 stock-row query of FINDER_MAP_SPEC shows only located rows.
+
+**T13.2 Parts to record (console, MQ14)**
+- Goal: admins see which selling parts still have no location, most sold first: the to-do list
+  for recording rounds.
+- Refs: STOCK DELTA R7, R8, R9 (MQ9, MQ14); FINDER_MAP_SPEC §6.2, §7; P-80.
+- Change: `queries/stocks.unrecorded_parts(days=90)`; `GET /admin/stock/unrecorded` returning
+  the rows and `{sold, located}`; console Stock & finder: a tab *Belum dicatat* (*To record*)
+  with the coverage line, the table (opening the item card), CSV export; i18n both languages.
+- Tests (PostgreSQL): the round 7 cases (a marketplace listing with a plain and an assembled
+  part; a listing sold by its own SKU; an unknown SKU), plus an order older than 90 days left out,
+  a located part left out, a part at 0 with a location listed, an assembled item never listed,
+  the counts; route roles regenerated; console store test.
+- Docs: API.md (admin), console README, V2_UX §2.11.
+- Accept: Ruff, full pytest, console checks; on the server the counts match the maintainer's
+  round 8 query (355 / 30) before any recording.
+
+**T13.3 An item's parts (v2)**
+- Goal: the tray of an assembled item can show its parts (MQ15).
+- Refs: STOCK DELTA R5, R9 (MQ15); FINDER_MAP_SPEC §4.3; P-81.
+- Change: `GET /v2/items/{sku}/parts` in a v2 router (workers and admins, like
+  `/v2/items/find`; version-gated), reusing
+  `order_payload.expand_lines`; API.md; snapshots.
+- Tests: plain item; one-level and nested standard BOM (quantities multiplied); a barcode isn't
+  resolved here (the SKU comes from a find result); unknown → 404; worker and admin tokens 200;
+  `client_v1.json` unchanged, `client_v2.json` +1 route; route roles.
+- Docs: API.md, SYSTEM_REFERENCE (v2 routes).
+- Accept: Ruff, full pytest with PostgreSQL.
+
+**T13.4 Finder tray, without the map (F1)**
+- Goal: FINDER_MAP_SPEC §4.1, §4.3, §4.5 with the round 3–9 decisions: tap an item, see where it
+  is and how many; record it when nobody has.
+- Refs: STOCK DELTA R3, R9 (MQ1, MQ2, MQ13, MQ15); V2_UX §3.1; P-82, P-83, P-84.
+- Change: Android: a pure `ops/FinderLogic.kt` (tray content from the snapshot: locations with
+  quantities, the no-stock state, the parts state; the location match of P-83); the tray and the
+  location sheet in `FinderScreen`; `OpsRepository.itemParts` (T13.3); *Catat lokasi* into
+  `StockScreen` with the lock of P-84. The v1 result row stays as the list. Strings in both
+  languages. Version bump when it ships.
+- Tests: `FinderLogicTest` (one location, several (`multi`), none, rows at 0 hidden, an assembled
+  item with a located and an unrecorded part, the location row matching case and spaces, no match
+  for a partial value), the tray updating on a `stocks_update` frame, the parts call failing (the
+  tray says the parts couldn't load, the rest still shows), *Catat lokasi* starting Count locked
+  to the item; `HardcodedTextTest`, `StringResourcesTest`.
+- Docs: V2_UX brief first (§3.1 rewritten as built), client-android README.
+- Accept: lint, unit tests; emulator against a local seeded backend; your UX acceptance.
+
+**T13.5 Layout data v2 (F2)**
+- Goal: FINDER_MAP_SPEC §3: clusters, landmarks and floor; no rooms or walls; labels.
+- Refs: STOCK DELTA R3 (clusters), R9 (MQ3, MQ4, MQ11a, MQ12); R1.3 (location rule); P-85, P-86.
+- Change: `tools/warehouse-layout/layout_to_json.py` writes schema `version: 2` (`regions` with
+  kinds `cluster`/`stairs`/`lift`/`wc`/`floor`, `outlines`, the location rule) and maintains
+  `cluster-locations.json` (P-85); the validation (P-86) as a module the server reuses; the
+  committed `warehouse-layout.json` regenerated, the sample bins moved to a test fixture.
+- Tests: the converter on `Layout.xlsx` reproduces the committed JSON; floor detection (the
+  largest unnamed inside region per floor); default labels for new clusters and written labels
+  kept on a re-run; each validation refusal; `Rak` ↔ `101`.
+- Docs: `tools/warehouse-layout/README.md` (schema v2, editing labels), FINDER_MAP_SPEC banner.
+- Accept: Ruff, tests; the maintainer checks the generated labels and the floor regions on a
+  plot of each floor (the README says how).
+
+**T13.6 Layout server (F2)**
+- Goal: serve the layout and its labels; record the trial events.
+- Refs: STOCK DELTA S4–S6, R9 (MQ11d); P-87, P-88.
+- Change: `GET /v2/layout` from read-only `data/warehouse/` (layout and `cluster-locations.json`
+  merged, validated at load, cached by mtime); `WAREHOUSE_MAP` setting and
+  `features.warehouse_map`; `POST /v2/events`; compose volume; snapshots.
+- Tests: ETag and 304; a changed file gives a new ETag; an invalid file → 503
+  `layout_invalid` and a log line, the last good layout is never served half-merged; missing →
+  404; worker and admin tokens 200, none 401; flag in `/meta` (v1 `/meta` schema unchanged:
+  `features` is a free map); events: logged, unknown name 422, too many props 422;
+  `client_v1.json` unchanged.
+- Docs: OPERATIONS (volume, flag, updating the layout), API.md, SYSTEM_REFERENCE.
+- Accept: Ruff, full pytest; the maintainer deploys the data with the flag off.
+
+**T13.7 Location labels in the console**
+- Goal: admins read `L2 Cluster 3 · 203` where they read `203` today.
+- Refs: STOCK DELTA R9 (MQ11b–d); P-89, P-90.
+- Change: a `layout` store (fetch with ETag, kept for the session), `displayLocation` and
+  `locationFromInput` in `lib/`; used by Stock & finder (table, item card, to-record tab, search),
+  Tasks (count targets) and Orders (pick lines); CSV `location_label`.
+- Tests: both functions (id wins over label, unknown id shown raw, no layout → ids), the store's
+  304 path, a search by label finding the id's rows.
+- Docs: console README, V2_UX §2.11.
+- Accept: console checks; your look on the Stock page.
+
+**T13.8 The map in the tray (F3)**
+- Goal: FINDER_MAP_SPEC §4.2, §4.4 with round 9: the floor drawn with the item's cluster
+  highlighted; labels and typed labels in the app.
+- Refs: STOCK DELTA R3, R9 (MQ1, MQ5, MQ11b, MQ11c); WAREHOUSE_MAP_SPEC §7 (drawing, without the
+  route and the pin); P-89, P-90, P-91.
+- Change: Android: layout cache (ETag, kept offline); the `exact` and `prefix` matchers;
+  `displayLocation` and `locationFromInput` in `ops/`, used by every screen that shows or takes a
+  location; a Compose floor drawing (clusters, landmarks, outlines, highlight with fill, thicker
+  outline and bold label; pinch-zoom and pan); floor chips; cluster tap = the location sheet of
+  T13.4; *not on the map* for unmatched locations; events (P-88); the switch (P-91). No "Kamu
+  disini" pin, no route. *Full map* screen only if it costs little (MQ1). Version bump when it
+  ships.
+- Tests: both matchers; both label functions (the round 9 rules); cache offline and 304; flag or
+  switch off → text tray only; floor chip choice (most stock first); cluster tap lists the
+  cluster's items; events sent once per action and never blocking.
+- Docs: V2_UX brief first, client-android README.
+- Accept: lint, unit tests; emulator; then the floor **trial** on device day 2 (T6.16): do workers
+  open the map, and how often is an item unrecorded (the events).
+
 ### Housekeeping (any time; D2.1)
 
 - **TH.1**
@@ -1286,7 +1937,7 @@ once PR #8 is merged.
   - package chunk size (docs say 10, code says 50)
   - Known Limitation #6's references to `AGENTS.md` / `GEMINI.md`
   - document or retire the `STOCK_SINGLE_LOCATION_BYPASS` alias (covered by T2.9)
-- **TH.3** Drop the Windows operator client ([V2_DELTA.md](V2_DELTA.md) D1, ex V2-2):
+- **TH.3** Drop the Windows operator client ([V2_DELTA.md](archive/V2_DELTA.md) D1, ex V2-2):
   - Delete `frontend/client/windows/`.
   - Supported targets become: operator client **Android only**, admin **web only**. Update
     KNOWN_LIMITATIONS #7 and #8, SYSTEM_REFERENCE §1/§2/§12.1, ARCHITECTURE "Frontends",
@@ -1297,64 +1948,9 @@ once PR #8 is merged.
 
 ## 5. Backlog (not scheduled)
 
-**Next up (added 2026-11-26, to be specced soon, not yet planned). Order (V2_DELTA Delta 13):**
-worker-list deletion and the theme toggle, then the worker-switch spec (with step 8), then the
-tasks spec. Stockkeeping, Stock & finder and localization (Android first) come close together.
-Later: barcode rules (after localization), then marketplaces and UOM at the same priority.
-
-
-- **Worker session switch from the console.** The admin switches which worker is logged in on
-  a device, from the console. Scope to settle in its brief: switch the worker on the device
-  directly, or end the session and preselect a worker on the login screen. Builds on Devices
-  (T7.10), log out everywhere (T6.2) and login requests (T6.21–T6.23).
-  Its spec brings step 8 forward (device trust T8.1, device commands T8.4; Delta 13).
-  **Planned 2026-11-27:** step 8 "Worker switch" (T8.1, T8.4a, T8.6, T8.7); spec and delta
-  [V2_WORKER_SWITCH_SPEC.md](V2_WORKER_SWITCH_SPEC.md), [V2_WORKER_SWITCH_DELTA.md](V2_WORKER_SWITCH_DELTA.md).
-- ~~**Edit the "previously logged in" worker list from the client's hidden settings.**~~
-  **Done 2026-11-27:** Remove per name, Remove all with a confirmation (V2_UX §2.7).
-  Device-local only, no backend change.
-- **New feature: tasks.** An admin assigns a stockkeeping task or a manual (offline) picking
-  task to a worker; it completes implicitly. **Planned 2026-11-27:** step 9 (T9.1–T9.4); spec
-  and delta [V2_TASKS_SPEC.md](V2_TASKS_SPEC.md), [V2_TASKS_DELTA.md](V2_TASKS_DELTA.md).
-- ~~**Console light/dark toggle**~~ **Done 2026-11-27** (V2_ORDERS_SPEC §12): account menu →
-  Theme, *System*, *Light* and *Dark*, remembered per browser. Front end only.
-- **Localization, English and Indonesian** (V2_ORDERS_SPEC §12): every string, dates, Shopee
-  status names and plurals. Both apps, Android first (Q86).
-- **Finder** (client and console): proposal in V2_UX §3.1 (Q84). Not now.
-- **Admin BOM view deprecation** (Q85): goes with the Flutter admin (T7.11); the BOM backend stays.
-
-**Parked:**
-
-- **Tokopedia / TikTok Shop integration.** Draft assessment in `MARKETPLACE_REVIEW.md`, waiting
-  for the maintainer's review. After "barcode rules as configuration" (V2_ORDERS_SPEC §12),
-  which comes after localization (V2_DELTA Delta 13). UOM stock logic (Q82) has the same
-  priority: both need the modernised barcode system first.
-
-- **Client v2 (next client major).**
-  - Unlimited reconnect backoff (F-H8).
-  - URL-encode queries.
-  - Parse WS frames by `type` first.
-  - Remove the Register button.
-  - Use `/meta` (versions, location mode UX).
-  - Typed API client generated from OpenAPI, and `AppState` split per feature.
-  - Compare resolved SKUs in the over-quantity warning.
-  - Clear orders and picks on logout.
-  - Ship side by side with v1 through `/v2` routes only where operations change (A-5).
-  - **→ Scheduled as steps 6–8.** A-5 is superseded by V2-5 + V2_DELTA D1 (the `/v2` mirror
-    of the client surface). Every item above is folded into T6.11 and T6.15.
-- Move Shopee sync off the request path to a scheduled worker; consider Shopee push
-  notifications. Review the sync flow first (V2_DELTA Q25, pinned; 4–5 s today).
-- v2 stage 2: domain via Cloudflare Tunnel (maintainer runbook, V2_SERVER_ADDRESS §7). It needs
-  T6.11's profile and a `compose.tunnel.yaml` + Uvicorn proxy-headers task, to be planned
-  then.
-- Multi-worker readiness: Redis pub/sub fan-out and a distributed sync lock.
-- Admin shortfall/reconciliation report (Q5).
-- Picking (V2_PICKING_DELTA): supplier barcodes in the List search (Q80); cancelled orders with
-  picks (Q65); choosing the bin of a pick or of an unassign (Q68); the v1-retirement clean-up (R1.4).
-- Stock logic by unit of measure (UOM): quantities are plain numbers today (V2_PICKING_DELTA Q82;
-  needs its own spec).
-- `timestamptz` migration.
-- Promote the structured `StocksLog` to the stock source of truth (only if needed).
+**Moved to [TODO.md](../TODO.md) §6 (parked) and §7 (backlog) on 2026-12-05**, when v2 closed
+(V2_DELTA Delta 18), sorted by area. The list as it stood is in git history (the commit before
+the close-out). New backlog items go to TODO.md.
 
 ---
 
@@ -1395,7 +1991,7 @@ Every finding in the base review maps to a task or to an explicit deferral.
 | Q9 device token (revisited: key signatures now, token in T8.2; V2_WORKER_SWITCH_DELTA W3) | T8.1, T8.2 |
 | Worker switch W1–W9 (V2_WORKER_SWITCH_DELTA), P-23–P-27 | T8.1, T8.4a, T8.6, T8.7 |
 | Tasks T1–T13 (V2_TASKS_DELTA), P-28–P-32 | T9.1–T9.4 |
-| Stock S1–S12 (V2_STOCK_DELTA) | T6.15e, T6.15d, T6.25, T6.26, T7.13 |
+| Stock S1–S12 (V2_STOCK_DELTA) | T6.15e, T6.15d, T6.25, T6.26, T7.13; rounds 3–9 (FINDER_MAP_SPEC): T13.1–T13.8 |
 | Q10, Q19, Q24 sessions, instant revocation | T6.2 |
 | Q11 no local JWKS | T6.11 |
 | Q12 Android deps, Q18 identity and signing | T6.10 |
@@ -1480,9 +2076,9 @@ same change as the task.
 | T6.11 | done | Checked on the API 30 emulator against a local backend: login, `/v2/ws` connected, `/v2/meta` read, admin "log out everywhere" returns the device to the login screen within seconds, hidden settings unlock. **Additions:** Access block pages (`cf-mitigated`, redirect to `*.cloudflareaccess.com`) count as unreachable (V2_SERVER_ADDRESS F5); WS close 1008 handled like 4401; build-time `oc.defaultServer` override for emulator rehearsal. Manual DI (`AppGraph`), no Navigation dependency yet |
 | T6.12 | done | **Accept met** on the API 30 emulator: build 1 updated itself to build 2 published with `scripts.publish_client_release` (permission grant restarts the app on Android 11; one confirm tap). Negative check on device: an APK published under a higher code but really older is refused ("not newer") through the real PackageManager. **Finding:** Google Play Protect may show "App scan recommended" for the first sideloaded update → "Install without scanning"; check whether the MT67 has Play services (device day). Downloads are cleared at the next start, since a successful install kills the process first |
 | T6.13 | done | Emulator registered as `pending` (model, Android 11, versionCode) with a real Keystore signature verified by the backend; a second login reuses the device and binds the new session. Registration is skipped when the stored record already matches the current `sid`. Accept for the second device (spare MT67) belongs to T6.16 |
-| T6.14 | in progress | **Emulator part done (2026-11-22, API 30 image with Play services)**, signed R8 release builds (`rehearsal` build type = release + cleartext to `10.0.2.2`, throwaway key; production release rules unchanged): 1–2 install 1, `appops` grant, login, device `pending` ✅; 3 update 1→2, then 3 with `--min-supported 3` → blocking screen → update ✅; 4 logged out, update to 4 from the login screen ✅; 5 tampered `sha256` → "damaged", APK with another key → "not signed with this app's key", app stays on 4 ✅. **Finding:** Play Protect shows "App scan recommended" on **every** update (new APK hash), passed with More details → Install without scanning: one extra step per update on Play-services devices. **Open:** the MT67 part (step 6) with the real key, on the device day, which is postponed (Delta 5 Q27; V2_DEVICE_DAY_TODO.md) |
-| T6.15 | in progress | Rebuilt, not ported (Delta 5 Q26). **T6.15a done (2026-11-23):** `ScanField` (read-only while scanning, so no soft keyboard; suffix Enter/Tab per device; 300 ms double-fire filter; inline status line instead of modal alerts; tap or "Type" to type by hand) and a scanner test in the hidden settings. **Finding on the emulator:** an editable Compose field asks for the soft keyboard (explicit show request) when hardware keys arrive, and hiding the keyboard on every key restarts the input method mid-scan and reorders characters (`SKU-0001` read as `SK-U0001`); hence read-only scanning with key capture. Checked with `adb input` key events. **Shell + scaffold (2026-11-23, V2_UX §2.2, D7/D8):** home (Orders / Stockkeeping / Finder), username → Device info with Log out; Orders = Picking (main) + Outbound tabs, Stockkeeping, Finder copied from v1 with its pop-ups; fixed while copying: Enter in Stockkeeping no longer runs Set, deletes ask first, the selected order survives leaving Orders, over-quantity checked on the resolved SKU. Data from `/v2/ws` snapshots. Checked on the emulator against a local seeded backend (pick, over-quantity alert, unassign, delete, outbound, add stock, finder, logout). Found and fixed: the scan field took focus back after a SKU scan (quantity went into the scan field) and after a pop-up. Next: per-screen rebuild rounds **Login picker built (2026-11-25, V2_UX §2.7)**; admin approval: T6.23. **2026-11-27 (Delta 12):** T6.15b/c superseded by T6.17–T6.20; T6.15d Finder not now (Q84); next is a Stockkeeping (T6.15e) brief. **2026-11-27 (V2_STOCK_DELTA):** T6.15e rebuilt as guided actions (shares the count screen with T9.4), T6.15d Finder round 1 planned; map T6.25, T6.26. |
-| T6.16 | postponed | Delta 5 Q27. v0.6.0 tagged and deployed (2026-11-22). Still to do: v1 and laptop smoke tests, then publishing 2.0.0. Checklist: V2_DEVICE_DAY_TODO.md. One device this round (Q20) |
+| T6.14 | in progress | **Emulator part done (2026-11-22, API 30 image with Play services)**, signed R8 release builds (`rehearsal` build type = release + cleartext to `10.0.2.2`, throwaway key; production release rules unchanged): 1–2 install 1, `appops` grant, login, device `pending` ✅; 3 update 1→2, then 3 with `--min-supported 3` → blocking screen → update ✅; 4 logged out, update to 4 from the login screen ✅; 5 tampered `sha256` → "damaged", APK with another key → "not signed with this app's key", app stays on 4 ✅. **Finding:** Play Protect shows "App scan recommended" on **every** update (new APK hash), passed with More details → Install without scanning: one extra step per update on Play-services devices. **Open:** the MT67 part (step 6) with the real key, on the device day, which is postponed (Delta 5 Q27; V2_DEVICE_DAY_TODO.md) **Device day 2 postponed again (2026-12-01, Delta 16).** |
+| T6.15 | in progress | Rebuilt, not ported (Delta 5 Q26). **T6.15a done (2026-11-23):** `ScanField` (read-only while scanning, so no soft keyboard; suffix Enter/Tab per device; 300 ms double-fire filter; inline status line instead of modal alerts; tap or "Type" to type by hand) and a scanner test in the hidden settings. **Finding on the emulator:** an editable Compose field asks for the soft keyboard (explicit show request) when hardware keys arrive, and hiding the keyboard on every key restarts the input method mid-scan and reorders characters (`SKU-0001` read as `SK-U0001`); hence read-only scanning with key capture. Checked with `adb input` key events. **Shell + scaffold (2026-11-23, V2_UX §2.2, D7/D8):** home (Orders / Stockkeeping / Finder), username → Device info with Log out; Orders = Picking (main) + Outbound tabs, Stockkeeping, Finder copied from v1 with its pop-ups; fixed while copying: Enter in Stockkeeping no longer runs Set, deletes ask first, the selected order survives leaving Orders, over-quantity checked on the resolved SKU. Data from `/v2/ws` snapshots. Checked on the emulator against a local seeded backend (pick, over-quantity alert, unassign, delete, outbound, add stock, finder, logout). Found and fixed: the scan field took focus back after a SKU scan (quantity went into the scan field) and after a pop-up. Next: per-screen rebuild rounds **Login picker built (2026-11-25, V2_UX §2.7)**; admin approval: T6.23. **2026-11-27 (Delta 12):** T6.15b/c superseded by T6.17–T6.20; T6.15d Finder not now (Q84); next is a Stockkeeping (T6.15e) brief. **2026-11-27 (V2_STOCK_DELTA):** T6.15e rebuilt as guided actions (shares the count screen with T9.4), T6.15d Finder round 1 planned; map T6.25, T6.26. **Checked 2026-12-01:** T6.15d Finder round 1 not built (Finder is still the v1 copy); T6.15f half done: account = Device info with Log out in the shell, no connection banner yet (only the "Live updates" row in Device info) |
+| T6.16 | in progress | Delta 5 Q27. v0.6.0 tagged and deployed (2026-11-22). **Device day 1 (2026-11-28, on v0.7.0):** laptop smoke tests, publishing, install, registration, OTA (optional, required, logged out, tampered), wedge suffix and revocation (v1 and v2) done; Play services present, Play Protect asks on every install. Open: model and build (day 2), operators' feedback. Findings 1–4 (Outbound focus, Count keeps the shelf, short screen, small icons) fixed in `fix/android-device-day-1`. Checklist: V2_DEVICE_DAY_TODO.md. One device this round (Q20) **Device day 2 postponed again (2026-12-01, Delta 16).** |
 | T6.17 | done | No migration. `release_unassigned_picks` query added here too (script: T6.19). Each rule was broken on purpose and a test failed: order lock, deletion lock, shortfall first, newest first, status check, strict, duplicate merge. Three `test_stock_queries` tests fail on a host whose `.env` sets `STOCK_LOCATION_MODE`; run with it blank |
 | T6.18 | done | `client_v1.json` unchanged; `client_v2.json` and `openapi/v2.json` regenerated. Removing the v2 pick models breaks the old Android code, so T6.18 and T6.20 must land together |
 | T6.19 | done | Scenario orders use the fixed prefix `991231DEVPK` so seeding stays idempotent and removable |
@@ -1493,23 +2089,50 @@ same change as the task.
 | T6.24 | done | Backend only, no migration, no contract change. Includes Q83: orders a sync takes off the list without a close |
 | T7.1 | done | `frontend/admin-web` (Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Naive UI 2.45, openapi-typescript 7). **Deviations:** TypeScript 5.9, not 7 (`openapi-typescript` needs 5); `schema.d.ts` is **committed** with a CI freshness check (`check:api`), since the Docker build context has no `backend/`; no ESLint (not on the Q13 list; `vue-tsc` strict is the lint); `@vue/test-utils` left out (its `js-beautify` chain had 5 moderate audit findings; logic tests need only Vitest). Docker: `console` stage from the named context `admin-web` (Compose `additional_contexts`), so the Flutter context is unchanged. nginx: `^~ /console/` (else the static-file regex wins), `absolute_redirect off` for `/console` → `/console/` (nginx put its internal port 80 into the Location), no `always` on the `immutable` header so 404s are not cached. Checked: `nginx -t`, routes and headers with `nginx:alpine` + the template |
 | T7.2 | done | Session store (access token in memory, refresh token in `sessionStorage`, one shared refresh, logout with server revoke), HTTP refresh-once, `/ws` client with endless backoff. Checked in headless Firefox (WebDriver BiDi) against a local v0.6.0 backend through the Vite proxy: wrong password message, login, reload keeps the session, access token stored nowhere, unknown path → overview, live updates connected; a server-side logout of the session returns the console to the login screen with "Session ended" in 1.5 s (socket closed → ticket 401 → refresh refused) |
-| T7.3–T7.9 | in progress | **Shell first (2026-11-23, V2_UX §2.3, D7/D8):** responsive shell (sidebar ≥ 768 px, drawer below) with groups Administration (Workers, Devices, Settings) · Orders · Warehouse (Stock & finder, BOM); dashboard with device cards (online, status, worker, app build, last seen) and shortcuts; unbuilt pages are placeholders linking to the classic admin. Backend: additive `online` on `GET /admin/devices` (Q35). **Workers and Orders round 1 built (2026-11-24, V2_UX §2.4–2.5, D9):** Workers (create, reset password, log out everywhere, delete with its consequences listed, devices per worker); Orders (ongoing split with outbound scans, inline filters, browser-saved hand-ticks, reviewed period close, CSV export, history by close / orders / scans with server-side filters). Backend: additive history filters and `GET /admin/history/closes`. Workers and Orders accepted (D10). **Settings round 1 built (2026-11-24, V2_UX §2.6):** Shopee connection with in-place re-unlock that keeps edits; no backend change. **Orders round 4 (2026-11-24, V2_ORDERS_SPEC / V2_ORDERS_DELTA):** steps 1–4 built: R4 picking states and the F2 fix in both v2 apps, split orders partly packed, desktop paired rows (two lists deprecated), late orders kept (ship-by cutoff removed, F4), case-insensitive close (Q44), borrowed courier (Q45), History pairs, search and exact lookup (Q49, additive `q` on closes, courier and buyer in order search, `GET /admin/lookup`), server auto-sync (Q48). **Orders rounds 3–4 (2026-11-24):** auto-close of shipped orders on sync (C1), History by day (C2, replaces `/admin/history/closes`), nightly sync pause (C3), timestamptz migration `f6c9a4b2d3e5` (Q54), exact labels (Q57, replaces Q44), frozen close review (F7). Still placeholders: Stock & finder, BOM. **Nav (2026-11-28, Delta 14):** group Orders renamed Operations, Tasks moved there (`/tasks`, old path redirects), BOM page removed (`nav.test.ts`) |
+| T7.3–T7.9 | in progress | **Shell first (2026-11-23, V2_UX §2.3, D7/D8):** responsive shell (sidebar ≥ 768 px, drawer below) with groups Administration (Workers, Devices, Settings) · Orders · Warehouse (Stock & finder, BOM); dashboard with device cards (online, status, worker, app build, last seen) and shortcuts; unbuilt pages are placeholders linking to the classic admin. Backend: additive `online` on `GET /admin/devices` (Q35). **Workers and Orders round 1 built (2026-11-24, V2_UX §2.4–2.5, D9):** Workers (create, reset password, log out everywhere, delete with its consequences listed, devices per worker); Orders (ongoing split with outbound scans, inline filters, browser-saved hand-ticks, reviewed period close, CSV export, history by close / orders / scans with server-side filters). Backend: additive history filters and `GET /admin/history/closes`. Workers and Orders accepted (D10). **Settings round 1 built (2026-11-24, V2_UX §2.6):** Shopee connection with in-place re-unlock that keeps edits; no backend change. **Orders round 4 (2026-11-24, V2_ORDERS_SPEC / V2_ORDERS_DELTA):** steps 1–4 built: R4 picking states and the F2 fix in both v2 apps, split orders partly packed, desktop paired rows (two lists deprecated), late orders kept (ship-by cutoff removed, F4), case-insensitive close (Q44), borrowed courier (Q45), History pairs, search and exact lookup (Q49, additive `q` on closes, courier and buyer in order search, `GET /admin/lookup`), server auto-sync (Q48). **Orders rounds 3–4 (2026-11-24):** auto-close of shipped orders on sync (C1), History by day (C2, replaces `/admin/history/closes`), nightly sync pause (C3), timestamptz migration `f6c9a4b2d3e5` (Q54), exact labels (Q57, replaces Q44), frozen close review (F7). Still placeholders: Stock & finder, BOM. **Nav (2026-11-28, Delta 14):** group Orders renamed Operations, Tasks moved there (`/tasks`, old path redirects), BOM page removed (`nav.test.ts`) **Checked 2026-12-01:** no placeholders left (Stock & finder built in T7.13, BOM page removed) |
 | T7.10 | done | Devices page (table on desktop, cards on mobile), polled every 30 s, with `online` (2026-11-23). Checked in headless Firefox: emulator shows Online while logged in, Offline after logout |
-| T7.11 | todo | |
-| T7.13 | built, UX acceptance open | 2026-11-27: `GET /admin/stock-changes` (`queries/stock_changes.py`; paged, `sku`/`actor`/`reason`/`from`/`to`, item name, `order_sn` of a pick; 4 PostgreSQL tests + router test). Console Warehouse → Stock & finder (`views/StockView.vue`, `components/stock/`, `lib/stock.ts` with tests): Stock and Changes tabs, the item card, `/orders?find=` link. Checked in Firefox at desktop and phone width against a local `single`-mode backend. Found and fixed: transfer rows read "moved from X at Y". Task links added after step 9 (`task_id` on the endpoint, *open task* → `/tasks?task=N`) |
-| T6.15e | built, UX acceptance open | 2026-11-27: guided Receive / Count / Move (`ops/StockFlow.kt`, 16 unit tests in both modes; `GuidedStockFlow` with a task lock for T9.4). Checked on the API 30 emulator against a local `single`-mode backend (seed `--stock-mode single`): count at the recorded room, an item recorded elsewhere → *Move it first* → count with the large-change warning, an unknown item inline, receive, move; the stock log shows each change. Found and fixed: the previous result line stayed visible after *Move it first*. No backend change |
-| T6.25 | todo | planned 2026-11-27 (map backend) |
-| T6.26 | todo | planned 2026-11-27 (Android map) |
+| T7.11 | todo | Checked 2026-12-01: the Vue gap is closed (Stock & finder = T7.13, done; BOM page dropped, Delta 14). Waits for the v1 sunset and removal step (Delta 15); `frontend/admin/` still present |
+| T7.13 | done (UX accepted 2026-12-01, Delta 16; operations feedback to come) | 2026-11-27: `GET /admin/stock-changes` (`queries/stock_changes.py`; paged, `sku`/`actor`/`reason`/`from`/`to`, item name, `order_sn` of a pick; 4 PostgreSQL tests + router test). Console Warehouse → Stock & finder (`views/StockView.vue`, `components/stock/`, `lib/stock.ts` with tests): Stock and Changes tabs, the item card, `/orders?find=` link. Checked in Firefox at desktop and phone width against a local `single`-mode backend. Found and fixed: transfer rows read "moved from X at Y". Task links added after step 9 (`task_id` on the endpoint, *open task* → `/tasks?task=N`) |
+| T6.15e | done (UX accepted 2026-12-01, Delta 16; operations feedback to come) | 2026-11-27: guided Receive / Count / Move (`ops/StockFlow.kt`, 16 unit tests in both modes; `GuidedStockFlow` with a task lock for T9.4). Checked on the API 30 emulator against a local `single`-mode backend (seed `--stock-mode single`): count at the recorded room, an item recorded elsewhere → *Move it first* → count with the large-change warning, an unknown item inline, receive, move; the stock log shows each change. Found and fixed: the previous result line stayed visible after *Move it first*. No backend change |
+| T6.25 | superseded | by T13.5 and T13.6 (2026-12-04, FINDER_MAP_SPEC) |
+| T6.26 | superseded | by T13.8 (2026-12-04, FINDER_MAP_SPEC) |
 | T7.12 | done | Checked in headless Firefox, desktop and phone width: live card, approve, deny. Good (2026-11-27); final review pinned for the device day |
 | T8.1 | done | Approve/revoke routes; revoke ends the device's sessions only; register on a revoked device revokes the calling session (W9, test failed without it); Android logs out on that 403. No migration; `client_v1.json` and `client_v2.json` unchanged; `openapi/v2.json` only the register 403 text. Device token moved to T8.2 (W3) |
-| T8.2 | todo | |
-| T8.3 | todo | |
+| T8.2 | built, acceptance open (build 9 / 2.5.0) | 2026-12-04: `needs_token` on register and the state poll, `device_token` once in their answers for an `active` device (P-69; replaces the hash; revoke clears it); `update_access` on `/v2/client/latest` and `/apk/{code}` reads `X-Device-Token`, PostgreSQL only; `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN` (default false; on: 401 `device_token_required`), an unknown token logged once an hour while off; downloads log the device; `has_update_token` on the admin list. No migration (column since `e5b8f3a1c2d4`). Console: "Update token: yes / no" on Devices and the cards. Android: `EncryptedUpdateTokenStore` (reuses `AesGcmBox`, alias `oc_update_token`), asks while it holds none, sends the header on check and download on every address, clears it on a revoked answer. Tests: `test_device_tokens_pg.py` (16, mutation-checked: revoke clearing, the access check), two exact-answer asserts in `test_device_assignments_pg.py` gain `device_token`; console `devices.test.ts` (+2); Android registrar (+4), poller (+3), updater (+3). 884 pytest, console 144, Android 209. OPERATIONS: the procedure to close public access. Accept open (device day 2): both MT67s show a token; the maintainer flips the setting later |
+| T8.3 | built, acceptance open (build 9 / 2.5.0) | 2026-12-05: `managers/device_enroll_manager.py` (Crockford base32, 8 characters, TTL 600 s, one live code per admin, 10 tries a minute per IP; typed codes normalized: case, dashes, I/L→1, O→0), `services/device_enroll_service.py`; `POST /admin/devices/enrollment-code` (409 `enrollment_not_configured` without `DEVICE_ENROLL_ADDRESS`, 503 Redis down), `POST /v2/device/enroll` (gated; signature checked first; a revoked key 403 and the code survives; then the code is consumed, `queries.enroll_device` → `active`, token issued, config answered; audit `device.enroll` under the code's admin; `devices_update`). New codes `enrollment_not_configured`, `enrollment_code_invalid`, `too_many_enrollments`. Console: `bwip-js` 4.11 (DC13; only `qrcode` + `drawingSVG` imported, in the Devices chunk), `lib/qr.ts`, *Enroll a device* button and `EnrollDeviceDialog.vue` (QR, `ABCD-1234`, countdown, "Enrolled: …" from the live list, new code after expiry). Android: `DeviceEnroller` + `parseEnrollInput` (QR text or exactly 8 typed characters), `ui/EnrollSection.kt` in hidden settings (one field for wedge and typing), the QR's address becomes the server when no profile is pushed. Tests: `test_device_enroll_pg.py` (15), console `qr.test.ts` (3), Android `DeviceEnrollerTest` (8). 937 pytest, console 154, Android 240. Accept open (device day 2): DC9 (a QR read off the monitor, Keystore AES-GCM after a restart), see V2_DEVICE_DAY_TODO "Device control" |
 | T8.4a | done | Logout, assign, cancel, signed `/v2/device/state`, `devices_update`, `reachable`, `last_assignment`. Redis only, no migration; v2 snapshot +1 operation, `client_v1.json` unchanged. **Additions:** the poll nonce carries the device's Unix time (±300 s; the device id never expires, so this stops a late replay); `last_assignment` (outcome kept 1 h) so the console can show "expired" after a reload. Race guard broken on purpose once (non-atomic take): the test failed |
-| T8.4b | todo | |
+| T8.4b | built, acceptance open (build 9 / 2.5.0) | 2026-12-05: `managers/device_command_manager.py` (Redis, one per kind, TTL `DEVICE_COMMAND_TTL_SECONDS`, last outcome 1 h; an ack of a replaced command puts the newer one back), `services/device_command_service.py`; `POST /admin/devices/{id}/commands`, `DELETE …/commands/{kind}` (409 revoked, 503 Redis down); delivery: WS `device_command` via `conn_mgr.send_to_sessions` to the device's live v2 sessions, on a v2 socket's connect, and `commands` in every state answer, until the signed `POST /v2/device/ack` (shares the poll's nonce store); admin list `commands`, `last_command`. Audit (DC11, `services/device_audit.py`): approve and revoke (only when changed), rename, config, assign, assign cancel, logout, command, command cancel, ack (actor `device:<id>`); never fails the action. Console: *Update now*, *Reload settings* (active only) in the ⋯ menu, `commandStates` line. Android: `DeviceCommandRunner` (ids once, waits for an idle scan queue, acks before `update()`), `UpdateManager.checkNow` (ignores "Later"), `WsEventType.DEVICE_COMMAND`, poller `onCommands`. Tests: `test_device_commands_pg.py` (19: replace and coexist, revoked, 422/404, Redis down, socket delivery to the right sessions, poll until ack, connect delivery, expiry, outcome, gone and replaced acks, signature/nonce/key/clock, revoked ack, cancel, the full audit sequence, no double approve row, a failing audit), console `devices.test.ts` (+3), Android `DeviceCommandRunnerTest` (8, the ack before the install checked by request count), poller (+1). 922 pytest, console 151. Known limit: a command kind unknown to an older app makes its state poll fail to decode; a new kind needs a `min_supported_version_code` bump. Accept open: *Update now* from the console reaches the emulator logged in and on the login screen |
 | T8.6 | done | Brief V2_UX §2.8 and its 5 recommendations accepted (2026-11-27); adds `PATCH /admin/devices/{id}` (rename, open point 2; admin API additive, `client_v1.json` and `client_v2.json` unchanged). Device actions, switch dialog, live waiting state from `devices_update`, "logged out, reachable". Accepted by the maintainer on the dev server (2026-11-27) |
 | T8.7 | done | Login-screen poll (`DeviceStatePoller`), direct, preselect, logout reason, revoked, clock off. Checked on the API 30 emulator with real Redis and PostgreSQL (2026-11-27): switch while logged in, while logged out (preselect), in the background (no poll until it returns), closed then opened; revoke stops the poll. Found there and fixed: the home snackbar was cancelled by its own key change; "Session ended" stayed red next to a preselection |
 | T9.1 | done (2026-11-27) | Migration `a7d1c3e5f2b4`; `queries/tasks.py`; `order_payload.expand_lines` / `_Catalog.expand_line` shared with orders; task picks filtered out of `get_pie_data`, every v1 pick path, `count_unassigned_picks`, `release_unassigned_picks` and `clear_open_pick_entries`. **Planning addition:** `pick_item_entries.owner_user` is nullable for task picks only (CHECK `ck_pick_item_entries_owner`), so a deleted worker's task picks stay with the task (P-32, T12); a reassign moves `owner_user`. Unassigning an over-pick down to exact completes the task. Tests: `tests/integration/test_tasks_pg.py` (both modes), `test_task_rules.py`, tasks downgrade in `test_migrations_pg.py` |
 | T9.2 | done (2026-11-27) | `/admin/tasks` (+ `/count`, `/pick`, `/{id}`, `/cancel`, `/reassign`, `/close`), `/admin/order-tasks`; `/v2/tasks` (list with order-tasks, `/count`, `/picks`, `/picks/unassign`, `/block`); `tasks_update` via `send_to_user(min_contract=2)` and to admins. **Planning defaults used:** the admin default list (and its `tasks_update`) is open + blocked + closed in the last 7 days; `tasks_update` carries manual tasks only, order-tasks follow the order and pick events (and `GET /v2/tasks`); no WS command for tasks (the shared command loop would serve v1 too). `client_v1.json` unchanged; `client_v2.json` +5 operations; OpenAPI exports and the console `schema.d.ts` regenerated. Tests: `test_task_routes.py`, `integration/test_task_routes_pg.py` |
-| T9.3 | built (2026-11-27), waiting for UX acceptance | `views/TasksView.vue`, `components/tasks/` (create count and pick, detail with the cancel choice, reassign, close as picked), `stores/tasks.ts`, `lib/tasks.ts`; nav Operations → Tasks (moved 2026-11-28, Delta 14); Dashboard "Blocked tasks" banner (UX-T2). Tests: `lib/tasks.test.ts`, `stores/tasks.test.ts`. Checked against a local backend over the API; no screenshots yet (headless browser not available) |
-| T9.4 | built (2026-11-27), waiting for UX acceptance | Home "Tasks (n)" first; `ops/TaskLogic.kt`, `ui/ops/TasksScreen.kt`, task calls in `OpsRepository` / `OpsController`, `tasks_update` in `WsEventType`. The count reuses T6.15e's `GuidedStockFlow` + `StockLock` (merged from `feat/v2-stockkeeping`, so that branch must merge first or with this one). Tests: `TaskLogicTest`, task cases in `OpsControllerTest`. **Emulator (2026-11-27), local backend:** `multi`: list live, count (wrong shelf and item refused, lowercase location accepted, blind confirm, done → leaves the list), pick task with a bundle (over-pick warning, Remove, done on exact), order-task → Picking with the order, Can't finish; `single`: count without location ("Scan A-01 to confirm", no merge) |
-| T8.5 | todo | |
+| T9.3 | done (UX accepted 2026-12-01, Delta 16; operations feedback to come) | `views/TasksView.vue`, `components/tasks/` (create count and pick, detail with the cancel choice, reassign, close as picked), `stores/tasks.ts`, `lib/tasks.ts`; nav Operations → Tasks (moved 2026-11-28, Delta 14); Dashboard "Blocked tasks" banner (UX-T2). Tests: `lib/tasks.test.ts`, `stores/tasks.test.ts`. Checked against a local backend over the API; no screenshots yet (headless browser not available) |
+| T9.4 | done (UX accepted 2026-12-01, Delta 16; operations feedback to come) | Home "Tasks (n)" first; `ops/TaskLogic.kt`, `ui/ops/TasksScreen.kt`, task calls in `OpsRepository` / `OpsController`, `tasks_update` in `WsEventType`. The count reuses T6.15e's `GuidedStockFlow` + `StockLock` (merged from `feat/v2-stockkeeping`, so that branch must merge first or with this one). Tests: `TaskLogicTest`, task cases in `OpsControllerTest`. **Emulator (2026-11-27), local backend:** `multi`: list live, count (wrong shelf and item refused, lowercase location accepted, blind confirm, done → leaves the list), pick task with a bundle (over-pick warning, Remove, done on exact), order-task → Picking with the order, Can't finish; `single`: count without location ("Scan A-01 to confirm", no merge) |
+| T8.5 | built, acceptance open (build 9 / 2.5.0) | 2026-12-05: migration `d7e9a1c3b5f2` (`auth.devices.config` JSONB); `DeviceConfigSettings` (extra keys refused; `server_profile` http(s) host without path, `scan_input` only `wedge`, `scan_suffix` enter/tab); `PUT /admin/devices/{id}/config` (`devices_update`; the admin list carries `config`, so no separate GET); `GET /v2/device/config` (gated, update token always required); `config_version` in register and state answers; `DEVICE_ACCESS_CLIENT_*` added at answer time, never stored. **Deviation:** P-73's `scan_accept_any` dropped, the app has no such setting (accept-any is a code path, not a preference). Console: *Device settings…* in the ⋯ menu (`DeviceSettingsDialog.vue`, `configForm`/`configBody`). Android: `DeviceConfigSync` (start, a new version from register or poll; 401 clears the token; unknown enum values read as not pushed), `ScanPrefs.input` (`ScanInputKind`, only `WEDGE`), `net/probeProfile`, `ApiRequest.headers`. Tests: `test_device_config_pg.py` (19), two exact-answer asserts loosened; console `devices.test.ts` (+4, menus gain `settings`); Android `DeviceConfigSyncTest` (12), registrar and poller (+1 each). 903 pytest, migration gate, console 148, Android 223. Accept open: a profile pushed to the emulator moves it without a relogin (device day 2 with the real addresses) |
+| T10.1 | built, UX acceptance open (ships with T10.2) | 2026-12-01: `core/Language.kt` (Language, `LanguageStore` over `SharedPreferences` `ui_prefs`, P-37; `withLanguage`), applied in `MainActivity.attachBaseContext`, recreate on change; `ui/UiText.kt` (`Raw`/`Res`/`Plural`, resolved in the UI; `UiMessage.text` is now `UiText`, string constructor kept); `values/strings.xml` Indonesian (`tools:locale="id"`) + `values-en/`; translated: shell, home, Device info (rows keyed for test tags), hidden settings with **Language**, scanner test headings, login-picker list. `bundle { language { enableSplit = false } }`. Tests: `LanguageTest`, `UiTextTest`, `StringResourcesTest` (key and argument parity, Close stays English; mutation: removing a key fails it); 146 unit tests, lint clean. **Emulator (API 30, English system language):** settings open in Indonesian; stored English applies after a restart; Indonesia chip switches live and the settings stay unlocked; scanner test reads `SKU-0001` and `0001`. Not checked on the emulator: home and Device info (need a backend login). Still English until T10.2: login, update screens, operator screens, controller messages, the scan field's *Type*, scanner-test log lines |
+| T10.2 | built, UX acceptance open | 2026-12-01: every Android screen and message from resources (252 keys in `values/` and `values-en/`): Picking, Pengiriman keluar, Stok (guided Receive/Count/Move, *Rak* for the shelf scanned, *Lokasi* for where), Cari barang, Tugas, login and login requests, update screens and updater reasons, scan field and scanner test, Device info status (pending/active/revoked). `UiText` now in `core/` with `Concat`; `StockFlow` errors and plan labels, `OrderLogic`/`TaskLogic` texts, `ScanFeedback`, `Screen.Login` error/notice, the logout reason and `UpdateState.Failed.reason` are `UiText`. `HardcodedTextTest` (fails on a planted literal); tests assert English via `core/English.kt`. 148 unit tests, lint clean. **Emulator (API 30) against a throwaway local backend** (clean worktree, Podman PostgreSQL + Redis, `seed_dev --scenario picking`): login, home, Tugas, Ambil barang (Input, Daftar), Pengiriman keluar, Stok, Info perangkat and an alert all in Indonesian. **LQ13:** Outbound is a home button and the screen title, not a tab; *Pengiriman keluar* fits on one line in both at 360 dp. **Deviation:** no order status label table on Android, because the app shows no order status; it lands with the console (T10.5). Not translated on purpose: server `detail` (T10.3/T10.4), SKUs, SNs, suffix key names, the stock mode value, Android installer messages |
+| T10.3 | done | 2026-12-01: 53 snake_case codes with `params` on `/v2`, `/admin` and `POST /auth/admin` (claim, pick, unassign, outbound, stock, tasks, login, login requests, device state, version gate, admin devices); `with_code()` tags query-layer errors, `DomainException.from_error` keeps them, `CodedHTTPException` for auth; v1 root bodies unchanged (`client_v1.json` byte-identical, path filter tested). `ErrorBody` added to the generated OpenAPI on coded paths (post-processed, so mirrored and native routes both get it); exports and console `schema.d.ts` regenerated. **Deviation:** `params` values are strings, because the Android generator cannot serialize `Map<String, Any>` (the compiler crashed); they only fill message text. `test_error_codes.py`: plumbing, v2 vs v1 bodies, an AST scan that fails on an uncoded query raise (mutation-checked), every code snake_case and in API.md. 679 backend tests with PostgreSQL, Ruff clean; console 89 tests; Android builds against the new `v2.json` |
+| T10.4 | built, UX acceptance open | 2026-12-01: `net/ServerError.kt` parses `detail`/`code`/`params` and maps 36 worker-facing codes (orders and picks, stock, tasks, login, login requests, device) to resources; 28 new `code_*` strings, the login and device codes reuse existing texts. `ActionResult.Failed` carries `errorCode`/`params` and its `message` falls back to `detail`; `ApiException.error` the same for login and login requests; the device poller reads `device_revoked`/`clock_off` and still the English detail for an older server. Admin-only codes are left out (they show `detail`). Tests: `ServerErrorTest` (parse, known code in both languages, unknown/no code/missing param → `detail`, every code's arguments in both files, every code in API.md), coded count refusal and alert in `OpsControllerTest`, coded revoke/clock-off in `DeviceStatePollerTest`; `Indonesian` helper beside `English`. 158 unit tests (mutation-checked), lint clean. **Emulator against a throwaway backend at T10.3:** an order claimed by another worker → "Pesanan sudah diambil pekerja lain."; a count refused by the server after the task moved shelves → "Rak salah: tugas ini menghitung rak B-02." **Not checked on the emulator:** an over-unassign (`pick_quantity_exceeded`), because the app's unassign does not let you ask for more than was picked; covered by the unit test. Ships with T10.1-T10.3 as one OTA build |
+| T10.5 | built, UX acceptance open | 2026-12-02: `src/i18n/` with `t()`, `translate()`, a reactive language ref (`localStorage` `oc.console.language`, default `id`), `id.ts` (511 keys, the source) and `en.ts` typed against it; `{ one, other }` plurals for English. Account menu → Bahasa / Language next to Theme; Naive UI `idID`/`dateIdID` and `<html lang>` follow; `index.html` defaults to `lang="id"`. Every view, component, dialog, `message.*`, table column and lib/store text moved to `t()` (nav labels are getters, column and option lists `computed` or functions: `statusOptions()`, `typeOptions()`, `reasonOptions()`, `orderStateLabel()`, `deviceStatusLabel()`). `statusLabel()` is the status table (LQ6, LQ10) with title-case fallback. `lib/time.ts` per language with Indonesian months. A button labelled just Close keeps "Close" via `common.close`; longer labels say *Tutup* ("Tutup semua 12 scan…", *Tutup sebagai sudah diambil*); Dashboard, Approve and Revoke stay English (V2_LOCALIZATION_DELTA round 3, LQ14). The logout-everywhere toast shows the console's own text instead of the server message. CSV headers stay English (LQ7). Tests: `i18n.test.ts` (key and placeholder parity, Indonesian one form, Close, plurals, live switch, stored choice, Indonesian nav, the status table), `time.test.ts` in both languages; Vitest runs in English (`src/test-setup.ts`); 100 tests, typecheck, `check:api`, build green; placeholder parity mutation-checked. **Visual check** (Playwright Firefox from the scratchpad against a throwaway backend; nothing added to the project): every page at 1366 px and 390 px in both languages; *Pengiriman keluar (n)* fits in the phone Orders tabs and as the desktop "Scan pengiriman keluar" heading (LQ13); the language switches live and survives a reload |
+| T10.6 | built, UX acceptance open | 2026-12-02: `ApiError` keeps `code` and string `params` (`readError`/`apiError` in `api/http.ts`, also for the console login); `lib/errors.ts`: `codeText(code, params)` and `errorText(e)`, used at every place the console showed a caught error (25 sites, LoginView after its 401/429 texts). An `error.<code>` entry for **every** code in API.md (55, admin and operator), Android's wording where it has one; statuses and task types in params use the console labels (`statusLabel`, task status/type, `deviceStatusLabel`). Fallback: unknown code, no code or a missing param → `status: detail` as before. Tests: `lib/errors.test.ts` (the codes equal API.md's table, placeholders only name that row's params, both languages, labels, every fallback, `readError`), both parity tests mutation-checked; 110 tests, typecheck, `check:api`, build green. **Fix found by a peer review of T10.3:** `fetch_chunk_details` raised `CodedHTTPException` without its `code`, so a failed Shopee detail chunk became a `TypeError` and a 500 instead of the documented 502. All Shopee sync errors are now coded: 502 `shopee_fetch_failed` (order list or details) and 503 `shopee_reauth_required` (circuit open, refresh failed); API.md, SYSTEM_REFERENCE §7.1 and Android (`MESSAGES`, both strings files) updated. New tests in `test_sync_completeness.py` run the real raise sites (the detail-chunk one fails on the old code); 682 pytest with PostgreSQL, Ruff check clean, Android lint and unit tests green. Accept: `/tasks?task=99999` (a coded 404) shows *Tugas tidak ditemukan.* / *Task not found.* |
+| T10.7 | done | 2026-12-02: migration `b8e2d4f6a1c3` (`auth.users.language`, nullable, CHECK `ck_users_language`, no backfill); `lang` claim on every access token from `get_tokens` (resolved, `id` for NULL; P-40); `PUT /v2/me/language` (v2 only, gated, `routers/v2/me.py`), `PUT /admin/me/language`, `PUT /admin/users/{username}/language` (client accounts only, 404 `worker_not_found`) via `auth_service.set_language`, which broadcasts `users_update`; `UserResponse.language` (resolved); `features.worker_language` in `/meta` and `/v2/meta` (P-43). `client_v1.json` unchanged; `client_v2.json` grows by `PUT /v2/me/language` only; OpenAPI exports and console `schema.d.ts` regenerated. Tests: `test_worker_language.py` (claim, default, service, routes: scope, 401, 400 without version, 422, 404, meta flag; 21), `integration/test_worker_language_pg.py` (column default, `client_only`, CHECK, password and admin login, refresh follows a change, device-bound session = approved request / direct switch). Expected updates: user payloads gain `language` (`test_admin_users`, `test_ws_contract_v1` users frame, console `devices.test.ts` fixture) |
+| T10.8 | built, acceptance open (build 7 / 2.3.0) | 2026-12-02: `AccessClaims.language` reads `lang` (missing, unknown or not a string = Indonesian, P-40). `core/languageAfter(SessionChange, shown)` is the P-41 rule; `SessionManager` applies it and exposes `language`: `accept` (password login, approved request, direct switch) shows the claim, a refresh ~~and `restore()`~~ keeps the language on screen (2026-12-03: `restore()` now applies the stored token's claim, an app restart being a session start per LQ19; `saveLanguage` refreshes once after a successful save so that claim is current; `SessionChange.Restored(claim)`; tests `anAppRestartShowsTheStoredTokensLanguage`, the save test now restarts too, `aSaveStillCountsWhenTheRefreshAfterItFails`; 180 unit tests, lint 0 errors), `clearLocal` (logout, revoked device, rejected refresh) and no session at start show Indonesian. `LanguageStore` (SharedPreferences, P-37) is written before the flow changes; `MainActivity` compares `AppViewModel.language` with its own, covers the screen and recreates (the shell stays composed, so Device info stays open). New key `worker_language`; the old hidden-settings key is dropped on start (LQ20). Device info: Language row above Log out (Indonesia / English chips), `SessionManager.saveLanguage` → `PUT /v2/me/language`, applied only on success, error line otherwise (P-42); shown only with `features.worker_language` (P-43); Device info fetches `/v2/meta` again when it is missing (an offline start). Hidden-settings Language section removed; strings `info_language`, `language_not_saved` (`settings_language` removed). Tests: claim parsing (`TokenStoreTest`), `languageAfter` per change (`LanguageTest`), per path in `SessionManagerTest` (login with and without the claim, accept, refresh keeps, restore keeps, no session, logout/revoked/ended, save ok, save failed: 500 and offline), `LoginRequesterTest` (approval), `DeviceStatePollerTest` (direct switch), `LanguageChoiceTest` (flag, error texts); 178 unit tests (mutation-checked: refresh/save/end rules), lint 0 errors. **Emulator (API 30, Small_Phone) against a throwaway local backend** (Podman PostgreSQL + Redis, `seed_dev --scenario picking`, `dev_op1` = English via the admin endpoint): password login → English Home; approved login request and admin direct switch from Indonesian `dev_op2` → English Home, frames sampled during each switch show no Home in the old language; logout → Indonesian login; Device info save → switches and stays on Device info; save with the backend down → error, language kept; restart offline keeps English. **Deviation:** P-41 suggested `MainActivity` writes the store; the session writes it instead, so the rule is unit-tested in one place. Not checked: the short AVD |
+| T10.9 | built, acceptance open | 2026-12-02: `stores/session.ts` reads the access token's `lang` (`tokenLanguage()`, missing or unknown = `id`, P-40) and sets the language on login and on `restore()` (before mount, no flash); a refresh mid-session keeps the language on screen (LQ19); logout and an ended session return to Indonesian, and the "session ended" notice is built after the switch, so the login page is all Indonesian (LQ16). `i18n/index.ts` no longer reads or writes `localStorage` `oc.console.language` (LQ20); `asLang()`, `languageName()` added, `setLanguage` kept for the live switch. Account menu → Bahasa / Language saves with `PUT /admin/me/language` (`lib/language.ts` `saveMyLanguage()`, `HttpClient.put`) and switches only on success; a failure shows `errorText(e)` and keeps the language (P-42). Workers: a Language column (desktop) / row (mobile card) with a dropdown that calls `PUT /admin/users/{username}/language` (`useWorkers().setLanguage`), replaces the row with the answer, and toasts that it applies at the worker's next login; the intro says so too (LQ18, LQ19). New strings in `id.ts`/`en.ts` (`worker.col.language`, `worker.language.done`, `worker.language.note`). Tests: `session.test.ts` (claim on login and restore, missing claim → `id`, refresh keeps it, logout and ended session → `id`), `lib/language.test.ts` (saves then switches, failed save keeps it, no-op, nothing in the browser), `stores/workers.test.ts` (endpoint and row), `i18n.test.ts` (`asLang`, nothing stored); 122 tests, typecheck, `check:api`, build green; the refresh guard, the claim, the logout reset and apply-before-save mutation-checked. No visual check yet. Accept (two admins in two browsers, a worker's language on their next Android login) open |
+| T11.1 | built, acceptance open | 2026-12-04: `services/shopee_ip.py` (`note_response`, `status`, `ip_from_message`) called after both parse sites (`shopee_request`, `refresh_shopee_token`); the old inline IP block in `shopee_request` is gone (it raised on a refusal without a message, now that reads as `unknown`). Redis `shopee:ip_status` holds a JSON string (the Redis manager has no hash commands; P-44's "hash" in substance), `shopee:current_ip` still written. WS `shopee_ip_update` (admins, on a change). `GET /admin/shopee-config/ip` (next to the existing config routes rather than `/admin/shopee/ip`). Console: `stores/shopeeIp.ts`, `ShopeeIpBanner.vue` in `AppShell`, Settings → Shopee IP line outside the unlock with Accepted / Refused since tags; strings `settings.ip*`, `shopeeIp.*`. Tests: `test_shopee_ip.py` (17: parsing, set, repeat keeps the run, a new IP, clear on success/token/rate-limit errors, nothing on ordinary answers, Redis down, both parse sites, gateway 429 neutral, endpoint admin 200 / operator 403), `shopeeIp.test.ts` (5). Accept open: a look at the banner in a browser |
+| T11.2 | built, acceptance open | 2026-12-04: **first** `tests/test_route_roles.py` + snapshot `tests/contracts/route_roles.json` (88 operations × login/client/admin/dev, evaluated from each route's guard dependencies; FastAPI 0.139 nests included routers, walked through `effective_candidates()`). Then `src/permissions.py` (`Perm`, `ROLE_PERMISSIONS`, `has`, `permissions_of`, `roles_with`), `auth_service.require(perm)` with `require_admin`/`require_operator` as aliases, `login_user(required_permission=)`, inline checks (outbound, pick items, websocket `get_users`, task assignee, Shopee order visibility, login requests, device switches, the worker-only user queries) and the WS audience (`_reaches`, `is_admin`) on permissions; Shopee token routes `require(shopee.credentials)`, IP `require(shopee.ip)`. `GET /admin/me` (`AccountResponse`). Snapshot after the refactor: **client and admin columns identical on every route**; the unknown role `dev` lost its accidental access to the 9 operator routes (fail closed). Console: `stores/account.ts`, `nav.ts` `perm` + `visibleGroups`, router guard, Settings tokens behind `shopee.credentials`, banner and IP load behind `shopee.ip`; the `scope !== 'admin'` filters dropped (the server lists workers only; P-49 said "has no `orders.work`", unnecessary). Tests: `test_permissions.py` (14), route table (3), `account.test.ts` (3); console 130. Accept open: console as admin looks as before |
+| T11.3 | built, acceptance open | 2026-12-04: migration `c3f5a7b9d1e2` (CHECK `ck_users_scope` client/admin/dev; table `auth.audit_log`, index on `at`); `dev` role = admin + `admins.manage`, `audit.read`; `services/account_service.py` (create, reset, remove; audit rows via `queries.record_audit`, which never fail the action); `/admin/dev/accounts` (list, create admin, reset, remove) and `/admin/dev/audit`; `scripts/create_account.py` (the scripts live in `backend/scripts/`, run as `python -m scripts.*`, not `backend/src/scripts/` as DQ12 wrote). Console passwords ≥ 12 (new codes `invalid_username`, `password_too_short`, `username_taken`, `account_not_found`, `account_seeded`, `account_is_you`). P-50 needed no extra filters: since T11.2 every admin worker action needs `orders.work`, which a dev lacks, so they already answer 404. Console: Dev group (Accounts, Audit log), `stores/devAccounts.ts`, `PasswordDialog` `minLength`. Route table: `dev` = `admin` on every existing route, the 5 new routes dev only. Tests: `test_accounts_pg.py` (13: CHECK, CLI create/refuse/reset, dev console flows, seeded and self, codes, audit paging, admins refused, admin worker actions skip the dev, dev console login), route table and permission tests updated, `devAccounts.test.ts` (3). Accept open: create the dev on the server (`SELECT scope, count(*) FROM auth.users GROUP BY 1` first), console look |
+| T11.4 | built, acceptance open | 2026-12-04: `shopee.credentials` now dev only (admins keep `shopee.ip`): the 4 token routes flip in the route table, nothing else. `services/shopee_auth.py` (`sign` = the legacy formula, `auth_link`, `exchange_code`: stores like a save, clears the stopped sync, notes the IP, never returns tokens; codes `shopee_code_rejected`, `shopee_unreachable`, `shopee_not_configured`). `POST /admin/shopee-config/exchange` (unlock needed), `GET /admin/dev/shopee/auth-link` (redirect must be http(s)). Audit: `shopee.tokens.save`, `shopee.code_exchange` (never the code). `scripts/shopee_get_token.py` (prints only "saved"; it can't clear the server's in-memory stopped sync, documented). Console: Settings = IP only; new Dev → Shopee (`DevShopeeView.vue`): token view/save moved there plus the code card; the auth link opens in the same tab and Shopee's redirect back fills the code, which is then removed from the address bar; password label "Your password". Tests: `test_shopee_auth.py` (13), route/permission tests, `shopeeConfig.test.ts` (+2). Accept open: a real exchange against the sandbox or production; whether Shopee accepts the console URL as `redirect` (it may require the app's registered domain) |
+| T11.5 | built, acceptance open | 2026-12-04: `services/log_service.py`: reads `$LOG_DIR/backend.log` then `.1…N` backwards in 64 KiB blocks; cursor `<inode>:<offset>` so paging survives a rotation; filters level (minimum) / logger prefix / text / request id; a filtered search stops after 200 000 lines and hands back a cursor; non-JSON lines come raw. Masking: JWTs, `shpk…`, and values of fields or `name=value` / `"name": value` pairs whose name holds token, password, secret, key or sign (sign added to P-54's list: Shopee signatures). `GET /admin/dev/logs` (`logs.read`, dev). Grep of the log calls found none that writes a secret value. Console: Dev → Logs (`LogsView.vue`, `stores/devLogs.ts`). Tests: `test_log_service.py` (16: empty, rotation order and paging, cursor across a rename, block boundaries, each filter, raw lines, each mask pattern, ordinary words untouched, masked entries, endpoint dev-only and validation), `devLogs.test.ts` (2). Accept open: open it on the server |
+| T11.6 | built, acceptance open | 2026-12-04: `pandas` + `python-multipart` added (DQ8). `services/import_service.py` ports `db_helper.py`: targets `items`, `stocks`, `bom`, `bom_marketplace`, `shopee_items`, `all` (legacy aliases kept for the CLI), the legacy sheet names and column synonyms, the marketplace `Varian` rule; `run(source, target, mode, apply, actor)` returns one report (sheets, per-table read/skipped/inserted/updated/deleted, errors, warnings). Decided while building (veto welcome): **dry run = the apply rolled back** (exact counts, nothing kept); **no `--force`** anywhere, preflight errors always block (unknown SKU, detail without header, negative stock, sheet missing, items still used by a table the run does not replace); **seed replaces only the tables the workbook has sheets for** (the legacy `all` seed wiped all seven); `bom` seed needs both sheets (the legacy header-only reseed restored details by hand); stock through `apply_stock_update` (`adjust_set`, `ref_type=import`), a seed sets unnamed bins to 0, repeated rows add up; **items no longer create 0-stock rows** (a bin at 0 does not exist since T4.3); item columns converted by the model column type (the legacy sent three text columns through `int`); detail ids come from the sequence, inserted in the sheet's `ID` order (`order_payload` reads details by id); Shopee items always replaced (no key, as the legacy). Endpoints: `POST /admin/dev/imports` (multipart, dry run, file kept 1 h under `IMPORTS_DIR` with its sha256; `import_id` null when there are errors) and `POST /admin/dev/imports/{id}/apply` (`confirm` = target for a seed when `PRODUCTION_RULES`, so staging too); `warehouse.import` (dev); Redis lock `warehouse:import:lock` (15 min) for console and CLI; audited `warehouse.import(.dry_run)`. Codes `import_bad_file`, `import_too_large`, `import_busy`, `import_not_found`, `import_confirm_required`. `scripts.import_warehouse` (`--seed`, `--apply`, `--confirm`, `--sheet part=Name`, `--json`). Dockerfile creates `/app/data/imports`. Console: Dev → Import (`ImportView.vue`, `stores/devImport.ts`); `http.ts` sends `FormData` as multipart. Tests: `test_import_parse.py` (11: sheet detection, synonyms and types, skips and duplicates, the `Varian` rule both ways, stock rows per mode, bad file, conversions, CLI aliases), `integration/test_import_pg.py` (19: items update dry run vs apply, items seed and the still-used refusal, stock update/seed/errors in both modes, BOM detail replacement and order, orphans, marketplace seed, Shopee items, `all` atomic rollback, upload → apply → 404, errors keep nothing, bad/large/admin, production confirm, one at a time, CLI = console report), `devImport.test.ts` (3), `http.test.ts` (+1). Revised 2026-12-04 (DEV DELTA round 3, DQ19): `warehouse.import` also for admins; the page moved to Warehouse → Import; endpoints moved to `/admin/imports` (`routers/admin_imports.py`, DEV DELTA round 4, DQ20). Accept open: the maintainer's dry run on a copy of real data before the first apply |
+| T12.1 | done | 2026-12-04: **first** `test_claim_refresh.py::test_a_refresh_waiting_on_a_running_sync_fetches_again` (failed on the old code: the waiting refresh returned without fetching). `shopee_cache_manager`: `_last_sync_started` (monotonic), `mark_synced(started)`, `synced_since(asked)`; `sync_shopee_orders`: a refresh returns early inside the lock only after a sync that started after it was asked (P-56). `shopee_service._claim_after_lookup` (P-57): SN shape `\d{6}[0-9A-Z]{2,26}`, circuit check, lock, claim again, `fetch_chunk_details([sn])`, store, notify stale owners, claim only an **active** order (decided while building: a shipped or cancelled one is stored but answers 404, so a scan never claims an order no list shows); `ShopeeFetchFailed` keeps Shopee's error, so `error_not_found` (CQ8) logs `shopee.claim_lookup` `found: false` and other failures `shopee.claim_lookup.failed`; `shopee.order_chunk.failed` now logs `shopee_error`/`shopee_message` (for the next unexplained 502, CQ6). `queries.ACTIVE_ORDER_STATUSES` exported. Tests: `test_claim_refresh.py` (25: refresh rules, lookup found/unknown/empty/each failure/circuit/SN shape/stored meanwhile/claimed meanwhile/not active/waits on the lock, the chunk error), `integration/test_claim_lookup_pg.py` (4: stored and claimed, unknown stores nothing, a sync storing it meanwhile → one row, two workers → one holder); the lock and the refresh rule mutation-checked. 851 pytest with PostgreSQL, Ruff clean. `client_v1.json`/`client_v2.json` unchanged. Accept open: on the server, claim a made-up SN (404, one `shopee.claim_lookup` `found: false`) and, when one turns up, an order older than 2 days |
+| T12.2 | built, acceptance open (build 8 / 2.4.0) | 2026-12-04: `ops/ScanQueue.kt` (pure Kotlin: `Queued`/`Sending(note)`/`Failed`/`Neutral`; one coroutine reads a channel, so one send at a time in scan order; a value already waiting is refused; a rescan replaces its red or grey line; `dismiss` only for red/grey; neutral clears after 5 s; `clear` on logout; a throwing send = failed). `OpsController`: `orderQueue` (shape check → red without a call; claim; 404 → note *refreshing* → sync → claim; 409 also reloads the snapshots) and `outboundQueue` (`duplicate_scan` → neutral *… already scanned*), `pendingScans`; the blocking dialog and `blocking` are gone; success snackbars for these two dropped (the line going away and the list are the confirmation); `selectOrder(sn, itemMode)` so a claim switches to Item only when no other order scan waits (decided while building, so a scanned second order isn't typed into the SKU field). `ui/ops/ScanQueueLines.kt` under the Outbound field and above Input's mode content (visible in both modes); × is `noKeyFocus`. Logout from Device info asks when scans wait (`queue_logout_*`). Leaving the screen asks nothing: the queues live in the controller and keep sending (deviation from P-62); an admin's direct switch can't be asked. *"+n more"* became *Not shown: n* (lint `PluralsCandidate`). Strings `queue_*` in both languages; `msg_order_acquired`, `fail_acquire`, `msg_outbound_saved`, `fail_outbound` removed (unused). Tests: `ScanQueueTest` (8), `OpsControllerTest` +7 (two order scans during a slow claim both sent in order and the second selected; 404 → refresh → claim in the queue without a dialog; still 404 → red; held by another → red in the app's words; invalid SN → red, no call; outbound queued with a neutral duplicate and a red 500; logout clears); 195 unit tests, lint 0 errors. Accept open: emulator or device with a slow backend (V2_DEVICE_DAY_TODO E) |
+| T12.3 | done | 2026-12-04: `queries.acquire_order` tags `order_claimed_by_other` with `owner` (the holder's username); v1's body unchanged (params only on coded paths). API.md row lists `owner`. Android: `ServerError` maps it with `owner`, `code_order_claimed_by_other` = *Pesanan sedang dikerjakan %1$s.* / *%1$s is working on this order.* (a server without the param shows its `detail`); the scan queue's red line shows it. Console `error.order_claimed_by_other` the same with `{owner}`. Tests: `test_error_codes.py::test_a_claim_conflict_names_the_holder_on_v2_only` (v2 body with `params.owner`, v1 `{detail}` only), `test_orders_pg.py` (code and params from the real query), `ServerErrorTest::aClaimConflictNamesTheHolder`, `OpsControllerTest` red line names the holder; console param parity green. Backend 852 with PostgreSQL, Android 196 + lint 0 errors, console 141 |
+| T12.4 | built, acceptance open (build 8 / 2.4.0) | 2026-12-04: `queries.transfer_order(order_sn, to)` (order row locked like picks; 404 `order_not_found`; 409 `order_completed`; `to` must have `orders.work`, else 404 `worker_not_found`; moves `owner_user` and every **order** pick entry of the order, task picks untouched, stock unchanged; release with picks → 409 `order_has_picks` `{count}`); `shopee_service.take_over_order` / `release_order` / `reassign_order` (audit `order.take_over`/`order.release`/`order.reassign` with `{order_sn, from, to}`, only when the holder changes; `shopee_orders_update` + `pick_item_entries_update` to old and new holder and admins). Routes: `routers/v2/order_claims.py` `POST /v2/shopee/orders/{order_sn}/takeover` (gated, `require_operator`), `routers/admin_orders.py` `POST /admin/shopee/orders/{order_sn}/release` and `/reassign {username}` (`require_admin` = `require(Perm.CONSOLE)`); `OrderHolderResponse`, `OrderReassignRequest`. `route_roles.json` +3 (takeover client only; release/reassign admin and dev), `client_v2.json` +1 (takeover), OpenAPI exports and console `schema.d.ts` regenerated; `client_v1.json` unchanged. Android: a red claim line held by someone offers **Ambil alih** → confirm naming the holder → `takeOver` (line goes, order selected, *… is yours now*; a refusal alerts); `msg_order_gone` says *or taken over*. Console: `ClaimActions.vue` in an expanded claimed card (Give to… + Reassign; Release with a confirm, disabled while the order has picks); `orders` store `release`/`reassign`; `error.order_has_picks`. **Deviation:** the takeover is offered on the queue's red line only, since claims no longer raise an alert (T12.2). Tests: `integration/test_order_transfer_pg.py` (16, both stock modes: moves only order picks, stock unchanged, audit row, who is told; the new holder adds to and removes the earlier picks and the old one gets `order_not_claimed`; unclaimed/own; done 409 and unknown 404 for all three; two takeovers at once → one holder with the picks; release refused with picks then allowed; reassign to admin or unknown → 404; over-unassign still refused; mutation-checked), `OpsControllerTest` +3, console `stores/orders.test.ts`. 868 pytest with PostgreSQL, Ruff clean; Android 199 + lint 0 errors; console 142, typecheck, `check:api`, build. Accept open: emulator or device: worker B takes over worker A's order with a pick, removes that pick, and A's app says the order left the list; console release/reassign |
+| T13.1 | built, acceptance open | 2026-12-04: `queries.stocks.empty_row_census` / `drop_empty_rows`, `scripts/stock_drop_empty.py` (dry run by default, `--confirm`), reason `drop_empty`; `test_stock_drop_empty_pg.py` in both modes (NULL, blank and spaces removed; negative, located 0 and stocked rows kept; one log row each; second run a no-op). OPERATIONS, SYSTEM_REFERENCE. Accept: dry run on the server (expect 931), then `--confirm` |
+| T13.2 | built, acceptance open | 2026-12-04: `queries/stock_coverage.py` (one recursive SQL statement, resolved like `order_payload._components`), `GET /admin/stock/unrecorded?days=` → `{days, sold, located, unrecorded}`; console Stock & finder tab *Belum dicatat* (coverage line, table opening the item card, CSV), `stores/unrecorded.ts`; reason `drop_empty` labelled. `test_stock_coverage_pg.py` (round 7 cases, the window, an oracle against the payload code on the dev seed, the route), `unrecorded.test.ts`. API, SYSTEM_REFERENCE, V2_UX §2.11. Accept: on the server the tab shows 30 / 355 before any recording |
+| T13.3 | done | 2026-12-04: `order_payload.item_parts` (standard BOM down to parts, like an order line by SKU), `GET /v2/items/{sku}/parts` in `routers/v2/items.py` (workers and admins, version-gated) → `{sku, assembled, parts}`; 404 `item_not_found`. `test_item_parts_pg.py` (plain, header without details, nested with sums, unknown and case, admin 200, gate 400). `client_v1.json` unchanged; `client_v2.json` +1 route; route roles, OpenAPI regenerated. API.md |
+| T13.4 | built, acceptance open (build 9 / 2.5.0) | 2026-12-04: `ops/FinderLogic.kt`, `ui/ops/FinderScreen.kt` (tray panel; bin-lookup row; *Catat lokasi* = Count locked to the item with `StockLock(task = false)`, new `err_record_for`), `OpsController.tray`/`lastQuery`/`itemParts`, `OpsRepository.itemParts`; strings in both languages. Two deviations from P-82: the tray is a **panel of the screen, not a modal sheet** (a sheet is its own window and would take the scanner's keys), and **any single result** opens it. `FinderLogicTest`, `StockFlowTest` (recording lock), `OpsControllerTest` (single result opens, location keeps "not found" quiet, parts lookups and URL encoding, logout closes); 211 unit tests, lint clean. V2_UX §3.2, client-android README. No version bump yet (with T13.8 or at release). Accept: emulator, your UX acceptance |
+| T13.5 | done | 2026-12-04: `backend/src/layout_data.py` (schema v2 rules, `validate` per P-86, `merge`, `norm`; dependency-free); `tools/warehouse-layout/layout_to_json.py` rewritten into functions: schema v2 (`regions` cluster/stairs/lift/wc/floor, `outlines`, `locationRule`, no pin), the largest unnamed region per floor = `floor`, `cluster-locations.json` kept (defaults per P-85, written labels never rewritten), `--plot` SVGs; sample bins dropped (T13.8 has its own fixtures). `cluster-locations.json` committed: 15 named clusters, `L1-rak` → `101`. `test_layout_data.py` (committed files reproduce, floor sizes 518/190/350/343, default numbering and skips, each refusal, prefix rule, merge). README. Accept: the maintainer checks the labels and floor regions on the plots |
+| T13.6 | done | 2026-12-04: `services/layout_service.py` (reads both files from `WAREHOUSE_DATA_DIR`, validates together, merges, caches by size and mtime, ETag = hash), `routers/v2/layout.py`: `GET /v2/layout` (any login, not gated; 304; 404 `layout_missing`; 503 `layout_invalid`, never half-served) and `POST /v2/events` (gated, fixed names, ≤ 8 scalar props, one `client_event` log line). **One change to P-88:** events answer 200 `{recorded: true}`, not 204, because the v2 contract requires a 200 on every operation the app calls. `WAREHOUSE_MAP` → `features.warehouse_map`; `WAREHOUSE_VOLUME` in `compose.yaml`; `.env.example`. `test_layout_routes.py` (merge and ETag/304, a changed file, an invalid pair and bad JSON → 503 with a log line, missing → 404, login needed, the flag in `/meta` and `/v2/meta`, events logged and refused). `client_v1.json` unchanged; `client_v2.json` +2. OPERATIONS (settings, "Warehouse layout"), API.md (routes, codes), SYSTEM_REFERENCE. Accept: the maintainer copies the files to the server with the flag off |
+| T13.7 | built, acceptance open | 2026-12-04: `lib/locations.ts` (`labelIndex`, `displayLocation`, `displayLocations`, `labelOf`, `locationFromInput`; exact and prefix rules), `stores/layout.ts` (ETag revalidation, ids without a layout); labels in Stock & finder (table, picker, search, item card, changes), Orders (pick lines), Tasks (detail, count dialog); `lib/stock.ts` `filterStock`/`describeChange` take the label. Server: `layout_data.LabelIndex`, `layout_service.label_lookup`, stock CSV gains `Location Label`. Tests: `locations.test.ts`, `layout.test.ts` (304 path), `stock.test.ts` (search by label, change text), backend `test_layout_data.py` and `test_layout_routes.py` (CSV). 154 console tests. Console README, V2_UX §2.11, API.md. Accept: your look at the Stock page |
+| T13.8 | built, acceptance open (build 9 / 2.5.0) | 2026-12-04: `ops/WarehouseLayout.kt` (model, `LocationIndex`: exact and prefix matchers, `displayLocation(s)`, `fromInput`; `regionAt`, `mapPlan`), `ops/LayoutStore.kt` (10-minute refresh, file cache for offline), `ui/ops/FloorMap.kt` (clusters, landmarks, floor, outlines; highlight = fill + thick outline + bold label tag; plain labels only where they fit; zoom, pan, tap), the tray's map with floor chips, *not on the map*, cluster tap → location tray, parts' clusters; labels and typed labels in Finder, Stockkeeping (also count tasks) and Picking; trial events (`OpsController.event`); *Peta gudang* switch in the hidden settings (`ScanPrefs.mapOnDevice`, on by default) and `mapShown` = flag and switch. **Not done:** the separate *Full map* screen (MQ1, optional). **After merging step 8 (2026-12-05):** `warehouse_map` is a T8.5 device key (model, console form *Peta gudang* Ikuti perangkat / Nyala / Mati, `DeviceConfigSync` sets the switch; joins `config_version` only once set), and `LayoutStore` sends the ETag (`ApiResponse.etag`, 304 keeps the copy; `test_device_config_pg`, `devices.test.ts`, `DeviceConfigSyncTest`, `LayoutStoreTest`). `WarehouseLayoutTest`, `LayoutStoreTest`, `MapShownTest`, `OpsControllerTest` (events); 225 unit tests, lint clean. **Emulator, 2026-12-04** (API 30, local backend with `WAREHOUSE_MAP=true` and the committed layout): an item at `203` shows *L2 Cluster 1 · 203* and the highlighted cluster; the cookie kit shows chips for Lantai 2 and 3 and its parts; tapping `301` opens its location tray; *Catat lokasi* on an unrecorded item with the location typed as *L2 Cluster 5* recorded 7 at `210` and the tray redrew with the map; the six events reached `backend.log`. Found and fixed there: a highlighted label overflowing a narrow cluster (now on its own tag) and landmark labels overlapping (now only where they fit). V2_UX §3.2, client-android README. Accept: your UX acceptance, then the floor trial (T6.16) |

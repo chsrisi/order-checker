@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { REFRESH_KEY, tokenSubject, useSession } from './session'
+import { REFRESH_KEY, tokenLanguage, tokenSubject, useSession } from './session'
+import { currentLanguage, setLanguage } from '../i18n'
 
-const jwt = (sub: string) => `h.${btoa(JSON.stringify({ sub })).replace(/=+$/, '')}.s`
+const jwt = (sub: string, lang?: string) => `h.${btoa(JSON.stringify({ sub, lang })).replace(/=+$/, '')}.s`
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -12,6 +13,7 @@ describe('session store', () => {
     sessionStorage.clear()
     localStorage.clear()
   })
+  afterEach(() => setLanguage('en'))
 
   it('keeps the access token in memory and only the refresh token in sessionStorage (P-20)', async () => {
     const session = useSession()
@@ -41,7 +43,9 @@ describe('session store', () => {
     await session.login('a', 'pw')
     expect(await session.refresh()).toBe(false)
     expect(session.status).toBe('loggedOut')
-    expect(session.notice).toMatch(/Session ended/)
+    // Back on the login page, so in Indonesian (LQ16).
+    expect(session.notice).toBe('Sesi berakhir. Silakan masuk lagi.')
+    expect(currentLanguage()).toBe('id')
     expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull()
   })
 
@@ -82,5 +86,59 @@ describe('session store', () => {
   it('reads the subject of a token', () => {
     expect(tokenSubject(jwt('ops'))).toBe('ops')
     expect(tokenSubject('garbage')).toBeNull()
+  })
+
+  it('reads the language claim; missing or unknown means Indonesian (P-40)', () => {
+    expect(tokenLanguage(jwt('ops', 'en'))).toBe('en')
+    expect(tokenLanguage(jwt('ops', 'id'))).toBe('id')
+    expect(tokenLanguage(jwt('ops'))).toBe('id')
+    expect(tokenLanguage(jwt('ops', 'fr'))).toBe('id')
+    expect(tokenLanguage('garbage')).toBe('id')
+  })
+
+  it("shows the account's language after login (T10.9)", async () => {
+    const session = useSession()
+    setLanguage('id')
+    session.useFetch(async () => json(200, { access_token: jwt('admin', 'en'), refresh_token: 'R1' }))
+    await session.login('admin', 'pw')
+    expect(currentLanguage()).toBe('en')
+  })
+
+  it('shows Indonesian after login with a token without the claim (older server)', async () => {
+    const session = useSession()
+    setLanguage('en')
+    session.useFetch(async () => json(200, { access_token: jwt('admin'), refresh_token: 'R1' }))
+    await session.login('admin', 'pw')
+    expect(currentLanguage()).toBe('id')
+  })
+
+  it("restores the account's language on reload, before the app mounts", async () => {
+    const session = useSession()
+    setLanguage('id')
+    sessionStorage.setItem(REFRESH_KEY, 'R1')
+    session.useFetch(async () => json(200, { access_token: jwt('admin', 'en'), refresh_token: 'R2' }))
+    await session.restore()
+    expect(session.status).toBe('loggedIn')
+    expect(currentLanguage()).toBe('en')
+  })
+
+  it('keeps the language on a refresh mid-session; a change elsewhere waits for the next start (LQ19)', async () => {
+    const session = useSession()
+    let lang = 'en'
+    session.useFetch(async () => json(200, { access_token: jwt('admin', lang), refresh_token: 'R1' }))
+    await session.login('admin', 'pw')
+    lang = 'id'
+    expect(await session.refresh()).toBe(true)
+    expect(currentLanguage()).toBe('en')
+  })
+
+  it('returns to Indonesian on logout (LQ16)', async () => {
+    const session = useSession()
+    session.useFetch(async () => json(200, { access_token: jwt('admin', 'en'), refresh_token: 'R1' }))
+    await session.login('admin', 'pw')
+    expect(currentLanguage()).toBe('en')
+    await session.logout()
+    expect(currentLanguage()).toBe('id')
+    expect(localStorage.length).toBe(0)
   })
 })

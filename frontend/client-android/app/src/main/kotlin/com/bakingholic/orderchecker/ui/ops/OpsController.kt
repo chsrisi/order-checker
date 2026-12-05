@@ -5,9 +5,18 @@ import com.bakingholic.orderchecker.api.model.StockUpdateResponse
 import com.bakingholic.orderchecker.api.model.WarehouseItemResponse
 import com.bakingholic.orderchecker.ops.ActionResult
 import com.bakingholic.orderchecker.ops.ORDER_SN_PATTERN
+import androidx.annotation.StringRes
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.UiText
 import com.bakingholic.orderchecker.ops.OpsRepository
+import com.bakingholic.orderchecker.ops.QueueOutcome
+import com.bakingholic.orderchecker.ops.ScanQueue
 import com.bakingholic.orderchecker.ops.StockItem
 import com.bakingholic.orderchecker.ops.StockPlan
+import com.bakingholic.orderchecker.ops.LayoutStore
+import com.bakingholic.orderchecker.ops.LocationIndex
+import com.bakingholic.orderchecker.ops.Tray
+import com.bakingholic.orderchecker.ops.matchLocation
 import com.bakingholic.orderchecker.api.model.TaskPickResponse
 import com.bakingholic.orderchecker.ops.taskPickWarning
 import com.bakingholic.orderchecker.ops.displayCode
@@ -23,7 +32,10 @@ import kotlinx.coroutines.launch
  * A message for the operator, shown like v1 (kept on purpose, V2_DELTA D8 / Q31): [alert] as a
  * dialog that must be dismissed, otherwise a snackbar.
  */
-data class UiMessage(val text: String, val isError: Boolean = false, val alert: Boolean = false)
+data class UiMessage(val text: UiText, val isError: Boolean = false, val alert: Boolean = false) {
+    /** A server `detail`, shown as it came. */
+    constructor(text: String, isError: Boolean = false, alert: Boolean = false) : this(UiText.Raw(text), isError, alert)
+}
 
 /**
  * The operator actions of the scaffold screens (V2_UX §2.2), with v1's messages. Lives in the
@@ -37,7 +49,16 @@ sealed interface ItemLookup {
 
     data object Several : ItemLookup
 
-    data class Failed(val message: String) : ItemLookup
+    data class Failed(val message: UiText) : ItemLookup
+}
+
+/** The parts of an item for the Finder tray (T13.3). */
+sealed interface PartsLookup {
+    data object Plain : PartsLookup
+
+    data class Parts(val parts: List<Triple<String, String?, Int>>) : PartsLookup
+
+    data class Failed(val message: UiText) : PartsLookup
 }
 
 class OpsController(
@@ -45,19 +66,54 @@ class OpsController(
     private val scope: CoroutineScope,
     /** `/v2/meta` `stock_location_mode` (`single` | `multi`), null until the meta is loaded. */
     val stockMode: StateFlow<String?> = MutableStateFlow(null),
+    /** The warehouse layout for labels and the map (T13.8); none in tests that don't need it. */
+    private val layouts: LayoutStore? = null,
+    /** `features.warehouse_map` and this device's switch (P-91): draw the map in the tray. */
+    val mapEnabled: StateFlow<Boolean> = MutableStateFlow(false),
 ) {
+    /** Location ids ↔ clusters and labels; empty until a layout is known. */
+    val locations: StateFlow<LocationIndex> = layouts?.index ?: MutableStateFlow(LocationIndex.EMPTY)
+
+    /** Fetches the layout when the cached one is old; screens that show locations call it. */
+    fun refreshLayout() {
+        val store = layouts ?: return
+        scope.launch { store.refresh() }
+    }
+
+    /** A trial event (P-88): sent in the background, a failure is ignored, nothing waits. */
+    fun event(name: String, vararg props: Pair<String, Any?>) {
+        scope.launch { runCatching { repo.postEvent(name, props.toMap()) } }
+    }
+
     private val _selectedOrder = MutableStateFlow<String?>(null)
     val selectedOrder: StateFlow<String?> = _selectedOrder
     private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 8)
     val messages: SharedFlow<UiMessage> = _messages
 
-    /** A blocking progress text ("order not found, attempting backend refresh"), or null. */
-    private val _blocking = MutableStateFlow<String?>(null)
-    val blocking: StateFlow<String?> = _blocking
+    /** The Picking order scans (T12.2): claimed one at a time, in the order scanned. */
+    val orderQueue = ScanQueue(scope) { orderSn, note -> claim(orderSn, note) }
+
+    /** The Outbound label scans (T12.2). */
+    val outboundQueue = ScanQueue(scope) { label, _ -> saveOutbound(label) }
+
+    /** Scans queued or being sent on either screen; logging out would lose them (P-62). */
+    val pendingScans: Int get() = orderQueue.waiting + outboundQueue.waiting
     private val _saving = MutableStateFlow(false)
     val saving: StateFlow<Boolean> = _saving
     private val _found = MutableStateFlow<List<WarehouseItemResponse>?>(null)
     val found: StateFlow<List<WarehouseItemResponse>?> = _found
+
+    /** The last Finder search, for the bin-lookup row (P-83). */
+    private val _lastQuery = MutableStateFlow("")
+    val lastQuery: StateFlow<String> = _lastQuery
+
+    /** The Finder tray (T13.4): kept here, so it survives leaving the Finder. */
+    private val _tray = MutableStateFlow<Tray?>(null)
+    val tray: StateFlow<Tray?> = _tray
+
+    fun openTray(tray: Tray?) {
+        _tray.value = tray
+    }
 
     /** Bumped when a pop-up closes: the visible screen puts the cursor back into its scan field. */
     private val _refocus = MutableStateFlow(0)
@@ -67,25 +123,27 @@ class OpsController(
         _refocus.value++
     }
 
-    private fun say(text: String, isError: Boolean = false, alert: Boolean = false) {
+    private fun say(text: UiText, isError: Boolean = false, alert: Boolean = false) {
         _messages.tryEmit(UiMessage(text, isError, alert))
     }
 
+    private fun say(@StringRes id: Int, vararg args: Any) = say(UiText.res(id, *args))
+
     /** v1's failure handling: 409 (duplicate) as an alert with the server's detail. */
-    private fun failed(result: ActionResult.Failed, fallback: String) = when {
-        result.code == 409 -> say(result.detail, isError = true, alert = true)
+    private fun failed(result: ActionResult.Failed, @StringRes fallback: Int) = when {
+        result.code == 409 -> say(result.message, isError = true, alert = true)
         else -> say(failureText(result, fallback), isError = true)
     }
 
     /** The wording of a failed call, for screens that show it inline instead of as a message. */
-    fun failureText(result: ActionResult.Failed, fallback: String): String = when {
-        result.code == 0 -> "Cannot connect to server. Please check your network connection."
-        result.code >= 500 -> "Server error occurred."
-        else -> "$fallback ${result.detail}".trim()
+    fun failureText(result: ActionResult.Failed, @StringRes fallback: Int): UiText = when {
+        result.code == 0 -> UiText.res(R.string.err_offline)
+        result.code >= 500 -> UiText.res(R.string.err_server)
+        else -> UiText.join(UiText.res(fallback), result.message)
     }
 
     /** 409: this screen is stale (a push may have been missed), so reload it. */
-    private fun orderFailed(result: ActionResult.Failed, fallback: String) {
+    private fun orderFailed(result: ActionResult.Failed, @StringRes fallback: Int) {
         failed(result, fallback)
         if (result.code == 409) repo.requestSnapshots()
     }
@@ -121,17 +179,18 @@ class OpsController(
                 if (before != null && orders.none { it.orderSn == selected }) {
                     selectOrder(null)
                     if (repo.ordersLoaded.value) { // else: logged out
-                        say("${displayCode(before)} (${before.orderSn}) is no longer in your list: it was completed, cancelled or released.", alert = true)
+                        say(UiText.res(R.string.msg_order_gone, displayCode(before), before.orderSn), alert = true)
                     }
                 }
             }
         }
     }
 
-    fun selectOrder(orderSn: String?) {
+    /** Selects [orderSn]; Input switches to the Item mode unless [itemMode] says otherwise. */
+    fun selectOrder(orderSn: String?, itemMode: Boolean = orderSn != null) {
         if (orderSn != _selectedOrder.value) _pendingSku.value = null
         _selectedOrder.value = orderSn
-        _itemMode.value = orderSn != null
+        _itemMode.value = itemMode && orderSn != null
     }
 
     fun setItemMode(on: Boolean) {
@@ -144,42 +203,74 @@ class OpsController(
     }
 
     fun clear() {
+        orderQueue.clear()
+        outboundQueue.clear()
         selectOrder(null)
         _found.value = null
+        _tray.value = null
+        _lastQuery.value = ""
         repo.clear()
     }
 
-    /** Order mode: claim the scanned order; on 404 sync Shopee once and retry (v1). */
+    /** Order mode: queue the scanned order number for a claim (T12.2). */
     fun acquire(orderSn: String) {
-        if (!ORDER_SN_PATTERN.matches(orderSn)) {
-            say("Invalid Order SN. Must start with YYMMDD.", isError = true, alert = true)
-            return
-        }
-        launchSaving {
-            var result = repo.acquire(orderSn)
+        orderQueue.offer(orderSn.trim())
+    }
+
+    /** The wording of a failed queued scan: offline, server trouble, or what the server said. */
+    private fun queueFailure(result: ActionResult.Failed): UiText = when {
+        result.code == 0 -> UiText.res(R.string.err_offline)
+        result.code >= 500 -> UiText.res(R.string.err_server)
+        else -> result.message
+    }
+
+    /**
+     * One queued order scan: claim it; on 404 sync Shopee once and claim again (v1), shown as a
+     * note on the line instead of a blocking dialog. The order is selected; Input switches to the
+     * Item mode only when no other order scan is waiting, so the next one stays visible.
+     */
+    private suspend fun claim(orderSn: String, note: (UiText) -> Unit): QueueOutcome {
+        if (!ORDER_SN_PATTERN.matches(orderSn)) return QueueOutcome.Failed(UiText.res(R.string.msg_invalid_sn))
+        var result = repo.acquire(orderSn)
+        if (result is ActionResult.Failed && result.code == 404) {
+            note(UiText.res(R.string.msg_order_refresh))
+            val synced = repo.syncOrders()
+            result = if (synced is ActionResult.Ok) repo.acquire(orderSn) else result
             if (result is ActionResult.Failed && result.code == 404) {
-                _blocking.value = "order not found, attempting backend refresh"
-                val synced = repo.syncOrders()
-                result = if (synced is ActionResult.Ok) repo.acquire(orderSn) else result
-                _blocking.value = null
-                if (result is ActionResult.Failed && result.code == 404) {
-                    say("order not found, please have a check", isError = true, alert = true)
-                    return@launchSaving
-                }
+                return QueueOutcome.Failed(UiText.res(R.string.msg_order_not_found))
             }
-            when (result) {
-                is ActionResult.Ok -> {
-                    say("Order acquired successfully.")
-                    selectOrder(orderSn)
-                }
-                is ActionResult.Failed -> failed(result, "Failed to acquire order.")
+        }
+        return when (result) {
+            is ActionResult.Ok -> {
+                selectOrder(orderSn, itemMode = orderQueue.waiting <= 1) // this line still counts
+                QueueOutcome.Done
             }
+            is ActionResult.Failed -> {
+                if (result.code == 409) repo.requestSnapshots()
+                val holder = result.params["owner"].takeIf { result.errorCode == "order_claimed_by_other" }
+                QueueOutcome.Failed(queueFailure(result), heldBy = holder)
+            }
+        }
+    }
+
+    /**
+     * Takes an order another worker holds, with its picks, after the worker confirmed (T12.4).
+     * Its red line goes and the order is selected; a refusal is an alert.
+     */
+    fun takeOver(orderSn: String) = launchSaving {
+        when (val r = repo.takeOver(orderSn)) {
+            is ActionResult.Ok -> {
+                orderQueue.resolve(orderSn)
+                selectOrder(orderSn)
+                say(R.string.msg_taken_over, orderSn)
+            }
+            is ActionResult.Failed -> failed(r, R.string.fail_take_over)
         }
     }
 
     /** Item mode: picks the pending SKU into the selected order; warns, never blocks (Q63). */
     fun pick(qty: Int) {
-        val orderSn = _selectedOrder.value ?: return say("No order selected.", alert = true)
+        val orderSn = _selectedOrder.value ?: return say(UiText.res(R.string.msg_no_order), alert = true)
         val sku = _pendingSku.value ?: return
         _pendingSku.value = null
         launchSaving {
@@ -187,9 +278,9 @@ class OpsController(
                 is ActionResult.Ok -> {
                     val order = repo.orders.value.firstOrNull { it.orderSn == orderSn }
                     val warning = order?.let { pickWarning(it, result.value.sku, result.value.qty) }
-                    if (warning != null) say(warning, alert = true) else say("Scan entry posted.")
+                    if (warning != null) say(warning, alert = true) else say(R.string.msg_scan_posted)
                 }
-                is ActionResult.Failed -> orderFailed(result, "Failed to post scan entry.")
+                is ActionResult.Failed -> orderFailed(result, R.string.fail_scan)
             }
         }
     }
@@ -197,15 +288,22 @@ class OpsController(
     /** Takes a quantity off an order; it goes back to stock at once. */
     fun unassign(orderSn: String, sku: String, qty: Int) = launchSaving {
         when (val r = repo.unassign(orderSn, sku, qty)) {
-            is ActionResult.Ok -> say("Returned $qty × $sku to stock.")
-            is ActionResult.Failed -> orderFailed(r, "Failed to unassign.")
+            is ActionResult.Ok -> say(R.string.msg_returned, qty, sku)
+            is ActionResult.Failed -> orderFailed(r, R.string.fail_unassign)
         }
     }
 
-    fun outbound(content: String) = launchSaving {
-        when (val r = repo.outbound(content)) {
-            is ActionResult.Ok -> say("Item saved successfully.")
-            is ActionResult.Failed -> failed(r, "Failed to save item.")
+    /** Queues an outbound label (T12.2). */
+    fun outbound(content: String) {
+        outboundQueue.offer(content.trim())
+    }
+
+    /** One queued label: a label this worker already has open is recorded, so it is neutral (P-61). */
+    private suspend fun saveOutbound(label: String): QueueOutcome = when (val r = repo.outbound(label)) {
+        is ActionResult.Ok -> QueueOutcome.Done
+        is ActionResult.Failed -> when (r.errorCode) {
+            "duplicate_scan" -> QueueOutcome.Neutral(UiText.res(R.string.queue_already_scanned, label))
+            else -> QueueOutcome.Failed(queueFailure(r))
         }
     }
 
@@ -228,7 +326,7 @@ class OpsController(
                         else -> r.value.firstOrNull { it.sku.equals(query, ignoreCase = true) }
                             ?.let { ItemLookup.Found(StockItem(it.sku, it.itemName)) } ?: ItemLookup.Several
                     }
-                    is ActionResult.Failed -> ItemLookup.Failed(failureText(r, "Lookup failed."))
+                    is ActionResult.Failed -> ItemLookup.Failed(failureText(r, R.string.fail_lookup))
                 },
             )
         }
@@ -242,15 +340,15 @@ class OpsController(
     // ------------------------------------------------------------------ tasks (T9.4)
 
     /** A count task's confirmed count (the guided Count in task mode): error text or null. */
-    fun countTask(taskId: Int, plan: StockPlan, onResult: (error: String?) -> Unit) = launchSaving {
+    fun countTask(taskId: Int, plan: StockPlan, onResult: (error: UiText?) -> Unit) = launchSaving {
         when (val r = repo.countTask(taskId, plan.sku, plan.qty, plan.location)) {
             is ActionResult.Ok -> {
-                say("Count saved. Task done.")
+                say(R.string.msg_count_done)
                 onResult(null)
             }
             is ActionResult.Failed -> {
                 if (r.code == 404 || r.code == 409) repo.refreshTasks() // reassigned or cancelled meanwhile
-                onResult(if (r.code == 409 || r.code == 404) r.detail else failureText(r, "Failed to save the count."))
+                onResult(if (r.code == 409 || r.code == 404) r.message else failureText(r, R.string.fail_count))
             }
         }
     }
@@ -262,20 +360,20 @@ class OpsController(
                 val task = repo.tasks.value.firstOrNull { it.id == taskId }
                 val warning = task?.let { taskPickWarning(it, r.value.sku, r.value.qty) }
                 when {
-                    r.value.status == TaskPickResponse.Status.DONE -> say("Task done.")
+                    r.value.status == TaskPickResponse.Status.DONE -> say(R.string.msg_task_done)
                     warning != null -> say(warning, alert = true)
-                    else -> say("Scan entry posted.")
+                    else -> say(R.string.msg_scan_posted)
                 }
                 onDone(r.value)
             }
-            is ActionResult.Failed -> taskFailed(r, "Failed to post scan entry.")
+            is ActionResult.Failed -> taskFailed(r, R.string.fail_scan)
         }
     }
 
     fun unassignTask(taskId: Int, sku: String, qty: Int) = launchSaving {
         when (val r = repo.unassignTask(taskId, sku, qty)) {
-            is ActionResult.Ok -> say(if (r.value.status == TaskPickResponse.Status.DONE) "Returned $qty × $sku to stock. Task done." else "Returned $qty × $sku to stock.")
-            is ActionResult.Failed -> taskFailed(r, "Failed to unassign.")
+            is ActionResult.Ok -> say(if (r.value.status == TaskPickResponse.Status.DONE) R.string.msg_returned_done else R.string.msg_returned, qty, sku)
+            is ActionResult.Failed -> taskFailed(r, R.string.fail_unassign)
         }
     }
 
@@ -283,26 +381,41 @@ class OpsController(
     fun blockTask(taskId: Int, reason: String, onDone: () -> Unit) = launchSaving {
         when (val r = repo.blockTask(taskId, reason)) {
             is ActionResult.Ok -> {
-                say("Sent to the admin: $reason")
+                say(R.string.msg_sent_admin, reason)
                 onDone()
             }
-            is ActionResult.Failed -> taskFailed(r, "Failed to report the problem.")
+            is ActionResult.Failed -> taskFailed(r, R.string.fail_block)
         }
     }
 
     /** 404/409: the task changed elsewhere (reassigned, cancelled, done), so reload the list. */
-    private suspend fun taskFailed(result: ActionResult.Failed, fallback: String) {
-        if (result.code == 404) say(result.detail, isError = true, alert = true) else failed(result, fallback)
+    private suspend fun taskFailed(result: ActionResult.Failed, @StringRes fallback: Int) {
+        if (result.code == 404) say(result.message, isError = true, alert = true) else failed(result, fallback)
         if (result.code == 404 || result.code == 409) repo.refreshTasks()
     }
 
+    /**
+     * A Finder search. One result opens its tray straight away (P-82); a location on record
+     * keeps "not found" quiet, since the bin-lookup row answers it (P-83).
+     */
     fun find(query: String) = launchSaving {
+        _lastQuery.value = query
         when (val r = repo.findItems(query)) {
             is ActionResult.Ok -> {
                 _found.value = r.value
-                if (r.value.isEmpty()) say("No items found.")
+                val single = r.value.singleOrNull()
+                _tray.value = single?.let { Tray.Item(it.sku, it.itemName) }
+                val bin = matchLocation(repo.stocks.value, query) != null
+                if (r.value.isEmpty() && !bin) say(R.string.msg_no_items)
             }
-            is ActionResult.Failed -> failed(r, "Search failed.")
+            is ActionResult.Failed -> failed(r, R.string.fail_search)
         }
+    }
+
+    /** An assembled item's parts for its tray: null when it isn't assembled. */
+    suspend fun itemParts(sku: String): PartsLookup = when (val r = repo.itemParts(sku)) {
+        is ActionResult.Ok ->
+            if (r.value.assembled) PartsLookup.Parts(r.value.parts.map { Triple(it.sku, it.itemName, it.quantity) }) else PartsLookup.Plain
+        is ActionResult.Failed -> PartsLookup.Failed(failureText(r, R.string.tray_parts_failed))
     }
 }

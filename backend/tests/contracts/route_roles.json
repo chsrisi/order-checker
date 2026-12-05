@@ -1,0 +1,680 @@
+{
+  "DELETE /admin/clear/outbound-items": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "DELETE /admin/dev/accounts/{username}": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "DELETE /admin/devices/{device_id}/assign": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "DELETE /admin/devices/{device_id}/commands/{kind}": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "DELETE /admin/users": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "DELETE /pick-items/{entry_id}": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "GET /.well-known/jwks.json": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "GET /admin/bom/headers": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/bom/tree": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/dev/accounts": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "GET /admin/dev/audit": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "GET /admin/dev/logs": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "GET /admin/dev/shopee/auth-link": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "GET /admin/devices": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/export/scans": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/export/stocks": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/history/days": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/history/days/{day}": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/history/outbound": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/history/shopee/orders": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/login-requests": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/lookup": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/me": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/order-tasks": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/shopee-config": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "GET /admin/shopee-config/ip": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/stock-changes": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/stock/unrecorded": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/tasks": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/tasks/{task_id}": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/users": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /items/find": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "GET /meta": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "GET /outbound": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "GET /pick-items": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "GET /shopee/orders": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "GET /stocks": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "GET /v2/client/apk/{version_code}": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "GET /v2/client/latest": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "GET /v2/device/config": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "GET /v2/items/find": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "GET /v2/items/{sku}/parts": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "GET /v2/layout": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "GET /v2/meta": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "GET /v2/shopee/orders": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "GET /v2/tasks": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "PATCH /admin/devices/{device_id}": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/dev/accounts": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "POST /admin/dev/accounts/{username}/password": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "POST /admin/devices/enrollment-code": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/devices/{device_id}/approve": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/devices/{device_id}/assign": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/devices/{device_id}/commands": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/devices/{device_id}/logout": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/devices/{device_id}/revoke": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/imports": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/imports/{import_id}/apply": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/login-requests/{request_id}/approve": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/login-requests/{request_id}/deny": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/shopee-config": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "POST /admin/shopee-config/exchange": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "POST /admin/shopee-config/lock": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "POST /admin/shopee-config/unlock": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "POST /admin/shopee/orders/{order_sn}/reassign": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/shopee/orders/{order_sn}/release": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/tasks/count": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/tasks/pick": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/tasks/{task_id}/cancel": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/tasks/{task_id}/close": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/tasks/{task_id}/reassign": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/users": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/users/{username}/logout": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/users/{username}/password": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /auth/admin": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /auth/login": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /auth/logout": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /auth/refresh": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /auth/register": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /auth/ws-token": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "POST /outbound": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "POST /outbound/close": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /pick-items": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "POST /pick-items/unassign": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "POST /pick-items/{entry_id}/assign": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "POST /shopee/orders/acquire": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "POST /shopee/reset-cache-state": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /stocks/update": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "POST /v2/auth/login": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/auth/login-requests": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/auth/login-requests/{request_id}/cancel": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/auth/login-requests/{request_id}/poll": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/auth/logout": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/auth/refresh": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/auth/ws-token": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "POST /v2/device/ack": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/device/enroll": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/device/register": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "POST /v2/device/state": {
+    "login": false,
+    "client": false,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/events": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "POST /v2/outbound": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/shopee/orders/acquire": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/shopee/orders/{order_sn}/picks": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/shopee/orders/{order_sn}/picks/unassign": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/shopee/orders/{order_sn}/takeover": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/stocks/update": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
+  "POST /v2/tasks/{task_id}/block": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/tasks/{task_id}/count": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/tasks/{task_id}/picks": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/tasks/{task_id}/picks/unassign": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "PUT /admin/devices/{device_id}/config": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "PUT /admin/me/language": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "PUT /admin/users/{username}/language": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "PUT /v2/me/language": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  }
+}

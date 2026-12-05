@@ -7,6 +7,7 @@ import SyncActions from './SyncActions.vue'
 import { useOrders } from '../../stores/orders'
 import { useOrdersBoard } from '../../stores/ordersBoard'
 import { groupByStatus, statusLabel } from '../../lib/orders'
+import { t } from '../../i18n'
 
 /** The order list on its own: mobile's Orders tab and the deprecated two-list layout. */
 const store = useOrders()
@@ -20,15 +21,15 @@ const firstPacked = (list: { order_sn: string }[], i: number) => isPacked(list[i
 <template>
   <div class="pane">
     <div class="toolbar">
-      <NText strong style="font-size: 16px">Ongoing orders</NText>
+      <NText strong style="font-size: 16px">{{ t('orders.ongoingTitle') }}</NText>
       <SyncActions />
     </div>
     <OrderFilters />
 
     <NSpin v-if="!store.loaded.orders" style="display: block; margin: 32px auto" />
-    <NEmpty v-else-if="store.orders.length === 0" description="No ongoing orders." style="margin: 24px 0" />
-    <NEmpty v-else-if="board.filtered.length === 0" description="No order matches the filters." style="margin: 24px 0">
-      <template #extra><NButton size="small" @click="board.clearFilters()">Clear filters</NButton></template>
+    <NEmpty v-else-if="store.orders.length === 0" :description="t('orders.noOngoing')" style="margin: 24px 0" />
+    <NEmpty v-else-if="board.filtered.length === 0" :description="t('orders.noMatch')" style="margin: 24px 0">
+      <template #extra><NButton size="small" @click="board.clearFilters()">{{ t('orders.clearFilters') }}</NButton></template>
     </NEmpty>
     <div v-else class="list">
       <section v-for="g in groups" :key="g.status">
@@ -38,7 +39,7 @@ const firstPacked = (list: { order_sn: string }[], i: number) => isPacked(list[i
         </button>
         <template v-if="!board.collapsed.has(g.status)">
           <template v-for="(o, i) in g.orders" :key="o.order_sn">
-            <div v-if="firstPacked(g.orders, i)" class="divider"><span>Packed · {{ packedCount(g.orders) }}</span></div>
+            <div v-if="firstPacked(g.orders, i)" class="divider"><span>{{ t('orders.packedDivider', { n: packedCount(g.orders) }) }}</span></div>
             <OrderCard
               :order="o"
               :picks="store.picks"

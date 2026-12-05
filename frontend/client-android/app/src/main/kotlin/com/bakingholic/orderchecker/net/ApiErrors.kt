@@ -11,8 +11,11 @@ class UpgradeRequiredException(val minSupportedVersionCode: Int?) : Exception("C
 /** No valid session any more: the app must show the login screen. */
 class NotLoggedInException : Exception("Not logged in")
 
-/** A backend answer other than success, with its `detail`. */
-class ApiException(val code: Int, val detail: String?) : Exception("HTTP $code: ${detail ?: ""}")
+/** A backend answer other than success, with its `detail` and (T10.3) error code. */
+class ApiException(val code: Int, val detail: String?, val error: ServerError = ServerError(detail)) :
+    Exception("HTTP $code: ${detail ?: ""}") {
+    constructor(code: Int, error: ServerError) : this(code, error.detail, error)
+}
 
 /** App-wide events the UI reacts to. */
 sealed interface AppEvent {

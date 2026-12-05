@@ -37,6 +37,8 @@ services:
       # Published operator-app APKs + latest.json (T6.5); written on the host by
       # scripts.publish_client_release, read-only for the app.
       - "${RELEASES_VOLUME:-./data/releases}:/app/data/releases:ro"
+      # Warehouse layout and cluster labels (T13.6), copied from tools/warehouse-layout.
+      - "${WAREHOUSE_VOLUME:-./data/warehouse}:/app/data/warehouse:ro"
       - "${LOGS_VOLUME:-./logs}:/app/logs"
     secrets:
       - source: database_url

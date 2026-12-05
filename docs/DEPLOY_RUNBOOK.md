@@ -1,0 +1,310 @@
+# Deploy runbook
+
+How a backend + console release is deployed on the server, how to roll it back, and the extra
+steps each release needed. The checklist that leads up to a deploy (release PR, version, tag,
+Android app) is [RELEASE.md](RELEASE.md).
+
+## 1. When to deploy
+
+**Outside operating hours.** Nobody is working, so nothing needs announcing, no picks or scans
+are interrupted, and there is time to roll back before the next shift. A release that logs
+everyone out (the release notes say so) only means operators log in at the start of their next
+shift.
+
+**During operating hours only for an urgent fix.** Then:
+
+- tell the operators first, and ask them to finish their open picks and scans;
+- keep the window short: back up, deploy, smoke test, nothing optional;
+- leave anything that can wait (a migration that rewrites tables under a lock, closing public
+  update access, an app rollout) for the next quiet time.
+
+Two things about the quiet hours:
+
+- The background Shopee sync rests during `SHOPEE_AUTO_SYNC_PAUSE` (default `21:00-06:00`,
+  OPERATIONS). A deploy at night is inside that rest, so use **Sync Shopee** in the console to
+  test the sync instead of waiting for it.
+- Never combine two rollouts in one window: for example a server release and closing public
+  update access (OPERATIONS "Closing public update access"), or the warehouse map rollout.
+
+## 2. The window
+
+1. **Before you start:** check the release's own steps in §4 (secrets, `.env` changes, scripts
+   to run). If a v1 device is still in use and the release logs everyone out, tell the
+   operators they'll log in at the start of their next shift.
+2. **Back up** (keep for at most 90 days, ideally 30; see OPERATIONS "Data Retention"):
+
+   ```bash
+   cd backend
+   docker compose exec -T db pg_dump -U postgres -Fc bakingholic > backup-$(date +%F).dump
+   docker compose exec -T redis sh -c 'REDISCLI_AUTH="$(cat /run/secrets/redis_password 2>/dev/null)" redis-cli SAVE'
+   tar czf keys-$(date +%F).tgz data/keys
+   ```
+
+   (Before v0.4.0, Redis has no password, so the `REDISCLI_AUTH` part is empty and still works.)
+3. **Deploy:**
+
+   ```bash
+   git fetch --tags && git checkout vX.Y.Z
+   docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+   docker compose -f compose.yaml -f compose.prod.yaml logs -f server   # migrations + "startup_config_accepted"
+   ```
+
+   If startup is refused, the log lists every configuration problem (OPERATIONS
+   "Environment Profiles"). Fix them and run `up -d` again.
+4. **Smoke test:**
+   - console (`/console/`): log in; Workers, Orders, Devices and Stock & finder load;
+     **Sync Shopee** finishes
+   - `curl -s http://192.168.1.50:8000/v2/meta` shows the new `server_version`
+   - the operator app on one scanner (a test operator): log in, claim an order, add a pick and
+     remove it (the stock comes back), scan a test label
+   - close the test label in the console (or use a synthetic one)
+   - only while a v1 device is still in use: the same on v1
+5. **Before the next shift:** if the release notes ask operators for something (log in again,
+   update the app), make sure they know. The v1 app stops reconnecting after a long restart:
+   operators tap *retry* on its connection banner (KNOWN_LIMITATIONS #8).
+
+## 3. Rollback
+
+1. `git checkout <previous tag>`
+2. If the new release added migrations, run `docker compose exec server alembic downgrade <previous head revision>` **before** switching code. Each release section in §4 names the revision.
+3. `docker compose ... up -d --build`
+4. If the token identity (`APP_ENV`, `JWT_AUDIENCE`, `JWT_ISSUER`) or the keys differ between the two versions, operators log in again.
+5. If data must be restored: `pg_restore -U postgres -d bakingholic --clean backup-<date>.dump`, then restore `data/keys` (a database restore without the keys forces a relogin) and the Redis volume (it holds the Shopee tokens).
+
+## 4. Release-specific steps
+
+Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
+sections are the record of what was run.
+
+### v0.8.0: device control, per-worker language, dev account and imports, order claims, Finder tray and warehouse map (no relogin)
+
+Contract v1 is unchanged (`client_v1.json` identical to v0.7.0); contract v2 only grows (new
+routes, and an optional `X-Device-Token` header on the update endpoints). Nobody logs in again:
+access tokens gain a `lang` claim, and permissions are read from the account, not the token.
+
+Migrations, in order, all additive for v1:
+
+- `b8e2d4f6a1c3` (down revision `a7d1c3e5f2b4`): `auth.users.language`, nullable, CHECK
+  `'id'` or `'en'` (NULL = Indonesian).
+- `c3f5a7b9d1e2` (down revision `b8e2d4f6a1c3`): CHECK on `auth.users.scope` (`client`,
+  `admin`, `dev`) and the table `auth.audit_log`. **It fails if any account has another role**:
+  check first (step 1).
+- `d7e9a1c3b5f2` (down revision `c3f5a7b9d1e2`): `auth.devices.config` JSONB, nullable.
+
+Rollback: delete a `dev` account first if one was created (on v0.7.0 it would be a role with no
+permissions), then `alembic downgrade a7d1c3e5f2b4` and check out `v0.7.0`. Lost on the way
+down: the workers' languages, the audit log and the settings pushed to devices. Android builds
+from 7 (2.3.0) on call routes that arrive with this release (`/v2/me`, the takeover, the device
+config, the layout); after a rollback they lose those features, so publish 2.5.0 only once this
+deploy has held.
+
+**Before the window** (on the server, nothing restarts):
+
+1. Roles: `docker compose -f compose.yaml -f compose.prod.yaml exec db psql -U postgres -d bakingholic -c "SELECT scope, count(*) FROM auth.users GROUP BY 1"`.
+   Only `client` and `admin` may appear. Anything else: stop and ask.
+2. The image build now installs with uv: it pulls `ghcr.io/astral-sh/uv:0.13.10` and reads
+   `pyproject.toml` + `uv.lock` (no `requirements.txt` any more). The server needs to reach
+   `ghcr.io` during `up --build`.
+3. Warehouse layout (T13.5, T13.6): after checking out the tag, `mkdir -p data/warehouse` next
+   to `data/keys` and copy `../tools/warehouse-layout/warehouse-layout.json` and
+   `cluster-locations.json` into it. It is mounted read-only (`WAREHOUSE_VOLUME`). Without the
+   files, `/v2/layout` answers 404 `layout_missing` and no labels show; nothing else changes.
+4. `.env`, all optional with safe defaults (OPERATIONS): leave `WAREHOUSE_MAP=false` (the map
+   trial comes later) and `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN=false` (closing update access is
+   its own later window). Set `DEVICE_ENROLL_ADDRESS=http://192.168.1.50:8000` if enrollment
+   by QR should work on device day 2.
+
+**In the window:** §2. The log shows the three migrations, then `startup_config_accepted`.
+`up -d --build` also rebuilds the admin web image (console changes).
+
+**After the deploy** (same window, or another quiet time):
+
+5. Empty stock rows (T13.1, MQ17): `docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.stock_drop_empty`
+   counts them (expect 931); the same command with `--confirm` removes them, logged
+   `drop_empty`. Rows with stock or a location are never touched.
+6. Dev account (T11.3), if wanted now: `docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.create_account <username> --role dev`
+   (asks the password twice).
+7. Smoke test, in addition to §2:
+   - `curl -s http://192.168.1.50:8000/v2/meta`: `"server_version":"0.8.0"`, and
+     `features.warehouse_map` false
+   - console: Warehouse → Stock & finder shows labels such as *L2 Cluster 1 · 203* (with the layout
+     files) and the *Belum dicatat* tab (T13.2: 30 / 355 before any recording); Warehouse →
+     Import loads; Devices shows "Update token" per device
+   - the account menu's language switch saves (per worker now)
+8. Then publish Android 2.5.0 (versionCode 9) as RELEASE.md §5, without raising
+   `--min-supported`.
+
+Release notes: workers choose their own language (Indonesian by default), on the scanner and in
+the console; admins see who holds an order and can release or reassign it, and workers can take
+one over; a scanned order unknown to the server is fetched from Shopee on claim; scans queue on
+the scanner instead of blocking; the console gets Warehouse → Import, a dev account with the log
+viewer and Shopee tools, the Shopee IP warning, location labels and the list of sold parts with
+no location; devices get per-device settings, *Update now* and QR enrollment from the console;
+the scanner's Finder shows each location with its quantity, an assembled item's parts, and a
+*Catat lokasi* shortcut (the map stays off until its trial). Nothing changes for the v1 app.
+
+### v0.7.0: v2 parity, tasks, worker switch, time-zone aware timestamps (no relogin, no client change)
+
+Contract v1 is unchanged (`client_v1.json` identical to v0.6.0); contract v2 only gains
+operations and fields. Token identity and sessions are unchanged, so nobody logs in again.
+
+Migrations, in order:
+
+- `f6c9a4b2d3e5` (down revision `e5b8f3a1c2d4`) turns the timestamps into `timestamptz`.
+  It rewrites each table once under a lock, so run it inside the window (§2).
+- `a7d1c3e5f2b4` (down revision `f6c9a4b2d3e5`) adds `orders.tasks`, `orders.task_lines` and a
+  nullable `pick_item_entries.task_line_id`; `owner_user` becomes nullable behind the CHECK
+  `ck_pick_item_entries_owner`. Additive for v1 and order picks.
+
+Rollback: `alembic downgrade e5b8f3a1c2d4`, then check out `v0.6.0`. Downgrading past
+`a7d1c3e5f2b4` **deletes task picks without returning their stock** (the goods left with the
+task); count afterwards if task picks existed.
+
+1. **Before deploying, export the scans CSV** (admin). The first Shopee sync closes every open scan
+   whose order already left on Shopee; it cannot be undone (V2_ORDERS_DELTA Q56).
+2. Check that the server database runs in UTC: `SHOW timezone` prints `UTC` or `Etc/UTC`. Stored
+   values are taken as UTC. If it prints anything else, stop and ask before migrating.
+3. Optional in `.env`: `BUSINESS_UTC_OFFSET` and `SHOPEE_AUTO_SYNC_PAUSE` (OPERATIONS).
+4. After the first sync, compare the log's `outbound.auto_closed` counts with History.
+5. Optional in `.env`, all with safe defaults (OPERATIONS): `SHOPEE_AUTO_SYNC_SECONDS` (300),
+   `STOCK_STRICT` (0: picks behave as in v0.6.0), `DEVICE_ASSIGNMENT_TTL_SECONDS` (600).
+6. `up -d --build` rebuilds the admin web image, which also serves the Vue console at
+   `/console/` (OPERATIONS "Vue console at `/console/`").
+7. Smoke test, in addition to §2: `curl -s http://192.168.1.50:8000/v2/meta` shows
+   `"server_version":"0.7.0"` (and the deprecated `api_version` with the same value); the console
+   opens at `/console/`, Operations → Tasks and Warehouse → Stock & finder load; v1 on one
+   device: sync, claim, pick, delete the pick (stock comes back).
+
+Release notes: Shopee sync runs in the background and closes scans of shipped orders; History
+by day in the business time zone; the Vue console at `/console/` (Workers, Devices, Settings,
+Orders, Tasks, Stock & finder; the Flutter admin stays at `/`); the backend side of the v2
+operator app (guided Stockkeeping, tasks, worker switch from the console). Nothing changes for
+the v1 app.
+
+### v0.6.0: dual-contract backend, sessions, OTA (IMPLEMENTATION_PLAN step 6)
+
+Migrations `d4a7e2c9b1f0` (sessions; deletes refresh tokens) and `e5b8f3a1c2d4` (devices,
+additive). Rollback: `alembic downgrade c3f8a2d5e6b1`, then check out `v0.5.0`. Tokens issued
+by v0.6.0 keep working on v0.5.0 (it ignores `sid`), so a rollback needs no second relogin.
+
+**One relogin for everyone.** `auth.sessions` replaces the old refresh tokens and tokens
+without the `sid` claim are rejected (V2_DELTA Q24). Each v1 device gets 401, fails its refresh
+and shows the login screen; operators log in once. The admin web logs in again too.
+
+1. Announce the window and the one-time relogin (§2 step 1).
+2. Back up (§2 step 2).
+3. Create the releases directory on the host, next to `data/keys`:
+   `mkdir -p backend/data/releases/client` (mounted read-only into the container as
+   `RELEASES_VOLUME`; OPERATIONS "Publishing a client release").
+4. Deploy (§2 step 3). The log shows both migrations, then `startup_config_accepted`.
+5. Publish the first v2 APK when it exists (step 6 device day, T6.16), from `backend/`:
+   `uv run python -m scripts.publish_client_release <apk> --version-code 1 --version-name
+   2.0.0 --dir data/releases/client --confirm`. Until then `GET /v2/client/latest` answers 404,
+   which is expected.
+6. Smoke test v1 on one device: log in (expect the relogin), sync, claim an order, add a pick,
+   delete it (stock comes back), scan a test label.
+7. Smoke test v2 from a laptop on the LAN:
+
+   ```bash
+   curl -s http://192.168.1.50:8000/v2/meta          # client_contract {"min":1,"max":2}
+   curl -si http://192.168.1.50:8000/v2/client/latest | head -1   # 404 until step 5, then 200
+   curl -si http://192.168.1.50:8000/v2/items/find?query=x | head -1   # 400: no X-Client-Version
+   ```
+
+8. Admin: *log out everywhere* on a test operator (`POST /admin/users/{username}/logout`), check
+   that its device returns to the login screen within one request.
+
+Release notes: one-time relogin; logout, password reset and the new "log out everywhere" take
+effect immediately; the backend serves the v2 operator app (`/v2`, OTA updates, device
+registration) next to the unchanged v1 app.
+
+### v0.5.0: pre-release fixes (no relogin, no client change)
+
+Migration `c3f8a2d5e6b1` (down revision `b7c4e1a9d2f3`) drops the never-used table
+`orders.pick_item_entries_log`. v0.4.0 code never touches it, so a code rollback works without
+the downgrade; `alembic downgrade b7c4e1a9d2f3` recreates the table empty.
+
+1. Deploy as in §2. `up -d --build` rebuilds **both** the backend and the admin web image.
+   When only the admin changed, see OPERATIONS "Rebuilding the Admin Web After a Code Change".
+2. **Admin browsers, once:** v0.4.0 and earlier served `main.dart.js` and the other `.js`
+   files as `immutable` for a year. Do a hard reload (Ctrl+Shift+R) or clear the site data in
+   every browser that has opened the admin app. Without it, the browser keeps the old bundle.
+3. Smoke test, in addition to §2:
+   - admin → Inventory → *Export CSV* and Orders → scan export download a `.csv` file
+   - delete a test operator that has a pick entry; its stock comes back (`pick_restore` in
+     `warehouse.stocks_log`, actor = the admin)
+   - `GET /stocks` answers 200 (it returned 500 without `?join_warehouse=true` before)
+
+Release notes: admin CSV exports work on the web; deleting an operator restores the stock of
+its open picks; `GET /stocks` fixed; the admin web is no longer stuck on a cached build.
+
+### v0.4.0: first production-rules release (IMPLEMENTATION_PLAN T3.6)
+
+This window **logs every device out once**. The token identity changes from
+`*:v0.3a` to `*:production` (T3.1), and production moves to the override file with Redis
+auth. No schema migrations are added. Do the steps in this order.
+
+**Before the window** (prepare on the server, nothing restarts yet):
+
+1. Create the secret files in `backend/.secrets/` (`chmod 600`), as listed at the top of
+   `compose.prod.yaml`:
+   - `redis_password`: a new long random value
+   - `redis_url`: `redis://:<redis_password>@redis:6379/0`
+   - `admin_password`: a long random value. **It must not be `admin`** or startup refuses.
+     For an existing admin account it is applied with `scripts.set_admin_password` (see below).
+   - `database_url` and `partner_key`: move them out of `.env`
+2. Edit `backend/.env`, using `.env.production.example` as the reference:
+   - add `APP_ENV=production`
+   - **remove** `JWT_VERSION`, `JWT_AUDIENCE`, `JWT_ISSUER` and `API_VERSION`. Left in place,
+     they pin the old identity or are ignored with a warning.
+   - set `CORS_ORIGINS=` (empty) and remove `CORS_ORIGIN_REGEX`
+   - replace `SINGLE_LOCATION_STOCK_BYPASS=…` with `STOCK_LOCATION_MODE=multi|single`
+   - make sure `MOCK_ORDER_BYPASS=0`, and that `ALLOW_REGISTRATION` is unset or `0`
+   - remove `DATABASE_URL`, `PARTNER_KEY` and `ADMIN_PASSWORD` (now file secrets)
+3. Check that `docker compose version` reports v2.24.4 or later.
+
+**In the window:** follow §2. The deploy command is
+`docker compose -f compose.yaml -f compose.prod.yaml up -d --build`. Redis restarts with
+a password on the same data volume, so the Shopee tokens survive. Then:
+
+- Every operator logs in again (this is expected).
+- New operator accounts are created in the admin app (**Users → New operator**). Self-registration
+  now returns 403.
+- PostgreSQL and Redis ports are no longer published. Use `docker compose exec db psql …`
+  for maintenance.
+
+**Admin password.** `seed_admin_user` creates the admin only if it is missing, and the
+startup guard checks only the *configured* value. An admin created long ago therefore keeps
+its old password until you apply the new one. **Run this once in the window, right after
+deploy:**
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.set_admin_password
+```
+
+It writes `.secrets/admin_password` to the existing admin, refuses placeholder values,
+and revokes the admin's sessions.
+
+### Step 4 (inventory integrity, T4.3/T4.4): shipped in v0.4.0
+
+Done 2026-11-21: steps 4 and 5 shipped together with v0.4.0 (tag `v0.4.0` = `2081206`), and
+the commands below were run then. Kept as the record of that window. This window shipped the allocation table and the structured stock log (migration
+`b7c4e1a9d2f3`, down revision `d862d86e8707`). Per delta D5 / Q4:
+
+1. Operators finish their open picks before the window.
+2. Back up and deploy as in §2. The migration adds the new table and columns. It folds duplicate
+   `(sku, location)` stock rows into one, logged `migration_merge`, before the unique index is
+   created. A downgrade keeps the folded rows.
+3. Run the cutover command. It deletes the remaining open pick entries **without restoring
+   stock** and writes one `cutover_clear` log row:
+
+   ```bash
+   docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.clear_open_pick_entries            # count only
+   docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.clear_open_pick_entries --confirm
+   ```
+
+   If this step is missed, a legacy entry has no allocations, and deleting it restores nothing.
+   Nothing is guessed.
+4. If production runs `STOCK_LOCATION_MODE=single`, also run
+   `python -m scripts.stock_merge_single --confirm` (OPERATIONS "Stock Location Mode").
+5. Smoke test: pick 1 of an item, delete the entry, and check that the stock is back.

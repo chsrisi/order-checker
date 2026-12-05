@@ -120,6 +120,18 @@ settings (Scanner: suffix setting and a live log of what the scanner sends).
   Stockkeeping = v1 Stocks; Finder = v1 Item finder. See Q31.
 - **Later (not near):** the Finder gets an optional interactive warehouse map (D7).
 - **Backend change:** none.
+- **Language (2026-12-01, T10.1):** every label of the shell, home and Device info comes from
+  resources, Indonesian by default (V2_LOCALIZATION_DELTA). Device info rows keep stable test
+  tags (`info_user`, `info_device`, …) in both languages.
+- **Language per worker (2026-12-02, T10.8):** Device info has a **Language** row (*Bahasa*)
+  above Log out with two chips, *Indonesia* and *English*, each named in itself. Tapping the
+  other one saves it to the worker's account; the screen switches (and stays on Device info)
+  only once the server took it. On failure a red line says why (*Bahasa tidak tersimpan.* plus
+  the reason) and the language stays. The row shows only when the server stores the language
+  (`features.worker_language`). Each worker sees their own language from the first Home frame
+  after a login, an approved request or an admin switch; the login screen, and every screen
+  after logout, is Indonesian. The hidden settings no longer have a language choice
+  (V2_LOCALIZATION_DELTA LQ16, LQ17).
 
 ```text
 ┌──────────────────────────────┐      ┌──────────────────────────────┐
@@ -153,6 +165,13 @@ settings (Scanner: suffix setting and a live log of what the scanner sends).
 - **Mobile (my choice for round 1):** the same menu in a slide-in drawer from a ☰ button in
   the header, so both layouts share one menu definition. A bottom tab bar can come in a later
   round if the drawer feels slow.
+- **Language (T10.5, T10.9):** Indonesian by default, English in the account menu next to
+  Theme. Since T10.9 the choice is saved to the admin's account (not the browser) and shown on
+  every login and reload; the login page and after logout are Indonesian. Workers has a Language
+  column (a row on the mobile card) to set a worker's language, which applies at their next
+  login. Group and page names in Indonesian: Dashboard (kept English, LQ14); Administrasi (Pekerja, Perangkat,
+  Pengaturan); Operasional (Pesanan, Tugas); Gudang (Stok & cari barang). On mobile the Orders
+  tabs read *Pesanan · Pengiriman keluar (n) · Riwayat* and fit at 390 px.
 - **Dashboard (home):**
   - **Device status cards**, one per device: label or model, status (`pending` / `active` /
     `revoked`), the logged-in worker, app version, and "last seen" in words (see Q35).
@@ -195,7 +214,24 @@ classic admin. Notes for you to try:
 Picking has **Input** (Order: the scan box; Item: SKU, quantity, Submit Scan, the order's card)
 and **List** (scan or search; expanded cards; *Picked · n* collapsed at the bottom). A tap on a
 line selects its order and shows Remove → Unassign, which returns stock at once. Replaces the
-unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md](V2_PICKING_DELTA.md).
+unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md](archive/V2_PICKING_DELTA.md).
+
+**Scan queue: built (2026-12-04, T12.2, SHOPEE_CLAIM_DELTA CQ2).** The Picking order scan and
+Outbound no longer drop or refuse a scan while the previous one saves. Each scan gets a line
+under the field: orange *… queued* while waiting or sending (a claim not found reads
+*… : Order not found; refreshing…* instead of the old blocking dialog), gone when saved, red
+*… failed, please rescan* with the reason, kept until the same value is scanned again
+successfully or dismissed with ×. A label already scanned is grey *… already scanned* for 5 s.
+Failures are lines, not alerts, so the scanner keeps going. Order lines show in both the Order and
+Item modes; after a claim, Input switches to Item only when no other order scan is waiting.
+Logging out with scans waiting asks first. Stock, Tasks and Finder keep "Still saving".
+
+**Takeover and console release/reassign: built (2026-12-04, T12.4, CQ3).** A red order line
+held by another worker names them (*Pesanan sedang dikerjakan bob.*) and offers **Ambil alih**;
+the confirm says the order and what was picked for it move to you and stock doesn't change. The
+old holder's app says the order left their list (*… dilepas, atau diambil alih*). In the
+console, an expanded claimed order card has *Berikan ke…* + **Pindahkan** (reassign, with its
+picks) and **Lepas** (release, with a confirm; disabled while the order has picks).
 
 ### 2.4 Admin Workers (D9)
 
@@ -267,7 +303,7 @@ unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md]
 - Scans and orders closed before v0.4 have no close time and do not appear in *By close*.
 
 **Round 2: Ongoing rebuilt from the round 4 prototype (2026-11-24).** Spec and edge cases:
-[V2_ORDERS_SPEC.md](V2_ORDERS_SPEC.md) §9–§13; decisions: [V2_ORDERS_DELTA.md](V2_ORDERS_DELTA.md).
+[V2_ORDERS_SPEC.md](archive/V2_ORDERS_SPEC.md) §9–§13; decisions: [V2_ORDERS_DELTA.md](archive/V2_ORDERS_DELTA.md).
 
 - **Desktop paired rows** (Q47): each ongoing order beside the open scans that pack it, one
   shared scroll. Scans that match no ongoing order come first, under *⚠ Scans with no ongoing
@@ -279,7 +315,8 @@ unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md]
 - Cards start **open**; packed and hand-ticked cards start collapsed (a manual choice holds
   until that changes). Packed orders sink to the bottom of their group under *Packed · n*.
 - **Picking states** (R4.3): *Not started* only without any pick; *Picking n/m* counts SKUs
-  touched; *Picked* = every SKU exact. BOM lines sharing a SKU are one requirement (F2).
+  touched; *Picked* = every SKU exact. BOM lines sharing a SKU are one requirement (F2). No-SKU lines are the exception:
+  one line per item name, each labelled "No SKU" (BOM_RESOLUTION_TEST_REVIEW Q5).
 - **Split orders** (R4.1) are *partly packed · 1/2 packages* until every package's tracking
   number is scanned; the close review warns that they still get marked done.
 - **Late** tag once ship-by passes; late orders stay listed (F4).
@@ -303,6 +340,9 @@ unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md]
 - The close review is frozen when it opens (F7).
 
 ### 2.6 Admin Settings: Shopee connection (D10)
+
+> T11.4 (DEV_SCOPE_DELTA DQ5): the tokens moved to **Dev → Shopee** (dev only), together with
+> the authorization-code exchange; Settings keeps the server IP for every console account.
 
 - **Goal:** fix the Shopee tokens after a token error without losing work to an expiry.
 - **v1 checklist** (`config_view.dart`):
@@ -344,7 +384,7 @@ unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md]
   screen. The console (T7.12) shows a header button and cards on the Dashboard.
 - **Backend change:** login requests (T6.21, T6.22).
 
-**Round 1: built (2026-11-25), not yet accepted.**
+**Round 1: built (2026-11-25), not yet accepted.** Good on the emulator (2026-11-27); the final review is pinned for after the device day (V2_LOGIN_REQUEST_DELTA round 2; TODO.md).
 
 **Worker switch from the console (T8.7, V2_WORKER_SWITCH_DELTA W1, W5, W8; built 2026-11-27).**
 - The login screen asks the server every 5 s whether the admin switched this scanner, only
@@ -475,6 +515,29 @@ Mobile card                          Switch worker… (MT67-1)
 - The Dashboard hides revoked devices; the Devices page has "Show revoked (n)".
 - Rename… is also on `pending` devices; a revoked device has no actions.
 
+**Device settings (T8.5, 2026-12-05).** The ⋯ menu of a pending or active device has
+*Device settings…*: server address and fallback, scan input (*Device decides* / *Scanner
+(keyboard)*) and scanner suffix (*Device decides* / Enter / Tab). Empty or *Device decides* is
+not pushed, and the device keeps its own setting. The dialog checks the addresses (http(s), no
+path; a fallback needs a primary) and says that the device moves only after the new address
+answers, with nobody logged out. The device picks the settings up at its next login or
+login-screen poll (or at once with *Reload settings* from T8.4b). The camera choice appears once
+the camera reader exists (DC12).
+
+**Device commands (T8.4b, 2026-12-05).** The ⋯ menu adds *Update now* (pending and active
+devices) and *Reload settings* (active devices: a pending one has no update token to fetch
+settings with). The status line under the device shows "Update now: waiting for the device"
+until it reports back, then "… done (up_to_date)" / "… done (installing 9)" for a minute or
+"… failed (…)" for ten. On the scanner, *Update now* waits until no scan is queued or sending,
+then shows Android's install prompt; the person holding it confirms (no silent install, DC7).
+
+**Enroll a device (T8.3, 2026-12-05).** Devices has an *Enroll a device* button. The dialog
+shows a one-time QR (drawn with `bwip-js`), the same code in large type as `ABCD-1234`, how long
+it stays valid and which server address it carries. When the scanner enrolls, the dialog says
+"Enrolled: <name>" from the live device list. On the scanner: hidden settings (PIN) → *Enroll
+by QR*, one field that takes the wedge scan (QR text + Enter) or the typed code; success says
+the device is approved and a worker can log in. A revoked scanner is told to reinstall.
+
 ### 2.9 Client Tasks (T9.4, 2026-11-27)
 
 - **Goal:** the worker sees what to do next (tasks from the admin and their claimed orders) and
@@ -516,7 +579,7 @@ Mobile card                          Switch worker… (MT67-1)
 | UX-T7 | Quick reasons for *Can't finish*? | **Yes**, three plus free text; the admin sees the text. |
 
 **Round 1: brief and recommendations UX-T4–T7 accepted (2026-11-27); built (2026-11-27), not yet
-accepted.** As built:
+accepted.** **Accepted 2026-12-01** (V2_DELTA Delta 16); operations feedback comes as follow-up rounds. As built:
 - the list shows manual tasks first (oldest first), then claimed orders by ship-by: an order has
   no "assigned at" time to merge on;
 - the pick-task screen has no List tab: a task has one list of lines, shown under the scan
@@ -591,8 +654,9 @@ accepted.** As built:
     one result counts as found, and its name is shown on the next step.
   - Locations are compared case-insensitively but sent with the spelling on record, so a scan
     never makes a second bin that differs only in case.
-- **Later (T6.26):** when the map layout is loaded, a location that is on no room gets a warning
-  ("203A isn't on the map: use it anyway?").
+- **Later (T6.26, superseded by T13.8):** when the map layout is loaded, a location that is on no room gets a warning
+  ("203A isn't on the map: use it anyway?"). **Not built** (2026-12-05): T13.8 shows labels here but
+  no warning; carried in TODO.md §7.
 - **Backend change:** none (`/v2/stocks/update`, `/v2/items/find`, the stock snapshot).
 - **Questions for this brief:**
 
@@ -603,7 +667,7 @@ accepted.** As built:
   | K3 | Single mode, an item recorded elsewhere: *Use 201* / *Move it first*? | **Yes**, as above. Never move silently. |
   | K4 | The "large change" warning at 50 %? | **Yes**, a fixed rule for round 1; a setting if it's wrong. |
 
-**Round 1: built (2026-11-27), checked on the emulator in `single` mode; waiting for your UX acceptance.**
+**Round 1: built (2026-11-27), checked on the emulator in `single` mode; waiting for your UX acceptance.** **Accepted 2026-12-01** (V2_DELTA Delta 16); operations feedback comes as follow-up rounds.
 
 ### 2.11 Admin Stock & finder (T7.13, V2_STOCK_SPEC §3.3)
 
@@ -613,7 +677,10 @@ accepted.** As built:
   (`GET /items/find`). **Added:** the item card, and the stock **change history** (S8).
 - **v1 problems addressed:** A8 (stock info and finder in one area), A10 (one way to refresh: live
   data).
-- **Two tabs:**
+- **Location labels** (T13.7, MQ11b): every location shows as *L2 Cluster 1 · 203* (label from
+  the warehouse layout, then the id); the search and the location picker accept the label too.
+  Without a layout the ids show as before.
+- **Three tabs** (*To record* added by T13.2):
   - **Stock:** the table, from the live `stocks_update` snapshot.
     - Columns: SKU, name, location, quantity.
     - Search over SKU, name and location. A scanned or typed **barcode** also finds its item
@@ -627,6 +694,12 @@ accepted.** As built:
       shortfall, task *…*.
     - Filters: date range, worker, reason, item.
     - The question it answers is "where did the stock go".
+  - **To record** (*Belum dicatat*, T13.2, V2_STOCK_DELTA MQ14): the parts the last 90 days of
+    orders needed that have no stock at a location, most order lines first, from
+    `GET /admin/stock/unrecorded`. Above it the coverage: *30 of 355 parts sold in the last 90
+    days have a location (8.5%)*. A row opens the item card; CSV export. It's the list for
+    recording rounds: each part is counted at its location on the scanner. Loaded when the tab
+    opens, not live.
 - **Item card:** opens from either tab. A side panel on desktop, a full page on mobile.
   - Name, SKU, supplier barcode.
   - **Each location with its quantity**, and the total.
@@ -659,7 +732,7 @@ accepted.** As built:
   | F8 | A link from an order or task in Changes to that order or task? | **Yes**: orders open the Orders lookup, tasks the task detail (after step 9). |
 
 **Round 1: built (2026-11-27), checked in the browser (desktop and phone width) against a local
-`single`-mode backend; waiting for your UX acceptance.** What was built:
+`single`-mode backend; waiting for your UX acceptance.** **Accepted 2026-12-01** (V2_DELTA Delta 16); operations feedback comes as follow-up rounds. What was built:
 - Warehouse → *Stock & finder* is now a real page.
 - Stock tab: the table on desktop and cards on mobile. The search and chips work as briefed.
   A barcode is looked up through `/items/find` only when the text matches nothing in the table.
@@ -713,7 +786,7 @@ accepted.** As built:
 | UX-T3 | Show bundle components while entering a pick line? | **Yes**, collapsed under the line, so the admin sees what the worker will pick (the task stores exactly that). |
 
 **Round 1: brief and recommendations UX-T1–T3 accepted (2026-11-27); built (2026-11-27), not yet
-accepted.** Bundle components show as one small line under the entry ("Bundle, picked as: …").
+accepted.** **Accepted 2026-12-01** (V2_DELTA Delta 16); operations feedback comes as follow-up rounds. Bundle components show as one small line under the entry ("Bundle, picked as: …").
 
 ## 3. Later (not scheduled)
 
@@ -722,8 +795,8 @@ accepted.** Bundle components show as one small line under the entry ("Bundle, p
 
 ### 3.1 Finder: proposal for later (V2_DELTA Delta 12, Q84)
 
-**Status (2026-11-27):** round 1 planned as T6.15d (V2_STOCK_SPEC §3.2, V2_STOCK_DELTA). This
-proposal is the starting point for its brief.
+**Status (2026-12-04): superseded by the Finder tray (§3.2, T13.4).** Kept as the original
+proposal; FINDER_MAP_SPEC §4.5 says which parts were taken (F2 bin lookup) and which wait.
 
 **What it does today** (`GET /items/find`, `queries/warehouse.py find_warehouse_items`): an exact
 SKU or supplier-barcode hit returns that item; otherwise a substring search over SKU and name,
@@ -767,6 +840,61 @@ and CSV export (A8: admins don't change stock).
 | F2 | Is a bin lookup wanted? | Yes, if counts or shelf checks are done on the scanner. |
 | F3 | Should Finder recognise order labels and SNs? | Yes, as a pointer only. It never claims or picks. |
 | F4 | Prices (`sell_price`) on the scanner? | No: operators don't need them. |
+
+### 3.2 Finder tray (T13.4, FINDER_MAP_SPEC §4, V2_STOCK_DELTA rounds 3–9)
+
+**Goal:** tap an item and see where it is and how many; when nobody has recorded it, record it
+right there. Recording is the real gap: 30 of the 355 parts sold in 90 days have a location.
+
+```
+┌ Finder ─────────────────────────────┐
+│ [ Scan atau ketik SKU / nama      ] │
+│ 📍 Lokasi 203 · barang: 4           │  ← only when the search names a location (bin lookup)
+│ SKU-0012  Ceramic mug   📍 203      │
+│ SKU-0031  Coaster set   📍 210, 203 │
+│╭───────────────────────────────────╮│
+││ Coaster set     Perbesar      ✕   ││  ← the tray, a panel of the screen
+││ SKU-0031                          ││
+││ 📍 210                        30  ││
+││ 📍 203                        12  ││
+││ Total: 42                         ││
+│╰───────────────────────────────────╯│
+└─────────────────────────────────────┘
+```
+
+- **Opening:** tap a result; a search with **one result** opens it at once (P-82; any single
+  result, since a barcode, a SKU or a unique name all mean "this one"). The tray is a panel at
+  the bottom of the screen, half its height, *Perbesar* to 80 %, ✕ to close. Not a modal sheet:
+  a sheet is its own window and would take the scanner's keys, while here **a new scan goes to
+  the scan field** and replaces the tray.
+- **Content, live from the stock snapshot:** each location with its quantity, most first; stock
+  without a location as its own line; the total when there is more than one line. Rows at 0 are
+  left out.
+- **No stock recorded:** *Stok belum dicatat*, one line on what that means, and **Catat lokasi**.
+  It runs Stockkeeping's Count locked to the item (P-84) inside the Finder: scan the location
+  (any), the item (it must be this one: *Yang dicatat …, bukan …*), the quantity, confirm. Done
+  or Back returns to the Finder with the tray, now showing the location.
+- **Assembled items** (no stock of their own, MQ15): the tray asks the server for the parts
+  (`GET /v2/items/{sku}/parts`), only when the item has no stock. *Dirakit dari:* each part with
+  how many go into one, its locations, or *Stok belum dicatat* with its own *Catat lokasi*. If
+  the parts can't load, the tray shows the plain "no stock" state with the error under it.
+- **Bin lookup** (MQ13 F2, P-83): when the search text is a location on record (exact, ignoring
+  case and spaces), a row *📍 Lokasi 203 · barang: n* tops the results; it opens the tray with
+  the items kept there and their quantities, each opening its own tray. "Not found" stays quiet
+  then.
+- The tray survives leaving the Finder and is closed on logout.
+- **The map (T13.8)**, when the server's `WAREHOUSE_MAP` and this device's *Peta gudang*
+  switch (hidden settings, on by default; the console's device settings can push it) are both on: the floor of the item's location above
+  its lines, fitted to the tray's width, pinch to zoom, drag to pan. The item's cluster has a
+  strong fill, a thick outline and its label on a tag (*L2 Cluster 5*); other names show only
+  where they fit (zoom in for small ones). Locations on several floors get chips (*Lantai 2 ·
+  1*, *Lantai 3 · 1*), starting with the floor holding the most stock. A location that matches
+  no cluster reads *101 · tidak ada di denah*. Tapping a cluster opens its location tray, with
+  the map. An assembled item's map shows its parts' clusters. No "Kamu disini" pin, no route,
+  no separate full-map screen (MQ1: *Perbesar* covers it for now).
+- **Labels everywhere** (MQ11): *L2 Cluster 5 · 210* in the Finder, Stockkeeping (path,
+  prompts, the K3 choice, confirm, result) and Picking lines; a typed or scanned label in a
+  location step counts as its id. Without a layout, ids as before.
 
 ## 4. Questions for this round (D7)
 

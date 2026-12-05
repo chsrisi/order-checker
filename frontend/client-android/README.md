@@ -35,7 +35,7 @@ the backend refuses a lower or equal code, and Android refuses downgrades.
 
 ## Release signing
 
-The key is generated and kept by the maintainer (`docs/V2_SPEC.md` §12). Create
+The key is generated and kept by the maintainer (`docs/archive/V2_SPEC.md` §12). Create
 `keystore.properties` in this directory (git-ignored):
 
 ```properties
@@ -72,6 +72,52 @@ see the app version and the device registration, and remove names from the login
 list of the 20 most recent workers (one by one, or all after a confirmation). The list is
 device-local; a removed name comes back on that worker's next login.
 
+## Language (Indonesian default)
+
+The language belongs to the **worker** (`docs/archive/V2_LOCALIZATION_DELTA.md` rounds 4-5, T10.8).
+The device's system language is ignored.
+
+- The server puts it in the access token's `lang` claim (`AccessClaims.language`; missing or
+  unknown = Indonesian). `SessionManager` keeps **the language on screen**
+  (`core/languageAfter`, P-41): a session start (password login, approved login request, the
+  admin's direct switch, all through `accept`) and an app restart (`restore()`, from the stored
+  token, so offline too) show the claim; a refresh keeps the language on screen (a change made
+  elsewhere waits for the next session start, LQ19). After a successful save the app refreshes
+  once, so the stored token carries the new claim and a restart keeps it. Logout, a
+  revoked device, a session the server ended and no session at start show **Indonesian**
+  (LQ16). With no worker (login, update and hidden-settings screens) it is Indonesian.
+- It is stored in plain `SharedPreferences` (`ui_prefs`/`worker_language`, P-37) before the
+  flow changes and read in `MainActivity.attachBaseContext`. When `AppViewModel.language`
+  differs from the activity's, `MainActivity` covers the screen and recreates, so Home never
+  shows in the previous worker's language; the view model and the open screen survive. The
+  pre-T10.8 hidden-settings key (`language`) is dropped on start (LQ20).
+- The worker changes it on **Device info** (Language, above Log out): `PUT /v2/me/language`,
+  shown only once saved; a failure shows the error and keeps the language (P-42). The row
+  needs `/v2/meta` `features.worker_language` (P-43; Device info fetches `/v2/meta` again if it
+  is missing, e.g. after an offline start).
+
+- `res/values/strings.xml` is Indonesian (the default, `tools:locale="id"`);
+  `res/values-en/strings.xml` is English. Never add `values-in/` or `values-id/`.
+- **Adding a string:** add the key to **both** files, with the same numbered arguments
+  (`%1$s`, `%2$d`). `StringResourcesTest` fails on a missing key or a different argument.
+- In Compose, use `stringResource(R.string.…)`. Text built outside Compose (controllers, view
+  models, `StockFlow`, the updater) is a `UiText` (`UiText.res(R.string.…, args)`,
+  `UiText.join(…)`), resolved in the UI with `asString()`; `UiText.Raw` is for a server `detail`
+  or a name. Unit tests read it in English with `.en` (`core/English.kt`).
+- `HardcodedTextTest` fails on a literal with letters passed to `Text(…)`, a `label`/`title`/
+  `contentDescription`, `say(…)` or `ScanFeedback`; interpolations and symbols are fine.
+- Words: the glossary in `docs/archive/V2_LOCALIZATION_DELTA.md` (rounds 1-2). A **"Close" button** is
+  `R.string.action_close`, "Close" in both languages.
+- Server errors (T10.4): `net/ServerError.kt` maps the error `code` the backend sends on /v2
+  (docs/API.md "Error codes") to a `code_*` resource, filling `params` in order;
+  `ActionResult.Failed.message` and `ApiException.error.text()` use it. An unknown code, no code
+  (an older server) or a missing param shows the English `detail`. A new code the worker can
+  meet: add it to `MESSAGES` and both strings files; `ServerErrorTest` checks the arguments and
+  that API.md lists it.
+- Not translated on purpose: the `detail` of a code the app does not know, SKUs, order SNs, the scan suffix key names (*Enter*, *Tab*), the stock mode value, an installer
+  message from Android itself. A *Can't finish* quick reason is sent to the admin in the
+  worker's language.
+
 ## Sessions and live updates
 
 - Every request carries `X-Client-Version: <versionCode>`. A 426 (or WS close 4426) shows the
@@ -93,6 +139,13 @@ The updater (`updater/`) does not depend on the login state. It checks `GET
 - on resume (at most once a minute);
 - every 15 minutes in the background (WorkManager);
 - on "Check for update now" in the hidden settings.
+
+Every check and download sends `X-Device-Token` when the app has an **update token** (T8.2).
+The app asks for one (`needs_token`) at register and in the login-screen poll while it holds
+none; an approved device gets it in the answer. It is kept AES-GCM encrypted with its own
+Keystore key (`device/UpdateTokenStore.kt`, alias `oc_update_token`) and cleared when the server
+says the device is revoked. The server only requires it once the maintainer closes public
+access (OPERATIONS "Closing public update access").
 
 A release below `min_supported_version_code` (or any 426) shows a blocking "Update required"
 screen. A newer optional release shows a banner with **Update** / **Later**. Before
@@ -141,13 +194,39 @@ deletes the key: the device then registers as a new `pending` device.
 - `api/model/` (generated, `build/generated/openapi`): models from `backend/openapi/v2.json`.
   Regenerated on every build; never edit or commit them.
 - `updater/`: update policy, APK verification, download, PackageInstaller, periodic worker.
-- `device/`: Keystore device key, registration with retry.
+- `device/`: Keystore device key, registration with retry, the update token store, and
+  `DeviceConfigSync` (T8.5): settings pushed from the console, fetched with the update token at
+  start and whenever a register or poll answer carries a new `config_version`. Scan suffix and
+  scan input apply at once; a pushed server profile only after `net/probeProfile` reached one of
+  its addresses (otherwise the old profile stays), and never logs anyone out. A service token
+  the server doesn't send keeps the one typed in hidden settings. `DeviceCommandRunner` (T8.4b)
+  runs *Update now* and *Reload settings* from the console: from a `device_command` socket
+  frame or the login-screen poll, each id once; an update waits until no scan is queued or
+  sending (`AppViewModel` sets `busy`), is acknowledged (signed `/v2/device/ack`) and then
+  shows Android's install prompt. `DeviceEnroller` (T8.3): hidden settings → *Enroll by QR*
+  (`ui/EnrollSection.kt`) takes the wedge scan of the console's QR (`oc-enroll:1:<address>:<code>`)
+  or a typed 8-character code, posts `/v2/device/enroll` to that address, stores the update
+  token and the registration, and applies the config. The camera reader plugs in there later
+  (DC12).
 - `scan/` + `ui/scan/`: the wedge scan input (T6.15a): `ScanField`, suffix setting, scanner test.
 - `ops/` + `ui/ops/`: the logged-in app (V2_UX §2.2): `OpsRepository` (orders, picks, outbound
   history and stock from `/v2/ws` snapshots, requested on every connect; actions over `/v2`),
   `OrderLogic` (progress, search, over-quantity), `OpsController` (actions with v1's messages;
   holds the selected order), `MainShell` (home with Orders / Stockkeeping / Finder, username →
   Device info with Log out) and the scaffold screens copied from v1.
+- Finder (T13.4, V2_UX §3.2): `ops/FinderLogic.kt` (pure: an item's locations and quantities
+  from the stock snapshot, the parts of an assembled item, bin lookup) and
+  `ui/ops/FinderScreen.kt` (results, the tray panel, *Catat lokasi* as a `GuidedStockFlow`
+  Count with `StockLock(task = false)`). The tray state lives in `OpsController.tray`; an
+  assembled item's parts come from `OpsRepository.itemParts` (`GET /v2/items/{sku}/parts`).
+- Warehouse map and labels (T13.8): `ops/WarehouseLayout.kt` (the `/v2/layout` model,
+  `LocationIndex`: exact/prefix matching, `displayLocation`, `fromInput`; `regionAt`,
+  `mapPlan`), `ops/LayoutStore.kt` (fetched at most every 10 minutes, cached in
+  `filesDir/warehouse-layout.json` for offline, with its ETag in `warehouse-layout.json.etag`
+  sent as `If-None-Match`, so an unchanged layout is a 304), `ui/ops/FloorMap.kt` (Canvas
+  drawing, zoom and pan, tap). Shown when `features.warehouse_map` and the *Peta gudang* switch
+  (`ScanPrefs.mapOnDevice`) are on (`mapShown`); the console can push the switch per device
+  (`warehouse_map` in `DeviceConfigSync`, T8.5). Trial events go through `OpsController.event`, fire-and-forget.
 - Stockkeeping (T6.15e, V2_UX §2.10): `ops/StockFlow.kt` is the guided flow as a pure state
   machine (location → item → quantity → destination → confirm; the single-mode "recorded at
   another location" choice; before → after; the large-change rule), unit-tested in both stock
@@ -172,6 +251,16 @@ key events. The configured suffix (Enter by default, or Tab) submits; the field 
 keeps focus (a screen can move on instead, e.g. SKU → quantity, with `refocusAfterScan`; it
 comes back after a pop-up closes). The same value twice within 300 ms (a double fire) is dropped. To type by hand, tap
 the field or press **Type**; the keyboard opens and closes again after the submit.
+
+**Scan queue (T12.2).** On the Picking order scan and Outbound, a scan never waits for the
+previous one: `ops/ScanQueue` sends them one at a time in the order scanned and shows a line
+under the field for each (`ui/ops/ScanQueueLines`, newest first, five shown and the rest
+counted). Orange while queued or sending ("… queued"; a claim not found says it is refreshing),
+removed on success, red "… failed, please rescan" with the reason until the same value succeeds
+or the worker taps ×. An outbound label already scanned shows grey for 5 s (it is recorded).
+The same value already waiting is not queued twice. Queues live in `OpsController` (in memory):
+leaving the screen keeps them sending; logging out with scans waiting asks first; a killed app
+loses them. Other scanning screens still refuse a scan while saving ("Still saving").
 
 The suffix is set per device in the hidden settings → **Scanner**. The scanner test there
 accepts both suffixes and shows each value, its length and the key that ended it, and warns

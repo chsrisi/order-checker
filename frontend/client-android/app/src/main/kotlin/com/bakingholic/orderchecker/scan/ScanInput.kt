@@ -1,8 +1,21 @@
 package com.bakingholic.orderchecker.scan
 
 import android.view.KeyEvent
+import androidx.annotation.StringRes
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.UiText
 
-/** The key a keyboard-wedge scanner sends after each barcode (T6.15a; the MT67 default is Enter). */
+/** Where scans come from (T8.5, V2_DEVICE_CONTROL_DELTA DC8/DC12). The camera comes later. */
+enum class ScanInputKind {
+    WEDGE,
+    ;
+
+    companion object {
+        fun parse(raw: String?): ScanInputKind = entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: WEDGE
+    }
+}
+
+/** The key a keyboard-wedge scanner sends after each barcode (T6.15a; the MT67 default is Enter). Key names, not translated. */
 enum class ScanSuffix(val label: String) {
     ENTER("Enter"),
     TAB("Tab"),
@@ -14,12 +27,12 @@ enum class ScanSuffix(val label: String) {
 }
 
 /** What ended a scan: a hardware key, the soft keyboard's Done, or a suffix typed into the text. */
-enum class ScanEnding(val label: String) {
-    ENTER("Enter key"),
-    TAB("Tab key"),
-    IME("keyboard Done"),
-    INLINE_NEWLINE("newline in text"),
-    INLINE_TAB("tab in text"),
+enum class ScanEnding(@param:StringRes val label: Int) {
+    ENTER(R.string.ending_enter),
+    TAB(R.string.ending_tab),
+    IME(R.string.ending_ime),
+    INLINE_NEWLINE(R.string.ending_newline),
+    INLINE_TAB(R.string.ending_inline_tab),
 }
 
 data class Scan(val value: String, val ending: ScanEnding)
@@ -78,15 +91,21 @@ class ScanGate(
         lastAt = now
         return value
     }
+
+    /**
+     * [accept] unless the screen is still saving the previous scan ([busy]): that scan is refused,
+     * not queued, and not remembered, so scanning it again right after the save goes through.
+     */
+    fun accept(raw: String, busy: Boolean): String? = if (busy) null else accept(raw)
 }
 
 /** The status line under a scan field: replaces v1's modal alerts and success toasts (C5). */
 sealed interface ScanFeedback {
     data object None : ScanFeedback
 
-    data class Ok(val message: String) : ScanFeedback
+    data class Ok(val message: UiText) : ScanFeedback
 
-    data class Warning(val message: String) : ScanFeedback
+    data class Warning(val message: UiText) : ScanFeedback
 
-    data class Error(val message: String) : ScanFeedback
+    data class Error(val message: UiText) : ScanFeedback
 }

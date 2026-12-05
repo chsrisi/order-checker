@@ -2,6 +2,13 @@
   "http": {
     "GET /v2/client/apk/{version_code}": {
       "params": {
+        "X-Device-Token": {
+          "in": "header",
+          "maxLength": 256,
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        },
         "version_code": {
           "in": "path",
           "nullable": false,
@@ -14,7 +21,15 @@
       "success_200": true
     },
     "GET /v2/client/latest": {
-      "params": {},
+      "params": {
+        "X-Device-Token": {
+          "in": "header",
+          "maxLength": 256,
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        }
+      },
       "request": null,
       "response": {
         "nullable": false,
@@ -106,6 +121,84 @@
         },
         "nullable": false,
         "type": "array"
+      },
+      "success_200": true
+    },
+    "GET /v2/items/{sku}/parts": {
+      "params": {
+        "X-Client-Version": {
+          "in": "header",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        },
+        "sku": {
+          "in": "path",
+          "maxLength": 200,
+          "minLength": 1,
+          "nullable": false,
+          "required": true,
+          "type": "string"
+        }
+      },
+      "request": null,
+      "response": {
+        "nullable": false,
+        "properties": {
+          "assembled": {
+            "nullable": false,
+            "required": true,
+            "type": "boolean"
+          },
+          "parts": {
+            "items": {
+              "nullable": false,
+              "properties": {
+                "item_name": {
+                  "nullable": true,
+                  "required": false,
+                  "type": "string"
+                },
+                "quantity": {
+                  "nullable": false,
+                  "required": true,
+                  "type": "integer"
+                },
+                "sku": {
+                  "nullable": false,
+                  "required": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "nullable": false,
+            "required": true,
+            "type": "array"
+          },
+          "sku": {
+            "nullable": false,
+            "required": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "success_200": true
+    },
+    "GET /v2/layout": {
+      "params": {
+        "If-None-Match": {
+          "in": "header",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        }
+      },
+      "request": null,
+      "response": {
+        "nullable": false,
+        "type": "any"
       },
       "success_200": true
     },
@@ -885,6 +978,11 @@
             "required": true,
             "type": "string"
           },
+          "needs_token": {
+            "nullable": false,
+            "required": false,
+            "type": "boolean"
+          },
           "public_key": {
             "maxLength": 1024,
             "nullable": false,
@@ -913,7 +1011,17 @@
             "required": false,
             "type": "integer"
           },
+          "config_version": {
+            "nullable": true,
+            "required": false,
+            "type": "string"
+          },
           "current_username": {
+            "nullable": true,
+            "required": false,
+            "type": "string"
+          },
+          "device_token": {
             "nullable": true,
             "required": false,
             "type": "string"
@@ -975,6 +1083,11 @@
             "required": true,
             "type": "string"
           },
+          "needs_token": {
+            "nullable": false,
+            "required": false,
+            "type": "boolean"
+          },
           "nonce": {
             "nullable": false,
             "pattern": "^[0-9]{10}-[A-Za-z0-9_]{8,48}$",
@@ -1032,6 +1145,37 @@
             "required": false,
             "type": "object"
           },
+          "commands": {
+            "items": {
+              "nullable": false,
+              "properties": {
+                "id": {
+                  "nullable": false,
+                  "required": true,
+                  "type": "string"
+                },
+                "kind": {
+                  "nullable": false,
+                  "required": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "nullable": false,
+            "required": false,
+            "type": "array"
+          },
+          "config_version": {
+            "nullable": true,
+            "required": false,
+            "type": "string"
+          },
+          "device_token": {
+            "nullable": true,
+            "required": false,
+            "type": "string"
+          },
           "logout_reason": {
             "nullable": true,
             "properties": {
@@ -1048,6 +1192,44 @@
             },
             "required": false,
             "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "success_200": true
+    },
+    "POST /v2/events": {
+      "params": {
+        "X-Client-Version": {
+          "in": "header",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        }
+      },
+      "request": {
+        "nullable": false,
+        "properties": {
+          "name": {
+            "nullable": false,
+            "required": true,
+            "type": "string"
+          },
+          "props": {
+            "nullable": false,
+            "required": false,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "response": {
+        "nullable": false,
+        "properties": {
+          "recorded": {
+            "nullable": false,
+            "required": false,
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -1289,6 +1471,47 @@
           "sku": {
             "nullable": false,
             "required": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "success_200": true
+    },
+    "POST /v2/shopee/orders/{order_sn}/takeover": {
+      "params": {
+        "X-Client-Version": {
+          "in": "header",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        },
+        "order_sn": {
+          "in": "path",
+          "maxLength": 64,
+          "minLength": 1,
+          "nullable": false,
+          "required": true,
+          "type": "string"
+        }
+      },
+      "request": null,
+      "response": {
+        "nullable": false,
+        "properties": {
+          "order_sn": {
+            "nullable": false,
+            "required": true,
+            "type": "string"
+          },
+          "owner_user": {
+            "nullable": true,
+            "required": false,
+            "type": "string"
+          },
+          "previous_owner": {
+            "nullable": true,
+            "required": false,
             "type": "string"
           }
         },
@@ -1838,6 +2061,49 @@
             "nullable": false,
             "required": true,
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "success_200": true
+    },
+    "PUT /v2/me/language": {
+      "params": {
+        "X-Client-Version": {
+          "in": "header",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        }
+      },
+      "request": {
+        "nullable": false,
+        "properties": {
+          "language": {
+            "nullable": false,
+            "required": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "response": {
+        "nullable": false,
+        "properties": {
+          "language": {
+            "nullable": false,
+            "required": false,
+            "type": "string"
+          },
+          "scope": {
+            "nullable": false,
+            "required": true,
+            "type": "string"
+          },
+          "username": {
+            "nullable": false,
+            "required": true,
+            "type": "string"
           }
         },
         "type": "object"

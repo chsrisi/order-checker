@@ -30,8 +30,12 @@ CLIENT_V2_OPERATIONS: list[tuple[str, str]] = [
     ("post", "/v2/shopee/orders/{order_sn}/picks"),
     ("post", "/v2/shopee/orders/{order_sn}/picks/unassign"),
     ("post", "/v2/shopee/orders/acquire"),
+    ("post", "/v2/shopee/orders/{order_sn}/takeover"),
     ("get", "/v2/shopee/orders"),
     ("get", "/v2/items/find"),
+    ("get", "/v2/items/{sku}/parts"),
+    ("get", "/v2/layout"),
+    ("post", "/v2/events"),
     ("post", "/v2/stocks/update"),
     ("get", "/v2/meta"),
     ("get", "/v2/client/latest"),
@@ -43,6 +47,7 @@ CLIENT_V2_OPERATIONS: list[tuple[str, str]] = [
     ("post", "/v2/tasks/{task_id}/picks"),
     ("post", "/v2/tasks/{task_id}/picks/unassign"),
     ("post", "/v2/tasks/{task_id}/block"),
+    ("put", "/v2/me/language"),
 ]
 
 

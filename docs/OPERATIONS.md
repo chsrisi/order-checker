@@ -158,6 +158,26 @@ To configure file-backed secrets for all super-sensitive credentials:
 | `ADMIN_PASSWORD` | string | `admin` | Yes | Password for the initial administrator. Fallback `admin` emits a security warning on startup. Prefer passing via Docker Secret `admin_password`. |
 | `CORS_ORIGINS` | string | `*` | No | Comma-separated list of allowed origins (e.g., `http://localhost:3000,http://example.com`). Setting to `*` disables credentialed CORS. |
 
+**More console accounts (T11.3).** The seed creates one admin. Other console accounts:
+
+- **The dev account** (above admin, in practice only the maintainer) is created only on the
+  server; the password is asked twice and never taken from the command line:
+
+  ```bash
+  docker compose -f compose.yaml -f compose.prod.yaml exec server \
+      python -m scripts.create_account <username> --role dev
+  ```
+
+  `--reset` sets a new password for an existing account of that role and ends its sessions.
+  The same script creates an admin with `--role admin`. Console passwords need at least 12
+  characters.
+- **Admin accounts**: a dev adds, resets and removes them in the console (Dev → Accounts).
+  The seeded `ADMIN_USERNAME` can be reset there but not removed.
+- Every create, reset and remove is written to `auth.audit_log` (Dev → Audit log); the script's
+  rows have actor `cli`.
+- Before deploying the migration `c3f5a7b9d1e2`, check that no other role exists:
+  `SELECT scope, count(*) FROM auth.users GROUP BY 1` (only `client`, `admin`, `dev`).
+
 ---
 
 ### 4. Application Logging (Two-Tier Architecture)
@@ -174,6 +194,12 @@ Logging is split into a console handler (stdout / docker logs) and an optional r
 | `LOG_DIR` | string | `logs` | No | Filesystem directory where rotating file logs (`backend.log`) are stored. |
 | `LOG_MAX_BYTES` | int | `10485760` | No | Maximum file size in bytes before log rotation triggers (default: 10 MiB). |
 | `LOG_BACKUP_COUNT`| int | `5` | No | Number of rotated log backup files to retain. |
+
+**Reading the log in the console (T11.5).** The dev account has Dev → Logs: `backend.log` and
+its rotated copies, newest first, with filters (minimum level, logger prefix, text, request id),
+"Older lines" paging and a 10-second auto-refresh. The server masks JWTs, Shopee partner keys
+and the values of anything named like a token, password, secret, key or sign before sending a
+line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false` it is empty.
 
 ---
 
@@ -193,15 +219,22 @@ Logging is split into a console handler (stdout / docker logs) and an optional r
 | `LOGIN_REQUEST_MAX_PER_DEVICE` | int | `5` | No | Login requests per device in `LOGIN_REQUEST_RATE_WINDOW_SECONDS`. |
 | `LOGIN_REQUEST_RATE_WINDOW_SECONDS` | int | `600` | No | Window of the limit above. |
 | `LOGIN_REQUEST_MAX_PENDING` | int | `20` | No | Pending login requests overall. Audit: log events `auth.login_request.*`. |
-| `DEVICE_ASSIGNMENT_TTL_SECONDS` | int | `600` | No | How long a worker switch from the console waits for the scanner to collect it (V2_WORKER_SWITCH_DELTA W4). Audit: log events `device.logout`, `device.assignment.*`, `device.approved`, `device.revoked`. |
+| `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN` | bool | `false` | No | When true, the update endpoints answer only to an approved device's update token (T8.2, V2_DEVICE_CONTROL_DELTA DC2). Turn it on only after every device in use shows "Update token: yes" (see "Closing public update access"). |
+| `DEVICE_ACCESS_CLIENT_ID` | string | — | No | Cloudflare Access service-token id added to a server profile pushed to a device (T8.5, P-74). Set with the secret at stage 2 (V2_SERVER_ADDRESS §7); empty: the devices keep the token typed in their hidden settings. |
+| `DEVICE_ACCESS_CLIENT_SECRET` | string | — | No | Its secret. Never stored per device; sent only in `GET /v2/device/config` to a device with a valid update token. |
+| `DEVICE_ASSIGNMENT_TTL_SECONDS` | int | `600` | No | How long a worker switch from the console waits for the scanner to collect it (V2_WORKER_SWITCH_DELTA W4). Audit: log events `device.logout`, `device.assignment.*`, `device.approved`, `device.revoked`; since T8.4b also rows in `auth.audit_log` (`device.*`, the console's Dev → Audit log). |
+| `DEVICE_ENROLL_ADDRESS` | string | — | No | The server address put into the console's enrollment QR (T8.3), one a new scanner reaches first: the LAN address, e.g. `http://192.168.1.50:8000`. Unset: *Enroll a device* says so and makes no code. |
+| `DEVICE_COMMAND_TTL_SECONDS` | int | `86400` | No | How long an *Update now* / *Reload settings* command waits for its device (T8.4b). |
 | `ACCESS_TTL_SECONDS` | int | `900` | No | Lifetime of issued JWT access tokens in seconds (default: 15 minutes). |
 | `REFRESH_TTL_SECONDS` | int | `86400` | No | Lifetime of issued refresh tokens in seconds (default: 24 hours). |
 | `REFRESH_CLEANUP_INTERVAL_SECONDS` | int | `3600` | No | Interval in seconds for background task purging expired/revoked refresh tokens from PostgreSQL (default: 1 hour). |
 | `JWT_ALGORITHM` | string | `RS256` | No | Signing algorithm for JWT access and refresh tokens. |
-| `JWT_AUDIENCE` | string | `api.bakingholic:<APP_ENV>` | No | Required JWT `aud` claim. Per environment, so development tokens are never accepted by production. **Changing it logs every device out**, so do it only in a planned relogin window (`docs/RELEASE.md`). |
+| `JWT_AUDIENCE` | string | `api.bakingholic:<APP_ENV>` | No | Required JWT `aud` claim. Per environment, so development tokens are never accepted by production. **Changing it logs every device out**, so do it only in a planned relogin window (`docs/DEPLOY_RUNBOOK.md`). |
 | `JWT_ISSUER` | string | `auth.bakingholic:<APP_ENV>` | No | Required JWT `iss` claim; same rules as `JWT_AUDIENCE`. |
 | `JWT_LEEWAY_SECONDS` | float | `30.0` | No | Clock-skew leeway in seconds for JWT verification (`nbf`/`exp`). |
 | `WS_TICKET_TTL_SECONDS` | int | `30` | No | Validity duration in seconds for one-time WebSocket connection tickets generated via `/auth/ws-token`. |
+| `WAREHOUSE_DATA_DIR` | string | `data/warehouse` | No | Where the server reads `warehouse-layout.json` and `cluster-locations.json` (T13.6). Mounted read-only from `WAREHOUSE_VOLUME` (default `./data/warehouse`). See "Warehouse layout". |
+| `WAREHOUSE_MAP` | bool | `false` | No | The operator app draws the floor map in the Finder tray (`features.warehouse_map` in `/meta`). The layout is served either way, for the location labels. |
 | `SHOPEE_CONFIG_UNLOCK_TTL_SECONDS` | int | `120` | No | Validity duration in seconds for temporary admin configuration unlock tokens (`cfg_token:*`). |
 
 **Key rotation lifecycle.** Every 24 hours the rotation task works in two stages:
@@ -335,6 +368,17 @@ work as deprecated aliases when `STOCK_LOCATION_MODE` is unset. Replace them wit
   is logged as `mode_merge`. If the merge is skipped, `single` mode still merges an item on
   its next adjustment.
 
+### Removing empty stock rows (T13.1)
+Rows with quantity 0 and no location carry no information; most came with the first import
+and show in the apps as "no location". Remove them (any mode, no window needed):
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.stock_drop_empty            # report only
+docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.stock_drop_empty --confirm  # remove
+```
+Only rows at exactly 0 with a NULL or blank location go, each logged as `drop_empty`. Negative
+rows and rows with a location are kept, and the report counts them. The item itself stays; its
+first Count or Receive creates a row again.
+
 ## Inventory
 
 ### Picks, allocations and restores
@@ -381,6 +425,7 @@ ref_type, ref_id`. Rows from before v0.5 have only `message`. Reasons:
 | `mode_merge` | `single` mode merging bins, or `scripts.stock_merge_single` |
 | `cutover_clear` | `scripts.clear_open_pick_entries` (one row; `ref_id` = entries deleted) |
 | `migration_merge` | the T4.3 migration folding duplicate `(sku, location)` rows |
+| `drop_empty` | `scripts.stock_drop_empty`: a row at 0 with no location removed (`delta = 0`) |
 
 Each `(sku, location)` pair, including an unlocated one, has at most one stock row (unique
 index `uq_stocks_sku_location`). A row that reaches 0 is deleted, and a restore recreates it.
@@ -390,12 +435,83 @@ The v2 app has no picks without an order and does not show v1's. `python -m
 scripts.release_unassigned_picks` counts them; `--confirm` deletes them and returns their stock
 (`pick_restore`). Unlike the cutover script below, it leaves order picks alone.
 
+### Asking Shopee about one order (read-only)
+`python -m scripts.shopee_order_probe [ORDER_SN ...]` calls `get_order_detail` the way the sync
+does and prints Shopee's answer: the error envelope, and for each order only its number and
+status (no buyer data). Without an argument it asks for a made-up SN, which shows what Shopee
+answers for an unknown or mistyped order (SHOPEE_CLAIM_DELTA CQ8). It stores nothing; an expired
+access token is renewed as the server would.
+
 ### Cutover of legacy pick entries (one time)
 Entries created before the allocation table existed cannot be restored correctly. The release
-that ships it clears them once, without touching stock (`docs/RELEASE.md`, delta D5):
+that ships it clears them once, without touching stock (`docs/DEPLOY_RUNBOOK.md` "Step 4", delta D5):
 `python -m scripts.clear_open_pick_entries --confirm`.
 
 ---
+
+## Importing warehouse data
+
+Items, stock, BOMs and Shopee items come from the shop's Excel master workbook (T11.6). This
+replaces the legacy `db_helper.py` (kept in `docs/archive/legacy/` for history). One service,
+two doors, same checks, same report, both audited (`warehouse.import.dry_run`,
+`warehouse.import`; actor `cli` for the script):
+
+- **Console**, admin or dev account (DQ19): Warehouse → Import. Choose the `.xlsx` (at most 20 MB), the target and
+  the mode, then **Upload and check**. That is a dry run: nothing is written. The report shows
+  the sheets read, the counts per table, errors (which block) and warnings. **Apply** writes
+  that same upload (kept on the server for an hour under `IMPORTS_DIR`, default
+  `data/imports`, deleted once applied). A seed outside `APP_ENV=development` asks you to type
+  the target's name first.
+- **Server script**, a dry run unless `--apply`:
+
+  ```bash
+  docker compose cp master.xlsx server:/app/data/imports/master.xlsx
+  docker compose -f compose.yaml -f compose.prod.yaml exec server \
+      python -m scripts.import_warehouse data/imports/master.xlsx items [--seed] [--apply] \
+      [--confirm items] [--sheet items=MyItems] [--json]
+  ```
+
+  The legacy target names still work (`mp`, `msbarang`, `bh`, …). Exit code 1 when the report
+  has errors. Delete the copied file afterwards.
+
+Only one import runs at a time (console or script); a second one gets "Another import is
+running". Every run is one transaction, so a failure leaves the database as it was.
+
+**Targets and sheets.** Sheet names are matched without case, spaces, `_` or `-`; a workbook
+with a single sheet serves any one-sheet target whatever its name.
+
+| Target | Sheets (any of these names) | Key |
+|---|---|---|
+| `items` | `MsBarang`, `Items`, `Item`, `Barang` | `IDBrng` |
+| `stocks` | `Stocks`, `Stock`, `LocDef` | `IDBrng` (+ `LocDef`) |
+| `bom` | `BOM Header` (`bom_headers`, `BomHdr`) and `BOM Detail` (`bom_details`, `BomDtl`); details optional in update mode | `IDParent`; detail `IDParent` + `IDBB` |
+| `bom_marketplace` | `Header` (`bhm`, `mph`) and `Detail` (`bdm`, `mpd`), both required | see below |
+| `shopee_items` | `MsBarangShopee`, `Shopee`, `ShopeeItems` | none (always replaced) |
+| `all` | whichever of the above the workbook has | |
+
+Columns use the legacy names (`IDBrng`, `NmBrng`, `HargaJual`, `Stok`, `LocDef`, `QtyStdr`,
+`IDBB`, `QtyBBStdr`, `NOTPrimaryChild`, `IDshopee`, `KodeVariasi`, `IDbh`, …) or the database
+column names; the full list is the `*_COLUMNS` tables in `backend/src/services/import_service.py`.
+Rows marked `Discontinued?` are skipped (items, BOM headers, marketplace headers). Detail rows
+keep the order of their `ID` column.
+
+**Marketplace BOM key.** A header row with a `Varian` is keyed by `IDVarian`, one without by
+`IDParent` (each falls back to the other). Detail rows may point at a header by either id.
+
+**Modes.**
+- `update`: upsert by key. Standard BOM details are replaced for the parents the detail sheet
+  names; marketplace details for the headers in the sheet. Other rows stay.
+- `seed`: the tables the workbook has sheets for are replaced; the others stay. Items the sheet
+  no longer has are deleted, which is refused while stock, a BOM or a Shopee item still uses
+  them (unless that table is replaced in the same run). Stock the sheet doesn't name is set to
+  0 through the stock log.
+- Stock goes through the same code as a count in the app: logged (`adjust_set`,
+  `ref_type=import`) and following `STOCK_LOCATION_MODE` (`single`: one bin per SKU; repeated
+  rows of a SKU are added up). An items import doesn't create stock rows.
+
+**Errors that block** (fix the workbook and upload again): a sheet missing, an SKU that
+isn't an item, a detail without its header, negative stock, items still in use (seed). The
+legacy `--force` is gone.
 
 ## Data Retention
 
@@ -450,8 +566,22 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
 1. **In-Memory Dynamic Storage (Redis)**:
    - Live tokens are stored in Redis under `shopee:access_token` and `shopee:refresh_token`.
    - The backend automatically refreshes the `access_token` using the `refresh_token` when expired.
-   - Administrators can view and update tokens live at runtime via the protected Admin UI (`/admin/shopee-config`) without restarting the service.
+   - The dev account views and updates tokens live at runtime in the console (Dev → Shopee, behind a password unlock; `/admin/shopee-config`) without restarting the service. Admins only see the server IP (Settings).
+   - **First tokens, or after the refresh token expired** (T11.4): in Dev → Shopee, unlock, then
+     "Authorize on Shopee". The shop owner logs in and approves; Shopee comes back to that page
+     with a one-time code already filled in; press Exchange. From the server shell instead:
+     `python -m scripts.shopee_get_token <code> [--shop-id N]` (prints only "saved"; if the sync
+     had stopped after a token error, restart the server afterwards or save once from the
+     console). This replaces the old `shopee_get_token.py` helper
+     (`docs/archive/legacy/`), which printed the tokens.
    - Because tokens are dynamic, they are **omitted** from `.env.example`.
+
+   **When the server IP changes.** Shopee only accepts calls from IPs declared in the Shopee
+   Open Platform (App → IP whitelist), and the server has no static IP. When Shopee refuses the
+   current IP, every console page shows a warning banner with the IP Shopee named and since
+   when; Settings → Shopee shows it too, without the unlock. Add that IP to the whitelist; the
+   banner goes away on the next call Shopee accepts (the background sync runs every few
+   minutes, or sync from Orders). `GET /admin/shopee-config/ip` gives the same over the API.
 
 2. **Cold Start & Initial Token Seeding**:
    - On a fresh deployment where Redis is empty, the token manager checks for optional configuration fallback values:
@@ -471,6 +601,11 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
 ## Deployment & Running
 
 ### Using Docker Compose
+
+The server image (`backend/Dockerfile`) installs its Python dependencies with uv straight from
+`pyproject.toml` and `uv.lock` (`uv sync --locked --no-dev`, into `/opt/venv`); the build fails
+if `uv.lock` is out of date, so run `uv lock` after changing `pyproject.toml`. The test image
+(`Dockerfile.test`, `compose.test.yaml`) does the same with the dev group.
 
 ```bash
 cd backend
@@ -511,7 +646,7 @@ The override:
 It needs Docker Compose v2.24.4 or later.
 
 To reach the database for maintenance, use `docker compose exec db psql -U postgres bakingholic`
-instead of publishing the port. For releases and maintenance windows, see `docs/RELEASE.md`.
+instead of publishing the port. For releases, see `docs/RELEASE.md` (checklist); for the maintenance window itself, `docs/DEPLOY_RUNBOOK.md`.
 After changing `.secrets/admin_password` for an **existing** admin account, run
 `docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.set_admin_password`
 (the startup seed only creates a missing admin).
@@ -686,6 +821,32 @@ For standalone Docker, `BACKEND_HOST` must resolve inside the web container. The
 
 ---
 
+## Warehouse layout
+
+The Finder tray's map and the readable location labels (*L2 Cluster 3 · 203*) come from two
+files the server reads from `WAREHOUSE_VOLUME` (default `./data/warehouse`, mounted read-only at
+`/app/data/warehouse`; T13.6). Their source is `tools/warehouse-layout/` (its README says how
+to edit and regenerate them).
+
+1. Copy both files into the volume on the host:
+   ```bash
+   cp tools/warehouse-layout/warehouse-layout.json tools/warehouse-layout/cluster-locations.json <deploy>/data/warehouse/
+   ```
+2. Nothing to restart: the server notices changed files on the next request. Check with
+   `GET /v2/layout` (any login): 200 with an `ETag`. A 503 `layout_invalid` means a rule is
+   broken; the log line `warehouse layout refused:` names each problem, and nothing is served
+   until it is fixed. 404 `layout_missing`: a file is not there.
+3. The map shows in the app only with `WAREHOUSE_MAP=true` (restart to change it). Labels
+   show without it.
+
+Trial events (`POST /v2/events`) are INFO log lines whose message starts with `client_event`,
+followed by one JSON object (`name`, `user`, `sid`, `props`); nothing is stored in the
+database. The console log level defaults to WARNING, so read them from the file log
+(`LOG_DIR`, `backend.log`; the dev account's console Logs page shows it too):
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml exec server grep client_event logs/backend.log
+```
+
 ## Publishing a client release
 
 The v2 operator app updates itself from the backend (V2_DELTA Q5, IMPLEMENTATION_PLAN T6.5).
@@ -710,7 +871,21 @@ versionCode built from older code). `--min-supported N` forces every older app t
 gated `/v2` calls answer 426 and `/v2/ws` closes with 4426. Omitted, the previous minimum is
 kept. Old APK files stay; delete them by hand once no device runs them.
 
-Endpoints (public, ungated): `GET /v2/client/latest`, `GET /v2/client/apk/{versionCode}`.
+Endpoints (ungated, no user login): `GET /v2/client/latest`, `GET /v2/client/apk/{versionCode}`.
+
+### Closing public update access (T8.2)
+
+Approved devices collect an **update token** at their next login or login-screen poll (app with
+T8.2 or newer). The console's Devices page shows "Update token: yes / no" per device.
+
+1. Wait until **every device in use** shows "Update token: yes". A device that says "no" is
+   still `pending` (approve it) or runs an app older than T8.2 (let it update first).
+2. Set `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN=true` in the backend `.env` and restart the backend.
+3. Check: Settings → "Check for updates" on one device still answers.
+
+Rollback: set it back to `false` (or remove it) and restart. A device that lost its token (app
+data cleared) asks for a new one at its next login; a reinstalled app is a new device and must
+be approved first. Never close access in the same release window as another app rollout.
 
 ---
 

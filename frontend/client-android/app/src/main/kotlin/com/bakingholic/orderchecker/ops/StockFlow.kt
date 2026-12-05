@@ -1,5 +1,9 @@
 package com.bakingholic.orderchecker.ops
 
+import androidx.annotation.StringRes
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.UiText
+
 import com.bakingholic.orderchecker.api.model.StockCreate
 import kotlin.math.abs
 
@@ -12,10 +16,10 @@ import kotlin.math.abs
  * record, so a scan never creates a second bin that differs only in case. No location format is
  * assumed (S3: today a location is a room number such as `203`, and that will change).
  */
-enum class StockAction(val title: String, val hint: String) {
-    RECEIVE("Receive", "Put new stock on a shelf"),
-    COUNT("Count", "Say how many are on a shelf"),
-    MOVE("Move", "Take stock from one shelf to another"),
+enum class StockAction(@param:StringRes val title: Int, @param:StringRes val hint: Int) {
+    RECEIVE(R.string.stock_receive, R.string.stock_receive_hint),
+    COUNT(R.string.stock_count, R.string.stock_count_hint),
+    MOVE(R.string.stock_move, R.string.stock_move_hint),
 }
 
 enum class StockStep { LOCATION, ITEM, QUANTITY, DESTINATION, CONFIRM }
@@ -27,7 +31,13 @@ data class StockItem(val sku: String, val name: String?)
  * is hidden (blind, V2_TASKS_DELTA T6). [location] is null for a `single` mode task (P-29): the
  * item's recorded location is then the one to scan.
  */
-data class StockLock(val sku: String, val location: String?, val blind: Boolean = true)
+data class StockLock(
+    val sku: String,
+    val location: String?,
+    val blind: Boolean = true,
+    /** False for the Finder's *Catat lokasi* (T13.4, P-84): the same lock, worded for recording. */
+    val task: Boolean = true,
+)
 
 data class LocationChange(val location: String?, val before: Int, val after: Int)
 
@@ -40,7 +50,7 @@ data class StockPlan(
     val moveTo: String?,
     val changes: List<LocationChange>,
     val large: Boolean,
-    val label: String,
+    val label: UiText,
 )
 
 fun sameLocation(a: String?, b: String?): Boolean =
@@ -80,7 +90,7 @@ data class StockFlow(
     val mismatch: String? = null,
     /** After "Move it first": the action to return to once the move is done. */
     val resume: StockFlow? = null,
-    val error: String? = null,
+    val error: UiText? = null,
 ) {
     val blind: Boolean get() = lock?.blind == true
 
@@ -88,21 +98,21 @@ data class StockFlow(
     fun recorded(stocks: List<StockRow>): Int? =
         item?.takeUnless { blind }?.let { recordedQty(stocks, it.sku, location, single) }
 
-    private fun fail(message: String) = copy(error = message)
+    private fun fail(@StringRes id: Int, vararg args: Any) = copy(error = UiText.res(id, *args))
 
     fun scanLocation(raw: String, stocks: List<StockRow>): StockFlow {
         val scanned = raw.trim()
-        if (scanned.isEmpty()) return fail("Scan the shelf label.")
+        if (scanned.isEmpty()) return fail(R.string.err_scan_shelf)
         val expected = lock?.location ?: lock?.let { recordedLocations(stocks, it.sku).firstOrNull() }
         if (lock != null && expected != null && !sameLocation(scanned, expected)) {
-            return fail("This task is for $expected, not $scanned.")
+            return fail(if (lock.task) R.string.err_task_for else R.string.err_record_for, expected, scanned)
         }
         return copy(step = StockStep.ITEM, location = canonicalLocation(stocks, scanned), error = null)
     }
 
     fun chooseItem(found: StockItem, stocks: List<StockRow>): StockFlow {
         if (lock != null && !found.sku.equals(lock.sku, ignoreCase = true)) {
-            return fail("This task is for ${lock.sku}, not ${found.sku}.")
+            return fail(if (lock.task) R.string.err_task_for else R.string.err_record_for, lock.sku, found.sku)
         }
         val withItem = copy(item = found, error = null, mismatch = null)
         if (single) {
@@ -141,7 +151,7 @@ data class StockFlow(
         val found = item ?: return this
         if (action == StockAction.MOVE) {
             val available = recordedQty(stocks, found.sku, location, single)
-            if (available <= 0) return fail("Nothing of ${found.sku} at $location.")
+            if (available <= 0) return fail(R.string.err_nothing_at, found.sku, location.toString())
             // single mode moves everything (SYSTEM_REFERENCE §7.6): no quantity to ask for.
             if (single) return copy(qty = available, step = StockStep.DESTINATION)
         }
@@ -149,15 +159,15 @@ data class StockFlow(
     }
 
     fun enterQty(raw: String, stocks: List<StockRow>): StockFlow {
-        val n = raw.trim().toIntOrNull() ?: return fail("Enter a number.")
+        val n = raw.trim().toIntOrNull() ?: return fail(R.string.err_enter_number)
         val found = item ?: return this
         when (action) {
-            StockAction.COUNT -> if (n < 0) return fail("A count can't be negative.")
-            StockAction.RECEIVE -> if (n <= 0) return fail("Enter how many arrived.")
+            StockAction.COUNT -> if (n < 0) return fail(R.string.err_count_negative)
+            StockAction.RECEIVE -> if (n <= 0) return fail(R.string.err_receive_qty)
             StockAction.MOVE -> {
-                if (n <= 0) return fail("Enter how many to move.")
+                if (n <= 0) return fail(R.string.err_move_qty)
                 val available = recordedQty(stocks, found.sku, location, single)
-                if (n > available) return fail("Only $available at $location.")
+                if (n > available) return fail(R.string.err_only_at, available, location.toString())
             }
         }
         val next = if (action == StockAction.MOVE) StockStep.DESTINATION else StockStep.CONFIRM
@@ -166,8 +176,8 @@ data class StockFlow(
 
     fun scanDestination(raw: String, stocks: List<StockRow>): StockFlow {
         val scanned = raw.trim()
-        if (scanned.isEmpty()) return fail("Scan the destination shelf.")
-        if (sameLocation(scanned, location)) return fail("That is the same shelf.")
+        if (scanned.isEmpty()) return fail(R.string.err_scan_destination)
+        if (sameLocation(scanned, location)) return fail(R.string.err_same_shelf)
         return copy(destination = canonicalLocation(stocks, scanned), step = StockStep.CONFIRM, error = null)
     }
 
@@ -178,17 +188,17 @@ data class StockFlow(
         return when (action) {
             StockAction.RECEIVE -> {
                 val before = recordedQty(stocks, found.sku, here, single)
-                StockPlan(found.sku, n, StockCreate.Mode.ADD, here, null, listOf(LocationChange(here, before, before + n)), false, "Receive $n into $here")
+                StockPlan(found.sku, n, StockCreate.Mode.ADD, here, null, listOf(LocationChange(here, before, before + n)), false, UiText.res(R.string.plan_receive, n, here.toString()))
             }
             StockAction.COUNT -> {
                 val before = recordedQty(stocks, found.sku, here, single)
-                StockPlan(found.sku, n, StockCreate.Mode.SET, here, null, listOf(LocationChange(here, before, n)), isLargeChange(before, n), "Count $n")
+                StockPlan(found.sku, n, StockCreate.Mode.SET, here, null, listOf(LocationChange(here, before, n)), isLargeChange(before, n), UiText.res(R.string.plan_count, n))
             }
             StockAction.MOVE -> {
                 val dest = destination ?: return null
                 val from = recordedQty(stocks, found.sku, here, single)
                 val to = if (single) 0 else recordedQty(stocks, found.sku, dest, single)
-                val label = if (single) "Move all $n from $here to $dest" else "Move $n from $here to $dest"
+                val label = UiText.res(if (single) R.string.plan_move_all else R.string.plan_move, n, here.toString(), dest)
                 StockPlan(
                     found.sku, n, StockCreate.Mode.ADD, here, dest,
                     listOf(LocationChange(here, from, from - n), LocationChange(dest, to, to + n)), false, label,
@@ -203,7 +213,8 @@ data class StockFlow(
 
     fun back(): StockFlow = when (step) {
         StockStep.LOCATION -> this
-        StockStep.ITEM -> copy(step = StockStep.LOCATION, item = null, mismatch = null, error = null)
+        // Back at the shelf scan nothing of the last shelf stays (device day 1: it did).
+        StockStep.ITEM -> copy(step = StockStep.LOCATION, location = null, item = null, qty = null, destination = null, mismatch = null, error = null)
         StockStep.QUANTITY -> copy(step = StockStep.ITEM, qty = null, error = null)
         StockStep.DESTINATION ->
             if (single && action == StockAction.MOVE) copy(step = StockStep.ITEM, qty = null, error = null)

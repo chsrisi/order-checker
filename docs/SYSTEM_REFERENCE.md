@@ -1,8 +1,10 @@
 # System reference
 
-State as of **2026-11-22**, branch `feat/v2-step6` (on top of `v0.5.0`): backend `0.6.0`
-(`backend/pyproject.toml`), operator client contracts **v1** (root, frozen) and **v2** (`/v2`,
-§10A), Alembic head `a7d1c3e5f2b4` (tasks, T9.1, 2026-11-27).
+Header checked **2026-12-05** at `dev` `de0cc4d` (v2 closed): backend `0.7.0`
+(`backend/pyproject.toml`; the next release bumps it), operator client contracts **v1** (root,
+frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `d7e9a1c3b5f2` (device
+config, T8.5), Android app 2.5.0 (versionCode 9). Sections carry their own dates where they
+were last brought up to date.
 
 This file describes what the code does now, precisely enough to reason about behaviour
 without reading the source. It complements the other guides and does not repeat them:
@@ -13,9 +15,10 @@ without reading the source. It complements the other guides and does not repeat 
 | Configuration keys, deployment, secrets, logging, backups | [OPERATIONS.md](OPERATIONS.md), `backend/.env.example` |
 | Layering rules, high-level flows | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Test layers and commands | [TESTING.md](TESTING.md) |
-| Release / maintenance window | [RELEASE.md](RELEASE.md) |
+| Release checklist / deploy window and rollback | [RELEASE.md](RELEASE.md) / [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md) |
 | Policies, known limitations | [../KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md) |
-| Task plan and tracker (T3.5, T3.6 still open) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
+| Task plan and tracker | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
+| Everything not fully done (since v2 closed) | [../TODO.md](../TODO.md) |
 | Reviews and decision logs (history, not maintained) | [archive/](archive/README.md) |
 
 When this file and the code disagree, the code wins; fix this file in the same change.
@@ -29,7 +32,8 @@ and the implementation plan.
 | Term | Meaning in this codebase |
 |---|---|
 | **Operator / client** | A user with `scope = "client"`, using the operator app on Android: v1 Flutter (`frontend/client`) or v2 Kotlin (`frontend/client-android`). |
-| **Admin** | A user with `scope = "admin"`, using the Flutter admin web app (`frontend/admin`). Exactly the users created by the startup seed (`ADMIN_USERNAME`); the API never creates other admins. |
+| **Admin** | A user with `scope = "admin"`, using the console (`frontend/admin-web`) or the Flutter admin web app (`frontend/admin`). The startup seed creates `ADMIN_USERNAME`; a dev creates others (T11.3). |
+| **Dev** | A user with `scope = "dev"` (T11.3): everything an admin does plus managing admin accounts and the dev tools; never works orders. Created only by `scripts.create_account`. |
 | **Order** | A Shopee order, key `order_sn` (string, starts with `YYMMDD`). Table `shopee.orders`. |
 | **Package / info** | One Shopee package of an order (`shopee.order_info`). A split order (`split_up = true`) has several. Carries tracking number, pickup code, logistics status and buyer note. |
 | **Active order** | `done = false` AND `status IN (READY_TO_SHIP, PROCESSED, RETRY_SHIP)` (`queries/orders.py: active_orders_query`). Only active orders appear in order lists. There is no ship-by cutoff (V2_ORDERS_DELTA F4): a late order stays active until the sync sees it leave those statuses. |
@@ -55,7 +59,8 @@ backend/
                               stock_location_mode()
   src/settings_guard.py       startup rules per APP_ENV (refuses unsafe production settings)
   src/logging_config.py       JSON/text logging, request_id context, rotating file handler
-  src/exceptions.py           DomainException(status, detail) → {"detail": ...}
+  src/exceptions.py           DomainException(status, detail, code) → {"detail", "code"?, "params"?};
+                              with_code() tags a lower-layer error; code only on /v2, /admin (T10.3)
   src/dependencies.py         re-exports get_current_user / require_admin
   src/models.py               SQLAlchemy entities, Pydantic request/response models, Shopee API models,
                               UTCDateTime type, request size limits
@@ -141,7 +146,22 @@ zone unknown, and unused. `src/timezone.py` holds the business clock: one fixed
 ### 4.1 Tables
 
 **`auth.users`**: `username` PK; `password_hash` (Argon2 via passlib); `scope` (`"admin"` |
-`"client"`; plain string, no enum or constraint).
+`"client"` | `"dev"`, the role: see "Roles and permissions" in §5; CHECK `ck_users_scope`,
+T11.3); `language` (T10.7: `'id'` | `'en'` | NULL,
+CHECK `ck_users_language`; NULL = Indonesian).
+
+**`auth.audit_log`** (T11.3, P-51): `id` bigint PK; `at` (indexed); `actor` (username, or `cli`
+for a server script); `action` (`account.create.admin`, `account.create.dev`,
+`account.reset.admin`, `account.reset.dev`, `account.remove.admin`, …; `order.take_over`,
+`order.release`, `order.reassign` with `inputs` `{order_sn, from, to}`, T12.4; device actions
+since T8.4b (`services/device_audit.py`, DC11), target = device id: `device.approve`,
+`device.revoke`, `device.rename`, `device.config`, `device.assign`, `device.assign_cancel`,
+`device.logout`, `device.command`, `device.command_cancel`, and `device.command_ack` with actor
+`device:<id>`, `ok` false for a failed command, `result` its detail; login requests stay
+log-only); `target`; `inputs`
+JSONB (never a password, token or code); `ok`; `result`. Written by the service functions
+(`services/account_service.py`), so the console and the scripts leave the same rows. Kept
+indefinitely.
 
 **`auth.sessions`** (T6.2): one row per login. `id` PK (= the `sid` token claim);
 `username` FK → users (indexed); `created_at`; `expires_at` (indexed; extended to the newest
@@ -152,7 +172,10 @@ the refresh-cleanup task once `expires_at` passed, and with the user.
 
 **`auth.devices`** (T6.6): `id` PK (uuid hex); `public_key` UNIQUE (base64 DER SPKI, P-256);
 `status` `pending`|`active`|`revoked` (CHECK); `label`, `model`, `android_version`,
-`app_version_code`; `token_hash` (unused until T8.2); `current_username` FK → users
+`app_version_code`; `token_hash` (SHA-256 hex of the device's update token, T8.2: written when
+an `active` device asks with `needs_token`, replaced on each new issue, cleared on revoke);
+`config` JSONB nullable (T8.5: the settings pushed to the app, only the keys set:
+`server_profile` `{primary, fallback}`, `scan_input`, `scan_suffix`, `warehouse_map` (T13.8)); `current_username` FK → users
 `ON DELETE SET NULL` (the SQL word `current_user` is reserved); `enrolled_at`, `last_seen_at`.
 `auth.sessions.device_id` FK → devices `ON DELETE SET NULL` (indexed, NULL for v1 and admin).
 
@@ -176,6 +199,7 @@ order at most (relationship is scalar). Deleted by retention.
 **`shopee.order_item_list`**: `id` PK; `order_sn` FK; `item_id`, `model_id` (bigint; `model_id`
 is stored `NULL` when Shopee sends `0`); `item_name`, `item_sku`, `model_name`, `model_sku`;
 `model_quantity_purchased`; `image_url`. Replaced wholesale on every sync of the order.
+`ShopeeOrder.item_list` loads in `id` order (Shopee's line order).
 
 **`orders.outbound_items`**: `id` PK; `content` (indexed, stripped scan text); `created_at`;
 `owner_user` FK; `closed` default false; `closed_at`.
@@ -215,7 +239,7 @@ reaching 0 is deleted.
 structured since T4.3: `sku` (indexed), `location`, `delta`, `before`, `after`, `reason`,
 `actor`, `ref_type`, `ref_id`. Reasons: `adjust_set`, `adjust_add`, `transfer_out`,
 `transfer_in`, `pick`, `pick_shortfall`, `pick_restore`, `mode_merge`, `cutover_clear`,
-`migration_merge`, `task_cancel_keep` (meanings: OPERATIONS "Stock audit log"). `ref_type`:
+`migration_merge`, `task_cancel_keep`, `drop_empty` (meanings: OPERATIONS "Stock audit log"). `ref_type`:
 `pick_entry` (order and v1 picks), `task` (every stock change a task causes), `transfer`,
 `pick_entries` (cutover).
 
@@ -256,6 +280,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `e5b8f3a1c2d4` | `auth.devices`, `sessions.device_id` (additive) |
 | `f6c9a4b2d3e5` | app-written timestamps become `timestamptz` (values kept as UTC) |
 | `a7d1c3e5f2b4` | `orders.tasks`, `orders.task_lines`, `pick_item_entries.task_line_id`; `owner_user` nullable for task picks only (CHECK). Downgrade deletes task picks without returning stock |
+| `d7e9a1c3b5f2` | `auth.devices.config` JSONB nullable (T8.5, additive; downgrade drops the pushed settings, the apps keep what they applied) |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -266,7 +291,8 @@ previous release tag.
 | Key | Value | TTL | Written by |
 |---|---|---|---|
 | `shopee:access_token`, `shopee:refresh_token` | Shopee tokens | none | admin config save, token refresh; seeded on first read from `SHOPEE_ACCESS_TOKEN` / `ACCESS_TOKEN` (and `..._REFRESH_TOKEN`) config |
-| `shopee:current_ip` | egress IP Shopee reported as undeclared | none | `shopee_request` on `source_ip_undeclared` |
+| `shopee:current_ip` | egress IP Shopee reported as undeclared (read by the unlocked token view) | none | `shopee_ip.note_response` on `source_ip_undeclared` |
+| `shopee:ip_status` | JSON `{ip, undeclared_since, last_seen_at}` (ISO UTC) | none | `shopee_ip.note_response` on every parsed Shopee answer (T11.1) |
 | `ws_token:<urlsafe32>` | JSON `{username, sid}` | `WS_TICKET_TTL_SECONDS` (30) | `POST /auth/ws-token`; consumed with `GETDEL` |
 | `cfg_token:<hex64>` | admin username | `SHOPEE_CONFIG_UNLOCK_TTL_SECONDS` (120) | `POST /admin/shopee-config/unlock` |
 | `login_fail:<lowercased username>` | failure count | `LOGIN_LOCKOUT_SECONDS` (900), reset to a full window at the locking failure | failed logins |
@@ -277,7 +303,10 @@ previous release tag.
 | `device_assign_index` | sorted set of the assignments' JSON by expiry | none (members removed on collect, cancel, replace, expiry) | admins; the expiry sweeper |
 | `device_assign_last:<device>` | last assignment's outcome (JSON) | 3600 s | admin actions, polls, sweeper |
 | `device_logout_reason:<device>` | `{kind: logout\|switch, admin, username}` | 24 h; read once (`GETDEL`) | admin logout or switch that ended a session |
-| `device_state_rate:<device>`, `device_state_nonce:<device>:<nonce>`, `device_seen:<device>` | poll limit, seen nonces, "reachable" | 2 s; 600 s; 30 s | device state polls |
+| `device_state_rate:<device>`, `device_state_nonce:<device>:<nonce>`, `device_seen:<device>` | poll limit, seen nonces (polls and acks), "reachable" | 2 s; 600 s; 30 s | device state polls |
+| `device_cmd:<device>:<kind>` | a waiting command (JSON), one per kind, until acked | `DEVICE_COMMAND_TTL_SECONDS` (86400) | admin commands (T8.4b), acks |
+| `device_cmd_last:<device>` | how the last command ended (JSON) | 3600 s | acks, cancels |
+| `device_enroll:<code>`, `device_enroll_admin:<admin>`, `device_enroll_rate:<ip>` | an enrollment code (admin, time), the admin's live code, attempts | 600 s; 600 s; 60 s | `POST /admin/devices/enrollment-code`, `/v2/device/enroll` (T8.3) |
 
 Redis needs ≥ 6.2 (`GETDEL`). Compose ships `redis:8.8-alpine`.
 
@@ -287,7 +316,20 @@ Redis needs ≥ 6.2 (`GETDEL`). Compose ships `redis:8.8-alpine`.
 
 **Tokens.** RS256 JWTs signed by `key_mgr` with header `kid`. Claims: `sub` (username),
 `sid` (session id), `type` (`access` | `refresh`), `jti` (random hex), `iat`, `nbf`, `exp`,
-`aud`, `iss`.
+`aud`, `iss`; access tokens also `lang` (T10.7, P-40: the account's resolved language, `id`
+when unset). Every pair is minted by `auth_service.get_tokens` from the user row (login, admin
+login, refresh, an approved login request, a direct switch), so `lang` follows a change from
+the next pair on. The server never reads `lang`; the apps apply it at session start
+(V2_LOCALIZATION_DELTA LQ15, LQ19). The console (`frontend/admin-web`, T10.9) applies it on
+login and on a reload's session restore, keeps the language on screen across refreshes, returns
+to Indonesian on logout, and keeps nothing per browser (LQ16, LQ20). The Android app
+(`frontend/client-android`, T10.8) applies it when a session starts (password login, an
+approved login request, the admin's direct switch, and a restart with stored tokens, from the
+stored token's claim), before Home shows; a refresh keeps the language on screen, and a save
+from Device info is followed by one refresh so the stored claim is current; logout, a revoked
+device, a session the server ended and no session at start return to Indonesian (P-41). The worker changes it on Device
+info (`PUT /v2/me/language`, applied only once saved, P-42), shown only when `/v2/meta` has
+`features.worker_language` (P-43). The hidden settings have no language choice any more.
 `aud`/`iss` default to `api.bakingholic:<APP_ENV>` / `auth.bakingholic:<APP_ENV>`
 (overridable with `JWT_AUDIENCE`/`JWT_ISSUER`); a token from another environment is rejected.
 Verification requires all claims, checks `type`, allows `JWT_LEEWAY_SECONDS` (30) of skew.
@@ -296,6 +338,31 @@ Access TTL `ACCESS_TTL_SECONDS` (900); refresh TTL `REFRESH_TTL_SECONDS` (86400)
 (`queries.get_user_for_session`, one query), so a scope change, a user deletion or a revoked
 session applies to the very next HTTP request (401). Endpoints that need the session use the
 `get_current_principal` dependency (`Principal(user, sid)`).
+
+**Roles and permissions** (T11.2, DEV_SCOPE_DELTA DQ1, P-47). `auth.users.scope` is the
+account's role; `src/permissions.py` maps each role to fixed permissions (`ROLE_PERMISSIONS`,
+code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`,
+`warehouse.import` (DQ19); `dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
+`admins.manage`, `audit.read` (T11.3), `logs.read` (T11.5: `services/log_service.py` reads
+`$LOG_DIR/backend.log*` backwards, masked). Imports (T11.6, `warehouse.import`, admins and devs):
+`services/import_service.py`, Excel → warehouse tables, dry run = the apply rolled back;
+OPERATIONS "Importing warehouse data". An unknown
+role has none (fail closed). A dev is never the target of an admin's worker actions (list,
+reset, delete, log out everywhere, language, switch, login requests: they all need
+`orders.work`), and the console's Dev → Accounts acts on `admin` rows only (create, reset,
+remove; the seeded `ADMIN_USERNAME` can't be removed, nor your own account). Every guard asks for a
+permission: `auth_service.require(perm)` (403 `account_not_allowed`, or
+`admin_cannot_work_orders` for `orders.work`); `require_admin` = `require(console)` and
+`require_operator` = `require(orders.work)` keep their names. Inline checks use
+`permissions.has(user_or_role, perm)`; the worker-only queries (`get_all_user_data`, delete,
+reset, log out everywhere, language by an admin, task assignees, login requests, device
+switches) mean "has `orders.work`". `/auth/admin` logs in only accounts with `console`.
+`broadcast(scope="admin")` reaches every socket whose role has `console`; the admin payload
+(`is_admin`) likewise. `GET /admin/me` returns the account with its `permissions`, which the
+console uses to show pages (`nav.ts` `perm`) and actions instead of role names.
+`tests/test_route_roles.py` keeps a snapshot (`tests/contracts/route_roles.json`) of every
+route's login requirement and which roles its guards let through; a new route without an entry
+fails.
 
 **Sessions** (`auth.sessions`, T6.2). Login and registration start one; refresh rotation stays
 in it (a refresh token whose session is gone, revoked or different fails with 401). Ending a
@@ -306,7 +373,7 @@ revoking a device (T8.1) ends every session bound to it, and only those.
 `scripts.set_admin_password` revokes the admin's sessions. v1 clients see a 401, fail their one
 refresh and return to the login screen.
 
-**Login** (`/auth/login` any scope, `/auth/admin` admin only). Username `^[a-zA-Z0-9_]+$`,
+**Login** (`/auth/login` any scope, `/auth/admin` only roles with `console`). Username `^[a-zA-Z0-9_]+$`,
 1–64 chars; password 1–256. Unknown users still pay one Argon2 verify (timing). Wrong scope,
 unknown user and wrong password all return 401 "Incorrect username or password". Throttle:
 `LOGIN_MAX_FAILURES` (10) failed attempts per lowercased username within the window → 429
@@ -400,11 +467,35 @@ admin's password (401 otherwise) and returns `{token, expires_in: 120}`. `GET`/`
 /admin/shopee-config` and `POST .../lock` require header `X-Config-Token` whose Redis value
 equals the calling admin's username (401 otherwise). `GET` returns both Shopee tokens and
 `current_ip`. `POST` stores both tokens, clears the circuit flag and invalidates the sync
-cache.
+cache. Since T11.4 these routes need `shopee.credentials`, which only the `dev` role has.
+`POST /admin/shopee-config/exchange {code, shop_id?}` (same header) exchanges the one-time code
+from Shopee's authorization redirect at `/api/v2/auth/token/get` (`services/shopee_auth.py`,
+signed `partner_id + path + timestamp` like the legacy `shopee_get_token.py`) and stores the
+pair exactly like a save; the tokens are never returned or logged. `GET
+/admin/dev/shopee/auth-link?redirect=` signs the `/api/v2/shop/auth_partner` link. The script
+`python -m scripts.shopee_get_token <code> [--shop-id N]` does the same exchange from the
+server shell; it can't clear a stopped sync in the running server's memory (save from the
+console, or restart, for that). Saves and exchanges are audited (`shopee.tokens.save`,
+`shopee.code_exchange`; never the code or the tokens).
+
+**Shopee IP status (T11.1, DEV_SCOPE_DELTA R1–R2).** Shopee Open API only accepts declared
+IPs and the server's IP isn't fixed. `services/shopee_ip.note_response(error, message)` runs on
+every parsed Shopee answer, in `shopee_request` and in `refresh_shopee_token` (the gateway 429
+path returns before parsing and says nothing). `source_ip_undeclared` stores the IP named in
+the message (IPv4 or IPv6, else `unknown`), keeps `undeclared_since` from the first refusal of
+a run and updates `last_seen_at`; any other answer (a success, a token or rate-limit error)
+clears `undeclared_since` and keeps the IP as last seen. Admins get `shopee_ip_update` only
+when the run starts, the IP changes or the run ends. Redis or socket failures are logged and
+never break the Shopee call. `GET /admin/shopee-config/ip` reads it without the unlock. The
+console shows a warning banner in the shell while `undeclared_since` is set (dismissable per
+tab and per run) and the IP line on Settings → Shopee.
 
 ---
 
 ## 6. Authorization matrix
+
+"Operator" is a role with `orders.work`, "Admin" a role with `console` (§5, "Roles and
+permissions"). The per-route guard table is `backend/tests/contracts/route_roles.json`.
 
 | Capability | Operator | Admin |
 |---|---|---|
@@ -416,6 +507,9 @@ cache.
 | `/v2` order picks and unassign | own orders | no (403) |
 | `/v2/tasks`: list, count, pick, unassign, can't finish | own (assigned) tasks; others' are 404 | no (403) |
 | `/admin/tasks`, `/admin/order-tasks`: create, list, detail, cancel, reassign, close | – | yes |
+| `/v2/items/{sku}/parts` (T13.3), `GET /v2/layout` (T13.6) | yes | yes |
+| `POST /v2/events` (T13.6) | yes | yes |
+| `/admin/stock/unrecorded` (T13.2) | – | yes |
 | Outbound scans: list (open) | own | all open |
 | Outbound: create scan | yes | v1 route: yes; `/v2`: no (403) |
 | Outbound: close period, clear all, history, exports | – | yes |
@@ -439,12 +533,16 @@ which runs as admin with no requesting user, skips while the token circuit is op
 syncs still run then), and logs a failed run without stopping. Not triggered by the WebSocket `get_shopee_orders` command, which
 only reads the database.
 
-1. `refresh=true` invalidates the cache. If the cache is still valid (last full sync < 120 s
-   ago) the database is read and returned; no WS broadcast.
-2. Otherwise take `cache_mgr.lock` (re-check validity inside).
+1. Without `refresh`: if the cache is still valid (last full sync < 120 s ago) the database is
+   read and returned; no WS broadcast. `refresh=true` invalidates the cache and goes on.
+2. Take `cache_mgr.lock`. Inside it, a plain call re-checks validity; a `refresh=true` call
+   returns early only if the last **successful** sync **started** after the refresh was asked
+   (`cache_mgr.synced_since`, monotonic clock; T12.1, P-56). A sync that was already running
+   when the refresh arrived doesn't count: it may have read the order list before the
+   worker's order appeared.
 3. For each status in `READY_TO_SHIP, PROCESSED, SHIPPED, COMPLETED, CANCELLED`, page through
    `/api/v2/order/get_order_list` (`time_range_field=create_time`, window
-   `SHOPEE_SYNC_WINDOW_DAYS` (2) days, `SHOPEE_PAGE_SIZE` 100). Any failed page → 502.
+   `SHOPEE_SYNC_WINDOW_DAYS` (2) days, `SHOPEE_PAGE_SIZE` 100). Any failed page → 502 `shopee_fetch_failed`.
 4. Add every locally open order (`done = false`, status active) not in that list, whatever its
    age, so cancellations/shipments of old orders reach the database.
 5. Fetch details in chunks of `SHOPEE_ORDER_CHUNK_SIZE` (50) via `get_order_detail`
@@ -466,8 +564,9 @@ only reads the database.
    alone. If it closed any, admins get `outbound_update`, and the
    claimers of the orders it completed get `shopee_orders_update` (Q81), as do
    the claimers of orders this sync took off the active list (cancelled, shipped; Q83). Logged as `outbound.auto_closed`.
-7. If any detail chunk failed: the rest is stored, the cache is **not** marked synced, 502.
-   Otherwise `mark_synced()` (also clears the circuit flag).
+7. If any detail chunk failed: the rest is stored, the cache is **not** marked synced, 502 `shopee_fetch_failed`. Invalid Shopee tokens (refresh failed, circuit open) are 503 `shopee_reauth_required`.
+   Otherwise `mark_synced(started)` (also clears the circuit flag). A failed detail request
+   logs `shopee.order_chunk.failed` with Shopee's `shopee_error` and `shopee_message`.
 8. Broadcast `shopee_orders_update` to admins and to the caller, then return the caller's view.
 
 **Transport rules (`shopee_request`).** HMAC-SHA256 signing with `PARTNER_KEY`; params
@@ -494,12 +593,41 @@ sync is not marked complete.
 - `POST /shopee/orders/acquire?order_sn=` (query parameter) runs one conditional `UPDATE ...
   WHERE owner_user IS NULL OR owner_user = caller AND done = false RETURNING`. Results: 200
   (claimed, or already the caller's); 404 order unknown; 409 "Order already completed" or
-  "Order is already assigned to another operator". Claiming ignores `status` and `ship_by`.
+  "Order is already assigned to another operator" (on v2 and `/admin` with `params.owner`, the
+  holder's username, T12.3; v1's body is unchanged). Claiming ignores `status` and `ship_by`.
   On success the sync cache is invalidated and the caller plus admins get
   `shopee_orders_update`.
-- There is no unclaim endpoint. Orders lose their owner only when the user is deleted.
+- **One-order lookup** (T12.1, P-57): when the claim finds no row, the SN looks like a Shopee
+  order number (`\d{6}[0-9A-Z]{2,26}`) and the token circuit is closed, the server takes
+  `cache_mgr.lock`, claims again (a sync may have stored it meanwhile), then asks Shopee for
+  that order alone (`fetch_chunk_details([sn])`, tracking numbers included) and stores it with
+  `sync_shopee_orders_to_db` (claimers of orders it took off the active list get
+  `shopee_orders_update`, as after a sync). It claims the order only if its status is active;
+  one already shipped or cancelled is stored but answers 404. Shopee's `error_not_found`
+  (CLAIM DELTA CQ8) or an empty answer → 404 and `shopee.claim_lookup` `found: false`; any
+  other failure (Shopee error, network, a token refresh that trips the circuit) → 404 and
+  `shopee.claim_lookup.failed` with the error, never a 502/503 on `acquire`. A stored order
+  logs `shopee.claim_lookup` `found: true` with its `order_status`. Orders outside the sync's
+  2-day window (KNOWN_LIMITATIONS #18) are therefore found on the first scan.
+- **Takeover, release, reassign** (T12.4, P-64–P-68): `queries.transfer_order` locks the order
+  row (as picks do), refuses a completed order (409 `order_completed`), and moves the order's
+  `owner_user` **and every order pick entry of the order** (task picks never) to the new holder
+  in one transaction; stock and allocations don't change, and duplicate entries by SKU are
+  merged on the next pick or unassign. A worker takes an order with
+  `POST /v2/shopee/orders/{sn}/takeover` (any worker, after the app's confirm naming the holder;
+  an unclaimed order is claimed, one already theirs changes nothing). Admins
+  `POST /admin/shopee/orders/{sn}/release` (owner NULL; 409 `order_has_picks` while it has
+  picks, since a pick must have an owner) or `/reassign {username}` (worker accounts only, 404
+  `worker_not_found`). Each change is audited (`order.take_over` / `order.release` /
+  `order.reassign`) and sends `shopee_orders_update` and `pick_item_entries_update` to the old
+  and new holder and admins. Otherwise orders lose their owner only when the user is deleted.
 - Operators therefore find orders by **scanning the order number**: the client calls acquire;
-  on 404 it calls `GET /shopee/orders?refresh=true` and retries once (contract v1).
+  on 404 it calls `GET /shopee/orders?refresh=true` and retries once (contract v1). Since the
+  lookup, that 404 means Shopee doesn't have the order (or couldn't be asked), so the retry
+  rarely changes the answer (P-58: clients unchanged). The v2 app queues order scans and sends
+  them one at a time (`ops/ScanQueue`, T12.2); a failed claim is a red line under the scan
+  field, not an alert. Outbound labels are queued the same way, and its `duplicate_scan` 409 is
+  shown as neutral (the label is recorded).
 
 ### 7.3 Order payload (`order_payload.build_order_responses`)
 
@@ -512,7 +640,8 @@ sync is not marked complete.
    each detail contributes `standard_leaves(component, detail.quantity_standard × total)`.
    A marketplace BOM with no details yields one leaf `MP:<shopee_id>`.
 3. Else if a standard BOM exists for `sku`: `standard_leaves(sku, qty)`.
-4. Else the item itself is the leaf (name from warehouse item, else Shopee item name).
+4. Else the item itself is the leaf (name from warehouse item, else the Shopee listing name
+   plus its variant, `item_name · model_name`, so two variants stay two lines).
 5. `standard_leaves` recurses through `bom_details` multiplying quantities; a cycle or empty
    BOM makes the node a leaf. Each leaf carries the warehouse item's name (else the SKU) and
    `location` (the derived bin list).
@@ -640,7 +769,10 @@ admins get `outbound_update`. `/admin/history/outbound` lists closed scans; expo
   their task, stock untouched, with `owner_user = NULL`. Then its sockets are closed and
   `pick_item_entries`, `outbound_items` and `shopee_orders` go to admins, `stocks_update`
   to everyone.
-- All three broadcast `users_update` (`[{username, scope}]`) to admins.
+- `PUT /admin/users/{username}/language` (client accounts only, else 404 `worker_not_found`),
+  `PUT /admin/me/language` and `PUT /v2/me/language` (the caller's own) set `language`
+  (T10.7, P-39); they don't touch sessions.
+- All of these broadcast `users_update` (`[{username, scope, language}]`) to admins.
 - Admin accounts cannot be created, reset or deleted through the API.
 - Password minimum length is a dormant switch (KNOWN_LIMITATIONS #9).
 
@@ -707,6 +839,7 @@ so every event reaches v1 and v2 devices and both admins alike.
 |---|---|---|
 | user created/registered/reset/deleted | `users_update` | admins |
 | login request created, decided or cancelled | `login_requests_update` (all pending ones) | admins |
+| Shopee starts or stops refusing the server IP, or names a new one | `shopee_ip_update` (`[{ip, undeclared_since, last_seen_at}]`) | admins |
 | device approved, revoked, renamed or logged out; assignment created, replaced, cancelled, collected, expired or invalidated | `devices_update` (the whole `GET /admin/devices` list) | admins |
 | outbound scan created | `outbound_update` | admins + the scanning user |
 | period closed | `outbound_update`, `shopee_orders_update` | admins |
@@ -753,6 +886,14 @@ user deletion/reset uses code 1008. A failed send drops that socket.
   the item name and, for a `ref_type = pick_entry` row, the entry's `order_sn` while the entry
   exists. `task_id` names the task: from `ref_id` on a `ref_type = task` row (a count), or
   through the pick entry's task line (a task pick, its return, `task_cancel_keep`). Legacy rows (before T4.3) have only `message`. The console's Stock & finder reads it.
+- `GET /admin/stock/unrecorded` (`queries/stock_coverage.py`, T13.2, P-80): one recursive SQL
+  statement resolves the order lines with `ship_by` in the last `days` the way
+  `order_payload._components` does (the listing's marketplace BOM by `model_id or item_id`, else
+  the line's `model_sku or item_sku`, then standard BOMs with at least one detail down to parts)
+  and reports which parts have stock > 0 at a location. This is the location coverage of
+  V2_STOCK_DELTA MQ9; `test_stock_coverage_pg.py` checks it against the payload code on the dev
+  seed. A BOM cycle ends the expansion (the payload code instead keeps the repeated item as a
+  part).
 - `GET /admin/lookup?label=` (`queries/history.lookup_label`): orders whose SN or a tracking
   number equals the label and the scans of it, open or closed; trimmed, then exact, at
   most 10 orders and 20 scans, and the History `day` it left on. The console's History answers "did it leave?" from it.
@@ -821,12 +962,51 @@ committed export `backend/openapi/v2.json`.
   `/admin/order-tasks` for admins. Order-tasks are derived per request (`task_service.order_tasks`,
   the apps' R4.3 rule: every required SKU exact, none extra). `tasks_update` is sent with
   `send_to_user(..., min_contract=2)`, so v1 sockets never get it; admins get the default list.
+- Warehouse layout (T13.5, T13.6; `layout_data.py`, `services/layout_service.py`,
+  `routers/v2/layout.py`): `GET /v2/layout` (any login, not version-gated, so the console can
+  read it) serves `warehouse-layout.json` merged with `cluster-locations.json` from
+  `WAREHOUSE_DATA_DIR`. Both are validated together on every change (by size and mtime); a
+  pair that breaks a rule answers 503 `layout_invalid` and is never served in part. ETag = hash
+  of the served bytes. `features.warehouse_map` in `/meta` (`WAREHOUSE_MAP`) only tells the
+  app whether to draw the map. `POST /v2/events` (version-gated) writes `client_event` log
+  lines for the map trial.
 - `config.CLIENT_CONTRACT = 2`, `/meta` reports `{min: 1, max: 2}`.
 - OTA (T6.5, `routers/client_release.py`): `GET /v2/client/latest` and
-  `GET /v2/client/apk/{version_code}`, public and ungated. Files in `CLIENT_RELEASES_DIR`
+  `GET /v2/client/apk/{version_code}`, ungated, no user login. They read `X-Device-Token`
+  (T8.2, `update_access` in the router): the token of an `active` device (checked in
+  PostgreSQL only, so Redis being down never blocks an update). `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`
+  (default false) decides whether a request without one is still served; an unknown token while
+  it is off is logged at most once an hour. A download logs `client_update.download` with the
+  device. The app collects its token through `needs_token` on register or the state poll and
+  keeps it AES-GCM encrypted with its own Keystore key (`oc_update_token`). Files in `CLIENT_RELEASES_DIR`
   (`orderchecker-<code>.apk`, `latest.json`), written only by `scripts.publish_client_release`
   (higher versionCode required, SHA-256 checked after copy, metadata replaced atomically last);
   compose mounts `RELEASES_VOLUME` read-only.
+- QR enrollment (T8.3, `services/device_enroll_service.py`, `managers/device_enroll_manager.py`):
+  the console's code (Crockford base32, one per admin, 10 min) is shown as a QR drawn with
+  `bwip-js` (`frontend/admin-web/src/lib/qr.ts`). `/v2/device/enroll` checks the rate limit and
+  the key's signature, refuses a revoked key without using the code, then consumes it and
+  `queries.enroll_device` makes the device `active` (no session bound), issues its update token
+  and answers its config. Audited as `device.enroll` under the admin who made the code. The app
+  (`device/DeviceEnroller.kt`, hidden settings → Enroll by QR) posts to the QR's address, stores
+  token and registration, takes the QR's address as its server when no profile is pushed, and
+  applies the config.
+- Device commands (T8.4b, `services/device_command_service.py`,
+  `managers/device_command_manager.py`): `update_now` and `refresh_config` wait in Redis until the
+  device acks them; delivered by `conn_mgr.send_to_sessions` to the v2 sockets of the device's
+  live sessions (`queries.session_ids_of_device`), on a v2 socket's connect
+  (`routers/websocket.py` `_deliver_device_commands`), and in every state answer. The ack is
+  signed like the poll and shares its nonce store. The app (`device/DeviceCommandRunner.kt`)
+  skips ids it handled, waits for an idle scan queue before an update, and acks before the
+  install starts.
+- Device config (T8.5, `services/device_config_service.py`): `PUT /admin/devices/{id}/config`
+  stores the settings (validated by `DeviceConfigSettings`, only set keys kept);
+  `GET /v2/device/config` answers them to the device holding a valid update token (always
+  required), adding `DEVICE_ACCESS_CLIENT_ID`/`_SECRET` to a pushed profile at answer time (never
+  stored per device). `version` = first 12 hex of SHA-256 over the canonical answer (label
+  included); register and state answers carry it as `config_version`. The app
+  (`device/DeviceConfigSync.kt`) fetches at start and when the version changes, applies scan
+  keys at once and a profile only after `probeProfile` reached one of its addresses.
 - Devices (T6.6, `routers/device.py`, `services/device_service.py`, `queries/devices.py`):
   `POST /v2/device/register` verifies an ECDSA P-256 signature over the caller's `sid`
   (`cryptography`), upserts by public key (new → `pending`, `revoked` → 403 and the calling
@@ -853,7 +1033,9 @@ committed export `backend/openapi/v2.json`.
 | `set_admin_password` | apply the configured `ADMIN_PASSWORD` to the existing admin; refuses defaults; revokes its refresh tokens |
 | `clear_open_pick_entries --confirm` | one-time T4.4 cutover: delete all order and v1 pick entries and their allocations **without** restoring stock (task picks are kept); logs `cutover_clear` |
 | `stock_merge_single [--confirm]` | merge multi-bin SKUs onto their first bin before switching to `single` (dry run without `--confirm`) |
+| `stock_drop_empty [--confirm]` | remove stock rows at exactly 0 with no location, each logged `drop_empty`; counts (and the kept negatives and located zeros) only without `--confirm` (T13.1) |
 | `release_unassigned_picks [--confirm]` | delete pick entries without an order (v1's pool; never task picks) and **restore** their stock; counts only without `--confirm` |
+| `shopee_order_probe [ORDER_SN ...]` | read-only: ask Shopee's `get_order_detail` for the given SNs (default a made-up one) and print the error envelope and each order's number and status, never buyer data (SHOPEE_CLAIM_DELTA CQ8) |
 | `seed_dev [--reset] [--scenario picking]` | synthetic orders/items for development; refuses under production rules |
 | `ci_migration_gate.sh` | CI: upgrade from the previous release tag to head |
 
@@ -929,7 +1111,7 @@ on). The client does not read `GET /meta`.
 - `backend/tests/integration/*_pg.py`: run only with `TEST_DATABASE_URL` pointing at a local
   database named `*_test`; schema from `alembic upgrade head`; covers locks, stock engine
   (both modes), sync, history, retention, outbound, migrations, seed.
-- CI (`.github/workflows/ci.yml`): Ruff, `requirements.txt` ↔ `uv.lock` check, pytest with a
+- CI (`.github/workflows/ci.yml`): `uv sync --locked`, Ruff, pytest with a
   PostgreSQL service; migration gate; `flutter analyze` + `flutter test` per app.
 - Commands: TESTING.md and IMPLEMENTATION_PLAN §1.4.
 
@@ -964,5 +1146,6 @@ plan says so.
 | a new `async def` touching the DB | `asyncio.to_thread`; `test_event_loop.py` |
 | a broadcast | send only after commit; keep `data` a list of objects |
 | a config key | `.env.example`, OPERATIONS, and `settings_guard` if it is unsafe in production |
-| token identity (`JWT_*`, `APP_ENV`, `data/keys`) | forced relogin; RELEASE.md window |
+| token identity (`JWT_*`, `APP_ENV`, `data/keys`) | forced relogin; DEPLOY_RUNBOOK.md window |
 | an admin endpoint | admin app + API.md; nginx proxy list if it is a new top-level path |
+| a user-facing error (v2, admin) | give it a `code` (`with_code` or `code=`), list it in API.md "Error codes", add it to the apps' translations (T10.4, T10.6); never reuse a code; `test_error_codes.py` checks the query layer and the list |

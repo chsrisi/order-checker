@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fastapi import HTTPException
 
+from src.exceptions import CodedHTTPException
 from src.models import ShopeeResponse
 from src.services import shopee_service
 
@@ -157,7 +158,13 @@ async def test_a_sync_sends_admins_the_scans_only_when_it_closed_some(monkeypatc
 @pytest.mark.asyncio
 async def test_a_partial_sync_still_closes_what_it_stored(monkeypatch):
     failure = HTTPException(status_code=502, detail="x")
-    _wire_sync(monkeypatch, [([], {}, set()), failure], auto_closed=1, owners=["alice"], stale=["alice", "bob"])
+    _wire_sync(
+        monkeypatch,
+        [([], {}, set()), failure],
+        auto_closed=1,
+        owners=["alice"],
+        stale=["alice", "bob"],
+    )
     with pytest.raises(HTTPException):
         await shopee_service.sync_shopee_orders(refresh=True, username=None, scope="admin")
     sent = [c.args[0].value for c in shopee_service.conn_mgr.broadcast.await_args_list]
@@ -166,3 +173,35 @@ async def test_a_partial_sync_still_closes_what_it_stored(monkeypatch):
     # sync failed.
     told = [c.kwargs["username"] for c in shopee_service.conn_mgr.send_to_user.await_args_list]
     assert told == ["alice", "bob"]
+
+
+# T10.6: the real raise sites carry codes the apps translate (the mocks above use plain
+# HTTPException, so they never ran the actual raise in fetch_chunk_details).
+@pytest.mark.asyncio
+async def test_a_failed_detail_chunk_raises_502_with_its_code(monkeypatch):
+    monkeypatch.setattr(shopee_service, "shopee_request", AsyncMock(return_value=None))
+
+    with pytest.raises(CodedHTTPException) as exc:
+        await shopee_service.fetch_chunk_details(["SN1"])
+
+    assert (exc.value.status_code, exc.value.code) == (502, "shopee_fetch_failed")
+
+
+@pytest.mark.asyncio
+async def test_a_failed_order_list_raises_502_with_its_code(monkeypatch):
+    monkeypatch.setattr(shopee_service, "shopee_request", AsyncMock(return_value=None))
+
+    with pytest.raises(CodedHTTPException) as exc:
+        await shopee_service.fetch_sns_for_status("READY_TO_SHIP", 0, 1)
+
+    assert (exc.value.status_code, exc.value.code) == (502, "shopee_fetch_failed")
+
+
+@pytest.mark.asyncio
+async def test_an_open_token_circuit_raises_503_with_its_code(monkeypatch):
+    monkeypatch.setattr(shopee_service.cache_mgr, "is_token_fatal", lambda: True)
+
+    with pytest.raises(CodedHTTPException) as exc:
+        await shopee_service.shopee_request("/api/v2/order/get_order_list", {})
+
+    assert (exc.value.status_code, exc.value.code) == (503, "shopee_reauth_required")

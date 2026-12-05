@@ -1,9 +1,22 @@
 # Marketplace review: Tokopedia / TikTok Shop integration
 
+> **2026-12-05: active again** ([V2_DELTA](archive/V2_DELTA.md) Delta 18). The TikTok Shop
+> developer approval came through, so real sandbox calls can be made. The "parked" notes
+> below are history; the integration itself stays v3 (Delta 17). Open items: [TODO.md](../TODO.md) §5.
+>
 > **Status: draft, not a focus.** Written 2026-11-26 as a first assessment and parked for the
 > maintainer's review. Not planned, no code changes. Checked against commit `30381c5`
 > (branch `feat/v2-orders-auto-close`). Background: V2_ORDERS_SPEC §2.1 and §12, V2_ORDERS_DELTA
 > R1.4 (📌 future milestone).
+>
+> **2026-12-01 (V2_DELTA Delta 16):** the maintainer tests the API in a sandbox now, in parallel:
+> [MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md) (harness `tools/marketplace-sandbox/`).
+> Its findings answer §2's "to re-check" facts and feed MQ1–MQ5. Stock sync with marketplaces
+> is a separate future item (IMPLEMENTATION_PLAN §5).
+>
+> **2026-12-02 (V2_DELTA Delta 17): parked, v3**, together with the Shopee sync refactor
+> ([SHOPEE_SYNC_REVIEW.md](SHOPEE_SYNC_REVIEW.md)). Sandbox findings so far (docs only):
+> [MARKETPLACE_SANDBOX_FINDINGS.md](MARKETPLACE_SANDBOX_FINDINGS.md).
 
 ## 1. Summary
 

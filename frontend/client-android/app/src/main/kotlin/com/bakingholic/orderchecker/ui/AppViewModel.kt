@@ -1,5 +1,10 @@
 package com.bakingholic.orderchecker.ui
 
+import com.bakingholic.orderchecker.device.EnrollResult
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.UiText
+import com.bakingholic.orderchecker.core.Language
+import com.bakingholic.orderchecker.api.model.MetaResponse
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bakingholic.orderchecker.AppGraph
@@ -28,17 +33,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-private const val DEVICE_REVOKED = "This device was revoked by the admin."
+private val DEVICE_REVOKED = UiText.res(R.string.login_device_revoked)
 
 sealed interface Screen {
     data object Starting : Screen
 
     data class Login(
         val busy: Boolean = false,
-        val error: String? = null,
+        val error: UiText? = null,
         val waiting: LoginWait? = null,
         /** A line under the error, not an error itself (the logout reason, W8). */
-        val notice: String? = null,
+        val notice: UiText? = null,
         /** The admin chose this worker: open the password step for them (T8.7). */
         val preselect: String? = null,
     ) : Screen
@@ -57,13 +62,33 @@ fun loginAfter(login: Screen.Login, state: DeviceState): Screen.Login = when (st
     is DeviceState.Preselect -> login.copy(
         error = null, // "Session ended" is answered by the admin's choice
         preselect = state.username,
-        notice = listOfNotNull(state.logoutReason, "The admin chose ${state.username}. Enter the password.").joinToString(" "),
+        notice = UiText.join(state.logoutReason, UiText.res(R.string.login_admin_chose, state.username)),
     )
     is DeviceState.Idle -> login.copy(notice = state.logoutReason)
     DeviceState.Revoked -> login.copy(error = DEVICE_REVOKED, notice = null)
-    DeviceState.ClockOff -> login.copy(notice = "The device clock is wrong: the admin can't switch workers on it.")
+    DeviceState.ClockOff -> login.copy(notice = UiText.res(R.string.login_clock_off))
     is DeviceState.LoggedIn -> login
 }
+
+/**
+ * Device info offers the language only when the server stores it per worker (P-43); an older
+ * server, or no `/v2/meta` yet, hides it and the app stays as it is.
+ */
+fun offersLanguageChoice(meta: MetaResponse?): Boolean = meta?.features?.get("worker_language") == true
+
+/** The map shows when the server's `warehouse_map` feature and this device's switch are on (P-91). */
+fun mapShown(meta: MetaResponse?, onDevice: Boolean): Boolean = onDevice && meta?.features?.get("warehouse_map") == true
+
+/** Why the worker's language was not saved (P-42: the language on screen stays). */
+fun languageSaveError(e: Throwable): UiText = UiText.join(
+    UiText.res(R.string.language_not_saved),
+    when (e) {
+        is ServerUnreachableException -> UiText.res(R.string.err_offline)
+        is UpgradeRequiredException -> null // the update screen takes over (AppEvent.UpgradeRequired)
+        is ApiException -> e.error.text() ?: e.detail?.let { UiText.Raw(it) } ?: UiText.res(R.string.request_failed_code, e.code)
+        else -> e.message?.let { UiText.Raw(it) }
+    },
+)
 
 class AppViewModel(val graph: AppGraph) : ViewModel() {
     private val _screen = MutableStateFlow<Screen>(Screen.Starting)
@@ -74,8 +99,13 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
     val onFallback: StateFlow<Boolean> = _onFallback
 
     val user = graph.session.user
+
+    /** The language to show (P-41); MainActivity recreates when it differs from its own. */
+    val language: StateFlow<Language> = graph.session.language
     val wsState = graph.ws.state
     val meta = graph.meta.meta
+    val languageChoice: StateFlow<Boolean> =
+        meta.map(::offersLanguageChoice).stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val updateState = graph.updates.state
     val deviceStatus = graph.device.status
     val scanSuffix: StateFlow<ScanSuffix> =
@@ -83,19 +113,30 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
     val knownWorkers: StateFlow<List<String>> =
         graph.knownWorkers.names.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val foreground = MutableStateFlow(false)
-    private val _homeNotice = MutableStateFlow<String?>(null)
+    private val _homeNotice = MutableStateFlow<UiText?>(null)
 
     /** Shown once on the home screen ("Logged in by the admin as …"). */
-    val homeNotice: StateFlow<String?> = _homeNotice
+    val homeNotice: StateFlow<UiText?> = _homeNotice
     private var registration: Job? = null
     private var loginRequest: Job? = null
+    val mapOnDevice: StateFlow<Boolean> =
+        graph.scanPrefs.mapOnDevice.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val ops = OpsController(
         graph.ops,
         viewModelScope,
         graph.meta.meta.map { it?.stockLocationMode }.stateIn(viewModelScope, SharingStarted.Eagerly, null),
+        layouts = graph.layouts,
+        mapEnabled = combine(graph.meta.meta, mapOnDevice) { meta, device -> mapShown(meta, device) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false),
     )
 
+    fun setMapOnDevice(on: Boolean) {
+        viewModelScope.launch { graph.scanPrefs.setMapOnDevice(on) }
+    }
+
     init {
+        // T8.4b: an `update_now` from the console waits until no scan is queued or sending.
+        graph.commandRunner.busy = { ops.pendingScans > 0 }
         viewModelScope.launch {
             graph.events.collect { event ->
                 when (event) {
@@ -106,7 +147,7 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
                             error = if (graph.device.status.value == DeviceStatus.Revoked) {
                                 DEVICE_REVOKED
                             } else {
-                                "Session ended. Please log in again."
+                                UiText.res(R.string.login_session_ended)
                             },
                         )
                     }
@@ -153,7 +194,7 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
     private fun onDeviceState(state: DeviceState): Boolean {
         val login = _screen.value as? Screen.Login ?: return false
         if (state is DeviceState.LoggedIn) {
-            _homeNotice.value = "Logged in by the admin as ${state.username}."
+            _homeNotice.value = UiText.res(R.string.login_by_admin, state.username)
             enterHome()
             _screen.value = Screen.Home
             return false
@@ -175,9 +216,9 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
             } catch (e: ApiException) {
                 Screen.Login(error = loginError(e))
             } catch (e: ServerUnreachableException) {
-                Screen.Login(error = "Server unreachable. Check the Wi-Fi.")
+                Screen.Login(error = UiText.res(R.string.login_unreachable))
             } catch (e: Exception) {
-                Screen.Login(error = "Login failed: ${e.message}")
+                Screen.Login(error = UiText.res(R.string.login_failed_detail, e.message.orEmpty()))
             }
         }
     }
@@ -190,8 +231,8 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
             _screen.value = try {
                 when (graph.loginRequests.request(username) { _screen.value = Screen.Login(waiting = it) }) {
                     LoginRequestResult.APPROVED -> Screen.Home.also { enterHome() }
-                    LoginRequestResult.DENIED -> Screen.Login(error = "The admin denied the login.")
-                    LoginRequestResult.EXPIRED -> Screen.Login(error = "No admin answered in time.")
+                    LoginRequestResult.DENIED -> Screen.Login(error = UiText.res(R.string.login_denied))
+                    LoginRequestResult.EXPIRED -> Screen.Login(error = UiText.res(R.string.login_expired))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -200,9 +241,9 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
             } catch (e: ApiException) {
                 Screen.Login(error = requestError(e))
             } catch (e: ServerUnreachableException) {
-                Screen.Login(error = "Server unreachable. Check the Wi-Fi.")
+                Screen.Login(error = UiText.res(R.string.login_unreachable))
             } catch (e: Exception) {
-                Screen.Login(error = "Request failed: ${e.message}")
+                Screen.Login(error = UiText.res(R.string.request_failed_detail, e.message.orEmpty()))
             }
         }
     }
@@ -223,6 +264,30 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             graph.session.logout()
             _screen.value = Screen.Login()
+        }
+    }
+
+    /**
+     * `/v2/meta` is fetched when Home opens; after an offline start it is missing, and with it
+     * the server rows and the language choice (P-43). Device info asks again.
+     */
+    fun deviceInfoOpened() {
+        if (meta.value == null) viewModelScope.launch { runCatching { graph.meta.refresh() } }
+    }
+
+    /** The worker's own language from Device info; [onResult] gets the error, or null once saved. */
+    fun saveLanguage(language: Language, onResult: (UiText?) -> Unit) {
+        viewModelScope.launch {
+            onResult(
+                try {
+                    graph.session.saveLanguage(language)
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    languageSaveError(e)
+                },
+            )
         }
     }
 
@@ -256,6 +321,15 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
         viewModelScope.launch { graph.scanPrefs.setSuffix(suffix) }
     }
 
+    /** Hidden settings → Enroll by QR (T8.3). */
+    fun enroll(raw: String, onResult: (EnrollResult) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { graph.enroller.enroll(raw) }
+                .getOrElse { EnrollResult.Failed(UiText.res(R.string.enroll_failed, it.message ?: it.javaClass.simpleName)) }
+            onResult(result)
+        }
+    }
+
     fun saveProfile(profile: ServerProfile, onResult: (String?) -> Unit) {
         viewModelScope.launch {
             onResult(runCatching { graph.profileStore.save(profile) }.exceptionOrNull()?.message)
@@ -269,18 +343,18 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
         viewModelScope.launch { runCatching { graph.meta.refresh() } }
     }
 
-    private fun requestError(e: ApiException): String = when {
-        e.code == 403 && e.detail == "Device revoked" -> DEVICE_REVOKED
-        e.code == 403 -> "This device is not registered yet. Log in with a password once."
-        e.code == 429 -> "Too many requests. Wait a few minutes."
-        e.code == 503 -> "Requests are not available right now. Use the password."
-        else -> e.detail ?: "Request failed (${e.code})."
+    private fun requestError(e: ApiException): UiText = when {
+        e.code == 403 && (e.error.code == "device_revoked" || e.detail == "Device revoked") -> DEVICE_REVOKED
+        e.code == 403 -> UiText.res(R.string.request_not_registered)
+        e.code == 429 -> UiText.res(R.string.request_too_many)
+        e.code == 503 -> UiText.res(R.string.request_unavailable)
+        else -> e.error.text() ?: e.detail?.let { UiText.Raw(it) } ?: UiText.res(R.string.request_failed_code, e.code)
     }
 
-    private fun loginError(e: ApiException): String = when (e.code) {
-        401 -> "Wrong username or password."
-        429 -> "Too many attempts. Wait 15 minutes."
-        403 -> "This account cannot use the scanner app."
-        else -> e.detail ?: "Login failed (${e.code})."
+    private fun loginError(e: ApiException): UiText = when (e.code) {
+        401 -> UiText.res(R.string.login_wrong_password)
+        429 -> UiText.res(R.string.login_too_many)
+        403 -> UiText.res(R.string.login_not_allowed)
+        else -> e.error.text() ?: e.detail?.let { UiText.Raw(it) } ?: UiText.res(R.string.login_failed_code, e.code)
     }
 }

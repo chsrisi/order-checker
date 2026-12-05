@@ -2,6 +2,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from ..exceptions import CodedHTTPException
 from ..models import (
     MessageResponse,
     RefreshTokenRequest,
@@ -10,6 +11,7 @@ from ..models import (
     WebSocketTicketResponse,
 )
 from ..services import auth_service
+from ..permissions import Perm
 from ..services.auth_service import Principal, get_current_principal
 from ..services.managers import ticket_mgr, key_mgr
 
@@ -56,9 +58,7 @@ async def register_client(auth: UserAuth):
     },
 )
 async def login_client(auth: UserAuth, request: Request):
-    return await auth_service.login_throttled(
-        auth.username, auth.password, **_client_info(request)
-    )
+    return await auth_service.login_throttled(auth.username, auth.password, **_client_info(request))
 
 
 @router.post(
@@ -73,7 +73,7 @@ async def login_client(auth: UserAuth, request: Request):
 )
 async def login_admin(auth: UserAuth, request: Request):
     return await auth_service.login_throttled(
-        auth.username, auth.password, required_scope="admin", **_client_info(request)
+        auth.username, auth.password, required_permission=Perm.CONSOLE, **_client_info(request)
     )
 
 
@@ -110,9 +110,12 @@ async def create_ws_token(
             principal.user.username, ttl_seconds=ttl, sid=principal.sid
         )
     except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail="WebSocket ticket service unavailable") from exc
+        raise CodedHTTPException(
+            status_code=503,
+            detail="WebSocket ticket service unavailable",
+            code="ws_ticket_unavailable",
+        ) from exc
     return {"token": ticket, "expires_in": ttl}
-
 
 
 @public_router.get(

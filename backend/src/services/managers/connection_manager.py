@@ -7,6 +7,7 @@ from fastapi import WebSocket
 from fastapi.encoders import jsonable_encoder
 
 from .. import queries
+from ...permissions import Perm, has
 from ...models import (
     OutboundResponse,
     PickItemEntryResponse,
@@ -16,6 +17,14 @@ from ...models import (
 )
 
 logger = logging.getLogger("backend.services.managers.connection_manager")
+
+
+def _reaches(user_scope: str | None, audience: str) -> bool:
+    """``broadcast(scope="admin")`` means every console account (T11.2, P-47); any other
+    ``scope`` still names one role."""
+    if audience == "admin":
+        return has(user_scope, Perm.CONSOLE)
+    return user_scope == audience
 
 
 class ConnectionManager:
@@ -126,7 +135,7 @@ class ConnectionManager:
             if not user:
                 raise ValueError(f"User {username} not found")
             scope = user.scope
-        is_admin = scope == "admin"
+        is_admin = has(scope, Perm.CONSOLE)
 
         data = None
 
@@ -220,6 +229,23 @@ class ConnectionManager:
         logger.debug(f"Sending {message_type.value} to {username} session")
         await self._send_raw(message_type, data, websocket, username)
 
+    async def send_to_sessions(
+        self, message_type: WSMessageType, sids: set[str], data: Any, min_contract: int = 2
+    ) -> int:
+        """Send ``data`` to the open sockets of these sessions (one device's sessions, T8.4b);
+        only sockets of ``min_contract`` or newer. Returns how many got it."""
+        targets = [
+            (ws, sid)
+            for ws, sid in list(self.socket_sessions.items())
+            if sid in sids and self.socket_contracts.get(ws, 1) >= min_contract
+        ]
+        for ws, _sid in targets:
+            username = next(
+                (u for u, sockets in self.active_connections.items() if ws in sockets), ""
+            )
+            await self._send_raw(message_type, data, ws, username)
+        return len(targets)
+
     async def send_to_user(self, message_type: WSMessageType, username: str, min_contract: int = 1):
         """``min_contract=2``: only the user's v2 sockets (``tasks_update``, never v1)."""
         connections = [
@@ -248,14 +274,14 @@ class ConnectionManager:
         for username, connections in list(self.active_connections.items()):
             for ws in list(connections):
                 user_scope = self.user_scopes.get(ws)
-                if scope is not None and user_scope != scope:
+                if scope is not None and not _reaches(user_scope, scope):
                     continue
                 if data is not None:
                     audience = "*"
                     payloads[audience] = data
                 elif message_type in self.SCOPE_INDEPENDENT:
                     audience = "*"
-                elif user_scope == "admin":
+                elif has(user_scope, Perm.CONSOLE):
                     audience = "admin"
                 else:
                     audience = f"user:{username}"

@@ -1,5 +1,8 @@
 package com.bakingholic.orderchecker.ui.ops
 
+import com.bakingholic.orderchecker.core.UiText
+import com.bakingholic.orderchecker.core.en
+import com.bakingholic.orderchecker.core.id
 import com.bakingholic.orderchecker.auth.InMemoryTokenStore
 import com.bakingholic.orderchecker.auth.SessionManager
 import com.bakingholic.orderchecker.auth.Tokens
@@ -9,6 +12,9 @@ import com.bakingholic.orderchecker.net.ApiClient
 import com.bakingholic.orderchecker.net.ServerProfile
 import com.bakingholic.orderchecker.ops.OpsRepository
 import com.bakingholic.orderchecker.ops.OrderPick
+import com.bakingholic.orderchecker.ops.QueueState
+import com.bakingholic.orderchecker.ops.ScanQueue
+import com.bakingholic.orderchecker.ops.Tray
 import com.bakingholic.orderchecker.ws.WsClient
 import com.bakingholic.orderchecker.ws.WsEventType
 import java.util.Base64
@@ -74,6 +80,12 @@ class OpsControllerTest {
 
     private fun message(): UiMessage = messages.poll(5, TimeUnit.SECONDS) ?: error("no message")
 
+    /** The English text of a message, as the operator would read it in English. */
+    private val UiMessage.plain: String get() = text.en!!
+
+    /** Compares messages by what they say, not by how they are built. */
+    private fun UiMessage.english() = Triple(text.en, isError, alert)
+
     private fun answer(code: Int, body: String) = server.enqueue(MockResponse().setResponseCode(code).setBody(body))
 
     private fun line(sku: String, qty: Int) = answer(200, """{"order_sn":"261125A","sku":"$sku","qty":$qty,"item_name":null}""")
@@ -84,7 +96,7 @@ class OpsControllerTest {
         assertFalse(ops.itemMode.value)
         ops.scanSku("A")
         ops.pick(1)
-        assertEquals("No order selected.", message().text)
+        assertEquals("No order selected.", message().plain)
         assertEquals(0, server.requestCount)
         ops.selectOrder("261125A")
         assertTrue(ops.itemMode.value)
@@ -97,7 +109,7 @@ class OpsControllerTest {
         line("A", 2)
         ops.scanSku("BARCODE")
         ops.pick(2)
-        assertEquals(UiMessage("Scan entry posted."), message())
+        assertEquals(UiMessage("Scan entry posted.").english(), message().english())
         val request = server.takeRequest()
         assertEquals("/v2/shopee/orders/261125A/picks", request.path)
         assertEquals("""{"qty":2,"sku":"BARCODE"}""", request.body.readUtf8())
@@ -106,11 +118,11 @@ class OpsControllerTest {
         line("A", 3)
         ops.scanSku("A")
         ops.pick(1)
-        assertTrue(message().let { it.alert && it.text.contains("exceeds requirement (2)") })
+        assertTrue(message().let { it.alert && it.plain.contains("exceeds requirement (2)") })
         line("OTHER", 1)
         ops.scanSku("OTHER")
         ops.pick(1)
-        assertTrue(message().let { it.alert && it.text.contains("not part of this order") })
+        assertTrue(message().let { it.alert && it.plain.contains("not part of this order") })
     }
 
     @Test
@@ -126,11 +138,11 @@ class OpsControllerTest {
     fun unassignReturnsToStockAndShowsConflicts() {
         line("A", 0)
         ops.unassign("261125A", "A", 2)
-        assertEquals("Returned 2 × A to stock.", message().text)
+        assertEquals("Returned 2 × A to stock.", message().plain)
         assertEquals("/v2/shopee/orders/261125A/picks/unassign", server.takeRequest().path)
         answer(409, """{"detail":"Order already completed"}""")
         ops.unassign("261125A", "A", 1)
-        assertEquals(UiMessage("Order already completed", isError = true, alert = true), message())
+        assertEquals(UiMessage("Order already completed", isError = true, alert = true).english(), message().english())
     }
 
     @Test
@@ -146,7 +158,7 @@ class OpsControllerTest {
         assertNull(ops.selectedOrder.value)
         assertFalse(ops.itemMode.value)
         assertNull(ops.pendingSku.value)
-        assertTrue(message().let { it.alert && it.text.contains("261125B") })
+        assertTrue(message().let { it.alert && it.plain.contains("261125B") })
     }
 
     @Test
@@ -207,14 +219,14 @@ class OpsControllerTest {
         taskFrame(pickTask(7, 0))
         answer(200, """{"task_id":7,"sku":"A","qty":2,"required":2,"item_name":null,"status":"done"}""")
         ops.pickTask(7, "BARCODE", 2)
-        assertEquals("Task done.", message().text)
+        assertEquals("Task done.", message().plain)
         val request = server.takeRequest()
         assertEquals("/v2/tasks/7/picks", request.path)
         assertEquals("""{"qty":2,"sku":"BARCODE"}""", request.body.readUtf8())
 
         answer(200, """{"task_id":7,"sku":"A","qty":3,"required":2,"item_name":null,"status":"open"}""")
         ops.pickTask(7, "A", 1)
-        assertTrue(message().let { it.alert && it.text.contains("exceeds requirement (2)") })
+        assertTrue(message().let { it.alert && it.plain.contains("exceeds requirement (2)") })
     }
 
     @Test
@@ -223,7 +235,7 @@ class OpsControllerTest {
         answer(404, """{"detail":"Task not found or not assigned to you"}""")
         answer(200, """{"tasks":[],"order_tasks":[]}""")
         ops.pickTask(7, "A", 1)
-        assertEquals(UiMessage("Task not found or not assigned to you", isError = true, alert = true), message())
+        assertEquals(UiMessage("Task not found or not assigned to you", isError = true, alert = true).english(), message().english())
         server.takeRequest()
         assertEquals("/v2/tasks", server.takeRequest(5, TimeUnit.SECONDS)!!.path)
         eventually { repo.tasks.value.isEmpty() }
@@ -234,7 +246,7 @@ class OpsControllerTest {
         var closed = false
         answer(200, pickTask(7, 1).replace("\"open\"", "\"blocked\""))
         ops.blockTask(7, "Not enough stock") { closed = true }
-        assertEquals("Sent to the admin: Not enough stock", message().text)
+        assertEquals("Sent to the admin: Not enough stock", message().plain)
         val request = server.takeRequest()
         assertEquals("/v2/tasks/7/block", request.path)
         assertEquals("""{"reason":"Not enough stock"}""", request.body.readUtf8())
@@ -244,17 +256,42 @@ class OpsControllerTest {
     @Test
     fun aCountTaskSendsTheScannedLocationAndShowsARefusalInline() {
         val plan = com.bakingholic.orderchecker.ops.StockPlan(
-            "A01_001", 17, com.bakingholic.orderchecker.api.model.StockCreate.Mode.SET, "201", null, emptyList(), false, "Count 17",
+            "A01_001", 17, com.bakingholic.orderchecker.api.model.StockCreate.Mode.SET, "201", null, emptyList(), false, UiText.Raw("Count 17"),
         )
         var error: String? = "unset"
         answer(409, """{"detail":"Wrong location: A01_001 is at 203"}""")
         answer(200, """{"tasks":[],"order_tasks":[]}""")
-        ops.countTask(7, plan) { error = it }
+        ops.countTask(7, plan) { error = it.en }
         val request = server.takeRequest()
         assertEquals("/v2/tasks/7/count", request.path)
         assertEquals("""{"qty":17,"sku":"A01_001","location":"201"}""", request.body.readUtf8())
         eventually { error != "unset" }
         assertEquals("Wrong location: A01_001 is at 203", error)
+    }
+
+    @Test
+    fun aCodedRefusalIsShownInTheAppsWordsNotTheServers() {
+        val plan = com.bakingholic.orderchecker.ops.StockPlan(
+            "A01_001", 17, com.bakingholic.orderchecker.api.model.StockCreate.Mode.SET, "201", null, emptyList(), false, UiText.Raw("Count 17"),
+        )
+        var error: UiText? = null
+        answer(409, """{"detail":"server words","code":"task_wrong_location","params":{"sku":"A01_001","location":"203"}}""")
+        answer(200, """{"tasks":[],"order_tasks":[]}""")
+        ops.countTask(7, plan) { error = it }
+        eventually { error != null }
+        assertEquals("Wrong location: A01_001 is at 203.", error.en)
+        assertEquals("Lokasi salah: A01_001 ada di 203.", error.id)
+    }
+
+    @Test
+    fun aCodedConflictAlertsInTheAppsWords() {
+        line("A", 0)
+        ops.unassign("261125A", "A", 2)
+        message()
+        server.takeRequest()
+        answer(409, """{"detail":"server words","code":"order_completed"}""")
+        ops.unassign("261125A", "A", 1)
+        assertEquals(UiMessage("Order already completed.", isError = true, alert = true).english(), message().english())
     }
 
     @Test
@@ -267,5 +304,234 @@ class OpsControllerTest {
             ).jsonArray,
         )
         assertEquals(listOf(OrderPick("261125A", "A", "Flour", 3)), repo.picks.value)
+    }
+
+    // ---------------------------------------------------------------- scan queue (T12.2)
+
+    /** Waits for the queue to settle (the calls run on OkHttp's threads). */
+    private fun ScanQueue.settled(): List<Pair<String, QueueState>> {
+        val until = System.currentTimeMillis() + 5_000
+        while (waiting > 0) {
+            check(System.currentTimeMillis() < until) { "queue still waiting: ${lines.value}" }
+            Thread.sleep(10)
+        }
+        return lines.value.map { it.value to it.state }
+    }
+
+    private fun QueueState.english(): String? = when (this) {
+        is QueueState.Failed -> reason.en
+        is QueueState.Neutral -> reason.en
+        else -> null
+    }
+
+    @Test
+    fun twoOrderScansDuringASlowClaimBothReachTheServerInOrder() {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("{}").setBodyDelay(300, TimeUnit.MILLISECONDS))
+        answer(200, "{}")
+        ops.acquire("261125A")
+        ops.acquire("261125B") // used to be dropped while the first was saving
+        assertEquals(listOf("261125B", "261125A"), ops.orderQueue.lines.value.map { it.value })
+        assertEquals(2, ops.pendingScans)
+
+        assertTrue(ops.orderQueue.settled().isEmpty())
+        assertEquals("/v2/shopee/orders/acquire?order_sn=261125A", server.takeRequest().path)
+        assertEquals("/v2/shopee/orders/acquire?order_sn=261125B", server.takeRequest().path)
+        assertEquals("261125B", ops.selectedOrder.value)
+        assertTrue(ops.itemMode.value)
+        assertTrue(messages.isEmpty())
+    }
+
+    @Test
+    fun aClaimThatIsNotFoundRefreshesAndClaimsInsideTheQueue() {
+        answer(404, """{"detail":"Order not found","code":"order_not_found"}""")
+        answer(200, "[]")
+        answer(200, "{}")
+        ops.acquire("261125A")
+
+        assertTrue(ops.orderQueue.settled().isEmpty())
+        assertEquals("/v2/shopee/orders/acquire?order_sn=261125A", server.takeRequest().path)
+        assertEquals("/v2/shopee/orders?refresh=true", server.takeRequest().path)
+        assertEquals("/v2/shopee/orders/acquire?order_sn=261125A", server.takeRequest().path)
+        assertEquals("261125A", ops.selectedOrder.value)
+        assertTrue(messages.isEmpty()) // no blocking dialog, no alert
+    }
+
+    @Test
+    fun aClaimStillNotFoundAfterTheRefreshIsRed() {
+        answer(404, """{"detail":"Order not found","code":"order_not_found"}""")
+        answer(200, "[]")
+        answer(404, """{"detail":"Order not found","code":"order_not_found"}""")
+        ops.acquire("261125A")
+
+        val (line) = ops.orderQueue.settled()
+        assertEquals("Order not found. Please check it.", line.second.english())
+        assertNull(ops.selectedOrder.value)
+    }
+
+    @Test
+    fun anOrderHeldByAnotherWorkerIsRedInTheAppsWords() {
+        answer(409, """{"detail":"server words","code":"order_claimed_by_other","params":{"owner":"bob"}}""")
+        ops.acquire("261125A")
+        val (line) = ops.orderQueue.settled()
+        assertTrue(line.second is QueueState.Failed)
+        assertEquals("bob is working on this order.", line.second.english())
+    }
+
+    @Test
+    fun aHeldOrderCanBeTakenOver() { // T12.4
+        answer(409, """{"detail":"server words","code":"order_claimed_by_other","params":{"owner":"bob"}}""")
+        ops.acquire("261125A")
+        val (line) = ops.orderQueue.settled()
+        assertEquals("bob", (line.second as QueueState.Failed).heldBy)
+        server.takeRequest()
+
+        answer(200, """{"order_sn":"261125A","owner_user":"op","previous_owner":"bob"}""")
+        ops.takeOver("261125A")
+        assertEquals("261125A is yours now.", message().plain)
+        assertEquals("/v2/shopee/orders/261125A/takeover", server.takeRequest().path)
+        assertTrue(ops.orderQueue.lines.value.isEmpty())
+        assertEquals("261125A", ops.selectedOrder.value)
+    }
+
+    @Test
+    fun aRefusedTakeoverAlertsAndKeepsTheLine() {
+        answer(409, """{"detail":"server words","code":"order_claimed_by_other","params":{"owner":"bob"}}""")
+        ops.acquire("261125A")
+        ops.orderQueue.settled()
+        answer(409, """{"detail":"Order already completed","code":"order_completed"}""")
+        ops.takeOver("261125A")
+        assertEquals(UiMessage("Order already completed.", isError = true, alert = true).english(), message().english())
+        assertEquals(1, ops.orderQueue.lines.value.size)
+        assertNull(ops.selectedOrder.value)
+    }
+
+    @Test
+    fun onlyAClaimHeldBySomeoneOffersATakeover() {
+        answer(409, """{"detail":"Order already completed","code":"order_completed"}""")
+        ops.acquire("261125A")
+        val (line) = ops.orderQueue.settled()
+        assertNull((line.second as QueueState.Failed).heldBy)
+    }
+
+    @Test
+    fun anInvalidOrderNumberIsRedWithoutACall() {
+        ops.acquire("SKU-1")
+        val (line) = ops.orderQueue.settled()
+        assertEquals("Invalid Order SN. Must start with YYMMDD.", line.second.english())
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun outboundScansAreQueuedAndADuplicateIsNeutral() {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("{}").setBodyDelay(200, TimeUnit.MILLISECONDS))
+        answer(409, """{"detail":"Duplicate scan detected","code":"duplicate_scan"}""")
+        answer(500, """{"detail":"boom"}""")
+        ops.outbound("LABEL1")
+        ops.outbound(" LABEL2 ")
+        ops.outbound("LABEL3")
+        assertEquals(3, ops.pendingScans)
+
+        val lines = ops.outboundQueue.settled()
+        assertEquals(listOf("LABEL3", "LABEL2"), lines.map { it.first })
+        assertEquals("LABEL2 already scanned", lines[1].second.english())
+        assertTrue(lines[1].second is QueueState.Neutral)
+        assertTrue(lines[0].second is QueueState.Failed)
+        assertEquals(listOf("LABEL1", "LABEL2", "LABEL3"), List(3) { server.takeRequest().body.readUtf8().substringAfter("\"content\":\"").substringBefore("\"") })
+    }
+
+    @Test
+    fun logoutForgetsTheQueues() {
+        ops.acquire("SKU-1")
+        ops.orderQueue.settled()
+        ops.clear()
+        assertTrue(ops.orderQueue.lines.value.isEmpty())
+        assertEquals(0, ops.pendingScans)
+    }
+
+    // ------------------------------------------------------------------ Finder tray (T13.4)
+
+    private fun stockSnapshot(json: String) = repo.apply(WsEventType.STOCKS, Json.parseToJsonElement(json).jsonArray)
+
+    private fun found(json: String) = answer(200, json)
+
+    @Test
+    fun aSingleSearchResultOpensItsTray() {
+        found("""[{"sku":"SKU-0012","item_name":"Ceramic mug","location":"203"}]""")
+        ops.find("mug")
+        assertEquals(Tray.Item("SKU-0012", "Ceramic mug"), waitFor { ops.tray.value })
+        assertEquals("/v2/items/find?query=mug", server.takeRequest(5, TimeUnit.SECONDS)!!.path)
+
+        found("""[{"sku":"A","item_name":null,"location":null},{"sku":"B","item_name":null,"location":null}]""")
+        ops.find("x")
+        waitFor { ops.found.value?.takeIf { it.size == 2 } }
+        assertNull(ops.tray.value) // several: the worker picks one
+    }
+
+    @Test
+    fun aLocationOnRecordKeepsNotFoundQuiet() {
+        stockSnapshot("""[{"id":1,"sku":"SKU-0012","stock":36,"location":"203"}]""")
+        found("[]")
+        ops.find("203")
+        waitFor { ops.found.value }
+        assertEquals("203", ops.lastQuery.value)
+        assertNull(messages.poll(300, TimeUnit.MILLISECONDS))
+
+        found("[]")
+        ops.find("nothing")
+        assertEquals("No items found.", message().plain)
+    }
+
+    @Test
+    fun partsOfAnAssembledItemAPlainItemAndAFailure() {
+        answer(200, """{"sku":"KIT","assembled":true,"parts":[{"sku":"FLOUR","item_name":"Flour","quantity":2}]}""")
+        val kit = kotlinx.coroutines.runBlocking { ops.itemParts("KIT A/B") }
+        assertEquals(PartsLookup.Parts(listOf(Triple("FLOUR", "Flour", 2))), kit)
+        assertEquals("/v2/items/KIT%20A%2FB/parts", server.takeRequest(5, TimeUnit.SECONDS)!!.path)
+
+        answer(200, """{"sku":"FLOUR","assembled":false,"parts":[]}""")
+        assertEquals(PartsLookup.Plain, kotlinx.coroutines.runBlocking { ops.itemParts("FLOUR") })
+
+        answer(503, """{"detail":"down"}""")
+        assertTrue(kotlinx.coroutines.runBlocking { ops.itemParts("FLOUR") } is PartsLookup.Failed)
+    }
+
+    @Test
+    fun logoutClosesTheTray() {
+        ops.openTray(Tray.Location("203"))
+        ops.clear()
+        assertNull(ops.tray.value)
+    }
+
+    private fun <T> waitFor(read: () -> T?): T {
+        repeat(100) {
+            read()?.let { return it }
+            Thread.sleep(50)
+        }
+        error("timed out")
+    }
+
+    // ------------------------------------------------------------------ map trial events (T13.8)
+
+    @Test
+    fun eventsArePostedAndAFailureIsIgnored() {
+        answer(200, """{"recorded":true}""")
+        ops.event("finder_tray_opened", "on_map" to true, "floor" to 2, "none" to null)
+        val request = server.takeRequest(5, TimeUnit.SECONDS)!!
+        assertEquals("/v2/events", request.path)
+        assertEquals(
+            Json.parseToJsonElement("""{"name":"finder_tray_opened","props":{"on_map":true,"floor":2,"none":null}}"""),
+            Json.parseToJsonElement(request.body.readUtf8()),
+        )
+        answer(503, """{"detail":"down"}""")
+        ops.event("bin_lookup") // nothing thrown, no message
+        server.takeRequest(5, TimeUnit.SECONDS)
+        assertNull(messages.poll(300, TimeUnit.MILLISECONDS))
+    }
+
+    @Test
+    fun withoutALayoutStoreLocationsPassThrough() {
+        assertEquals("203", ops.locations.value.displayLocation("203"))
+        assertEquals(false, ops.mapEnabled.value)
+        ops.refreshLayout() // no store: nothing happens
     }
 }

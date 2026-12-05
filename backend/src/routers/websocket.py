@@ -5,10 +5,11 @@ from fastapi import APIRouter, Header, WebSocket, Query, HTTPException, status
 from fastapi.websockets import WebSocketDisconnect
 
 from ..exceptions import ClientUpgradeRequired, DomainException
-from ..services import client_releases
+from ..services import client_releases, device_command_service
 from ..services.managers import conn_mgr, ticket_mgr
 from ..services import queries
 from ..models import WSMessageType
+from ..permissions import Perm, has
 
 logger = logging.getLogger("backend.routers.websocket")
 
@@ -73,7 +74,18 @@ async def websocket_v2_endpoint(
     await conn_mgr.connect(
         websocket, user.username or "", user.scope or "", sid=sid, contract=2, accept=False
     )
+    await _deliver_device_commands(sid)
     await _serve(websocket, user)
+
+
+async def _deliver_device_commands(sid: str) -> None:
+    """A device's socket gets the commands waiting for it as soon as it connects (T8.4b)."""
+    try:
+        device_id = await asyncio.to_thread(queries.device_id_of_session, sid)
+        if device_id:
+            await device_command_service.deliver(device_id, sid)
+    except Exception:
+        logger.exception("device_command_delivery_on_connect_failed")
 
 
 async def _serve(websocket: WebSocket, user) -> None:
@@ -92,7 +104,7 @@ async def _serve(websocket: WebSocket, user) -> None:
             )
 
             if command == "get_users":
-                if user.scope != "admin":
+                if not has(user, Perm.CONSOLE):
                     await conn_mgr.send_to_session(
                         WSMessageType.ERROR,
                         websocket=websocket,

@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import { NButton, NCard, NDropdown, NTag, NText } from 'naive-ui'
 import type { Device } from '../stores/devices'
 import { timeAgo } from '../lib/time'
-import { actionLabel, actionsFor, deviceName, presence, switchState, type DeviceAction } from '../lib/devices'
+import { actionLabel, actionsFor, deviceName, deviceStatusLabel, presence, switchState, updateTokenText, commandStates, type DeviceAction } from '../lib/devices'
+import { t } from '../i18n'
 
 /** One device with its status line, the waiting switch and its actions (T8.6, V2_UX §2.8). */
 const props = defineProps<{ device: Device; now: Date; me?: string | null }>()
@@ -22,9 +23,9 @@ const swType = computed(() => (sw.value?.kind === 'collected' ? 'success' : sw.v
 <template>
   <NCard size="small" :title="name">
     <template #header-extra>
-      <NTag :type="statusType" size="small">{{ device.status }}</NTag>
+      <NTag :type="statusType" size="small">{{ deviceStatusLabel(device.status) }}</NTag>
       <NDropdown v-if="actions.menu.length" trigger="click" :options="actions.menu" @select="(key: DeviceAction) => emit('action', key)">
-        <NButton size="small" quaternary aria-label="Device actions" style="margin-left: 4px">⋯</NButton>
+        <NButton size="small" quaternary :aria-label="t('device.actions')" style="margin-left: 4px">⋯</NButton>
       </NDropdown>
     </template>
     <div class="rows">
@@ -32,14 +33,23 @@ const swType = computed(() => (sw.value?.kind === 'collected' ? 'success' : sw.v
         {{ here.text }}
       </NText>
       <NText v-if="sw" :type="swType" data-test="switch-state">{{ sw.text }}</NText>
-      <NText v-if="device.status === 'revoked'" depth="3">Revoked: reinstall the app to use this scanner again.</NText>
+      <NText
+        v-for="c in commandStates(device, now)"
+        :key="c.text"
+        :type="c.kind === 'done' ? 'success' : c.kind === 'waiting' ? 'info' : 'warning'"
+        data-test="command-state"
+      >
+        {{ c.text }}
+      </NText>
+      <NText v-if="device.status === 'revoked'" depth="3">{{ t('device.revokedNote') }}</NText>
+      <NText v-if="updateTokenText(device)" depth="3" data-test="update-token">{{ updateTokenText(device) }}</NText>
       <NText depth="3">
-        {{ device.app_version_code != null ? `build ${device.app_version_code}` : 'build —' }} · seen
-        {{ timeAgo(device.last_seen_at, now) }}
+        {{ t('device.build', { code: device.app_version_code ?? '—' }) }} ·
+        {{ t('device.seen', { ago: timeAgo(device.last_seen_at, now) }) }}
       </NText>
     </div>
     <template v-if="actions.primary || sw?.kind === 'expired'" #action>
-      <NButton v-if="sw?.kind === 'expired' && !device.assignment" block secondary @click="emit('action', 'switch')">Try again</NButton>
+      <NButton v-if="sw?.kind === 'expired' && !device.assignment" block secondary @click="emit('action', 'switch')">{{ t('common.tryAgain') }}</NButton>
       <NButton
         v-else-if="actions.primary"
         block

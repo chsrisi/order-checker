@@ -4,6 +4,7 @@ import { NCheckbox, NTag, NText } from 'naive-ui'
 import { useOrdersBoard } from '../../stores/ordersBoard'
 import { formatShort } from '../../lib/time'
 import type { Outbound } from '../../lib/orders'
+import { t } from '../../i18n'
 
 /**
  * One open scan; the whole row toggles selection. [packs]: undefined = don't say (paired
@@ -30,15 +31,15 @@ const tags = computed(() => board.tagsOf(props.scan))
       <div class="line1">
         <NText strong class="content">{{ scan.content }}</NText>
         <span class="scan-tags">
-          <NTag v-for="t in tags.tags" :key="t" size="small" round :bordered="!tags.fromOrder" :title="tags.fromOrder ? 'Courier of the order this label packs; the scan itself has no tag' : undefined">
-            {{ t }}<template v-if="tags.fromOrder"> (from order)</template>
+          <NTag v-for="tag in tags.tags" :key="tag" size="small" round :bordered="!tags.fromOrder" :title="tags.fromOrder ? t('scan.fromOrderTip') : undefined">
+            {{ tag }}<template v-if="tags.fromOrder">{{ t('scan.fromOrder') }}</template>
           </NTag>
         </span>
       </div>
       <NText depth="3" class="meta">
-        {{ scan.owner_user ?? 'Unknown' }} · {{ formatShort(scan.created_at) }}
-        <template v-if="packs"> · packs {{ packs }}</template>
-        <template v-else-if="packs === null"> · <NTag size="tiny" type="warning" :bordered="false">no ongoing order</NTag></template>
+        {{ scan.owner_user ?? t('scan.unknownWorker') }} · {{ formatShort(scan.created_at) }}
+        <template v-if="packs">{{ t('scan.packs', { sn: packs }) }}</template>
+        <template v-else-if="packs === null"> · <NTag size="tiny" type="warning" :bordered="false">{{ t('scan.noOngoing') }}</NTag></template>
       </NText>
     </div>
   </div>

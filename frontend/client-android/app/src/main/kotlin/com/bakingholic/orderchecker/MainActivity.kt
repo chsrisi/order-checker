@@ -1,5 +1,6 @@
 package com.bakingholic.orderchecker
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,12 +13,17 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bakingholic.orderchecker.core.Language
+import com.bakingholic.orderchecker.core.LanguageStore
+import com.bakingholic.orderchecker.core.withLanguage
 import com.bakingholic.orderchecker.device.DeviceStatus
 import com.bakingholic.orderchecker.ui.AppViewModel
 import com.bakingholic.orderchecker.ui.ops.InfoRow
@@ -40,9 +46,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The language this activity's resources use. */
+    private lateinit var shown: Language
+
+    /** The worker's language as stored, not the system's (V2_LOCALIZATION_DELTA LQ2, P-37). */
+    override fun attachBaseContext(newBase: Context) {
+        shown = LanguageStore.from(newBase).language
+        super.attachBaseContext(newBase.withLanguage(shown))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { App(viewModel) } }
+        setContent {
+            MaterialTheme {
+                val language by viewModel.language.collectAsStateWithLifecycle()
+                Box(Modifier.fillMaxSize()) {
+                    // Stays composed, so its saved state (the open screen) survives the recreate.
+                    App(viewModel, shown)
+                    if (language != shown) {
+                        // The session already stored it (P-41): cover the old language, Home
+                        // included, and recreate. The view model survives the recreate.
+                        LaunchedEffect(language) { recreate() }
+                        Surface(Modifier.fillMaxSize()) {
+                            Box(Modifier.fillMaxSize()) { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -58,7 +89,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(vm: AppViewModel) {
+private fun App(vm: AppViewModel, language: Language) {
     val screen by vm.screen.collectAsStateWithLifecycle()
     val settingsOpen by vm.settingsOpen.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
@@ -69,7 +100,9 @@ private fun App(vm: AppViewModel) {
     val device by vm.deviceStatus.collectAsStateWithLifecycle()
     val scanSuffix by vm.scanSuffix.collectAsStateWithLifecycle()
     val knownWorkers by vm.knownWorkers.collectAsStateWithLifecycle()
+    val mapOnDevice by vm.mapOnDevice.collectAsStateWithLifecycle()
     val homeNotice by vm.homeNotice.collectAsStateWithLifecycle()
+    val languageChoice by vm.languageChoice.collectAsStateWithLifecycle()
     val graph = vm.graph
     Surface(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
         Column {
@@ -80,7 +113,7 @@ private fun App(vm: AppViewModel) {
                         pinGate = graph.pinGate,
                         profile = graph.profile,
                         appVersion = graph.appInfo.label,
-                        deviceInfo = "Device: " + deviceLine(device),
+                        deviceInfo = stringResource(R.string.settings_device, deviceLine(device)),
                         onSave = vm::saveProfile,
                         onCheckUpdate = { vm.checkForUpdate() },
                         onClose = vm::closeSettings,
@@ -89,6 +122,9 @@ private fun App(vm: AppViewModel) {
                         knownWorkers = knownWorkers,
                         onForgetWorker = vm::forgetWorker,
                         onForgetAllWorkers = vm::forgetAllWorkers,
+                        mapOnDevice = mapOnDevice,
+                        onMapOnDeviceChange = vm::setMapOnDevice,
+                        onEnroll = vm::enroll,
                     )
                     update.blocking() -> UpdateBlockingScreen(update, graph.appInfo.label, vm::installUpdate, vm::checkForUpdate)
                     screen is Screen.Starting -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -106,25 +142,36 @@ private fun App(vm: AppViewModel) {
                         scanSuffix = scanSuffix,
                         onFallback = onFallback,
                         deviceInfo = listOfNotNull(
-                            InfoRow("Logged in as", user ?: "—"),
-                            InfoRow("Device", deviceLine(device)),
-                            InfoRow("App", graph.appInfo.label),
-                            meta?.let { InfoRow("Server", "${it.apiVersion} · ${it.appEnv}") },
-                            meta?.let { InfoRow("Stock mode", it.stockLocationMode) },
-                            meta?.let { InfoRow("Contract", "${it.clientContract.min}–${it.clientContract.max}") },
+                            InfoRow("user", stringResource(R.string.info_logged_in_as), user ?: "—"),
+                            InfoRow("device", stringResource(R.string.info_device), deviceLine(device)),
+                            InfoRow("app", stringResource(R.string.info_app), graph.appInfo.label),
+                            meta?.let { InfoRow("server", stringResource(R.string.info_server), "${it.apiVersion} · ${it.appEnv}") },
+                            meta?.let { InfoRow("stock_mode", stringResource(R.string.info_stock_mode), it.stockLocationMode) },
+                            meta?.let { InfoRow("contract", stringResource(R.string.info_contract), "${it.clientContract.min}–${it.clientContract.max}") },
                             InfoRow(
-                                "Live updates",
-                                when (ws) {
-                                    WsClient.State.CONNECTED -> "connected"
-                                    WsClient.State.CONNECTING -> "connecting…"
-                                    WsClient.State.DISCONNECTED -> "offline"
-                                },
+                                "live_updates",
+                                stringResource(R.string.info_live_updates),
+                                stringResource(
+                                    when (ws) {
+                                        WsClient.State.CONNECTED -> R.string.ws_connected
+                                        WsClient.State.CONNECTING -> R.string.ws_connecting
+                                        WsClient.State.DISCONNECTED -> R.string.ws_offline
+                                    },
+                                ),
                             ),
-                            InfoRow("Network", if (onFallback) "LAN fallback" else "primary"),
+                            InfoRow(
+                                "network",
+                                stringResource(R.string.info_network),
+                                stringResource(if (onFallback) R.string.network_fallback else R.string.network_primary),
+                            ),
                         ),
                         onLogout = vm::logout,
                         notice = homeNotice,
                         onNoticeShown = vm::homeNoticeShown,
+                        language = language,
+                        languageChoice = languageChoice,
+                        onSaveLanguage = vm::saveLanguage,
+                        onDeviceInfoOpen = vm::deviceInfoOpened,
                         footer = { },
                     )
                     screen is Screen.UpdateRequired -> UpdateBlockingScreen(update, graph.appInfo.label, vm::installUpdate, vm::checkForUpdate)
@@ -137,11 +184,21 @@ private fun App(vm: AppViewModel) {
     }
 }
 
+@Composable
 private fun deviceLine(device: DeviceStatus): String = when (device) {
-    DeviceStatus.Unregistered -> "not registered (log in first)"
-    DeviceStatus.Registering -> "registering…"
-    is DeviceStatus.Retrying -> "registration pending (${device.reason}); retrying"
-    is DeviceStatus.Registered -> "${device.deviceId.take(8)} · ${device.status}"
-    DeviceStatus.Revoked -> "REVOKED by the admin"
-    is DeviceStatus.Rejected -> "registration refused (${device.reason})"
+    DeviceStatus.Unregistered -> stringResource(R.string.device_unregistered)
+    DeviceStatus.Registering -> stringResource(R.string.device_registering)
+    is DeviceStatus.Retrying -> stringResource(R.string.device_retrying, device.reason)
+    is DeviceStatus.Registered -> stringResource(R.string.device_registered, device.deviceId.take(8), deviceStatusName(device.status))
+    DeviceStatus.Revoked -> stringResource(R.string.device_revoked)
+    is DeviceStatus.Rejected -> stringResource(R.string.device_rejected, device.reason)
+}
+
+/** The server's device status in words; an unknown value is shown as it came. */
+@Composable
+private fun deviceStatusName(status: String): String = when (status) {
+    "pending" -> stringResource(R.string.device_status_pending)
+    "active" -> stringResource(R.string.device_status_active)
+    "revoked" -> stringResource(R.string.device_status_revoked)
+    else -> status
 }

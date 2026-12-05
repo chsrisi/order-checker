@@ -1,5 +1,8 @@
 package com.bakingholic.orderchecker.device
 
+import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.core.UiText
+import com.bakingholic.orderchecker.api.model.DeviceCommand
 import com.bakingholic.orderchecker.api.model.DeviceLogoutReason
 import com.bakingholic.orderchecker.api.model.DeviceStateAssignment
 import com.bakingholic.orderchecker.api.model.DeviceStateRequest
@@ -22,34 +25,34 @@ import kotlinx.serialization.json.Json
 /** What one state poll brought (T8.7, backend T8.4a). */
 sealed interface DeviceState {
     /** Why the admin logged this device out, if the server said so (W8). */
-    val logoutReason: String?
+    val logoutReason: UiText?
 
     /** Nothing waiting. */
-    data class Idle(override val logoutReason: String? = null) : DeviceState
+    data class Idle(override val logoutReason: UiText? = null) : DeviceState
 
     /** The admin logged [username] in on this device: the session is already stored. */
-    data class LoggedIn(val username: String, override val logoutReason: String? = null) : DeviceState
+    data class LoggedIn(val username: String, override val logoutReason: UiText? = null) : DeviceState
 
     /** The admin chose [username]: select them and ask for the password. */
-    data class Preselect(val username: String, override val logoutReason: String? = null) : DeviceState
+    data class Preselect(val username: String, override val logoutReason: UiText? = null) : DeviceState
 
     /** The device was revoked: stop polling. */
     data object Revoked : DeviceState {
-        override val logoutReason: String? = null
+        override val logoutReason: UiText? = null
     }
 
     /** The server refuses this device's clock (more than 5 minutes off): switches can't arrive. */
     data object ClockOff : DeviceState {
-        override val logoutReason: String? = null
+        override val logoutReason: UiText? = null
     }
 }
 
 /** The line under "Session ended" (W8). */
-fun logoutReasonText(reason: DeviceLogoutReason?): String? = when (reason?.kind) {
+fun logoutReasonText(reason: DeviceLogoutReason?): UiText? = when (reason?.kind) {
     null -> null
-    DeviceLogoutReason.Kind.LOGOUT -> "Logged out by the admin."
+    DeviceLogoutReason.Kind.LOGOUT -> UiText.res(R.string.logout_by_admin)
     DeviceLogoutReason.Kind.SWITCH ->
-        reason.username?.let { "Switched by the admin to $it." } ?: "Switched by the admin."
+        reason.username?.let { UiText.res(R.string.switched_to, it) } ?: UiText.res(R.string.switched)
 }
 
 /**
@@ -63,6 +66,11 @@ class DeviceStatePoller(
     private val keys: DeviceKeys,
     private val registrations: RegistrationStore,
     val pollMillis: Long = 5_000,
+    private val updateTokens: UpdateTokenStore = InMemoryUpdateTokenStore(),
+    /** Called with `config_version` after each answered poll (T8.5). */
+    private val onConfigVersion: suspend (String?) -> Unit = {},
+    /** Called with the waiting commands after each answered poll (T8.4b); must not block. */
+    private val onCommands: (List<DeviceCommand>) -> Unit = {},
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -74,12 +82,13 @@ class DeviceStatePoller(
         return "${nowMillis() / 1000}-" + bytes.joinToString("") { "%02x".format(it) }
     }
 
-    fun requestFor(deviceId: String, nonce: String = nonce()): DeviceStateRequest {
+    fun requestFor(deviceId: String, nonce: String = nonce(), needsToken: Boolean = false): DeviceStateRequest {
         val signature = keys.sign("oc-device:state:$deviceId:$nonce".toByteArray(Charsets.UTF_8))
         return DeviceStateRequest(
             deviceId = deviceId,
             nonce = nonce,
             signature = Base64.getEncoder().encodeToString(signature),
+            needsToken = needsToken,
         )
     }
 
@@ -90,8 +99,9 @@ class DeviceStatePoller(
     suspend fun pollOnce(): DeviceState? {
         val deviceId = registrations.load()?.deviceId ?: return null
         val caller = coroutineContext
+        val needsToken = updateTokens.load() == null
         val body = withContext(Dispatchers.Default) {
-            json.encodeToString(DeviceStateRequest.serializer(), requestFor(deviceId))
+            json.encodeToString(DeviceStateRequest.serializer(), requestFor(deviceId, needsToken = needsToken))
         }
         // Not cancellable: tokens that were handed out must be stored or given back.
         return withContext(NonCancellable) {
@@ -103,10 +113,25 @@ class DeviceStatePoller(
                 return@withContext null // the app shows its update screen
             }
             when {
-                response.isSuccessful -> handle(json.decodeFromString(DeviceStateResponse.serializer(), response.body), caller.isActive)
-                response.code == 403 && api.detail(response.body) == "Device revoked" -> DeviceState.Revoked
-                response.code == 400 && api.detail(response.body) == "Nonce out of time" -> DeviceState.ClockOff
-                else -> null
+                response.isSuccessful -> {
+                    val state = json.decodeFromString(DeviceStateResponse.serializer(), response.body)
+                    state.deviceToken?.let { updateTokens.save(it) } // T8.2
+                    runCatching { onConfigVersion(state.configVersion) } // T8.5
+                    state.commands?.takeIf { it.isNotEmpty() }?.let { runCatching { onCommands(it) } } // T8.4b
+                    handle(state, caller.isActive)
+                }
+                else -> {
+                    // The code since T10.3; the English detail for an older server.
+                    val error = api.error(response.body)
+                    when {
+                        response.code == 403 && (error.code == "device_revoked" || error.detail == "Device revoked") -> {
+                            updateTokens.clear() // the server cleared it too (T8.2)
+                            DeviceState.Revoked
+                        }
+                        response.code == 400 && (error.code == "clock_off" || error.detail == "Nonce out of time") -> DeviceState.ClockOff
+                        else -> null
+                    }
+                }
             }
         }
     }

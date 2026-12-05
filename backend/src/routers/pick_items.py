@@ -11,6 +11,7 @@ from ..models import (
     User,
 )
 from ..dependencies import get_current_user
+from ..permissions import Perm, has
 from ..services import pick_item_service, queries
 
 logger = logging.getLogger("backend.routers.pick_items")
@@ -61,7 +62,7 @@ async def create_pie(
     description="Operators see their own entries; administrators see all entries.",
 )
 def get_pies(current_user: User = Depends(get_current_user)):
-    username = None if current_user.scope == "admin" else current_user.username
+    username = None if has(current_user, Perm.CONSOLE) else current_user.username
     entries = queries.get_pie_data(username=username)
 
     names = queries.item_names_for(e.sku for e in entries)
@@ -136,7 +137,7 @@ async def delete_pie(
     await pick_item_service.delete_pie(
         pie_id=entry_id,
         username=current_user.username,
-        is_admin=current_user.scope == "admin",
+        is_admin=has(current_user, Perm.CONSOLE),
     )
     return {"message": "ok"}
 

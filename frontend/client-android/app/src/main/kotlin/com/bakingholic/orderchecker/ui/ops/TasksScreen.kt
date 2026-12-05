@@ -1,5 +1,9 @@
 package com.bakingholic.orderchecker.ui.ops
 
+import androidx.compose.ui.res.stringResource
+import com.bakingholic.orderchecker.core.UiText
+import com.bakingholic.orderchecker.core.asString
+import com.bakingholic.orderchecker.ops.pickTitle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +29,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +50,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -50,6 +58,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.api.model.TaskResponse
 import com.bakingholic.orderchecker.ops.CANT_FINISH_REASONS
 import com.bakingholic.orderchecker.ops.LineState
@@ -102,7 +111,7 @@ fun TasksScreen(ops: OpsController, suffix: ScanSuffix, onOpenOrder: (String) ->
     val entries = taskEntries(tasks, orders, picks)
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Spacer8() }
-        if (entries.isEmpty()) item { Text("Nothing to do right now.", Modifier.padding(8.dp).testTag("tasks_empty")) }
+        if (entries.isEmpty()) item { Text(stringResource(R.string.tasks_empty), Modifier.padding(8.dp).testTag("tasks_empty")) }
         items(entries, key = { e -> if (e is TaskEntry.Manual) "t${e.task.id}" else "o${(e as TaskEntry.Order).order.orderSn}" }) { entry ->
             when (entry) {
                 is TaskEntry.Manual -> TaskRow(entry.task, onClick = { openId = entry.task.id })
@@ -120,13 +129,13 @@ private fun Spacer8() = Box(Modifier.padding(top = 4.dp))
 private fun TaskRow(task: TaskResponse, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("task_${task.id}")) {
         Column(Modifier.padding(12.dp)) {
-            Text(describeTask(task), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+            Text(describeTask(task).asString(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
             task.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             when {
                 task.status == TaskResponse.Status.BLOCKED ->
-                    Text("Blocked: ${task.blockedReason ?: ""} · waiting for the admin", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-                task.inProgress -> Text("In progress", color = amber, fontWeight = FontWeight.SemiBold)
-                else -> Text("To do", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.task_blocked, task.blockedReason.orEmpty()), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                task.inProgress -> Text(stringResource(R.string.task_in_progress), color = amber, fontWeight = FontWeight.SemiBold)
+                else -> Text(stringResource(R.string.task_todo), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -141,10 +150,10 @@ private fun OrderTaskRow(entry: TaskEntry.Order, onClick: () -> Unit) {
     }
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("order_task_${entry.order.orderSn}")) {
         Column(Modifier.padding(12.dp)) {
-            Text("Order", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.label_order), style = MaterialTheme.typography.labelMedium)
             Text(displayCode(entry.order), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-            Text("${entry.order.orderSn} · ship by ${entry.order.shipBy.take(10)}", style = MaterialTheme.typography.bodySmall)
-            Text(progressLabel(entry.progress), color = color, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ship_by, entry.order.orderSn, entry.order.shipBy.take(10)), style = MaterialTheme.typography.bodySmall)
+            Text(progressLabel(entry.progress).asString(), color = color, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -157,14 +166,16 @@ private fun TaskHeader(task: TaskResponse, ops: OpsController, onClose: () -> Un
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             // The pick screen shows its progress in the lines card, so the header names the task only.
-            val title = if (task.type == TaskResponse.Type.PICK) listOfNotNull("Pick", task.reference).joinToString(" · ") else describeTask(task)
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            task.note?.let { Text("Note: $it", style = MaterialTheme.typography.bodySmall) }
+            val title = if (task.type == TaskResponse.Type.PICK) pickTitle(task) else describeTask(task)
+            Text(title.asString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            task.note?.let { Text(stringResource(R.string.task_note, it), style = MaterialTheme.typography.bodySmall) }
         }
         Box {
-            TextButton(onClick = { menu = true }, modifier = Modifier.testTag("task_menu")) { Text("⋯") }
+            IconButton(onClick = { menu = true }, modifier = Modifier.noKeyFocus().testTag("task_menu")) {
+                Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.action_more), modifier = Modifier.size(28.dp))
+            }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Can't finish…") }, onClick = { menu = false; reporting = true }, modifier = Modifier.testTag("task_cant_finish"))
+                DropdownMenuItem(text = { Text(stringResource(R.string.cant_finish_menu)) }, onClick = { menu = false; reporting = true }, modifier = Modifier.testTag("task_cant_finish"))
             }
         }
     }
@@ -183,26 +194,27 @@ private fun CantFinishDialog(onDismiss: () -> Unit, onSend: (String) -> Unit) {
     val reason = text.trim().take(200)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Can't finish this task?") },
+        title = { Text(stringResource(R.string.cant_finish_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Say why. The admin then reassigns, cancels or closes it.")
-                CANT_FINISH_REASONS.forEach { r ->
-                    FilterChip(selected = text == r, onClick = { text = r }, label = { Text(r) }, modifier = Modifier.testTag("reason_$r"))
+                Text(stringResource(R.string.cant_finish_text))
+                CANT_FINISH_REASONS.forEachIndexed { i, id ->
+                    val r = stringResource(id)
+                    FilterChip(selected = text == r, onClick = { text = r }, label = { Text(r) }, modifier = Modifier.testTag("reason_$i"))
                 }
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Reason") },
+                    label = { Text(stringResource(R.string.reason_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("reason_text"),
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSend(reason) }, enabled = reason.isNotEmpty(), modifier = Modifier.testTag("reason_send")) { Text("Send") }
+            TextButton(onClick = { onSend(reason) }, enabled = reason.isNotEmpty(), modifier = Modifier.testTag("reason_send")) { Text(stringResource(R.string.action_send)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -224,7 +236,7 @@ private fun CountTaskScreen(task: TaskResponse, ops: OpsController, suffix: Scan
             else -> null
         }
         if (single == null) {
-            Text("Loading the server's stock settings…")
+            Text(stringResource(R.string.stock_loading))
             return@Column
         }
         val lock = StockLock(sku = line.sku, location = if (single) null else line.location, blind = true)
@@ -236,7 +248,7 @@ private fun CountTaskScreen(task: TaskResponse, ops: OpsController, suffix: Scan
             suffix = suffix,
             onExit = onClose,
             submit = { plan, done ->
-                ops.countTask(task.id, plan) { error -> done(error, if (error == null) "Counted ${plan.qty}" else null) }
+                ops.countTask(task.id, plan) { error -> done(error, if (error == null) UiText.res(R.string.counted, plan.qty) else null) }
             },
             onCompleted = onClose,
         )
@@ -275,7 +287,7 @@ private fun PickTaskScreen(task: TaskResponse, ops: OpsController, suffix: ScanS
             ScanField(
                 state = scan,
                 suffix = suffix,
-                label = "SKU",
+                label = stringResource(R.string.label_sku),
                 keepText = true,
                 refocusAfterScan = { false },
                 onScan = {
@@ -289,7 +301,7 @@ private fun PickTaskScreen(task: TaskResponse, ops: OpsController, suffix: ScanS
             OutlinedTextField(
                 value = qty,
                 onValueChange = { v -> qty = v.copy(text = v.text.filter(Char::isDigit)) },
-                label = { Text("Qty") },
+                label = { Text(stringResource(R.string.label_qty)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
@@ -301,11 +313,11 @@ private fun PickTaskScreen(task: TaskResponse, ops: OpsController, suffix: ScanS
             enabled = ready,
             colors = ButtonDefaults.buttonColors(containerColor = submitOrange, contentColor = Color.White),
             modifier = Modifier.fillMaxWidth().testTag("task_pick_submit"),
-        ) { Text("Submit Scan") }
+        ) { Text(stringResource(R.string.submit_scan)) }
 
         Card(Modifier.fillMaxWidth()) {
             Text(
-                "${task.pickedExactly()}/${task.leaves().size} done",
+                stringResource(R.string.done_of, task.pickedExactly(), task.leaves().size),
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(12.dp),
             )
@@ -329,14 +341,14 @@ private fun PickTaskScreen(task: TaskResponse, ops: OpsController, suffix: ScanS
                         Text(line.itemName ?: line.sku)
                         Text(line.sku, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("$picked / ${line.qty ?: 0}", color = color, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(R.string.picked_of, picked, line.qty ?: 0), color = color, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
                 }
                 if (open == line.sku && picked > 0) {
                     OutlinedButton(
                         onClick = { removing = line.sku },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.align(Alignment.End).padding(end = 12.dp, bottom = 6.dp).testTag("task_remove"),
-                    ) { Text("Remove") }
+                    ) { Text(stringResource(R.string.action_remove)) }
                 }
             }
         }
@@ -349,7 +361,7 @@ private fun PickTaskScreen(task: TaskResponse, ops: OpsController, suffix: ScanS
             LaunchedEffect(lineSku) { removing = null; open = null; ops.requestRefocus() }
         } else {
             UnassignDialog(
-                title = "Unassign from this task",
+                title = stringResource(R.string.unassign_from_task),
                 item = "${line.sku} — ${line.itemName.orEmpty()}",
                 max = max,
                 onDismiss = { removing = null; ops.requestRefocus() },

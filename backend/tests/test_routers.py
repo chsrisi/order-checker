@@ -27,8 +27,8 @@ def actor(username="operator", scope="client", password_hash="hash"):
 async def test_auth_router_delegates_login_variants(monkeypatch):
     calls = []
 
-    async def login(username, password, required_scope=None, ip_address=None, agent=None):
-        calls.append((username, password, required_scope, ip_address, agent))
+    async def login(username, password, required_permission=None, ip_address=None, agent=None):
+        calls.append((username, password, required_permission, ip_address, agent))
         return {"access_token": "a", "refresh_token": "r", "token_type": "bearer"}
 
     monkeypatch.setattr(auth.auth_service, "login_throttled", login)
@@ -40,7 +40,7 @@ async def test_auth_router_delegates_login_variants(monkeypatch):
     await auth.login_admin(payload, request)
     assert calls == [
         ("operator", "password", None, "10.0.0.7", "scanner"),
-        ("operator", "password", "admin", "10.0.0.7", "scanner"),
+        ("operator", "password", "console", "10.0.0.7", "scanner"),
     ]
 
 
@@ -349,6 +349,7 @@ async def test_shopee_config_unlock_and_save(monkeypatch):
 
     monkeypatch.setattr(admin_shopee.redis_mgr, "get", AsyncMock(return_value="admin"))
     monkeypatch.setattr(admin_shopee.token_mgr, "set_token", AsyncMock())
+    monkeypatch.setattr(admin_shopee.queries, "record_audit", lambda *a, **k: None)  # T11.4
     payload = ShopeeConfigUpdateRequest(access_token="access", refresh_token="refresh")
     assert (
         "saved"

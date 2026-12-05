@@ -1,6 +1,6 @@
 # v2 discussion: how devices reach the server (LAN IP vs domain)
 
-Status: **decided: option C** ([V2_DELTA.md](V2_DELTA.md) D4, 2026-11-22). Stage 1 (LAN) is
+Status: **decided: option C** ([V2_DELTA.md](archive/V2_DELTA.md) D4, 2026-11-22). Stage 1 (LAN) is
 what v0.6.0 builds. Stage 2 is the maintainer's runbook in §7, to do later. Q6a–Q6e are
 answered in D4. Nothing here is implemented yet.
 

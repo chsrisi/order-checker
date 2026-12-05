@@ -19,8 +19,8 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import load_der_public_key
 
 from ..exceptions import DomainException
-from ..models import Device, DeviceRegisterRequest, User
-from . import auth_service, queries
+from ..models import Device, DeviceRegisterRequest, DeviceRegisterResponse, User
+from . import auth_service, device_audit, device_config_service, queries
 from .managers import conn_mgr
 
 logger = logging.getLogger("backend.services.device_service")
@@ -53,7 +53,7 @@ def verify_registration_proof(public_key_b64: str, signature_b64: str, sid: str)
     verify_signature(public_key_b64, signature_b64, sid)
 
 
-async def register(body: DeviceRegisterRequest, username: str, sid: str) -> Device:
+async def register(body: DeviceRegisterRequest, username: str, sid: str) -> DeviceRegisterResponse:
     await asyncio.to_thread(verify_registration_proof, body.public_key, body.signature, sid)
     try:
         device = await asyncio.to_thread(
@@ -74,7 +74,7 @@ async def register(body: DeviceRegisterRequest, username: str, sid: str) -> Devi
             "device_register_revoked",
             extra={"event": "device.register.revoked", "username": username},
         )
-        raise DomainException(status_code=403, detail="Device revoked")
+        raise DomainException(status_code=403, detail="Device revoked", code="device_revoked")
     logger.info(
         "device_registered",
         extra={
@@ -84,7 +84,23 @@ async def register(body: DeviceRegisterRequest, username: str, sid: str) -> Devi
             "status": device.status,
         },
     )
-    return device
+    answer = DeviceRegisterResponse.model_validate(device)
+    answer.config_version = device_config_service.version(device)
+    if body.needs_token:
+        answer.device_token = await issue_token(device.id)
+    return answer
+
+
+async def issue_token(device_id: str) -> str | None:
+    """A fresh update token when the app asks for one and the device is ``active`` (T8.2,
+    P-69). Logged without the token."""
+    token = await asyncio.to_thread(queries.issue_device_token, device_id)
+    if token is not None:
+        logger.info(
+            "device_token_issued",
+            extra={"event": "device.token.issued", "device_id": device_id},
+        )
+    return token
 
 
 async def set_status(device_id: str, status: str, admin: str) -> Device:
@@ -95,9 +111,14 @@ async def set_status(device_id: str, status: str, admin: str) -> Device:
             queries.set_device_status, device_id, status
         )
     except queries.DeviceNotFound:
-        raise DomainException(status_code=404, detail="Device not found")
+        raise DomainException(status_code=404, detail="Device not found", code="device_not_found")
     except queries.DeviceStatusConflict as exc:
-        raise DomainException(status_code=409, detail=f"Device is {exc.status}")
+        raise DomainException(
+            status_code=409,
+            detail=f"Device is {exc.status}",
+            code="device_status_conflict",
+            params={"status": exc.status},
+        )
     for sid in sids:
         await conn_mgr.disconnect_session(sid)
     action = "approved" if status == "active" else "revoked"
@@ -112,10 +133,19 @@ async def set_status(device_id: str, status: str, admin: str) -> Device:
             "sessions_revoked": len(sids),
         },
     )
+    if changed:
+        await device_audit.record(
+            admin,
+            "device.approve" if status == "active" else "device.revoke",
+            device.id,
+            {"worker": device.current_username, "sessions_revoked": len(sids)},
+        )
     return device
 
 
-def start_bound_session(user: User, device_id: str, ip_address: str | None, agent: str) -> dict | None:
+def start_bound_session(
+    user: User, device_id: str, ip_address: str | None, agent: str
+) -> dict | None:
     """Issue a session for ``user`` without a password, bound to the device (an approved login
     request, a direct worker switch). None, with the session revoked again, when the device was
     revoked meanwhile."""

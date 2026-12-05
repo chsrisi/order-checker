@@ -13,58 +13,91 @@ import {
   NMenu,
   NTag,
   NText,
+  useMessage,
   type MenuOption,
 } from 'naive-ui'
+import { errorText } from '../lib/errors'
+import { saveMyLanguage } from '../lib/language'
 import { useSession } from '../stores/session'
 import { useLive } from '../stores/live'
 import { useLoginRequests } from '../stores/loginRequests'
+import { useShopeeIp } from '../stores/shopeeIp'
+import { useAccount } from '../stores/account'
+import ShopeeIpBanner from './ShopeeIpBanner.vue'
 import { usePolling } from '../lib/usePolling'
-import { dashboard, groups, type NavPage } from '../nav'
+import { dashboard, visibleGroups, type NavPage } from '../nav'
 import { useIsMobile } from '../lib/useIsMobile'
 import { themeModes, useTheme, type ThemeMode } from '../lib/theme'
+import { languages, t, useLanguage, type Key, type Lang } from '../i18n'
 
 const session = useSession()
 const live = useLive()
 const requests = useLoginRequests()
 usePolling(() => requests.load(), 15_000)
 usePolling(() => requests.tick(), 1_000)
+const account = useAccount()
+const shopeeIp = useShopeeIp()
+watch(
+  () => account.can('shopee.ip'),
+  (can) => {
+    if (can) void shopeeIp.load()
+  },
+  { immediate: true },
+)
 const route = useRoute()
 const router = useRouter()
 const mobile = useIsMobile()
 const drawer = ref(false)
+const message = useMessage()
 
 const item = (page: NavPage): MenuOption => ({
   key: page.name,
   label: () => h(RouterLink, { to: page.path }, { default: () => page.label }),
 })
-const menu: MenuOption[] = [
+// Group labels are render functions too, so the menu follows a language change.
+// Pages needing a permission the account lacks are left out (T11.2).
+const menu = computed<MenuOption[]>(() => [
   item(dashboard),
-  ...groups.map((g) => ({ type: 'group' as const, key: g.key, label: g.label, children: g.pages.map(item) })),
-]
+  ...visibleGroups(account.can).map((g) => ({ type: 'group' as const, key: g.key, label: () => g.label, children: g.pages.map(item) })),
+])
 const active = computed(() => String(route.name ?? 'dashboard'))
-const title = computed(() => String(route.meta.title ?? 'Console'))
+const title = computed(() => t((route.meta.titleKey as Key | undefined) ?? 'shell.console'))
 watch(() => route.fullPath, () => (drawer.value = false))
 
 const liveTag = computed(() =>
   live.state === 'connected'
-    ? { type: 'success' as const, text: 'Live' }
+    ? { type: 'success' as const, text: t('shell.live') }
     : live.state === 'connecting'
-      ? { type: 'warning' as const, text: 'Connecting…' }
-      : { type: 'error' as const, text: 'Offline' },
+      ? { type: 'warning' as const, text: t('shell.connecting') }
+      : { type: 'error' as const, text: t('shell.offline') },
 )
 const theme = useTheme()
+const language = useLanguage()
 const accountMenu = computed(() => [
-  { key: 'about', label: 'Server info' },
+  { key: 'about', label: t('shell.serverInfo') },
   {
     key: 'theme',
-    label: 'Theme',
-    children: themeModes.map((m) => ({ key: `theme:${m.key}`, label: `${theme.mode.value === m.key ? '✓ ' : ''}${m.label}` })),
+    label: t('shell.theme'),
+    children: themeModes.map((m) => ({ key: `theme:${m.key}`, label: `${theme.mode.value === m.key ? '✓ ' : ''}${t(m.labelKey)}` })),
   },
-  { key: 'classic', label: 'Classic admin' },
-  { key: 'logout', label: 'Log out' },
+  {
+    key: 'language',
+    label: t('shell.language'),
+    children: languages.map((l) => ({ key: `lang:${l.key}`, label: `${language.lang.value === l.key ? '✓ ' : ''}${l.label}` })),
+  },
+  { key: 'classic', label: t('shell.classic') },
+  { key: 'logout', label: t('shell.logout') },
 ])
 async function onAccount(key: string) {
   if (key.startsWith('theme:')) theme.setMode(key.slice('theme:'.length) as ThemeMode)
+  else if (key.startsWith('lang:')) {
+    // Saved to the account; on failure the language stays as it was (P-42).
+    try {
+      await saveMyLanguage(key.slice('lang:'.length) as Lang)
+    } catch (e) {
+      message.error(errorText(e))
+    }
+  }
   else if (key === 'about') await router.push({ name: 'about' })
   else if (key === 'classic') window.location.href = '/'
   else {
@@ -78,12 +111,12 @@ async function onAccount(key: string) {
   <NLayout style="height: 100%">
     <NLayoutHeader bordered class="header">
       <div class="header-left">
-        <NButton v-if="mobile" quaternary size="small" aria-label="Menu" @click="drawer = true">☰</NButton>
-        <NText strong>{{ mobile ? title : 'Order Checker Console' }}</NText>
+        <NButton v-if="mobile" quaternary size="small" :aria-label="t('shell.menu')" @click="drawer = true">☰</NButton>
+        <NText strong>{{ mobile ? title : t('shell.appTitle') }}</NText>
       </div>
       <div class="header-right">
         <NButton v-if="requests.open.length" size="small" type="warning" @click="router.push({ name: 'dashboard' })">
-          {{ requests.open.length }} login request{{ requests.open.length === 1 ? '' : 's' }}
+          {{ t('shell.loginRequests', { n: requests.open.length, count: requests.open.length }) }}
         </NButton>
         <NTag :type="liveTag.type" size="small" round>{{ liveTag.text }}</NTag>
         <NDropdown :options="accountMenu" trigger="click" @select="onAccount">
@@ -96,6 +129,7 @@ async function onAccount(key: string) {
         <NMenu :options="menu" :value="active" />
       </NLayoutSider>
       <NLayoutContent :content-style="{ padding: mobile ? '12px' : '20px' }">
+        <ShopeeIpBanner v-if="account.can('shopee.ip')" />
         <slot />
       </NLayoutContent>
     </NLayout>

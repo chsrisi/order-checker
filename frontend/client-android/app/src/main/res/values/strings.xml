@@ -1,4 +1,366 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<!--
+  Indonesian: the default language (V2_LOCALIZATION_DELTA LQ1). Every key here has an English
+  twin in values-en/strings.xml with the same format arguments (StringResourcesTest).
+  Glossary: V2_LOCALIZATION_DELTA rounds 1-2. "Close" buttons stay English in both files.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="id">
     <string name="app_name">Order Checker</string>
+
+    <!-- Shared -->
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_ok">OK</string>
+    <string name="action_back">Kembali</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_remove">Hapus</string>
+    <string name="count_suffix">%1$s (%2$d)</string>
+
+    <!-- Shell and home (V2_UX §2.2) -->
+    <string name="dest_home">Order Checker</string>
+    <string name="dest_device_info">Info perangkat</string>
+    <string name="dest_tasks">Tugas</string>
+    <string name="dest_picking">Ambil barang</string>
+    <string name="dest_outbound">Pengiriman keluar</string>
+    <string name="dest_stock">Stok</string>
+    <string name="dest_finder">Cari barang</string>
+    <string name="chip_lan">LAN</string>
+    <string name="alert_title_error">Kesalahan</string>
+    <string name="alert_title_notice">Pemberitahuan</string>
+
+    <!-- Device info -->
+    <string name="info_logged_in_as">Masuk sebagai</string>
+    <string name="info_device">Perangkat</string>
+    <string name="info_app">Aplikasi</string>
+    <string name="info_server">Server</string>
+    <string name="info_stock_mode">Mode stok</string>
+    <string name="info_contract">Kontrak</string>
+    <string name="info_live_updates">Pembaruan langsung</string>
+    <string name="info_network">Jaringan</string>
+    <string name="info_language">Bahasa</string>
+    <string name="language_not_saved">Bahasa tidak tersimpan.</string>
+    <string name="ws_connected">terhubung</string>
+    <string name="ws_connecting">menghubungkan…</string>
+    <string name="ws_offline">terputus</string>
+    <string name="network_fallback">cadangan LAN</string>
+    <string name="network_primary">utama</string>
+    <string name="device_unregistered">belum terdaftar (masuk dulu)</string>
+    <string name="device_registering">mendaftar…</string>
+    <string name="device_retrying">pendaftaran tertunda (%1$s); mencoba lagi</string>
+    <string name="device_registered">%1$s · %2$s</string>
+    <string name="device_status_pending">menunggu persetujuan</string>
+    <string name="device_status_active">aktif</string>
+    <string name="device_status_revoked">dicabut</string>
+    <string name="device_revoked">DICABUT oleh admin</string>
+    <string name="device_rejected">pendaftaran ditolak (%1$s)</string>
+    <string name="action_log_out">Keluar</string>
+
+    <!-- Hidden settings -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_disabled">Pengaturan dinonaktifkan di build ini.</string>
+    <string name="settings_pin">PIN</string>
+    <string name="settings_wrong_pin">PIN salah</string>
+    <string name="settings_unlock">Buka</string>
+    <string name="settings_app_version">Aplikasi %1$s</string>
+    <string name="settings_device">Perangkat: %1$s</string>
+    <string name="settings_primary">Alamat utama</string>
+    <string name="settings_fallback">Alamat cadangan (opsional)</string>
+    <string name="settings_client_id">ID klien akses (opsional)</string>
+    <string name="settings_client_secret">Rahasia klien akses (opsional)</string>
+    <string name="settings_saved">Tersimpan</string>
+    <string name="settings_check_update">Periksa pembaruan sekarang</string>
+    <string name="language_id">Indonesia</string>
+    <string name="language_en">English</string>
+    <string name="scanner_title">Scanner</string>
+    <string name="scanner_suffix">Akhiran:</string>
+    <string name="scanner_test_field">Scan barcode uji</string>
+    <string name="workers_title">Pekerja di daftar login</string>
+    <string name="workers_empty">Belum ada pekerja yang masuk di perangkat ini.</string>
+    <string name="workers_hint">Nama yang dihapus muncul lagi saat pekerja itu masuk lagi.</string>
+    <string name="workers_remove_all">Hapus semua</string>
+    <string name="workers_remove_all_title">Hapus semua pekerja?</string>
+    <string name="workers_remove_all_text">Daftar login mulai kosong. Setiap pekerja mengetik namanya sekali saat masuk berikutnya.</string>
+
+    <!-- Shared -->
+    <string name="action_next">Lanjut</string>
+    <string name="action_done">Selesai</string>
+    <string name="action_send">Kirim</string>
+    <string name="action_clear">Bersihkan</string>
+    <string name="action_more">Lainnya</string>
+    <string name="unknown_item">Barang tidak dikenal</string>
+    <string name="no_location">Tanpa lokasi</string>
+    <string name="no_sku">Tanpa SKU</string>
+    <string name="label_order">Pesanan</string>
+    <string name="label_item">Barang</string>
+    <string name="label_sku">SKU</string>
+    <string name="label_qty">Jml</string>
+    <string name="label_quantity">Jumlah</string>
+    <string name="submit_scan">Simpan scan</string>
+    <string name="ship_by">%1$s · kirim sebelum %2$s</string>
+    <string name="done_of">%1$d/%2$d selesai</string>
+    <string name="picked_of">%1$d / %2$d</string>
+
+    <!-- Messages -->
+    <string name="err_offline">Tidak dapat terhubung ke server. Periksa koneksi jaringan.</string>
+    <string name="err_server">Terjadi kesalahan server.</string>
+    <string name="msg_order_gone">%1$s (%2$s) tidak ada lagi di daftar Anda: sudah selesai, dibatalkan, dilepas, atau diambil alih.</string>
+    <string name="msg_invalid_sn">SN pesanan tidak valid. Harus diawali YYMMDD.</string>
+    <string name="msg_order_refresh">Pesanan tidak ditemukan; memuat ulang dari server…</string>
+    <string name="msg_order_not_found">Pesanan tidak ditemukan. Mohon periksa lagi.</string>
+    <string name="msg_no_order">Belum ada pesanan yang dipilih.</string>
+    <string name="msg_scan_posted">Scan tersimpan.</string>
+    <string name="fail_scan">Gagal menyimpan scan.</string>
+    <string name="msg_returned">%1$d × %2$s dikembalikan ke stok.</string>
+    <string name="msg_returned_done">%1$d × %2$s dikembalikan ke stok. Tugas selesai.</string>
+    <string name="fail_unassign">Gagal melepas barang.</string>
+    <string name="fail_lookup">Pencarian gagal.</string>
+    <string name="fail_search">Pencarian gagal.</string>
+    <string name="msg_count_done">Hitungan tersimpan. Tugas selesai.</string>
+    <string name="fail_count">Gagal menyimpan hitungan.</string>
+    <string name="msg_task_done">Tugas selesai.</string>
+    <string name="msg_sent_admin">Terkirim ke admin: %1$s</string>
+    <string name="fail_block">Gagal melaporkan masalah.</string>
+    <string name="msg_no_items">Barang tidak ditemukan.</string>
+    <string name="fail_stock">Gagal memperbarui stok.</string>
+    <string name="warn_not_in_order">%1$s tidak ada di pesanan ini. Ketuk lalu Hapus jika salah.</string>
+    <string name="warn_over">Jumlah scan (%1$d) melebihi kebutuhan (%2$d) untuk SKU: %3$s</string>
+
+    <!-- Picking -->
+    <string name="state_not_started">Belum mulai</string>
+    <string name="state_picking">Sedang diambil</string>
+    <string name="state_picked">Sudah diambil</string>
+    <string name="state_extra">Barang lebih</string>
+    <string name="tab_input">Input</string>
+    <string name="tab_list">Daftar</string>
+    <string name="no_order_selected">Belum ada pesanan dipilih</string>
+    <string name="scan_order_label">Scan label pesanan</string>
+    <string name="search_orders">Scan atau cari pesanan</string>
+    <string name="picked_count">Sudah diambil · %1$d</string>
+    <string name="no_orders">Tidak ada pesanan.</string>
+    <string name="no_matching_orders">Tidak ada pesanan yang cocok</string>
+    <string name="hide_items">Sembunyikan barang %1$s</string>
+    <string name="show_items">Tampilkan barang %1$s</string>
+    <string name="unassign_from">Lepas dari %1$s</string>
+    <string name="unassign_from_task">Lepas dari tugas ini</string>
+    <string name="of_max">dari %1$d</string>
+    <string name="back_to_stock">Kembali ke stok.</string>
+    <string name="action_unassign">Lepas</string>
+
+    <!-- Outbound and Finder -->
+    <string name="scan_shipping_label">Scan label pengiriman</string>
+    <string name="filter_all">Semua</string>
+    <string name="no_scans">Belum ada yang di-scan</string>
+    <string name="finder_field">Scan atau ketik SKU / nama</string>
+
+    <!-- Finder tray (T13.4) -->
+    <string name="tray_total">Total: %1$d</string>
+    <string name="tray_no_stock">Stok belum dicatat</string>
+    <string name="tray_no_stock_hint">Belum ada yang mencatat di mana barang ini disimpan dan berapa jumlahnya.</string>
+    <string name="tray_record">Catat lokasi</string>
+    <string name="tray_record_hint">Catat %1$s: scan lokasinya, lalu barangnya, lalu hitung.</string>
+    <string name="tray_parts_title">Dirakit dari:</string>
+    <string name="tray_part_qty">%1$d× per barang</string>
+    <string name="tray_parts_loading">Memuat komponen…</string>
+    <string name="tray_parts_failed">Komponen tidak bisa dimuat.</string>
+    <string name="tray_expand">Perbesar</string>
+    <string name="tray_collapse">Perkecil</string>
+    <string name="finder_location_row">📍 Lokasi %1$s · barang: %2$d</string>
+    <string name="location_sheet_title">Lokasi %1$s</string>
+    <string name="location_sheet_empty">Tidak ada stok tercatat di sini.</string>
+    <string name="err_record_for">Yang dicatat %1$s, bukan %2$s.</string>
+    <string name="settings_map">Peta gudang</string>
+    <string name="settings_map_hint">Tampilkan denah lantai di Finder, jika server mengizinkan. Konsol bisa mengatur ini per perangkat.</string>
+    <string name="tray_not_on_map">%1$s · tidak ada di denah</string>
+    <string name="map_floor_chip">%1$s · %2$d</string>
+    <string name="map_description">Denah %1$s</string>
+
+    <!-- Stockkeeping (Lokasi = where, Rak = the shelf scanned) -->
+    <string name="stock_receive">Terima</string>
+    <string name="stock_receive_hint">Taruh stok baru di rak</string>
+    <string name="stock_count">Hitung</string>
+    <string name="stock_count_hint">Catat berapa yang ada di rak</string>
+    <string name="stock_move">Pindah</string>
+    <string name="stock_move_hint">Pindahkan stok dari satu rak ke rak lain</string>
+    <string name="stock_loading">Memuat pengaturan stok server…</string>
+    <string name="step_location">Lokasi</string>
+    <string name="step_item">Barang</string>
+    <string name="step_quantity">Jumlah</string>
+    <string name="step_confirm">Konfirmasi</string>
+    <string name="prompt_shelf">Scan label rak</string>
+    <string name="prompt_move_from">Scan rak asal</string>
+    <string name="prompt_confirm_at">Scan %1$s untuk konfirmasi</string>
+    <string name="prompt_destination">Scan rak tujuan</string>
+    <string name="prompt_item">Scan barang</string>
+    <string name="moves_all">Memindah semua %1$s %2$s dari %3$s.</string>
+    <string name="item_mismatch">%1$s tercatat di %2$s, bukan %3$s.</string>
+    <string name="use_recorded">Pakai %1$s</string>
+    <string name="move_first">Pindahkan ke %1$s dulu</string>
+    <string name="lookup_none">Tidak ada barang yang cocok dengan %1$s.</string>
+    <string name="lookup_several">Beberapa barang cocok dengan %1$s: scan barcode atau ketik SKU lengkap.</string>
+    <string name="recorded_here">Tercatat di sini: %1$d</string>
+    <string name="qty_receive">Berapa yang datang</string>
+    <string name="qty_count">Berapa yang ada</string>
+    <string name="qty_move">Berapa yang dipindah</string>
+    <string name="large_change">Perubahan besar: periksa hitungan.</string>
+    <string name="result_moved">%1$s (dipindah dari %2$s)</string>
+    <string name="counted">Dihitung %1$d</string>
+    <string name="err_scan_shelf">Scan label rak.</string>
+    <string name="err_task_for">Tugas ini untuk %1$s, bukan %2$s.</string>
+    <string name="err_nothing_at">Tidak ada %1$s di %2$s.</string>
+    <string name="err_enter_number">Masukkan angka.</string>
+    <string name="err_count_negative">Hitungan tidak boleh negatif.</string>
+    <string name="err_receive_qty">Masukkan jumlah yang datang.</string>
+    <string name="err_move_qty">Masukkan jumlah yang dipindah.</string>
+    <string name="err_only_at">Hanya %1$d di %2$s.</string>
+    <string name="err_scan_destination">Scan rak tujuan.</string>
+    <string name="err_same_shelf">Itu rak yang sama.</string>
+    <string name="plan_receive">Terima %1$d ke %2$s</string>
+    <string name="plan_count">Hitung %1$d</string>
+    <string name="plan_move_all">Pindah semua %1$d dari %2$s ke %3$s</string>
+    <string name="plan_move">Pindah %1$d dari %2$s ke %3$s</string>
+
+    <!-- Tasks -->
+    <string name="tasks_empty">Tidak ada tugas saat ini.</string>
+    <string name="task_blocked">Terhambat: %1$s · menunggu admin</string>
+    <string name="task_in_progress">Sedang dikerjakan</string>
+    <string name="task_todo">Belum dikerjakan</string>
+    <string name="task_note">Catatan: %1$s</string>
+    <string name="task_count_of">Hitung %1$s</string>
+    <string name="task_at">di %1$s</string>
+    <string name="task_pick">Ambil</string>
+    <string name="cant_finish_menu">Tidak bisa selesai…</string>
+    <string name="cant_finish_title">Tidak bisa menyelesaikan tugas ini?</string>
+    <string name="cant_finish_text">Sebutkan alasannya. Admin lalu memindahkan, membatalkan, atau menutup tugas ini.</string>
+    <string name="reason_label">Alasan</string>
+    <string name="reason_no_stock">Stok tidak cukup</string>
+    <string name="reason_not_found">Barang tidak ditemukan</string>
+    <string name="reason_damaged">Rusak</string>
+
+    <!-- Scan field and scanner test -->
+    <string name="scan_type">Ketik</string>
+    <string name="scan_still_saving">Masih menyimpan. Scan %1$s lagi.</string>
+    <string name="scan_read">Terbaca %1$s</string>
+    <string name="scan_log">%1$s · %2$d karakter · diakhiri %3$s</string>
+    <string name="scan_mismatch">Scanner mengirim %1$s; pengaturannya %2$s</string>
+    <string name="ending_enter">tombol Enter</string>
+    <string name="ending_tab">tombol Tab</string>
+    <string name="ending_ime">Selesai di keyboard</string>
+    <string name="ending_newline">baris baru di teks</string>
+    <string name="ending_inline_tab">tab di teks</string>
+
+    <!-- Login -->
+    <string name="login_username">Nama pengguna</string>
+    <string name="login_password">Kata sandi</string>
+    <string name="login_worker">Pekerja</string>
+    <string name="action_log_in">Masuk</string>
+    <string name="login_manual">Ketik manual</string>
+    <string name="login_ask_admin">Minta persetujuan admin</string>
+    <string name="login_waiting">Menunggu admin</string>
+    <string name="login_for">Masuk sebagai %1$s</string>
+    <string name="login_same_code">Admin melihat kode yang sama.</string>
+    <string name="login_time_left">sisa %1$d:%2$02d</string>
+    <string name="login_no_workers">Belum ada pekerja yang masuk di perangkat ini. Gunakan ketik manual.</string>
+    <string name="login_device_revoked">Perangkat ini dicabut oleh admin.</string>
+    <string name="login_admin_chose">Admin memilih %1$s. Masukkan kata sandi.</string>
+    <string name="login_clock_off">Jam perangkat salah: admin tidak bisa mengganti pekerja di perangkat ini.</string>
+    <string name="login_session_ended">Sesi berakhir. Silakan masuk lagi.</string>
+    <string name="login_by_admin">Dimasukkan oleh admin sebagai %1$s.</string>
+    <string name="login_unreachable">Server tidak terjangkau. Periksa Wi-Fi.</string>
+    <string name="login_failed_detail">Gagal masuk: %1$s</string>
+    <string name="login_denied">Admin menolak permintaan masuk.</string>
+    <string name="login_expired">Tidak ada admin yang menjawab tepat waktu.</string>
+    <string name="request_failed_detail">Permintaan gagal: %1$s</string>
+    <string name="request_not_registered">Perangkat ini belum terdaftar. Masuk dengan kata sandi sekali.</string>
+    <string name="request_too_many">Terlalu banyak permintaan. Tunggu beberapa menit.</string>
+    <string name="request_unavailable">Permintaan tidak tersedia saat ini. Gunakan kata sandi.</string>
+    <string name="request_failed_code">Permintaan gagal (%1$d).</string>
+    <string name="login_wrong_password">Nama pengguna atau kata sandi salah.</string>
+    <string name="login_too_many">Terlalu banyak percobaan. Tunggu 15 menit.</string>
+    <string name="login_not_allowed">Akun ini tidak bisa memakai aplikasi scanner.</string>
+    <string name="login_failed_code">Gagal masuk (%1$d).</string>
+    <string name="logout_by_admin">Dikeluarkan oleh admin.</string>
+    <string name="switched_to">Diganti oleh admin ke %1$s.</string>
+    <string name="switched">Diganti oleh admin.</string>
+
+    <!-- Updates -->
+    <string name="update_required">Pembaruan wajib</string>
+    <string name="update_installed">Terpasang: %1$s</string>
+    <string name="update_available">Versi %1$s tersedia.</string>
+    <string name="action_update">Perbarui</string>
+    <string name="action_later">Nanti</string>
+    <string name="update_downloading">Mengunduh %1$s…</string>
+    <string name="update_installing">Memasang %1$s: konfirmasi di pesan Android.</string>
+    <string name="action_try_again">Coba lagi</string>
+    <string name="update_unreachable">Server tidak terjangkau; mencoba lagi otomatis.</string>
+    <string name="action_check_again">Periksa lagi</string>
+    <string name="update_checking">Memeriksa pembaruan…</string>
+    <string name="update_download_failed">Unduhan gagal: %1$s</string>
+    <string name="update_install_failed">Pemasangan dibatalkan atau gagal.</string>
+    <string name="update_permission">Izinkan \"Instal aplikasi tidak dikenal\" untuk Order Checker, lalu ketuk Perbarui lagi.</string>
+    <string name="reject_hash">Unduhan rusak (SHA-256 tidak cocok).</string>
+    <string name="reject_unreadable">Unduhan bukan paket aplikasi yang valid.</string>
+    <string name="reject_package">Unduhan adalah aplikasi lain.</string>
+    <string name="reject_signer">Unduhan tidak ditandatangani dengan kunci aplikasi ini.</string>
+    <string name="reject_not_newer">Unduhan tidak lebih baru dari aplikasi yang terpasang.</string>
+
+    <!-- Server error codes (T10.4, docs/API.md "Error codes") -->
+    <string name="code_order_not_found">Pesanan belum ada di server.</string>
+    <string name="code_order_not_claimed">Pesanan tidak ada atau sedang dikerjakan pekerja lain.</string>
+    <string name="code_order_claimed_by_other">Pesanan sedang dikerjakan %1$s.</string>
+    <string name="code_order_completed">Pesanan sudah selesai.</string>
+    <string name="code_order_picking_closed">Pesanan berstatus %1$s di marketplace: tidak bisa diambil lagi.</string>
+    <string name="code_admin_cannot_work_orders">Akun admin tidak bisa mengerjakan pesanan.</string>
+    <string name="code_item_not_found">Barang dengan SKU atau barcode %1$s tidak ditemukan.</string>
+    <string name="code_nothing_picked">Belum ada %1$s yang diambil di sini.</string>
+    <string name="code_pick_quantity_exceeded">Baru %2$s %1$s yang diambil, diminta %3$s.</string>
+    <string name="code_pick_entry_not_found">Data ambil barang tidak ditemukan.</string>
+    <string name="code_invalid_quantity">Jumlah tidak valid.</string>
+    <string name="code_not_enough_stock">Stok %1$s tidak cukup: ada %2$s, diminta %3$s.</string>
+    <string name="code_duplicate_scan">Label ini sudah di-scan.</string>
+    <string name="code_negative_stock">Stok tidak boleh negatif.</string>
+    <string name="code_invalid_mode">Jenis perubahan stok tidak dikenal.</string>
+    <string name="code_source_location_empty">Tidak ada stok di lokasi asal.</string>
+    <string name="code_insufficient_stock_at_source">Stok di lokasi asal tidak cukup.</string>
+    <string name="code_task_not_found">Tugas tidak ditemukan atau bukan untuk Anda.</string>
+    <string name="code_task_wrong_type">Tindakan ini tidak cocok untuk tugas ini.</string>
+    <string name="code_task_not_open">Tugas ini sudah tidak terbuka.</string>
+    <string name="code_task_wrong_item">Barang salah: tugas ini menghitung %1$s.</string>
+    <string name="code_task_wrong_location">Lokasi salah: %1$s ada di %2$s.</string>
+    <string name="code_task_wrong_bin">Rak salah: tugas ini menghitung rak %1$s.</string>
+    <string name="code_sku_not_on_task">%1$s tidak ada di tugas ini.</string>
+    <string name="code_reason_required">Alasan wajib diisi.</string>
+    <string name="code_login_request_not_found">Permintaan masuk sudah tidak berlaku.</string>
+    <string name="code_login_request_decided">Permintaan masuk sudah diputuskan admin.</string>
+    <string name="code_shopee_fetch_failed">Shopee tidak menjawab. Coba lagi sebentar lagi.</string>
+    <string name="code_shopee_reauth_required">Koneksi Shopee perlu diperbarui oleh admin.</string>
+    <string name="code_nonce_used">Permintaan ditolak karena sudah dipakai. Coba lagi.</string>
+    <!-- Scan queue (T12.2): Picking order scan and Outbound -->
+    <string name="queue_queued">%1$s antre</string>
+    <string name="queue_note">%1$s: %2$s</string>
+    <string name="queue_failed">%1$s gagal, mohon scan ulang</string>
+    <string name="queue_more">Tidak ditampilkan: %1$d</string>
+    <string name="queue_dismiss">Hapus baris</string>
+    <string name="queue_already_scanned">%1$s sudah di-scan</string>
+    <string name="queue_logout_title">Scan masih dikirim</string>
+    <string name="queue_logout_text">Belum terkirim: %1$d. Akan hilang jika Anda keluar.</string>
+    <!-- Takeover (T12.4) -->
+    <string name="action_take_over">Ambil alih</string>
+    <string name="take_over_title">Ambil alih %1$s?</string>
+    <string name="take_over_text">Pesanan ini sedang dikerjakan %1$s. Pesanan dan barang yang sudah diambil untuknya pindah ke Anda; stok tidak berubah.</string>
+    <string name="msg_taken_over">%1$s sekarang milik Anda.</string>
+    <string name="fail_take_over">Gagal mengambil alih pesanan.</string>
+
+    <!-- Device enrollment by QR (T8.3) -->
+    <string name="enroll_title">Daftar dengan QR</string>
+    <string name="enroll_hint">Di konsol: Perangkat → Daftarkan perangkat. Scan QR-nya atau ketik kodenya.</string>
+    <string name="enroll_field">Kode pendaftaran</string>
+    <string name="enroll_action">Daftar</string>
+    <string name="enroll_working">Mendaftarkan…</string>
+    <string name="enroll_done">Terdaftar dan disetujui. Pekerja sekarang bisa login.</string>
+    <string name="enroll_not_a_code">Ini bukan kode pendaftaran.</string>
+    <string name="enroll_code_invalid">Kode tidak dikenal, sudah dipakai, atau kedaluwarsa. Buat kode baru di konsol.</string>
+    <string name="enroll_too_many">Terlalu banyak percobaan. Tunggu satu menit.</string>
+    <string name="enroll_revoked">Perangkat ini sudah di-revoke. Instal ulang aplikasi untuk mendaftar sebagai perangkat baru.</string>
+    <string name="enroll_unreachable">Server %1$s tidak terjangkau.</string>
+    <string name="enroll_failed">Pendaftaran gagal (%1$s).</string>
 </resources>

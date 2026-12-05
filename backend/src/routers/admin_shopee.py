@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import secrets
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -7,17 +8,26 @@ from ..models import (
     ShopeeConfigResponse,
     ShopeeConfigUnlockRequest,
     ShopeeConfigUpdateRequest,
+    ShopeeCodeExchange,
+    ShopeeIpStatus,
     TemporaryTokenResponse,
     User,
 )
-from ..dependencies import require_admin
+from ..permissions import Perm
+from ..services.auth_service import require
 from ..services.managers import redis_mgr, token_mgr, cache_mgr
+from ..exceptions import DomainException
+from ..services import queries, shopee_auth, shopee_ip
+from ..services.shopee_service import shopee_client_session
 from ..services.auth_service import verify_password
 from ..config import get_config_int
 
 logger = logging.getLogger("backend.routers.admin_shopee")
 
 SHOPEE_CONFIG_UNLOCK_TTL_SECONDS = get_config_int("SHOPEE_CONFIG_UNLOCK_TTL_SECONDS", 120)
+
+# The tokens: devs only since T11.4 (DEV_SCOPE_DELTA DQ5); the IP stays with admins.
+_credentials = require(Perm.SHOPEE_CREDENTIALS)
 
 shopee_config_router = APIRouter(prefix="/shopee-config", tags=["shopee configuration"])
 
@@ -34,7 +44,7 @@ shopee_config_router = APIRouter(prefix="/shopee-config", tags=["shopee configur
 )
 async def unlock_shopee_config(
     body: ShopeeConfigUnlockRequest,
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(_credentials),
 ):
     if not verify_password(body.password, current_user.password_hash or ""):
         logger.warning(
@@ -56,7 +66,6 @@ async def unlock_shopee_config(
     return {"token": config_token, "expires_in": SHOPEE_CONFIG_UNLOCK_TTL_SECONDS}
 
 
-
 # T5.1 / F-M18: the config-session token travels in a header, never in the URL (URLs end up
 # in proxy logs and browser history).
 CONFIG_TOKEN = Header(
@@ -76,7 +85,7 @@ CONFIG_TOKEN = Header(
 )
 async def lock_shopee_config(
     token: str = CONFIG_TOKEN,
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(_credentials),
 ):
     redis_key = f"cfg_token:{token}"
     try:
@@ -89,6 +98,22 @@ async def lock_shopee_config(
 
 
 @shopee_config_router.get(
+    "/ip",
+    response_model=ShopeeIpStatus,
+    summary="The server's IP as Shopee sees it",
+    description=(
+        "Shopee Open API only accepts declared IPs. When Shopee refuses the server's IP "
+        "(`source_ip_undeclared`), `undeclared_since` is set until a later call goes through; "
+        "declare `ip` in the Shopee Open Platform. No unlock needed: it is not a credential. "
+        "Live updates: the admin WebSocket frame `shopee_ip_update` carries `[this object]` on "
+        "every change."
+    ),
+)
+async def get_shopee_ip(current_user: User = Depends(require(Perm.SHOPEE_IP))):
+    return await shopee_ip.status()
+
+
+@shopee_config_router.get(
     "",
     response_model=ShopeeConfigResponse,
     summary="Read Shopee credentials",
@@ -97,7 +122,7 @@ async def lock_shopee_config(
 )
 async def get_shopee_config(
     token: str = CONFIG_TOKEN,
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(_credentials),
 ):
     redis_key = f"cfg_token:{token}"
     token_user = await redis_mgr.get(redis_key)
@@ -125,7 +150,7 @@ async def get_shopee_config(
 async def save_shopee_config(
     body: ShopeeConfigUpdateRequest,
     token: str = CONFIG_TOKEN,
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(_credentials),
 ):
     redis_key = f"cfg_token:{token}"
     token_user = await redis_mgr.get(redis_key)
@@ -139,4 +164,43 @@ async def save_shopee_config(
     cache_mgr.invalidate()
 
     logger.info(f"Admin {current_user.username} updated Shopee credentials.")
+    await asyncio.to_thread(queries.record_audit, current_user.username, "shopee.tokens.save")
     return {"message": "Config saved successfully"}
+
+
+@shopee_config_router.post(
+    "/exchange",
+    response_model=MessageResponse,
+    summary="Exchange a Shopee authorization code",
+    description=(
+        "After the shop owner authorized the app, Shopee's redirect carries a one-time `code`. "
+        "This exchanges it for the first token pair and stores it like a save (T11.4). The "
+        "tokens are never returned. 400 `shopee_code_rejected` (`error`), 502 "
+        "`shopee_unreachable`, 503 `shopee_not_configured`. Audited."
+    ),
+    responses={401: {"description": "Configuration session invalid or expired"}},
+)
+async def exchange_shopee_code(
+    body: ShopeeCodeExchange,
+    token: str = CONFIG_TOKEN,
+    current_user: User = Depends(_credentials),
+):
+    if await redis_mgr.get(f"cfg_token:{token}") != current_user.username:
+        raise HTTPException(status_code=401, detail="Secure session expired or invalid")
+    inputs = {"shop_id": body.shop_id} if body.shop_id else None
+    try:
+        await shopee_auth.exchange_code(body.code, body.shop_id, shopee_client_session.session)
+    except DomainException as exc:
+        await asyncio.to_thread(
+            queries.record_audit,
+            current_user.username,
+            "shopee.code_exchange",
+            inputs=inputs,
+            ok=False,
+            result=exc.code,
+        )
+        raise
+    await asyncio.to_thread(
+        queries.record_audit, current_user.username, "shopee.code_exchange", inputs=inputs
+    )
+    return {"message": "Shopee tokens saved"}

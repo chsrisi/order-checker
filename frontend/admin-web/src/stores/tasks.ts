@@ -11,6 +11,7 @@ import {
   type TaskFilters,
 } from '../lib/tasks'
 import { useLive } from './live'
+import { errorText } from '../lib/errors'
 
 /**
  * Tasks (T9.3): the default list arrives as `tasks_update` frames (open and blocked, plus the
@@ -47,7 +48,7 @@ export const useTasks = defineStore('tasks', () => {
   live.on('pick_item_entries_update', scheduleOrders)
 
   function fail(e: unknown) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = errorText(e)
   }
 
   async function load() {

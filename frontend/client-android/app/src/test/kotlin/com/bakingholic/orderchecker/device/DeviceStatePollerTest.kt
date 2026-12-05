@@ -1,10 +1,12 @@
 package com.bakingholic.orderchecker.device
 
+import com.bakingholic.orderchecker.core.en
 import com.bakingholic.orderchecker.api.model.DeviceLogoutReason
 import com.bakingholic.orderchecker.auth.InMemoryTokenStore
 import com.bakingholic.orderchecker.auth.SessionManager
 import com.bakingholic.orderchecker.auth.SessionManagerTest
 import com.bakingholic.orderchecker.core.AppInfo
+import com.bakingholic.orderchecker.core.Language
 import com.bakingholic.orderchecker.net.AddressSelector
 import com.bakingholic.orderchecker.net.ApiClient
 import com.bakingholic.orderchecker.net.ServerProfile
@@ -47,10 +49,28 @@ class DeviceStatePollerTest {
     @After
     fun tearDown() = server.shutdown()
 
+    private lateinit var session: SessionManager
+    private val updateTokens = InMemoryUpdateTokenStore()
+    private val configVersions = mutableListOf<String?>()
+    private val commands = mutableListOf<com.bakingholic.orderchecker.api.model.DeviceCommand>()
+
     private fun poller(pollMillis: Long = 5_000, now: Long = 1_764_000_000_000): DeviceStatePoller {
         val profile = ServerProfile(server.url("/").toString().trimEnd('/'))
         val api = ApiClient(OkHttpClient(), AppInfo(5, "2.0.4"), { profile }, AddressSelector())
-        return DeviceStatePoller(api, SessionManager(api, tokens), keys, registrations, pollMillis) { now }
+        session = SessionManager(api, tokens)
+        return DeviceStatePoller(api, session, keys, registrations, pollMillis, updateTokens, { configVersions += it }, { commands += it }) { now }
+    }
+
+    @Test
+    fun aDirectSwitchShowsTheNewWorkersLanguage() = runBlocking {
+        val english = SessionManagerTest.jwt("eko", "sid-new", SessionManagerTest.far(), lang = "\"en\"")
+        server.enqueue(
+            state("""{"username":"eko","mode":"direct","tokens":{"access_token":"$english","refresh_token":"r2","token_type":"bearer"}}"""),
+        )
+        val p = poller()
+        assertEquals(Language.ID, session.language.value)
+        assertTrue(p.pollOnce() is DeviceState.LoggedIn)
+        assertEquals(Language.EN, session.language.value) // set before the view model shows Home
     }
 
     private fun state(assignment: String = "null", reason: String = "null") =
@@ -73,7 +93,8 @@ class DeviceStatePollerTest {
     fun aDirectSwitchStoresTheSession() = runBlocking {
         server.enqueue(state(direct, """{"kind":"switch","username":"eko"}"""))
         val result = poller().pollOnce()
-        assertEquals(DeviceState.LoggedIn("eko", "Switched by the admin to eko."), result)
+        assertEquals("eko", (result as DeviceState.LoggedIn).username)
+        assertEquals("Switched by the admin to eko.", result.logoutReason.en)
         assertEquals(newAccess, tokens.load()!!.access)
         val sent = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
         assertEquals("dev-1", sent["device_id"]!!.jsonPrimitive.content)
@@ -92,7 +113,9 @@ class DeviceStatePollerTest {
         server.enqueue(state(reason = """{"kind":"logout"}"""))
         val p = poller()
         assertEquals(DeviceState.Idle(), p.pollOnce())
-        assertEquals(DeviceState.Idle("Logged out by the admin."), p.pollOnce())
+        val idle = p.pollOnce()
+        assertTrue(idle is DeviceState.Idle)
+        assertEquals("Logged out by the admin.", (idle as DeviceState.Idle).logoutReason.en)
     }
 
     @Test
@@ -113,6 +136,17 @@ class DeviceStatePollerTest {
         val p = poller()
         assertEquals(DeviceState.Revoked, p.pollOnce())
         assertEquals(DeviceState.ClockOff, p.pollOnce())
+    }
+
+    @Test
+    fun revokedAndClockOffAreReadFromTheCode() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(403).setBody("""{"detail":"reworded","code":"device_revoked"}"""))
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"detail":"reworded","code":"clock_off"}"""))
+        server.enqueue(MockResponse().setResponseCode(403).setBody("""{"detail":"reworded","code":"device_not_registered"}"""))
+        val p = poller()
+        assertEquals(DeviceState.Revoked, p.pollOnce())
+        assertEquals(DeviceState.ClockOff, p.pollOnce())
+        assertNull(p.pollOnce())
     }
 
     @Test
@@ -165,10 +199,55 @@ class DeviceStatePollerTest {
     @Test
     fun reasonTexts() {
         assertNull(logoutReasonText(null))
-        assertEquals("Logged out by the admin.", logoutReasonText(DeviceLogoutReason(DeviceLogoutReason.Kind.LOGOUT)))
+        assertEquals("Logged out by the admin.", logoutReasonText(DeviceLogoutReason(DeviceLogoutReason.Kind.LOGOUT)).en)
         assertEquals(
             "Switched by the admin to eko.",
-            logoutReasonText(DeviceLogoutReason(DeviceLogoutReason.Kind.SWITCH, "eko")),
+            logoutReasonText(DeviceLogoutReason(DeviceLogoutReason.Kind.SWITCH, "eko")).en,
         )
+    }
+
+    // --- update token (T8.2) ---
+
+    @Test
+    fun aPollWithoutATokenAsksAndKeepsTheAnswer() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"assignment":null,"logout_reason":null,"device_token":"tok-2"}"""))
+        poller().pollOnce()
+        val sent = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertEquals("true", sent["needs_token"]!!.jsonPrimitive.content)
+        assertEquals("tok-2", updateTokens.load())
+    }
+
+    @Test
+    fun aPollWithATokenDoesNotAsk() = runBlocking {
+        updateTokens.save("tok-old")
+        server.enqueue(state())
+        poller().pollOnce()
+        val sent = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertNull(sent["needs_token"])
+        assertEquals("tok-old", updateTokens.load())
+    }
+
+    @Test
+    fun aRevokedPollClearsTheToken() = runBlocking {
+        updateTokens.save("tok-old")
+        server.enqueue(MockResponse().setResponseCode(403).setBody("""{"detail":"Device revoked","code":"device_revoked"}"""))
+        assertTrue(poller().pollOnce() is DeviceState.Revoked)
+        assertNull(updateTokens.load())
+    }
+
+    @Test
+    fun aPollPassesTheConfigVersionOn() = runBlocking {
+        updateTokens.save("tok")
+        server.enqueue(MockResponse().setBody("""{"assignment":null,"logout_reason":null,"config_version":"abc123"}"""))
+        poller().pollOnce()
+        assertEquals(listOf<String?>("abc123"), configVersions)
+    }
+
+    @Test
+    fun aPollPassesWaitingCommandsOn() = runBlocking {
+        updateTokens.save("tok")
+        server.enqueue(MockResponse().setBody("""{"assignment":null,"logout_reason":null,"commands":[{"id":"c1","kind":"update_now"}]}"""))
+        poller().pollOnce()
+        assertEquals(listOf("c1"), commands.map { it.id })
     }
 }

@@ -14,6 +14,7 @@ none of these paths: every query here filters them out (``NOT_TASK``), so they a
 unassigned picks, never in a v1 or order payload and never released (V2_TASKS_SPEC §8).
 """
 
+from ...exceptions import with_code
 import logging
 from datetime import UTC, datetime
 from typing import List, NamedTuple, Optional
@@ -58,9 +59,9 @@ def _active_order(db: Session, order_sn: str, username: str) -> ShopeeOrder:
         )
     ).scalar_one_or_none()
     if order is None:
-        raise LookupError("Order not found or not claimed by you")
+        raise with_code(LookupError("Order not found or not claimed by you"), "order_not_claimed")
     if order.done:
-        raise OrderClosedError("Order already completed")
+        raise with_code(OrderClosedError("Order already completed"), "order_completed")
     return order
 
 
@@ -125,7 +126,9 @@ def create_pick_item_entry(
 ) -> PickItemEntry:
     item = resolve_barcode_to_item(sku)
     if not item:
-        raise LookupError(f"Item with SKU or barcode '{sku}' not found")
+        raise with_code(
+            LookupError(f"Item with SKU or barcode '{sku}' not found"), "item_not_found", sku=sku
+        )
     with get_db() as db:
         if order_sn is not None:
             _active_order(db, order_sn, username)
@@ -141,13 +144,13 @@ def assign_pick_item_entry(
     with get_db() as db:
         entry = _locked_entry(db, id=entry_id, owner_user=username)
         if entry is None:
-            raise LookupError("Entry or Order not found")
+            raise with_code(LookupError("Entry or Order not found"), "pick_entry_not_found")
         _active_order(db, order_sn, username)
 
         total_qty = entry.qty or 0
         assign_qty = min(qty if qty is not None else total_qty, total_qty)
         if assign_qty <= 0:
-            raise ValueError("Invalid quantity")
+            raise with_code(ValueError("Invalid quantity"), "invalid_quantity")
         if entry.order_sn == order_sn:
             return _commit(db, entry)
 
@@ -162,7 +165,7 @@ def unassign_pick_item_entry(order_sn: str, sku: str, qty: int, username: str) -
     with get_db() as db:
         entry = _locked_entry(db, sku=sku, order_sn=order_sn, owner_user=username)
         if entry is None:
-            raise LookupError("Entry not found")
+            raise with_code(LookupError("Entry not found"), "pick_entry_not_found")
         take_qty = min(qty, entry.qty or 0)
         target = _entry_for(db, sku, None, username)
         move_pick_quantity(db, entry, target, take_qty)
@@ -199,9 +202,9 @@ def _lock_claimed_order(db: Session, order_sn: str, username: str) -> str:
         .with_for_update(key_share=True)
     ).first()
     if order is None or order.owner_user != username:
-        raise LookupError("Order not found or not claimed by you")
+        raise with_code(LookupError("Order not found or not claimed by you"), "order_not_claimed")
     if order.done:
-        raise OrderClosedError("Order already completed")
+        raise with_code(OrderClosedError("Order already completed"), "order_completed")
     return order.status
 
 
@@ -236,11 +239,17 @@ def pick_for_order(order_sn: str, sku: str, qty: int, username: str) -> OrderLin
     """Pick ``qty`` of a scanned SKU or barcode straight into an order."""
     item = resolve_barcode_to_item(sku)
     if not item:
-        raise LookupError(f"Item with SKU or barcode '{sku}' not found")
+        raise with_code(
+            LookupError(f"Item with SKU or barcode '{sku}' not found"), "item_not_found", sku=sku
+        )
     with get_db() as db:
         status = _lock_claimed_order(db, order_sn, username)
         if status not in ACTIVE_ORDER_STATUSES:
-            raise OrderClosedError(f"Order is {status} on Shopee: picking is closed")
+            raise with_code(
+                OrderClosedError(f"Order is {status} on Shopee: picking is closed"),
+                "order_picking_closed",
+                status=status,
+            )
         line = _order_line(db, order_sn, item.sku, username) or _entry_for(
             db, item.sku, order_sn, username
         )
@@ -259,9 +268,17 @@ def unassign_from_order(order_sn: str, sku: str, qty: int, username: str) -> Ord
         _lock_claimed_order(db, order_sn, username)
         line = _order_line(db, order_sn, sku, username)
         if line is None:
-            raise LookupError(f"Nothing of {sku} is picked for this order")
+            raise with_code(
+                LookupError(f"Nothing of {sku} is picked for this order"), "nothing_picked", sku=sku
+            )
         if qty > line.qty:
-            raise PickQuantityError(f"Only {line.qty} of {sku} picked, {qty} requested")
+            raise with_code(
+                PickQuantityError(f"Only {line.qty} of {sku} picked, {qty} requested"),
+                "pick_quantity_exceeded",
+                sku=sku,
+                picked=line.qty,
+                requested=qty,
+            )
         left = line.qty - qty
         line.timestamp = datetime.now(UTC)
         restore_pick_quantity(db, line, qty, actor=username)

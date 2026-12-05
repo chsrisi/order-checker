@@ -4,10 +4,10 @@ import { useOsTheme } from 'naive-ui'
 /** Console theme (V2_ORDERS_SPEC §12): System follows the OS; the choice is kept per browser. */
 export type ThemeMode = 'system' | 'light' | 'dark'
 export const THEME_KEY = 'oc.console.theme'
-export const themeModes: Array<{ key: ThemeMode; label: string }> = [
-  { key: 'system', label: 'System' },
-  { key: 'light', label: 'Light' },
-  { key: 'dark', label: 'Dark' },
+export const themeModes: Array<{ key: ThemeMode; labelKey: 'theme.system' | 'theme.light' | 'theme.dark' }> = [
+  { key: 'system', labelKey: 'theme.system' },
+  { key: 'light', labelKey: 'theme.light' },
+  { key: 'dark', labelKey: 'theme.dark' },
 ]
 
 export function readThemeMode(): ThemeMode {

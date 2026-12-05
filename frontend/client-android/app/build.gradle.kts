@@ -112,6 +112,12 @@ android {
         unitTests.isReturnDefaultValues = true
     }
 
+    // The language is chosen in the app (V2_LOCALIZATION_DELTA LQ2), so every language must be in
+    // the package: never split by language if this is ever built as a bundle.
+    bundle {
+        language { enableSplit = false }
+    }
+
     lint {
         warningsAsErrors = false
         abortOnError = true

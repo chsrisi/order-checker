@@ -61,6 +61,11 @@ cd backend && TEST_DATABASE_URL=postgresql+psycopg://postgres:test@127.0.0.1:554
 podman stop oc-test-pg
 ```
 
+A local `backend/.env` is read by the app config during tests and can override what a test
+sets (seen: the single-location cases in `tests/test_stock_queries.py` fail). If tests fail only
+in your checkout, run them from a clean worktree (`git worktree add <dir> <branch>`, then the
+same command from `<dir>/backend`); a fresh worktree has no `.env`.
+
 The release migration smoke test must start with an empty PostgreSQL volume and
 run `alembic upgrade head`; testing only an already-upgraded developer database
 can hide schema qualification and migration ordering defects.
@@ -124,7 +129,10 @@ session store (token placement, shared refresh, revocation) and the WS client.
 
 The API models are generated from `backend/openapi/v2.json` at build time, so a contract
 change shows up as a compile error or a failing model test. Emulator checks use an API 30
-image (Android 11, like the MT67).
+image (Android 11, like the MT67). Small_Phone (360×640 dp) is taller than the scanner: check
+layouts also on a short AVD, 480×854 at 240 dpi with `hw.mainKeys=no` (320×569 dp with the
+3-button bar), which reproduced the device-day cut of the Home menu (V2_DEVICE_DAY_TODO
+findings).
 
 ## Test conventions
 
@@ -158,7 +166,7 @@ production rows into fixtures.
 
 | Job | What it checks |
 |---|---|
-| `backend` | Ruff, `requirements.txt` in sync with `uv.lock` (`--no-dev`), the full pytest suite (unit + contract v1 + PostgreSQL integration) |
+| `backend` | `uv sync --locked` (fails when `uv.lock` is out of date with `pyproject.toml`), Ruff, the full pytest suite (unit + contract v1 + PostgreSQL integration) |
 | `migrations` | `backend/scripts/ci_migration_gate.sh`: empty → head, and previous `v*` tag → head |
 | `android (client-android)` | Gradle `lint`, unit tests, debug build, unsigned release build |
 | `admin-web (Vue console)` | API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |

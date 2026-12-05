@@ -23,10 +23,12 @@ data class ApiRequest(
     val path: String,
     val query: Map<String, String> = emptyMap(),
     val jsonBody: String? = null,
+    /** Extra headers for this request only (e.g. `X-Device-Token`, T8.5). */
+    val headers: Map<String, String> = emptyMap(),
 )
 
-/** Raw answer: status and body text. */
-data class ApiResponse(val code: Int, val body: String, val address: String) {
+/** Raw answer: status, body text and the `ETag` header when there is one (T13.8). */
+data class ApiResponse(val code: Int, val body: String, val address: String, val etag: String? = null) {
     val isSuccessful: Boolean get() = code in 200..299
 }
 
@@ -75,7 +77,7 @@ class ApiClient(
                         return@use null
                     }
                     selector.answered(address)
-                    ApiResponse(it.code, it.body.string(), address)
+                    ApiResponse(it.code, it.body.string(), address, it.header("ETag"))
                 }?.let { answer ->
                     if (answer.code == 426) {
                         val min = minSupported(answer.body)
@@ -111,6 +113,7 @@ class ApiClient(
             .header("Accept", "application/json")
         current.accessHeaders.forEach { (k, v) -> builder.header(k, v) }
         bearer?.let { builder.header("Authorization", "Bearer $it") }
+        request.headers.forEach { (k, v) -> builder.header(k, v) }
         return builder.build()
     }
 
@@ -118,8 +121,9 @@ class ApiClient(
         runCatching { json.parseToJsonElement(body).jsonObject["min_supported_version_code"]?.jsonPrimitive?.intOrNull }
             .getOrNull()
 
-    fun detail(body: String): String? =
-        runCatching { json.parseToJsonElement(body).jsonObject["detail"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+    fun detail(body: String): String? = error(body).detail
+
+    fun error(body: String): ServerError = ServerError.parse(body)
 
     companion object {
         val JSON = "application/json".toMediaType()

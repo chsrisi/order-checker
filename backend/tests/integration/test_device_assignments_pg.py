@@ -19,7 +19,12 @@ from fake_redis import FakeRedis
 from src import config
 from src.models import AuthSession, Device, DeviceStateRequest, WSMessageType
 from src.services import auth_service, device_assignment_service as service, queries
-from src.services.managers import conn_mgr, device_assignment_manager
+from src.services.managers import (
+    conn_mgr,
+    device_assignment_manager,
+    device_command_manager,
+    device_enroll_manager,
+)
 
 from .factories import add_user
 from .test_devices_pg import keypair, sign
@@ -36,6 +41,8 @@ def nonce(at: float | None = None) -> str:
 def redis(monkeypatch):
     fake = FakeRedis()
     monkeypatch.setattr(device_assignment_manager, "redis_mgr", fake)
+    monkeypatch.setattr(device_command_manager, "redis_mgr", fake)
+    monkeypatch.setattr(device_enroll_manager, "redis_mgr", fake)
     return fake
 
 
@@ -115,7 +122,9 @@ def assign(client, e, username="eko", mode="direct", device_id="dev1"):
 
 
 def device_row(client, e, device_id="dev1"):
-    (row,) = [d for d in client.get("/admin/devices", headers=e.admin).json() if d["id"] == device_id]
+    (row,) = [
+        d for d in client.get("/admin/devices", headers=e.admin).json() if d["id"] == device_id
+    ]
     return row
 
 
@@ -160,7 +169,12 @@ def test_direct_switch_logs_the_old_worker_out_and_the_new_one_in(client, env):
     assert client.get("/v2/items/find?query=zz", headers=headers).status_code != 401
 
     # Handed over once; the reason too.
-    assert poll(client, env).json() == {"assignment": None, "logout_reason": None}
+    answer = poll(client, env).json()
+    assert (answer["assignment"], answer["logout_reason"], answer["device_token"]) == (
+        None,
+        None,
+        None,
+    )
     row = device_row(client, env)
     assert row["assignment"] is None
     assert (row["last_assignment"]["outcome"], row["last_assignment"]["username"]) == (
@@ -210,7 +224,11 @@ def test_device_actions_need_an_admin(client, env):
 
 
 def test_two_polls_racing_collect_at_most_one_session(env, monkeypatch):
-    monkeypatch.setattr(device_assignment_manager.DeviceAssignmentManager, "claim_poll_slot", AsyncMock(return_value=True))
+    monkeypatch.setattr(
+        device_assignment_manager.DeviceAssignmentManager,
+        "claim_poll_slot",
+        AsyncMock(return_value=True),
+    )
 
     async def race():
         from src.models import AdminDeviceAssign
@@ -250,7 +268,9 @@ def test_bad_signatures_and_replays_are_refused(client, env):
     r = poll(client, env, n=nonce(time.time() - 3600))
     assert (r.status_code, r.json()["detail"]) == (400, "Nonce out of time")
     # Not registered.
-    r = client.post("/v2/device/state", headers=VERSION, json=body(env, "zzz", key=env.keys["dev1"]))
+    r = client.post(
+        "/v2/device/state", headers=VERSION, json=body(env, "zzz", key=env.keys["dev1"])
+    )
     assert (r.status_code, r.json()["detail"]) == (403, "Device not registered")
     # Without X-Client-Version (gated like the rest of /v2).
     assert client.post("/v2/device/state", json=body(env)).status_code == 400
@@ -353,7 +373,8 @@ def test_logout_this_device(client, env):
     assert [s.id for s in live(env, "alice")] == [other]
     env.closed.assert_any_await(sid)
     state = poll(client, env).json()
-    assert state == {"assignment": None, "logout_reason": {"kind": "logout", "username": None}}
+    assert state["assignment"] is None
+    assert state["logout_reason"] == {"kind": "logout", "username": None}
     assert device_row(client, env)["last_assignment"]["outcome"] == "cancelled"
 
 
@@ -437,7 +458,9 @@ def test_no_token_in_a_log_line_or_a_stored_value(client, env, caplog):
     assert not any(s in stored for s in secrets)
     events = {r.event for r in caplog.records if hasattr(r, "event")}
     assert {"device.assignment.created", "device.assignment.collected"} <= events
-    created = next(r for r in caplog.records if getattr(r, "event", "") == "device.assignment.created")
+    created = next(
+        r for r in caplog.records if getattr(r, "event", "") == "device.assignment.created"
+    )
     assert (created.admin, created.device_id, created.old_worker, created.new_worker) == (
         "boss",
         "dev1",
@@ -457,8 +480,17 @@ def test_rename_a_device(client, env):
     assert len(device_frames(env)) == 1
     r = client.patch("/admin/devices/dev1", headers=env.admin, json={"label": ""})
     assert r.json()["label"] is None
-    assert client.patch("/admin/devices/dev1", headers=env.admin, json={"label": "x" * 41}).status_code == 422
-    assert client.patch("/admin/devices/nope", headers=env.admin, json={"label": "a"}).status_code == 404
+    assert (
+        client.patch("/admin/devices/dev1", headers=env.admin, json={"label": "x" * 41}).status_code
+        == 422
+    )
+    assert (
+        client.patch("/admin/devices/nope", headers=env.admin, json={"label": "a"}).status_code
+        == 404
+    )
     _sid, tokens = logged_in("alice", "dev2")
     operator = {"Authorization": f"Bearer {tokens['access_token']}"}
-    assert client.patch("/admin/devices/dev1", headers=operator, json={"label": "a"}).status_code == 403
+    assert (
+        client.patch("/admin/devices/dev1", headers=operator, json={"label": "a"}).status_code
+        == 403
+    )

@@ -33,15 +33,18 @@ class UpdateChecker(
     private val appInfo: AppInfo,
     private val profile: () -> ServerProfile,
     private val io: CoroutineContext = Dispatchers.IO,
+    /** The device's update token (T8.2), sent as `X-Device-Token` when there is one. */
+    private val deviceToken: suspend () -> String? = { null },
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun latest(): CheckResult = withContext(io) {
         var lastError: String? = null
         val current = profile()
+        val token = deviceToken()
         for (address in current.addresses) {
             try {
-                http.newCall(request(address + "/v2/client/latest", current)).execute().use { response ->
+                http.newCall(request(address + "/v2/client/latest", current, token)).execute().use { response ->
                     when {
                         response.code == 404 -> return@withContext CheckResult.Answered(address, null)
                         response.isSuccessful -> return@withContext CheckResult.Answered(
@@ -71,7 +74,7 @@ class UpdateChecker(
         onProgress: (Float) -> Unit = {},
     ): String = withContext(io) {
         val url = address.toHttpUrl().resolve(release.apkUrl) ?: throw IOException("Bad apk_url")
-        http.newCall(request(url.toString(), profile())).execute().use { response ->
+        http.newCall(request(url.toString(), profile(), deviceToken())).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Download failed: HTTP ${response.code}")
             target.parentFile?.mkdirs()
             val digest = MessageDigest.getInstance("SHA-256")
@@ -94,9 +97,10 @@ class UpdateChecker(
         }
     }
 
-    private fun request(url: String, current: ServerProfile): Request {
+    private fun request(url: String, current: ServerProfile, token: String?): Request {
         val builder = Request.Builder().url(url).header("X-Client-Version", appInfo.clientVersionHeader)
         current.accessHeaders.forEach { (k, v) -> builder.header(k, v) }
+        token?.let { builder.header("X-Device-Token", it) }
         return builder.build()
     }
 }

@@ -9,6 +9,7 @@ import PairedBoard from '../components/orders/PairedBoard.vue'
 import { useOrders } from '../stores/orders'
 import { useOrdersBoard, type Layout } from '../stores/ordersBoard'
 import { useIsMobile } from '../lib/useIsMobile'
+import { t } from '../i18n'
 
 /**
  * Orders (V2_UX §2.5, V2_ORDERS_SPEC round 4). Desktop: paired rows, each order beside the
@@ -47,20 +48,19 @@ watch(
   <NTabs v-model:value="tab" type="line" animated>
     <template v-if="!mobile" #suffix>
       <NRadioGroup v-if="tab === 'ongoing'" :value="board.layout" size="small" @update:value="(v: Layout) => board.setLayout(v)">
-        <NRadioButton value="paired">Paired rows</NRadioButton>
-        <NRadioButton value="split">Two lists (deprecated)</NRadioButton>
+        <NRadioButton value="paired">{{ t('orders.layout.paired') }}</NRadioButton>
+        <NRadioButton value="split">{{ t('orders.layout.split') }}</NRadioButton>
       </NRadioGroup>
     </template>
     <template v-if="mobile">
-      <NTabPane name="ongoing" tab="Orders"><OngoingOrders /></NTabPane>
-      <NTabPane name="outbound" :tab="`Outbound (${orders.scans.length})`"><OutboundScans /></NTabPane>
+      <NTabPane name="ongoing" :tab="t('orders.tab.orders')"><OngoingOrders /></NTabPane>
+      <NTabPane name="outbound" :tab="t('orders.tab.outbound', { n: orders.scans.length })"><OutboundScans /></NTabPane>
     </template>
-    <NTabPane v-else name="ongoing" tab="Ongoing">
+    <NTabPane v-else name="ongoing" :tab="t('orders.tab.ongoing')">
       <PairedBoard v-if="board.layout === 'paired'" />
       <template v-else>
         <NAlert type="warning" :show-icon="false" style="margin-bottom: 10px">
-          The two-list layout is deprecated and will be removed in a later round. Paired rows show each scan next to the order it
-          packs; use them unless something is missing there, and tell us what.
+          {{ t('orders.splitDeprecated') }}
         </NAlert>
         <div class="split">
           <OngoingOrders class="col" />
@@ -68,7 +68,7 @@ watch(
         </div>
       </template>
     </NTabPane>
-    <NTabPane name="history" tab="History"><OrderHistory :find="find" /></NTabPane>
+    <NTabPane name="history" :tab="t('orders.tab.history')"><OrderHistory :find="find" /></NTabPane>
   </NTabs>
 </template>
 
