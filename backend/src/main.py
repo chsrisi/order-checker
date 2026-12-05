@@ -285,4 +285,4 @@ def _openapi_with_error_body():
     return add_error_body(_generate_openapi())
 
 
-app.openapi = _openapi_with_error_body  # ty: ignore[invalid-assignment]  # FastAPI's documented override
+app.openapi = _openapi_with_error_body

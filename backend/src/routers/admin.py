@@ -153,7 +153,7 @@ def read_own_account(current_user: User = Depends(require_admin)):
     return AccountResponse(
         username=current_user.username,
         scope=current_user.scope,
-        language=current_user.language,  # ty: ignore[invalid-argument-type]  # resolve_language (mode="before") maps NULL to the default
+        language=current_user.language,
         permissions=sorted(permissions_of(current_user.scope)),
     )
 
