@@ -135,7 +135,8 @@ The same waits as §2, grouped by where they happen.
 
 ### In a browser (console)
 
-- [ ] T13.7 labels on Stock, DQ14 Dev section layout (§4).
+- [ ] T13.7 labels on Stock.
+- [x] DQ14 Dev section layout: accepted 2026-12-05 (desktop tables, phone cards; PR #53).
 
 ## 4. Open questions
 
@@ -146,7 +147,6 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 | CQ9 | Does one unknown SN fail a whole `get_order_detail` request? Run `python -m scripts.shopee_order_probe <a real open SN> 991231ZZZZZZZZ` on the server. | Unknown; if yes, a small sync task (retry a failed chunk without the unknown SN) | SHOPEE_CLAIM_DELTA round 3 |
 | CQ6 | Did the 502 on a refresh coincide with an access-token expiry? (grep command in the delta) | KNOWN_LIMITATIONS #17's area | SHOPEE_CLAIM_DELTA round 1 |
 | DC9 | MT67: QR off a screen, Keystore AES-GCM | Both work; typed code as fallback; else app-private storage + a KL entry | V2_DEVICE_CONTROL_DELTA R1.3 |
-| DQ14 | Console layout of the Dev section | Decide at UX acceptance | DEV_SCOPE_DELTA round 4 |
 | LQ12, LQ13 | Operators read the new words; *Pengiriman keluar* on the MT67 | Watch the first day; keep the full label | V2_LOCALIZATION_DELTA round 6 |
 | MQ4 | Names for the unnamed clusters; may admins rename labels in the console? | Pinned. Renaming needs a small additive table (location → label), an admin page and the audit log; until then edit the data and redeploy | V2_STOCK_DELTA round 9 |
 | BOM Q1–Q4 | G1 `model_id` → `item_id` fallback; G3 SKU normalizing; G4/G5 empty BOMs reported; G6 `quantity_standard` as yield | The review's recommendations, after its read-only SQL on prod | BOM_RESOLUTION_TEST_REVIEW §4, §6.4 |

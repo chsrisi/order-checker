@@ -4,6 +4,7 @@ import { NAlert, NButton, NCard, NDataTable, NSpace, NTag, NText, useDialog, use
 import PasswordDialog from '../components/PasswordDialog.vue'
 import { useDevAccounts, type ConsoleAccount } from '../stores/devAccounts'
 import { useSession } from '../stores/session'
+import { useIsMobile } from '../lib/useIsMobile'
 import { languageName, t, type Lang } from '../i18n'
 import { errorText } from '../lib/errors'
 
@@ -16,6 +17,7 @@ const accounts = useDevAccounts()
 const session = useSession()
 const dialog = useDialog()
 const message = useMessage()
+const mobile = useIsMobile()
 void accounts.load()
 
 const MIN = 12
@@ -53,25 +55,20 @@ function confirmRemove(name: string) {
 // Actions only on admin rows other than yourself: the server's rule, shown, not decided, here.
 const actionable = (a: ConsoleAccount) => a.scope === 'admin' && a.username !== session.username
 
+const roleTag = (a: ConsoleAccount) => h(NTag, { size: 'small', round: true, type: a.scope === 'dev' ? 'warning' : 'default' }, { default: () => a.scope })
+const actions = (a: ConsoleAccount) =>
+  actionable(a)
+    ? h(NSpace, { size: 'small' }, () => [
+        h(NButton, { size: 'small', onClick: () => (resetting.value = a.username) }, { default: () => t('dev.accounts.resetPassword') }),
+        h(NButton, { size: 'small', type: 'error', ghost: true, onClick: () => confirmRemove(a.username) }, { default: () => t('dev.accounts.remove.confirm') }),
+      ])
+    : null
+
 const columns = computed<DataTableColumns<ConsoleAccount>>(() => [
   { title: t('dev.accounts.col.username'), key: 'username' },
-  {
-    title: t('dev.accounts.col.role'),
-    key: 'scope',
-    render: (a) => h(NTag, { size: 'small', round: true, type: a.scope === 'dev' ? 'warning' : 'default' }, { default: () => a.scope }),
-  },
+  { title: t('dev.accounts.col.role'), key: 'scope', render: roleTag },
   { title: t('dev.accounts.col.language'), key: 'language', render: (a) => languageName(a.language as Lang) },
-  {
-    title: t('common.actions'),
-    key: 'actions',
-    render: (a) =>
-      actionable(a)
-        ? h(NSpace, { size: 'small' }, () => [
-            h(NButton, { size: 'small', onClick: () => (resetting.value = a.username) }, { default: () => t('dev.accounts.resetPassword') }),
-            h(NButton, { size: 'small', type: 'error', ghost: true, onClick: () => confirmRemove(a.username) }, { default: () => t('dev.accounts.remove.confirm') }),
-          ])
-        : null,
-  },
+  { title: t('common.actions'), key: 'actions', render: actions },
 ])
 </script>
 
@@ -82,7 +79,18 @@ const columns = computed<DataTableColumns<ConsoleAccount>>(() => [
     </template>
     <NText depth="3" tag="p" style="margin-top: 0">{{ t('dev.accounts.intro') }}</NText>
     <NAlert v-if="accounts.error" type="error" style="margin-bottom: 12px">{{ accounts.error }}</NAlert>
-    <NDataTable :columns="columns" :data="accounts.list" :bordered="false" :row-key="(a: ConsoleAccount) => a.username" />
+    <!-- Mobile: one card per account (the table squeezed its columns to a letter wide). -->
+    <div v-if="mobile" class="cards">
+      <NCard v-for="a in accounts.list" :key="a.username" size="small" embedded>
+        <div class="card-head">
+          <NText strong class="wrap">{{ a.username }}</NText>
+          <component :is="() => roleTag(a)" />
+        </div>
+        <NText depth="3" tag="div" style="margin-top: 4px">{{ languageName(a.language as Lang) }}</NText>
+        <div v-if="actionable(a)" style="margin-top: 8px"><component :is="() => actions(a)" /></div>
+      </NCard>
+    </div>
+    <NDataTable v-else :columns="columns" :data="accounts.list" :bordered="false" :row-key="(a: ConsoleAccount) => a.username" />
 
     <PasswordDialog
       v-model:show="creating"
@@ -104,3 +112,19 @@ const columns = computed<DataTableColumns<ConsoleAccount>>(() => [
     />
   </NCard>
 </template>
+
+<style scoped>
+.cards {
+  display: grid;
+  gap: 8px;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wrap {
+  overflow-wrap: anywhere;
+}
+</style>

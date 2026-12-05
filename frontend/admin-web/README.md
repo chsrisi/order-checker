@@ -97,7 +97,7 @@ fails when the committed file is stale.
   `admins.manage`: create, reset, remove admin accounts; actions only on `admin` rows other than
   yourself, the server enforces the same) and Audit log (`views/AuditView.vue`, `audit.read`,
   paged back by `before`). `stores/devAccounts.ts`. `PasswordDialog` takes `minLength` (12 for
-  console accounts). Layout decided at UX acceptance (DQ14).
+  console accounts). Layout accepted 2026-12-05 (DQ14): tables on desktop, cards on a phone.
 - Logs (T11.5): Dev → Logs (`views/LogsView.vue`, `logs.read`; `stores/devLogs.ts`): filters,
   a row expands to its whole (server-masked) JSON line, "Older lines" pages by the server's
   cursor, auto-refresh every 10 s while switched on.
