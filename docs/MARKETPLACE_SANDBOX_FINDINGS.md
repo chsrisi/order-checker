@@ -12,13 +12,13 @@
 
 - **Date:** 2026-12-01 (started)
 - **Who:** <maintainer>
-- **Sources:** docs only so far. Real calls wait for the TikTok Shop developer registration
+- **Sources:** docs (2026-12-01/02); sandbox calls from 2026-12-05 (auth, errors, limits; the test shop has no orders yet)
 - **Partner Center docs viewed:** 2026-12-01 and 12-02, saved as Markdown in `docs/external/tiktok-shop/`
   ([Authorization overview](external/tiktok-shop/authorization-overview.md), [Seller authorization guide](external/tiktok-shop/seller-authorization-guide.md),
   [Methods and endpoints](external/tiktok-shop/methods-and-endpoints.md), [Common parameters](external/tiktok-shop/common-parameters.md), [Sign your API request](external/tiktok-shop/sign-your-api-request.md), [Common errors](external/tiktok-shop/common-errors.md),
   [Get Authorized Shops](external/tiktok-shop/get-authorized-shops.md), [Get Order List](external/tiktok-shop/get-order-list.md), [Get Order Detail](external/tiktok-shop/get-order-detail.md), [Get Package Detail](external/tiktok-shop/get-package-detail.md), [Get Logistics Tracking](external/tiktok-shop/get-logistics-tracking.md), [Rate limits](external/tiktok-shop/rate-limits.md), [API versioning](external/tiktok-shop/api-versioning.md), webhooks 1/4/6/7)
-- **Sandbox app / shop:** <region, sandbox or test shop; no keys>
-- **Harness commit:** <git short hash of tools/marketplace-sandbox/>
+- **Sandbox app / shop:** Development Shop test account, `seller_base_region` `ID`, `seller_type` per `shops`; authorized from the Development Shop console link (F16)
+- **Harness commit:** branch `docs/marketplace-sandbox-session` (off `dev` 306826e)
 
 ## 1. Assumptions (spec §4)
 
@@ -28,11 +28,11 @@ file stem or `request_id`), or `both`.
 
 | # | Status | Real value / correction | How | Source (doc page + section, or call) |
 |---|---|---|---|---|
-| V1 hosts | ✅ | API host `open-api.tiktokglobalshop.com`, also for the sandbox app (no separate sandbox host). Auth host `auth.tiktok-shops.com`. Seller authorization link (ROW, so Indonesia): `services.tiktokshop.com/open/authorize?service_id=…` | doc | [Methods and endpoints](external/tiktok-shop/methods-and-endpoints.md) "Domains and environments"; [Authorization overview](external/tiktok-shop/authorization-overview.md) |
+| V1 hosts | ✅ | API host `open-api.tiktokglobalshop.com`, also for the sandbox app (no separate sandbox host). Auth host `auth.tiktok-shops.com`. Seller authorization link (ROW, so Indonesia): `services.tiktokshop.com/open/authorize?service_id=…` is for real shops; a Development Shop is authorized from the link the Development Shop console generates (F16) | both (calls 2026-12-05) | [Methods and endpoints](external/tiktok-shop/methods-and-endpoints.md) "Domains and environments"; [Authorization overview](external/tiktok-shop/authorization-overview.md) |
 | V2 signature | ✅ | As assumed. `sign()` reproduces the doc's worked example (`b596b73e…`), now a test. Sign the body bytes exactly as sent | doc | [Sign your API request](external/tiktok-shop/sign-your-api-request.md) "Step-by-step breakdown" |
 | V3 token header, query params | ✅ | `x-tts-access-token` header (not signed); `app_key`, `timestamp` (10-digit seconds), `sign` in the query. `shop_cipher` only where the endpoint asks for it: sending it to an endpoint that doesn't want it is an error | doc | [Common parameters](external/tiktok-shop/common-parameters.md); [Common errors](external/tiktok-shop/common-errors.md) "Parameter errors" |
 | V4 envelope, success rule | ✅ | `code` 0 = success. Errors also come with HTTP 401/403/404/408/429/5xx | doc | [Common errors](external/tiktok-shop/common-errors.md) |
-| V5 token calls, expiry fields | ✏️ | GET, `app_key` + `app_secret` in the query, no signature, `grant_type=authorized_code` (get) / `refresh_token` (refresh), as assumed. **Correction:** `*_expire_in` are Unix timestamps, not durations. Access token 7 days by default; refresh token lasts as long as the seller's authorization. Response also has `user_type` (0 = seller) and `granted_scopes` | doc | [Authorization overview](external/tiktok-shop/authorization-overview.md) "Get Access Token API", "Get Refresh Token API" |
+| V5 token calls, expiry fields | ✏️ | GET, `app_key` + `app_secret` in the query, no signature, `grant_type=authorized_code` (get) / `refresh_token` (refresh), as assumed. **Correction:** `*_expire_in` are Unix timestamps, not durations. Access token 7 days by default; refresh token lasts as long as the seller's authorization. Response also has `user_type` (0 = seller) and `granted_scopes`. **Call:** access 7.0 days; refresh ~90 days, a fixed date that refreshing doesn't move; refresh rotates both tokens, the old ones keep working (F17) | both | [Authorization overview](external/tiktok-shop/authorization-overview.md) "Get Access Token API", "Get Refresh Token API" |
 | V6 search body, paging, page_size max | ✅ | `POST`; body `order_status`, `create_time_ge/lt` **or** `update_time_ge/lt`; query `page_size` **1–100** (required), `page_token`, `sort_field` (`create_time`/`update_time`), `sort_order`. Returns `orders`, `next_page_token`, `total_count` | doc | [Get Order List](external/tiktok-shop/get-order-list.md) |
 | V7 detail ids, max per call | ✅ | `ids` 1–50, comma-separated. **One bad or foreign id fails the whole call** (no partial list) | doc | [Get Order Detail](external/tiktok-shop/get-order-detail.md) |
 | V8 order fields | ✅ | All assumed fields exist. `packages[]` holds only `id`. `recipient_address.name` is masked for platform logistics | doc | [Get Order Detail](external/tiktok-shop/get-order-detail.md) |
@@ -48,20 +48,23 @@ file stem or `request_id`), or `both`.
   is per endpoint, not global: copy method and path from each reference page. Wrong method →
   `36009010`, wrong path → `36009009`. ([Methods and endpoints](external/tiktok-shop/methods-and-endpoints.md))
 - **Timestamp window:** now − 5 min to now + 30 s, 10-digit seconds. ([Common parameters](external/tiktok-shop/common-parameters.md))
+  Confirmed by call: −301 s and −600 s fail ("must not be earlier than 5 minutes"), +600 s fails
+  ("must not exceed the current time by more than 30 seconds"), both `36009004` / HTTP 400.
 - **Error codes vs our Shopee handling** (`shopee_service.shopee_request`). `36009004` is reused
   for several failures: branch on the message as well, never on the code alone. ([Common errors](external/tiktok-shop/common-errors.md))
 
 | Situation | Shopee (what we handle today) | TikTok | Our reaction |
 |---|---|---|---|
 | Access token expired | `invalid_access_token`, `error_access_token` | `105002` | Refresh once, retry |
-| Token invalid / wrong shop | same as above | `36009004` + "x-tts-access-token header is invalid"; `101000` | Refresh once; if it fails, circuit opens |
-| Refresh token dead | refresh returns no token → circuit opens | ❓ (not on these pages: check the refresh reference or a call) | Circuit opens, manual re-auth |
+| Token invalid / wrong shop | same as above | `36009004` + "x-tts-access-token header is invalid"; `101000`. **Call:** a garbage token gives HTTP 401 `36009005` "The 'access_token' header is invalid" | Refresh once; if it fails, circuit opens |
+| Refresh token dead | refresh returns no token → circuit opens | **Call:** a garbage refresh token gives HTTP **200** with `36004005` "can not find related auth record". A reused (already rotated) refresh token still works (F17). ❓ an expired or revoked one | Circuit opens, manual re-auth. Check `code`, not the HTTP status |
 | Auth code used or expired | — | `36004004` | Get a new code (manual script) |
 | Rate limit | HTTP 429, `request_limit_exceeded`, `frequency_limited` | HTTP 429 / `36009002`, may send `Retry-After` | Back off, honour `Retry-After` |
 | IP not allowed | `source_ip_undeclared` (we store the IP) | `36009033` | Same: record the IP, admin adds it in Partner Center |
-| Missing scope | — | `105005` | Config problem: re-authorize with the scope |
-| Bad signature | — | `106001` | Bug: no retry |
-| Missing / unwanted `shop_cipher` | — | `106013` / `36009004` + "not required" | Bug: no retry |
+| Missing scope | — | `105005` (HTTP 401; seen by call) | Config problem: re-authorize with the scope. Also seen for ~20 min after a scope was added, with the scope already in `granted_scopes` (F16) |
+| Bad signature | — | `106001` (HTTP 401; confirmed by call) | Bug: no retry |
+| Missing / unwanted `shop_cipher` | — | `106013` (HTTP 400; missing one confirmed by call) / `36009004` + "not required" | Bug: no retry |
+| Invalid parameter | — | **Call:** `page_size` 101 → HTTP 400 `36009004` "PageSize is invalid"; 51 detail ids → HTTP **200** `98001004` "cannot exceed 50" | Bug: no retry |
 | Timeout | — | `36009007` | Retry, or smaller requests |
 
 ### 2.1 Per endpoint
@@ -85,6 +88,9 @@ rather than guessing; write "doc says X, call shows Y" when they disagree.
 - **Doc page:** [Get Authorized Shops](external/tiktok-shop/get-authorized-shops.md)
 - **Scopes:** `seller.authorization.info`, `seller.fs.order&fufillment.management`
 - **Request:** no `shop_cipher` (the call that hands it out)
+- **Call (2026-12-05):** 100–350 ms. `seller.authorization.info` alone is enough; the token never
+  listed `seller.fs.order&fufillment.management`. `GET /seller/202309/shops` gave the same `105005`
+  while the scope was still settling
 - **Response:** `shops[]`: `id`, `name`, `region`, `seller_type` (`LOCAL`/`CROSS_BORDER`), `cipher`, `code`
 - **Errors:** `36009003` internal → retry
 
@@ -99,6 +105,8 @@ rather than guessing; write "doc says X, call shows Y" when they disagree.
 - **Errors:** `36009003` internal → retry
 - **Differs from Shopee:** returns full orders, not just SNs (see F8); can filter by
   `update_time` (F9); 100 per page instead of Shopee's 100 SNs then 50 details
+- **Call (2026-12-05):** 150–190 ms; `total_count` 0 for 2, 7, 90 and 1000 days, by create and by
+  update time (the test shop has no orders). `page_size` 101 → `36009004`
 
 ### GET /order/202309/orders — `order-detail`, mirrors `get_order_detail`
 
@@ -108,6 +116,9 @@ rather than guessing; write "doc says X, call shows Y" when they disagree.
 - **Response:** same order object as search, plus four payment fields we don't use
 - **Errors:** `21008111` order not in this shop; `10002014/10002015/10037002-4/10006402/36009003`
   → retry, then give up. One bad id fails all 50
+- **Call (2026-12-05):** doc says X, call shows Y. 50 unknown ids → `code` 0 with 50 stubs
+  (`has_updated_recipient_address`, `packages: []`, **no `id`**), not `21008111` (F18). 51 ids →
+  HTTP 200 `98001004` "the number of order_id cannot exceed 50"
 
 ### GET /fulfillment/202309/packages/{package_id} — `package`, mirrors `get_mass_tracking_number`
 
@@ -205,6 +216,10 @@ Anything with a design consequence. These become spec §6 rows (SF numbers).
 | F13 | versions | Versions are per endpoint (Get Logistics Tracking is 202604); an old version stays at least 2 months after a new one, retirement announced 2 months ahead | Pin each path's version in the adapter; watch the changelog | doc ([API versioning](external/tiktok-shop/api-versioning.md)) |
 | F14 | webhooks | Webhooks: 1 order status, 4 package update, 6 deauthorization, 7 expiring authorization (daily from 30 days before) | Webhooks would need a public HTTPS endpoint (we have the tunnel). Polling covers 1 and 4; 6 and 7 are the only way to learn about auth ending early | doc (webhooks 1/4/6/7) |
 | F15 | tracking | We only need the carrier's tracking number, as with Shopee. Search Orders returns it per line and per order | No tracking call in the normal flow (Shopee needs `get_mass_tracking_number`). Get Package Detail only as a fallback when a shipped package has no number (spec SQ6) | doc |
+| F16 | auth | A Development Shop is authorized through the link the Development Shop console generates (`sandbox.py auth-link` builds the real-shop link). A scope added to the app was in the new token's `granted_scopes` at once, yet calls needing it got `105005` for about 20 minutes | Allow for delay after a scope change: re-authorize, then wait before treating `105005` as a real config problem | call (2026-12-05) |
+| F17 | auth | Refresh rotates **both** tokens; the old access token and the old refresh token keep working (the old refresh token minted yet another pair). `refresh_token_expire_in` is fixed at authorization (~90 days) and refreshing doesn't extend it | Unlike Shopee, a lost refresh write isn't fatal. The 90-day end is hard: only the seller re-authorizing renews it, so alarm well before (F2, webhook 7) | call (2026-12-05) |
+| F18 | orders | Get Order Detail with unknown ids succeeds (`code` 0) and returns id-less stubs, one per id, instead of failing with `21008111` | The adapter must check each returned order has an `id` and match by id, never by position; treat a stub as "not found" | call (2026-12-05) |
+| F19 | errors | Some errors arrive with HTTP 200 (`36004005` bad refresh token, `98001004` too many ids); others with 400/401 | Decide success on `code` == 0 only, never on HTTP status (V4) | call (2026-12-05) |
 
 ## 7. Spec questions (§7) and new questions
 
@@ -222,3 +237,5 @@ Code that the findings prove wrong (the agent fixes these and ticks §4 in the s
 | `compat.py` | Bundles, gifts, missing city before payment | Done: `virtual_bundle`, `gift_line`, `no_city_expected` findings |
 | `sandbox.py` | Search only by `create_time` | Done: `--by update` |
 | `sandbox.py` | Label path | ➖ not used |
+| `sandbox.py` | Two responses saved in one second overwrote each other | Done: `-2`, `-3` suffix, with a test |
+| `README.md` | `auth-link` is for real shops only | Done: Development Shops use the console link |

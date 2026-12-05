@@ -74,13 +74,13 @@ then details in chunks of 50, then tracking for packages past `READY_TO_SHIP`; a
 
 | # | Assumption (from community SDKs and memory, not official docs) | Where | Result |
 |---|---|---|---|
-| V1 | API host `open-api.tiktokglobalshop.com`; auth host `auth.tiktok-shops.com`; the sandbox may use others | `tts_client.py` | ✅ (doc): same API host for the sandbox app |
+| V1 | API host `open-api.tiktokglobalshop.com`; auth host `auth.tiktok-shops.com`; the sandbox may use others | `tts_client.py` | ✅ (both): same API host for the sandbox app; Development Shops authorize via the console link |
 | V2 | Signature: drop `sign`, `access_token`; sort keys; `key+value` joined; path first, body last; wrapped in the secret; HMAC-SHA256 hex | `sign()` | ✅ (doc): the worked example is a test |
 | V3 | Token in header `x-tts-access-token`; `app_key`, `timestamp`, `shop_cipher` in the query | `Client.call` | ✅ (doc); `shop_cipher` only where the endpoint asks |
 | V4 | Envelope `{code, message, request_id, data}`; success = HTTP 200 and `code` 0 | `_send` | ✅ (doc): `code` 0; errors also carry HTTP 4xx/5xx |
-| V5 | Token calls take `app_key` + `app_secret` in the query, no signature; response has `access_token_expire_in`, `refresh_token_expire_in` | `token_*` | ✏️ (doc): as assumed, but `*_expire_in` are Unix timestamps; `token_summary` fixed |
+| V5 | Token calls take `app_key` + `app_secret` in the query, no signature; response has `access_token_expire_in`, `refresh_token_expire_in` | `token_*` | ✏️ (both): as assumed, but `*_expire_in` are Unix timestamps; `token_summary` fixed. Refresh rotates both tokens (findings F17) |
 | V6 | Search: body `order_status`, `create_time_ge/lt`; query `page_size` (max?), `page_token`; returns full orders, `next_page_token`, `total_count` | `cmd_orders_search` | ✅ (doc): page_size 1–100; `update_time_ge/lt` also possible |
-| V7 | Detail: `ids` comma-separated, max 50 | `DETAIL_CHUNK` | ✅ (doc): 1–50; one bad id fails the call |
+| V7 | Detail: `ids` comma-separated, max 50 | `DETAIL_CHUNK` | ✏️ (both): 1–50 (51 → `98001004`); unknown ids return id-less stubs, not an error (findings F18) |
 | V8 | Order fields: `id`, `status`, `rts_sla_time`/`shipping_due_time`, `shipping_provider`, `tracking_number`, `buyer_message`, `packages[].id`, `recipient_address.name`, `district_info[]` | `compat.py` | ✅ (doc) |
 | V9 | `line_items` are **one per unit** (no quantity), with `product_id`, `sku_id`, `seller_sku`, `sku_name`, `sku_image`, `package_id`, `tracking_number`, `package_status` | `compat.py` | ✅ (doc): no quantity; virtual bundles carry components |
 | V10 | Status set: `UNPAID, ON_HOLD, AWAITING_SHIPMENT, PARTIALLY_SHIPPING, AWAITING_COLLECTION, IN_TRANSIT, DELIVERED, COMPLETED, CANCELLED` | `STATUS_MAP` | ✅ (doc); the webhook says `CANCEL` |
@@ -92,16 +92,16 @@ Record results in §6. Each item: the command, what to look at.
 
 ### 5.1 Auth
 
-- [ ] Create a test account under **Development Shops** (live sellers can't authorize an app in
-      development), then `auth-link` → approve → `token-get` within 30 min (the code is single use).
-- [ ] `token-get`: lifetimes (doc: access 7 days, `expire_in` is a timestamp), `granted_scopes`,
+- [x] Create a test account under **Development Shops** (live sellers can't authorize an app in
+      development), then ~~`auth-link`~~ the Development Shop console's link → approve → `token-get` within 30 min (the code is single use).
+- [x] `token-get`: lifetimes (doc: access 7 days, `expire_in` is a timestamp), `granted_scopes`,
       `user_type` 0.
-- [ ] `shops`: shop id vs cipher; region `ID`?
-- [ ] `token-refresh`: does the refresh token rotate (Shopee's does)? Is the old access token
+- [x] `shops`: shop id vs cipher; region `ID`?
+- [x] `token-refresh` (expired/revoked refresh token still ❓): does the refresh token rotate (Shopee's does)? Is the old access token
       still valid for a while? What does an expired or reused refresh token return? (Our circuit
       breaker opens on Shopee's dead-token errors: which TikTok codes are the equivalent? The
       doc mapping is in the findings file §2.0; the dead-refresh-token code is still open.)
-- [ ] A call with a wrong signature and one with an old `timestamp`: the error codes, and the
+- [x] A call with a wrong signature and one with an old `timestamp`: the error codes, and the
       allowed clock skew (`sandbox.py --bad-sign shops`, `sandbox.py --ts-offset -600 shops`,
       `--ts-offset 60`; error responses are saved as `<cmd>-error`). Doc: `106001` and
       `36009004` with the timestamp messages; window −5 min / +30 s. Confirm the codes.
@@ -111,7 +111,7 @@ Record results in §6. Each item: the command, what to look at.
 - [ ] `orders-search` per status over 2 days, then 7: paging, `page_size` limit, `total_count`.
 - [ ] Does search already return everything `order-detail` does? If yes, our detail step can go
       (one call fewer per chunk).
-- [ ] `order-detail` with 50 ids, then 51: the limit and its error.
+- [x] `order-detail` with 50 ids, then 51: the limit and its error.
 - [ ] Time a full mirror (all statuses, details, packages) and compare with Shopee's 4–5 s (Q25).
 - [ ] Rate limits: the error code and any retry header when hit (`raw` in a loop, gently).
 - [ ] Sandbox order lifecycle: can test orders be created and moved through statuses (ship,

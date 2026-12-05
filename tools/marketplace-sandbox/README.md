@@ -31,7 +31,8 @@ applies to agents: they don't read this `.env` either).
 ## Use
 
 ```bash
-python sandbox.py auth-link                                # needs TTS_SERVICE_ID; open, approve
+python sandbox.py auth-link                                # real shops only (needs TTS_SERVICE_ID)
+# Development Shop: use the authorization link from the Development Shop console instead
 python sandbox.py token-get --auth-code CODE --write-env   # `code` from the redirect, within 30 min
 python sandbox.py shops                                    # copy the cipher into TTS_SHOP_CIPHER
 python sandbox.py orders-search --status AWAITING_SHIPMENT --days 7

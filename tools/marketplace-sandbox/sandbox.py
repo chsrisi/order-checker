@@ -52,6 +52,10 @@ def save(name: str, result: Result) -> Path:
     OUT.mkdir(exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     path = OUT / f"{stamp}-{name}.json"
+    n = 1
+    while path.exists():  # two calls in one second must not overwrite each other
+        n += 1
+        path = OUT / f"{stamp}-{name}-{n}.json"
     path.write_text(json.dumps(result.envelope, indent=2, ensure_ascii=False))
     with (OUT / "calls.jsonl").open("a") as log:
         log.write(

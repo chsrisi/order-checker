@@ -176,6 +176,18 @@ def test_error_response_is_saved(monkeypatch, tmp_path):
     assert (line["status"], line["code"], line["request_id"]) == (401, 105002, "R2")
 
 
+def test_save_never_overwrites_a_response_from_the_same_second(monkeypatch, tmp_path):
+    monkeypatch.setattr(sandbox, "OUT", tmp_path)
+    monkeypatch.setattr(sandbox, "HERE", tmp_path)
+    first = Result("GET", "/a", "u", 400, 1, {"code": 1})
+    second = Result("GET", "/b", "u", 401, 1, {"code": 2})
+
+    paths = [sandbox.save("raw-error", first), sandbox.save("raw-error", second)]
+
+    assert paths[0] != paths[1]
+    assert [json.loads(p.read_text())["code"] for p in paths] == [1, 2]
+
+
 def test_rate_limit_retry_after_is_logged(monkeypatch, tmp_path):
     envelope = {"code": 36009002, "message": "Too many requests", "request_id": "R3"}
     _capture(monkeypatch, envelope, status=429, headers={"Retry-After": "2"})
