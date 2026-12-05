@@ -15,6 +15,7 @@ else
     WS_URL_VAL="${WS_URL:-/}"
     if [ -n "$BASE_VAL" ]; then
         BASE_URL_VAL="${BASE_URL:-http://${BASE_VAL}:8000}"
+        # nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket -- LAN stage 1 is plain HTTP by design (V2_SERVER_ADDRESS); wss comes with the domain
         WS_URL_VAL="${WS_URL:-ws://${BASE_VAL}:8000}"
     fi
 

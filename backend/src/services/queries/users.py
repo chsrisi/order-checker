@@ -320,6 +320,7 @@ def delete_outdated_refresh_tokens() -> int:
             )
             .returning(RefreshToken.jti)
         )
+        # nosemgrep: python.sqlalchemy.performance.performance-improvements.len-all-count -- counts the rows a DELETE ... RETURNING removed, not a SELECT
         count = len(result.all())
         # Sessions past their last refresh expiry (revoked or not) go too.
         db.execute(delete(AuthSession).where(AuthSession.expires_at < datetime.now(UTC)))

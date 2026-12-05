@@ -176,7 +176,12 @@ add security scans, `ty`, the format check, console lint and a manual integratio
 | `android (client-android)` | Gradle `lint`, unit tests, debug build, unsigned release build |
 | `admin-web (Vue console)` | API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |
 | `flutter (client/admin)` | `flutter analyze` and `flutter test` (with `.env` copied from `.env.example`). Frozen v1 apps: not path-filtered, **not part of `ci-ok`** (CI_HARDENING_DELTA CQ4) |
-| `ci-ok` | Passes when every job above except `flutter` passed or was skipped by the filter, and `changes` itself passed. The one check to require (CQ5) |
+| `security (gitleaks)` | Secret scan, redacted: a PR's own commits; pushes and manual runs the full history. Config `.gitleaks.toml` (default rules; `docs/external/` allowlisted: vendor doc examples) |
+| `security (semgrep)` | SAST, `p/default`. Ignored paths in `.semgrepignore` (generated code, tests, archive, vendor docs, the v1 Flutter code). A false positive gets an inline `nosemgrep: <rule-id>` comment with the reason; in HTML/XML/Vue templates the comment must start with `nosemgrep` |
+| `security (pip-audit)` | Backend runtime dependencies from `uv.lock` (`uv export`, then `pip-audit --disable-pip --no-deps`) |
+| `security (npm audit)` | Console runtime dependencies, fails on high or critical |
+| `security (dependency review)` | PRs only: dependencies the PR adds or changes, fails on high. **Not blocking yet** (`continue-on-error`) until the dependency graph is on (see Repository settings) |
+| `ci-ok` | Passes when every job above except `flutter` passed or was skipped (path filter, or dependency review outside PRs), and `changes` itself passed. The one check to require (CQ5) |
 
 Run the migration gate locally against a disposable database:
 
@@ -185,6 +190,64 @@ TEST_DATABASE_URL=postgresql+psycopg://postgres:test@127.0.0.1:55432/bakingholic
   backend/scripts/ci_migration_gate.sh          # PREV_TAG=<ref> to test another base
 ```
 
-Making `ci-ok` the required check and protecting `dev`/`master` are GitHub repository settings
-(maintainer task; guide: T14.6). Actions are pinned to commit SHAs with the version in a
-trailing comment; update both together.
+The security jobs are never path-filtered, so a newly published advisory in a locked package
+fails every PR until the package is updated (Dependabot, `.github/dependabot.yml`, opens weekly
+update PRs to `dev`: Actions, uv, npm, Gradle; no pub). The scans locally:
+
+```bash
+podman run --rm -v "$PWD/.git:/repo/.git:ro,Z" -v "$PWD/.gitleaks.toml:/cfg/g.toml:ro,Z" \
+  docker.io/zricethezav/gitleaks:v8.30.1 git /repo --config /cfg/g.toml --redact --log-opts=--all
+podman run --rm -v "$PWD:/src:Z" -w /src docker.io/semgrep/semgrep:1.188.0 \
+  semgrep scan --config p/default --error --metrics=off
+(cd backend && uv export --locked --no-dev --no-hashes --no-emit-project \
+  --format requirements-txt -o /tmp/req.txt && uvx pip-audit@2.10.1 -r /tmp/req.txt --disable-pip --no-deps)
+```
+
+(From the main checkout: in a `git worktree`, `.git` is a file and gitleaks needs the main
+checkout's `.git` directory.) Actions are pinned to commit SHAs with the version in a trailing
+comment; update both together (Dependabot does).
+
+### Repository settings (maintainer; T14.6)
+
+GitHub settings are the maintainer's (CQ5). Today the ruleset **"Protect dev and master"**
+(targets `dev` and `master`: no deletion, no force push, PR required) requires four checks:
+`backend (lint, unit, contract, PostgreSQL)`, `migration gate (previous release -> head)`,
+`flutter (admin)`, `flutter (client)`. Replace them with `ci-ok` alone:
+
+1. GitHub → the repository → **Settings** → **Rules** → **Rulesets** → **Protect dev and
+   master**.
+2. Under **Require status checks to pass**, click **Add checks**, type `ci-ok` and pick the
+   one from **GitHub Actions** (it appears once it has run, as it has since T14.1).
+3. Remove the four old checks with their **×**: `backend (…)`, `migration gate (…)`,
+   `flutter (admin)`, `flutter (client)`. Leave **Require branches to be up to date** off, as
+   today.
+4. **Save changes**.
+5. Check: open any PR (or the next one). Its checks list shows `ci-ok` as **Required**, and no
+   other check is marked required.
+
+The same from the command line (does steps 1–4; needs `jq`):
+
+```bash
+gh api repos/chsrisi/order-checker/rulesets/27740283 \
+  | jq '{name, target, enforcement, conditions, bypass_actors,
+         rules: [.rules[] | if .type == "required_status_checks"
+           then .parameters.required_status_checks = [{"context": "ci-ok", "integration_id": 15368}]
+           else . end]}' > /tmp/ruleset.json
+gh api -X PUT repos/chsrisi/order-checker/rulesets/27740283 --input /tmp/ruleset.json
+```
+
+(`15368` is the GitHub Actions app, as on the current checks.) Why only `ci-ok`: with the path
+filter, a job a PR doesn't need is skipped. `ci-ok` knows which skips are fine, and a new job
+only has to be added to its `needs` instead of to the ruleset. Flutter results stop blocking
+merges (CQ4).
+
+For the security jobs (T14.2), **Settings** → **Advanced Security** (or **Code security**):
+
+1. Turn on the **Dependency graph** (off today: its API answers 404, and `security (dependency
+   review)` gets 403). Then tell the agent: the step's `continue-on-error: true` in `ci.yml`
+   comes out, so a high-severity dependency in a PR fails `ci-ok`.
+2. Turn on **Dependabot alerts** (off today; they need the dependency graph).
+3. **Dependabot security updates** may stay off: the weekly version updates and the
+   `pip-audit`/`npm audit` jobs cover it.
+
+Secret scanning and push protection are already on.
