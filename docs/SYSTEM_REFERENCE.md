@@ -1104,6 +1104,11 @@ on). The client does not read `GET /meta`.
 
 ### 12.3 Console (`frontend/admin-web`)
 
+- **Browser title** (`lib/pageTitle.ts`): *Order Checker Console*, with a ` (dev)` suffix when
+  the public `GET /meta` reports an `app_env` other than `production` (`development`,
+  `staging`). It is set once at start-up; while `/meta` is unreachable or `app_env` is empty the
+  plain title from `index.html` stays. The favicon (`public/favicon.svg`) is the Android launcher
+  icon's checkmark tile in #335C92.
 - **Worker colours** (T15.1, CONSOLE_UX_DELTA, P-92): `lib/workerColor.ts` hashes a username
   (FNV-1a) to one of 12 palette entries (light and dark variants, each at least 3:1 on the
   card background). `stores/workerColors.ts` walks the sorted worker list (`/admin/users`, loaded

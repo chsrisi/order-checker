@@ -165,3 +165,8 @@ does `<html lang>`.
 Built in the admin image (`frontend/admin/Dockerfile`, `console` stage) from the named build
 context `admin-web`, and served by the same nginx (`nginx.conf.template`, `location ^~
 /console/`). See OPERATIONS "Frontend Admin Web Hosting & Deployment".
+
+The favicon (`public/favicon.svg`) is the Android launcher icon (`client-android`
+`drawable/ic_launcher.xml`, same `#335C92` tile); change both together. The browser title gets
+a `(dev)` suffix when `/meta` reports an `app_env` other than `production`
+(`lib/pageTitle.ts`), so a staging or local tab is easy to tell apart.
