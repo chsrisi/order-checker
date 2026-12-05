@@ -73,12 +73,9 @@ Run by the maintainer after the release is deployed (§3 "On the server").
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T11.3 | built, acceptance open | Create the dev account on the server (`SELECT scope, count(*) FROM auth.users GROUP BY 1` first); console look. |
 | T11.4 | built, acceptance open | A real Shopee code exchange; whether Shopee accepts the console URL as `redirect`. |
-| T11.5 | built, acceptance open | Open the log viewer on the server. |
 | T11.6 | built, acceptance open | Your dry run of an import on a copy of real data before the first apply. |
 | T12.1 | done | Accept open: on the server, claim a made-up SN (404, one `shopee.claim_lookup` `found: false`); later, an order older than 2 days. |
-| T13.2 | built, acceptance open | Server: the *Belum dicatat* tab shows 30 / 355 before any recording. |
 
 ### 2.4 Waiting for your UX acceptance
 
@@ -86,10 +83,6 @@ A look in the console or on the emulator.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T10.1, T10.2, T10.4, T10.5 | built, UX acceptance open | Your UX acceptance of the Indonesian texts (Android, console). |
-| T10.6 | built, UX acceptance open | `/tasks?task=99999` shows *Tugas tidak ditemukan.* / *Task not found.* |
-| T10.9 | built, acceptance open | Two admins in two browsers; a worker's language at their next Android login. |
-| T11.2 | built, acceptance open | The console as admin looks as before. |
 | T13.4 | built, acceptance open (build 9) | Your UX acceptance of the Finder tray. |
 | T13.7 | built, acceptance open | Your look at the Stock page with labels. |
 | T13.8 | built, acceptance open (build 9) | Your UX acceptance, then the floor trial (T6.16). Not built: the optional *Full map* screen (MQ1). |
@@ -131,10 +124,9 @@ The same waits as §2, grouped by where they happen.
 
 ### On the server (maintainer)
 
-- [ ] T13.2: the *Belum dicatat* tab shows 30 / 355.
-- [ ] T13.5/T13.6: copy `tools/warehouse-layout/warehouse-layout.json` and
-      `cluster-locations.json` to `data/warehouse/`, flag off; check the labels and floors.
-- [ ] T11.3: create the dev account. T11.5: open the log viewer. T11.6: import dry run on a copy.
+- [ ] T13.5/T13.6: layout files copied to `data/warehouse/` (2026-12-05); still to check on the
+      screens: the labels and floors (console Stock & finder, the Finder tray).
+- [ ] T11.6: import dry run on a copy.
 - [ ] T11.4: a real Shopee code exchange.
 - [ ] T12.1: claim a made-up SN.
 - [ ] CQ9 (§4): the two-SN probe.
@@ -143,8 +135,7 @@ The same waits as §2, grouped by where they happen.
 
 ### In a browser (console)
 
-- [ ] T10.5/T10.6 Indonesian console, T10.9 two admins, T11.2 admin look, T13.7
-      labels on Stock, T13.2 *Belum dicatat* tab.
+- [ ] T13.7 labels on Stock.
 - [x] DQ14 Dev section layout: accepted 2026-12-05 (desktop tables, phone cards; PR #53).
 
 ## 4. Open questions
@@ -183,11 +174,6 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   `docs/CONSOLE_UX_SPEC.md`, all answers in `docs/CONSOLE_UX_DELTA.md` round 1 (WC1–WC6,
   OJ1–OJ5 as recommended). Tasks T15.1 (worker colours) and T15.2 (order jump from Tasks) in
   `docs/IMPLEMENTATION_PLAN.md`. Go-ahead given 2026-12-05. UX acceptance pinned for later.
-- **Dependabot PRs (first batch, 2026-12-05): to review.** #36 (checkout 4.4.0 → 7.0.1 in the
-  Flutter job), #37 (`ty` 0.0.61 → 0.0.112: may bring new diagnostics), #38 (console npm minor
-  and patch), #39 (TypeScript 5.9 → 7.0: closed; `openapi-typescript` accepts only `^5.x`, so `dependabot.yml` skips TypeScript majors until it does), #40
-  (Gradle minor and patch), #41 (backend minor and patch), #42 (pycryptodome 3.23 → 4.6, major:
-  it makes the JWT signing keys; read its changelog). Rebased onto the hardened CI first.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).
