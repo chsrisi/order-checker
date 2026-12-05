@@ -11,6 +11,9 @@ name: ci
 on:
   pull_request:
     branches: [dev, master]
+    # `labeled` so that adding `run-integration` starts the integration job (T14.5). Adding
+    # any other label also reruns CI; concurrency cancels the older run.
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [dev, master]
   workflow_dispatch:
@@ -301,10 +304,84 @@ jobs:
         with:
           fail-on-severity: high
 
+  integration:
+    # API smoke test against a running backend (IMPLEMENTATION_PLAN T14.5, spec WS6): only by
+    # hand (workflow_dispatch) or on a PR with the label `run-integration`. Not part of ci-ok
+    # and not a required check. PostgreSQL and Redis as services, Uvicorn from the checkout,
+    # no Shopee credentials and auto-sync off, so nothing reaches Shopee.
+    name: integration (API smoke)
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-integration')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18.4-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: bakingholic_smoke
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bakingholic_smoke"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:8.8-alpine
+        ports: ["6379:6379"]
+    env:
+      APP_ENV: development
+      DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/bakingholic_smoke
+      REDIS_URL: redis://localhost:6379/0
+      LOG_TO_FILE: "false"
+      LOG_FORMAT: text
+      SHOPEE_AUTO_SYNC_SECONDS: "0"
+      ADMIN_USERNAME: smoke_admin
+      SMOKE_BASE_URL: http://127.0.0.1:8000
+      SMOKE_ADMIN_USERNAME: smoke_admin
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - run: uv sync --locked
+      - name: Admin password for this run only
+        run: |
+          pw="$(openssl rand -hex 16)"
+          echo "::add-mask::$pw"
+          { echo "ADMIN_PASSWORD=$pw"; echo "SMOKE_ADMIN_PASSWORD=$pw"; } >> "$GITHUB_ENV"
+      - name: Schemas (as init-scripts/init.sql), then migrate
+        run: |
+          uv run python - <<'PY'
+          import os
+          from sqlalchemy import create_engine, text
+          with create_engine(os.environ["DATABASE_URL"]).begin() as conn:
+              for schema in ("alembic", "auth", "orders", "shopee", "warehouse"):
+                  conn.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{schema}"'))
+          PY
+          uv run alembic upgrade head
+      - name: Start the backend
+        run: |
+          KEYS_DIR="$RUNNER_TEMP/keys" nohup uv run uvicorn src.main:app --host 127.0.0.1 \
+            --port 8000 > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -sf "$SMOKE_BASE_URL/meta" > /dev/null && exit 0
+            sleep 1
+          done
+          echo "::error::The backend did not answer /meta within 60 s."
+          cat "$RUNNER_TEMP/server.log"
+          exit 1
+      - run: uv run python -m pytest -m smoke --no-cov
+      - name: Backend log
+        if: always()
+        run: cat "$RUNNER_TEMP/server.log" || true
+
   ci-ok:
     # The one check to require (CQ5). A skipped job (path filter) counts as passed; a failed
     # or cancelled one fails this. `changes` is listed too: if it failed, the jobs behind it
-    # would be skipped rather than failed.
+    # would be skipped rather than failed. Not here: `flutter` (CQ4) and `integration` (manual).
     name: ci-ok
     if: always()
     needs:

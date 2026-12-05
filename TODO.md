@@ -284,6 +284,8 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 - **Multi-worker readiness**: Redis pub/sub fan-out and a distributed sync lock (ARCHITECTURE).
 - **Push server setting changes to the apps live** (KNOWN_LIMITATIONS #3; `/v2/meta` and the
   per-device config cover the rest).
+- **Console end-to-end tests** (CI hardening spec WS6 follow-up): Playwright against the
+  console in the admin image (nginx), added to the manual `integration` job.
 - **JWT signing keys 3072-bit** (Semgrep, T14.2): `key_manager` makes 2048-bit RSA keys, fine to
   2030 (NIST). A move changes new keys only; old ones age out. Suppressed with a
   `TODO(ci-hardening)`.
