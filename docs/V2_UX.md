@@ -172,6 +172,8 @@ settings (Scanner: suffix setting and a live log of what the scanner sends).
   is checked at 390 px and at desktop width. Dev → Accounts, Audit log and Logs got their cards
   at the DQ14 acceptance (2026-12-05): their tables squeezed columns to a letter wide or ran off
   the screen; a Logs card opens to the full JSON line on a tap.
+- **A page's main action** (New worker, New task, Enroll a device, New admin) is a solid
+  `type="primary"` button; `secondary` tints are for row actions and toggles (2026-12-05).
 - **Language (T10.5, T10.9):** Indonesian by default, English in the account menu next to
   Theme. Since T10.9 the choice is saved to the admin's account (not the browser) and shown on
   every login and reload; the login page and after logout are Indonesian. Workers has a Language
