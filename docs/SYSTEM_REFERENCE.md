@@ -1,7 +1,7 @@
 # System reference
 
-Header checked **2026-12-05** at `dev` `de0cc4d` (v2 closed): backend `0.7.0`
-(`backend/pyproject.toml`; the next release bumps it), operator client contracts **v1** (root,
+Header checked **2026-12-05** at `dev` `6b27a0c`: backend `0.8.1`
+(`backend/pyproject.toml`), operator client contracts **v1** (root,
 frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `d7e9a1c3b5f2` (device
 config, T8.5), Android app 2.5.0 (versionCode 9). Sections carry their own dates where they
 were last brought up to date.

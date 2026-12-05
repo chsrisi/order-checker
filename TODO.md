@@ -23,20 +23,16 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ## 1. Release (next)
 
-The next `dev` → `master` release carries what came after v0.7.0: the rest of step 8
-(T8.2–T8.5), steps 10–13, this close-out, and Android 2.5.0 (versionCode 9). Checklist: `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md`.
+**v0.8.1**, a patch release: the security updates of six backend runtime packages (CI hardening
+CQ1, #30) and the CI hardening docs (#31). No migrations, no `.env` changes, no relogin, no app
+release. Checklist: `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md` §4 "v0.8.1".
 
-- [x] Release branch `release/v0.8.0` (2026-12-05): backend 0.8.0 and `uv lock`; release notes
-      and the `DEPLOY_RUNBOOK.md` §4 "v0.8.0" section (migrations `b8e2d4f6a1c3`, `c3f5a7b9d1e2`,
-      `d7e9a1c3b5f2`); step 8's settings added to `.env.example`.
-- [x] Release PR `dev` → `master` merged (#29); tag `v0.8.0` (2026-12-05).
-- [x] Deployed (maintainer, 2026-12-05).
-- [ ] `master` loses `backend/requirements.txt` and `backend/requirements-dev.txt` with this
-      merge (removed on `dev` by the uv build, de19f75).
-- [ ] After deploy, on the server: the T13.1 dry run and `--confirm` (DEPLOY_RUNBOOK "v0.8.0"
-      step 5); the layout files are copied before the window (its step 3).
-- [ ] Publish Android 2.5.0 (versionCode 9) after the deploy (OPERATIONS "Publishing a client
-      release").
+- [x] v0.8.0 merged (#29), tagged and deployed (2026-12-05); `stock_drop_empty` run and Android
+      2.5.0 (versionCode 9) published (maintainer, 2026-12-05).
+- [x] Release branch `release/v0.8.1` (2026-12-05): backend 0.8.1 and `uv lock`; the
+      DEPLOY_RUNBOOK §4 "v0.8.1" section.
+- [ ] Release PR `dev` → `master` merged; tag `v0.8.1` (maintainer).
+- [ ] Deploy (DEPLOY_RUNBOOK §2 and "v0.8.1"): an image rebuild.
 
 ## 2. Open tracker rows
 
@@ -82,7 +78,6 @@ Run by the maintainer after the release is deployed (§3 "On the server").
 | T11.5 | built, acceptance open | Open the log viewer on the server. |
 | T11.6 | built, acceptance open | Your dry run of an import on a copy of real data before the first apply. |
 | T12.1 | done | Accept open: on the server, claim a made-up SN (404, one `shopee.claim_lookup` `found: false`); later, an order older than 2 days. |
-| T13.1 | built, acceptance open | Server: dry run (expect 931), then `--confirm`. |
 | T13.2 | built, acceptance open | Server: the *Belum dicatat* tab shows 30 / 355 before any recording. |
 
 ### 2.4 Waiting for your UX acceptance
@@ -137,7 +132,6 @@ The same waits as §2, grouped by where they happen.
 
 ### On the server (maintainer)
 
-- [ ] T13.1: `python -m scripts.stock_drop_empty` (dry run, expect 931), then `--confirm`.
 - [ ] T13.2: the *Belum dicatat* tab shows 30 / 355.
 - [ ] T13.5/T13.6: copy `tools/warehouse-layout/warehouse-layout.json` and
       `cluster-locations.json` to `data/warehouse/`, flag off; check the labels and floors.
