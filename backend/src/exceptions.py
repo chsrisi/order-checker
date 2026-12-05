@@ -19,8 +19,8 @@ E = TypeVar("E", bound=BaseException)
 
 def with_code(exc: E, code: str, **params: Any) -> E:
     """Tags an exception (any type, raised anywhere) with its code; returns it for ``raise``."""
-    exc.code = code  # ty: ignore[unresolved-attribute]  # tagged onto any exception type
-    exc.params = params or None  # ty: ignore[unresolved-attribute]  # tagged onto any exception type
+    exc.code = code  # ty: ignore[missing-attribute]  # tagged onto any exception type
+    exc.params = params or None  # ty: ignore[missing-attribute]  # tagged onto any exception type
     return exc
 
 
