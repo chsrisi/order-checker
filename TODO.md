@@ -29,8 +29,8 @@ The next `dev` → `master` release carries what came after v0.7.0: the rest of 
 - [x] Release branch `release/v0.8.0` (2026-12-05): backend 0.8.0 and `uv lock`; release notes
       and the `DEPLOY_RUNBOOK.md` §4 "v0.8.0" section (migrations `b8e2d4f6a1c3`, `c3f5a7b9d1e2`,
       `d7e9a1c3b5f2`); step 8's settings added to `.env.example`.
-- [ ] Release PR `dev` → `master` reviewed and merged; tag `v0.8.0` (maintainer).
-- [ ] Deploy outside operating hours (DEPLOY_RUNBOOK §1, §2 and "v0.8.0").
+- [x] Release PR `dev` → `master` merged (#29); tag `v0.8.0` (2026-12-05).
+- [x] Deployed (maintainer, 2026-12-05).
 - [ ] `master` loses `backend/requirements.txt` and `backend/requirements-dev.txt` with this
       merge (removed on `dev` by the uv build, de19f75).
 - [ ] After deploy, on the server: the T13.1 dry run and `--confirm` (DEPLOY_RUNBOOK "v0.8.0"
@@ -185,6 +185,20 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   dead refresh token behaviour, real `product_id`/`sku_id` values, the status when the
   tracking number appears, which `district_info` level is the city). Then MARKETPLACE_REVIEW §5
   questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
+
+- **Worker colours (planning soon).** Each worker gets a colour (derived from the username, e.g.
+  a hash to a fixed palette, so it needs no storage), and the console's order card gets a thin
+  colour line on its left edge showing who claimed the order. Today the card shows the
+  username as text (`frontend/admin-web/src/components/orders/OrderCard.vue`, `owner_user`;
+  unclaimed cards have `.card.unclaimed`). Open for the spec: palette size and collisions,
+  contrast in dark mode, whether the Android app and History use the same colours.
+- **CI hardening (reviewed 2026-12-05; implement later).** Spec `docs/CI_HARDENING_SPEC.md`,
+  checked against the code in `docs/CI_HARDENING_REVIEW.md`. `ty` as the backend type checker
+  (55 errors today); Flutter CI out of scope. WS2 (migration drift) and WS5 (OpenAPI drift) are
+  already enforced by tests. Questions decided in `docs/CI_HARDENING_DELTA.md` round 1. First:
+  **CQ1**, the lock bump for 46 `pip-audit` advisories in six runtime packages (aiohttp, pyjwt,
+  anyio, brotli, cryptography, multidict) and a patch release v0.8.1. After WS7: a guide for
+  making `ci-ok` the only required check (CQ5).
 
 ## 6. Parked
 
