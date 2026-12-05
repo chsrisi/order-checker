@@ -89,7 +89,6 @@ A look in the console or on the emulator.
 | T10.1, T10.2, T10.4, T10.5 | built, UX acceptance open | Your UX acceptance of the Indonesian texts (Android, console). |
 | T10.6 | built, UX acceptance open | `/tasks?task=99999` shows *Tugas tidak ditemukan.* / *Task not found.* |
 | T10.9 | built, acceptance open | Two admins in two browsers; a worker's language at their next Android login. |
-| T11.1 | built, acceptance open | A look at the Shopee IP banner in a browser. |
 | T11.2 | built, acceptance open | The console as admin looks as before. |
 | T13.4 | built, acceptance open (build 9) | Your UX acceptance of the Finder tray. |
 | T13.7 | built, acceptance open | Your look at the Stock page with labels. |
@@ -144,7 +143,7 @@ The same waits as §2, grouped by where they happen.
 
 ### In a browser (console)
 
-- [ ] T10.5/T10.6 Indonesian console, T10.9 two admins, T11.1 IP banner, T11.2 admin look, T13.7
+- [ ] T10.5/T10.6 Indonesian console, T10.9 two admins, T11.2 admin look, T13.7
       labels on Stock, T13.2 *Belum dicatat* tab, DQ14 Dev section layout (§4).
 
 ## 4. Open questions
@@ -180,11 +179,10 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   tracking number appears, which `district_info` level is the city). Then MARKETPLACE_REVIEW §5
   questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
 
-- **Worker colours and order jump: spec drafted (2026-12-05), questions open.**
-  `docs/CONSOLE_UX_SPEC.md`: WC (a colour per worker from the username, a line on the order
-  card's left edge; WC1–WC6) and OJ (an order number on Tasks opens Orders → Ongoing, scrolls
-  to the order and highlights it; today it only opens `/orders`, and mobile cards have no link;
-  OJ1–OJ5). Next: answers as `CONSOLE_UX_DELTA.md` round 1, then step 15.
+- **Worker colours and order jump: decided and planned as step 15 (2026-12-05), not started.**
+  `docs/CONSOLE_UX_SPEC.md`, all answers in `docs/CONSOLE_UX_DELTA.md` round 1 (WC1–WC6,
+  OJ1–OJ5 as recommended). Tasks T15.1 (worker colours) and T15.2 (order jump from Tasks) in
+  `docs/IMPLEMENTATION_PLAN.md`; they wait for the go-ahead. UX acceptance pinned for later.
 - **Dependabot PRs (first batch, 2026-12-05): to review.** #36 (checkout 4.4.0 → 7.0.1 in the
   Flutter job), #37 (`ty` 0.0.61 → 0.0.112: may bring new diagnostics), #38 (console npm minor
   and patch), #39 (TypeScript 5.9 → 7.0: fails, `openapi-typescript` doesn't accept 7), #40

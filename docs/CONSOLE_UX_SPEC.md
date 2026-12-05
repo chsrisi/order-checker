@@ -1,6 +1,6 @@
 # Console UX follow-ups: worker colours and order jump (spec)
 
-Status: **draft, round 0** (2026-12-05). Checked against `dev` at `d533752`. No code changes yet.
+Status: **decided** (CONSOLE_UX_DELTA round 1, 2026-12-05); planned as step 15. Checked against `dev` at `d533752`.
 Answers go into a `CONSOLE_UX_DELTA.md` round; after that, a plan step (step 15) in
 `docs/IMPLEMENTATION_PLAN.md`.
 
