@@ -165,6 +165,13 @@ settings (Scanner: suffix setting and a live log of what the scanner sends).
 - **Mobile (my choice for round 1):** the same menu in a slide-in drawer from a ☰ button in
   the header, so both layouts share one menu definition. A bottom tab bar can come in a later
   round if the drawer feels slow.
+- **Every page works on both (rule, 2026-12-05):** admins and devs use the console on desktops
+  and phones, so each page, the Dev section included, has a phone layout below 768 px
+  (`useIsMobile`): a table on desktop becomes cards (as Workers, Devices, Stock), or scrolls
+  sideways (`scroll-x`) when it is a secondary detail table; filters stack full width. A new page
+  is checked at 390 px and at desktop width. Dev → Accounts, Audit log and Logs got their cards
+  at the DQ14 acceptance (2026-12-05): their tables squeezed columns to a letter wide or ran off
+  the screen; a Logs card opens to the full JSON line on a tap.
 - **Language (T10.5, T10.9):** Indonesian by default, English in the account menu next to
   Theme. Since T10.9 the choice is saved to the admin's account (not the browser) and shown on
   every login and reload; the login page and after logout are Indonesian. Workers has a Language

@@ -145,6 +145,8 @@ The same waits as §2, grouped by where they happen.
 
 - [ ] T10.5/T10.6 Indonesian console, T10.9 two admins, T11.2 admin look, T13.7
       labels on Stock, T13.2 *Belum dicatat* tab, DQ14 Dev section layout (§4).
+      DQ14 so far (2026-12-05): the Dev pages were broken on a phone; Accounts, Audit log and
+      Logs now show cards there (branch `fix/dev-console-mobile`). Recheck them on a phone.
 
 ## 4. Open questions
 

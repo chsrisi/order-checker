@@ -75,6 +75,9 @@ with the v3 release. New features are normal features of the current version: no
 - Ask before adding a runtime dependency, dropping a table or column, or changing anything the
   operator client calls (`backend/tests/contracts/client_v1.json` must stay unchanged or grow
   additively).
+- The console (`frontend/admin-web`) is used on desktop **and** on phones: every console screen
+  needs both layouts (below 768 px: cards and stacked controls, not a squeezed table) and is
+  checked at both widths before it is done (`docs/V2_UX.md` §2.3).
 - Every fix comes with a test that fails without it. Stock logic is tested in both
   `STOCK_LOCATION_MODE`s.
 - Definition of done: Ruff clean (lint and format), `ty check` clean, full pytest including PostgreSQL integration tests, the
