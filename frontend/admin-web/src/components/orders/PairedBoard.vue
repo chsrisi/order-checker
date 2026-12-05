@@ -86,7 +86,7 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
           <template v-if="!board.collapsed.has(g.status)">
             <template v-for="(x, i) in g.items" :key="x.order.order_sn">
               <div v-if="firstPacked(g.items, i)" class="divider"><span>{{ t('orders.packedDivider', { n: packedCount(g.items) }) }}</span></div>
-              <div class="prow">
+              <div class="prow" :class="{ 'oc-jump': board.focus === x.order.order_sn }" :data-jump="x.order.order_sn">
                 <OrderCard
                   :order="x.order"
                   :picks="store.picks"

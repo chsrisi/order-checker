@@ -484,6 +484,8 @@ export const id = {
   'orders.filter.instant': "Instan / same day",
   'orders.filter.regular': "Reguler",
   'orders.filter.search': "Cari SN, kode, pekerja, SKU, barang",
+  'orders.jump.filtersCleared': "Filter dihapus agar {sn} terlihat",
+  'orders.jump.notOngoing': "{sn} tidak berjalan lagi, ditampilkan di Riwayat",
   'orders.layout.paired': "Baris berpasangan",
   'orders.layout.split': "Dua daftar (usang)",
   'orders.noMatch': "Tidak ada pesanan yang cocok dengan filter.",

@@ -478,6 +478,8 @@ export const en: Dict = {
   'orders.filter.instant': "Instant / same day",
   'orders.filter.regular': "Regular",
   'orders.filter.search': "Search SN, code, worker, SKU, item",
+  'orders.jump.filtersCleared': "Filters cleared to show {sn}",
+  'orders.jump.notOngoing': "{sn} is not ongoing any more, showing it in History",
   'orders.layout.paired': "Paired rows",
   'orders.layout.split': "Two lists (deprecated)",
   'orders.noMatch': "No order matches the filters.",
