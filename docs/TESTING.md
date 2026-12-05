@@ -159,7 +159,7 @@ Ruff currently enforces syntax/name correctness and deterministic formatting.
 Modern typing/import rules are intentionally not enabled until the inherited
 cleanup can be reviewed as a separate mechanical change.
 
-`ty` (CI_HARDENING_DELTA CD1; `[tool.ty.src] include = ["src"]`) type-checks `src/`. Fix a
+`ty` ([CI_HARDENING_DELTA](archive/CI_HARDENING_DELTA.md) CD1; `[tool.ty.src] include = ["src"]`) type-checks `src/`. Fix a
 finding where the fix is type-only or clearly behaviour-neutral. Where ty can't see an
 invariant (a CHECK constraint behind a `Literal`, a query that excludes NULLs, redis-py's
 stubs), suppress that one line with `# ty: ignore[<rule>]` followed by the reason. mypy-style

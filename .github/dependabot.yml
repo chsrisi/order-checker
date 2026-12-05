@@ -2,7 +2,7 @@
 # branch. Minor and patch updates are grouped per ecosystem; majors come one PR each.
 # A new release waits 7 days (cooldown) before Dependabot proposes it, so a hijacked
 # release is usually caught and yanked first. Security updates are not delayed.
-# No pub: the Flutter apps are frozen until v1 retires (CI_HARDENING_DELTA CD2).
+# No pub: the Flutter apps are frozen until v1 retires (docs/archive/CI_HARDENING_DELTA.md CD2).
 version: 2
 updates:
   - package-ecosystem: github-actions

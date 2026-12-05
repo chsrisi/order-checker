@@ -1928,6 +1928,10 @@ Planning defaults: P-79–P-91 in §2 (P-69–P-78 are taken by step 8 on `feat/
 
 ### Step 14: CI hardening (CI_HARDENING_SPEC, CI_HARDENING_REVIEW, CI_HARDENING_DELTA)
 
+**Closed 2026-12-05** ([archive/CI_HARDENING_DELTA.md](archive/CI_HARDENING_DELTA.md) round 2):
+T14.1–T14.6 done (#34, #35, #43, #44, #45). The spec, review and delta are in `docs/archive/`;
+CI as it is now: TESTING.md "Continuous integration".
+
 CI only, no CD: no deploy, publish, image push or signing step. Precedence: CI_HARDENING_DELTA >
 this plan > CI_HARDENING_REVIEW > CI_HARDENING_SPEC. Decided in delta round 1: `ty` as the
 backend type checker (CD1); Flutter CI untouched and outside `ci-ok` (CD2, CQ4); WS2 and WS5

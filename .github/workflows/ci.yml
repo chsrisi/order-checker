@@ -1,5 +1,5 @@
 # CI for the branch model in docs/archive/BRANCH_SPLIT_REVIEW.md §4.1 / IMPLEMENTATION_PLAN T3.3,
-# hardened in step 14 (docs/CI_HARDENING_SPEC.md, CI_HARDENING_DELTA.md; T14.1 here).
+# hardened in step 14 (docs/archive/CI_HARDENING_SPEC.md, CI_HARDENING_DELTA.md; T14.1 here).
 # Required checks and branch protection are repository settings (maintainer task): `ci-ok` is
 # meant to be the only required check (CQ5).
 #

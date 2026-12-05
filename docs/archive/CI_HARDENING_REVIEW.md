@@ -1,5 +1,10 @@
 # Review: CI hardening spec against the code
 
+> **Archived 2026-12-05**: step 14 (CI hardening) is closed ([CI_HARDENING_DELTA](CI_HARDENING_DELTA.md)
+> round 2). A historical record, not maintained: what CI does now is in
+> [TESTING.md](../TESTING.md) "Continuous integration", and the follow-ups are in
+> [TODO.md](../../TODO.md).
+
 Reviews [CI_HARDENING_SPEC.md](CI_HARDENING_SPEC.md) (the maintainer's spec, 2026-12-05),
 checked against `dev` at **4ecf0dd** (v0.8.0 release prep). Every claim below was checked in the
 code or by running the tool locally on 2026-12-05. Where the spec and the repo differ, the repo
