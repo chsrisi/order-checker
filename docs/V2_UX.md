@@ -171,7 +171,8 @@ settings (Scanner: suffix setting and a live log of what the scanner sends).
   sideways (`scroll-x`) when it is a secondary detail table; filters stack full width. A new page
   is checked at 390 px and at desktop width. Dev → Accounts, Audit log and Logs got their cards
   at the DQ14 acceptance (2026-12-05): their tables squeezed columns to a letter wide or ran off
-  the screen; a Logs card opens to the full JSON line on a tap.
+  the screen; a Logs card opens to the full JSON line on a tap. Layout accepted 2026-12-05
+  (DQ14 closed).
 - **A page's main action** (New worker, New task, Enroll a device, New admin) is a solid
   `type="primary"` button; `secondary` tints are for row actions and toggles (2026-12-05).
 - **Language (T10.5, T10.9):** Indonesian by default, English in the account menu next to
