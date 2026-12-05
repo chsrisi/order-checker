@@ -179,10 +179,10 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   tracking number appears, which `district_info` level is the city). Then MARKETPLACE_REVIEW §5
   questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
 
-- **Worker colours and order jump: decided and planned as step 15 (2026-12-05), not started.**
+- **Worker colours and order jump: decided and planned as step 15 (2026-12-05); T15.1 built.**
   `docs/CONSOLE_UX_SPEC.md`, all answers in `docs/CONSOLE_UX_DELTA.md` round 1 (WC1–WC6,
   OJ1–OJ5 as recommended). Tasks T15.1 (worker colours) and T15.2 (order jump from Tasks) in
-  `docs/IMPLEMENTATION_PLAN.md`; they wait for the go-ahead. UX acceptance pinned for later.
+  `docs/IMPLEMENTATION_PLAN.md`. Go-ahead given 2026-12-05. UX acceptance pinned for later.
 - **Dependabot PRs (first batch, 2026-12-05): to review.** #36 (checkout 4.4.0 → 7.0.1 in the
   Flutter job), #37 (`ty` 0.0.61 → 0.0.112: may bring new diagnostics), #38 (console npm minor
   and patch), #39 (TypeScript 5.9 → 7.0: fails, `openapi-typescript` doesn't accept 7), #40

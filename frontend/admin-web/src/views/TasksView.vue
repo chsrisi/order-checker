@@ -42,6 +42,7 @@ import {
   type TaskType,
 } from '../lib/tasks'
 import { errorText } from '../lib/errors'
+import WorkerDot from '../components/WorkerDot.vue'
 
 const tasks = useTasks()
 const mobile = useIsMobile()
@@ -144,7 +145,7 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
       </NEmpty>
       <section v-for="g in groups" :key="g.worker ?? '—'" class="group" :class="{ unassigned: g.worker === null }" :style="g.worker === null ? { borderLeftColor: theme.warningColor } : undefined">
         <div class="group-head">
-          <NText strong>{{ g.worker ?? t('tasks.unassigned') }}</NText>
+          <NText strong><WorkerDot :name="g.worker" />{{ g.worker ?? t('tasks.unassigned') }}</NText>
           <NText depth="3">
             {{ t('tasks.groupTasks', { n: g.open.length, count: g.open.length }) }}{{ t('tasks.groupOrders', { n: g.orders.length, count: g.orders.length }) }}
           </NText>
