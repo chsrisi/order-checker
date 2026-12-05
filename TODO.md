@@ -284,4 +284,10 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 - **Multi-worker readiness**: Redis pub/sub fan-out and a distributed sync lock (ARCHITECTURE).
 - **Push server setting changes to the apps live** (KNOWN_LIMITATIONS #3; `/v2/meta` and the
   per-device config cover the rest).
+- **JWT signing keys 3072-bit** (Semgrep, T14.2): `key_manager` makes 2048-bit RSA keys, fine to
+  2030 (NIST). A move changes new keys only; old ones age out. Suppressed with a
+  `TODO(ci-hardening)`.
+- **Console image as non-root** (Semgrep, T14.2): `frontend/admin/Dockerfile` runs nginx's master
+  as root (workers drop privileges). An unprivileged image needs a port above 1024 and a compose
+  change. Suppressed with a `TODO(ci-hardening)`.
 - **Dormant hardening switches** (OPERATIONS "Dormant Hardening Switches"; KNOWN_LIMITATIONS #9 password length).

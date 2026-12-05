@@ -1,0 +1,19 @@
+# Semgrep ignores (IMPLEMENTATION_PLAN T14.2). Generated code, build output, vendored docs,
+# lockfiles and the frozen v1 Flutter apps (CI_HARDENING_DELTA CD2).
+node_modules/
+**/build/
+**/dist/
+**/.gradle/
+**/.venv/
+frontend/admin-web/src/api/schema.d.ts
+backend/openapi/
+docs/external/
+frontend/client/
+frontend/admin/lib/
+frontend/admin/test/
+*.lock
+package-lock.json
+# Test code and history: SAST findings there are noise (fixtures, raw SQL in test setup).
+backend/tests/
+**/*.test.ts
+docs/archive/

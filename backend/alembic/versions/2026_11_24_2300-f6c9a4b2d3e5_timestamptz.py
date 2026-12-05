@@ -37,6 +37,7 @@ def _alter(to: str) -> None:
         changes = ", ".join(
             f'ALTER COLUMN "{c}" TYPE {to} USING "{c}" AT TIME ZONE \'UTC\'' for c in columns
         )
+        # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query -- table and column names are constants of this migration, no input
         op.execute(f"ALTER TABLE {table} {changes}")
 
 

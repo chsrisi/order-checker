@@ -216,6 +216,7 @@ class Client:
         )
         started = time.monotonic()
         try:
+            # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- local sandbox harness; the URL is the TikTok Shop API base from its own config
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 status, raw, headers = resp.status, resp.read(), resp.headers
         except urllib.error.HTTPError as e:

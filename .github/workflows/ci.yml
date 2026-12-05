@@ -189,8 +189,8 @@ jobs:
       - run: npx vite build
 
   flutter:
-    # Frozen v1 apps: left as they are and not part of ci-ok (CI_HARDENING_DELTA CD2, CQ4);
-    # removed with v1 at the v3 release.
+    # Frozen v1 apps: not path-filtered and not part of ci-ok (CI_HARDENING_DELTA CD2, CQ4);
+    # removed with v1 at the v3 release. Actions SHA-pinned at the versions the tags pointed to.
     name: flutter (${{ matrix.app }})
     runs-on: ubuntu-latest
     strategy:
@@ -201,8 +201,8 @@ jobs:
       run:
         working-directory: frontend/${{ matrix.app }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
           flutter-version: 3.47.5
@@ -212,13 +212,109 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
+  # Security scans (IMPLEMENTATION_PLAN T14.2, spec WS1). Never path-filtered: a new advisory
+  # or a leaked secret matters whatever the PR touches. Separate jobs so each log stands alone.
+  gitleaks:
+    # Secret scan. A PR scans only its own commits; pushes and manual runs scan the full
+    # history. --redact keeps secrets out of the log; allowlist in .gitleaks.toml (CQ2).
+    name: security (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks (redacted)
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then range="origin/$BASE_REF..HEAD"; else range="--all"; fi
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" \
+            zricethezav/gitleaks:v8.30.1 git /repo --config /repo/.gitleaks.toml \
+            --redact --no-banner --log-opts="$range"
+
+  semgrep:
+    # SAST with the p/default rules. Ignored paths: .semgrepignore. Findings judged false
+    # positives carry an inline `nosemgrep: <rule>` with the reason.
+    name: security (semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -w /src \
+            semgrep/semgrep:1.188.0 semgrep scan --config p/default --error --metrics=off
+
+  pip-audit:
+    # Backend runtime dependencies from uv.lock. --disable-pip --no-deps: the exported list is
+    # fully pinned, so pip-audit checks it as is instead of resolving it again (review §2 WS1).
+    name: security (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - run: uv export --locked --no-dev --no-hashes --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
+      - run: uvx pip-audit@2.10.1 -r "$RUNNER_TEMP/requirements.txt" --disable-pip --no-deps --progress-spinner off
+
+  npm-audit:
+    # Console runtime dependencies (dev tooling excluded); fails on high or critical.
+    name: security (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend/admin-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: npm audit --omit=dev --audit-level=high
+
+  dependency-review:
+    # Dependencies a PR adds or changes (uv, npm, Gradle, Actions), against GitHub's advisory
+    # database. PRs only; skipped elsewhere, which ci-ok counts as passed.
+    name: security (dependency review)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
   ci-ok:
     # The one check to require (CQ5). A skipped job (path filter) counts as passed; a failed
     # or cancelled one fails this. `changes` is listed too: if it failed, the jobs behind it
     # would be skipped rather than failed.
     name: ci-ok
     if: always()
-    needs: [changes, workflow-lint, backend, migrations, android, admin-web]
+    needs:
+      - changes
+      - workflow-lint
+      - backend
+      - migrations
+      - android
+      - admin-web
+      - gitleaks
+      - semgrep
+      - pip-audit
+      - npm-audit
+      - dependency-review
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -235,6 +235,7 @@ def close_shipped_outbound() -> dict:
 def clear_all_outbound_items() -> int:
     with get_db() as db:
         result = db.execute(delete(OutboundItem).returning(OutboundItem.id))
+        # nosemgrep: python.sqlalchemy.performance.performance-improvements.len-all-count -- counts the rows a DELETE ... RETURNING removed, not a SELECT
         count = len(result.all())
         db.commit()
         return count
