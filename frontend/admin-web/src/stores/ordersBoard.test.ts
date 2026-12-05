@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import type { Outbound } from '../lib/orders'
+import type { Order, Outbound } from '../lib/orders'
 
 vi.mock('../api', () => ({ api: () => ({}) }))
 vi.mock('./live', () => ({ useLive: () => ({ on: () => {}, snapshot: () => {}, request: () => {} }) }))
@@ -29,5 +29,80 @@ describe('orders board close review', () => {
     expect(board.toClose.map((s) => s.id)).toEqual([2, 3])
     expect(board.review?.scans.map((s) => s.id)).toEqual([1])
     expect(board.review?.scope).toBe('selected')
+  })
+})
+
+const order = (sn: string, extra: Partial<Order> = {}): Order => ({ order_sn: sn, ship_by: '2026-11-25T00:00:00Z', status: 'READY_TO_SHIP', done: false, ...extra })
+
+describe('orders board jump to an order (T15.2)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+  })
+
+  it('reports an order that is not ongoing (OJ3)', () => {
+    const board = useOrdersBoard()
+    useOrders().orders = [order('A')]
+    expect(board.reveal('B')).toEqual({ found: false, cleared: false })
+    expect(board.focus).toBeNull()
+  })
+
+  it('leaves filters alone when the order is already shown', () => {
+    const board = useOrdersBoard()
+    useOrders().orders = [order('A', { shipping_carrier: 'SPX' }), order('B', { shipping_carrier: 'JNE' })]
+    board.courier = 'SPX'
+    expect(board.reveal('A')).toEqual({ found: true, cleared: false })
+    expect(board.courier).toBe('SPX')
+    expect(board.focus).toBe('A')
+  })
+
+  it('clears only the filters that hide the order (OJ1)', () => {
+    const board = useOrdersBoard()
+    const data = useOrders()
+    data.orders = [order('A', { shipping_carrier: 'SPX' }), order('B', { shipping_carrier: 'JNE' })]
+    data.ticked = new Set(['B'])
+    board.courier = 'SPX'
+    board.hideDone = true
+    board.category = 'regular'
+    board.query = 'zzz'
+    expect(board.reveal('B')).toEqual({ found: true, cleared: true })
+    expect(board.courier).toBeNull()
+    expect(board.hideDone).toBe(false)
+    expect(board.query).toBe('')
+    expect(board.category).toBe('regular') // JNE is a regular courier: this filter did not hide it
+    expect(board.filtered.map((o) => o.order_sn)).toContain('B')
+  })
+
+  it('opens the collapsed status group and the collapsed card', () => {
+    const board = useOrdersBoard()
+    const data = useOrders()
+    const b = order('B', { status: 'PROCESSED' })
+    data.orders = [order('A'), b]
+    data.ticked = new Set(['B']) // ticked cards start collapsed
+    board.toggleGroup('PROCESSED')
+    expect(board.isOpen(b)).toBe(false)
+    board.reveal('B')
+    expect(board.collapsed.has('PROCESSED')).toBe(false)
+    expect(board.isOpen(b)).toBe(true)
+  })
+
+  it('drops the tag chip in paired rows when none of its scans carries the tag', () => {
+    const board = useOrdersBoard()
+    const data = useOrders()
+    board.mobile = false
+    board.setLayout('paired')
+    data.orders = [order('A')]
+    board.tag = 'Morning'
+    expect(board.reveal('A').cleared).toBe(true)
+    expect(board.tag).toBeNull()
+  })
+
+  it('keeps the tag chip on the two lists, where it filters scans only', () => {
+    const board = useOrdersBoard()
+    useOrders().orders = [order('A')]
+    board.mobile = true
+    board.tag = 'Morning'
+    expect(board.reveal('A').cleared).toBe(false)
+    expect(board.tag).toBe('Morning')
   })
 })

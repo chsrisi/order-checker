@@ -8,6 +8,7 @@ import { dayPairs, matchingPairs } from '../../lib/history'
 import { pickupCode } from '../../lib/orders'
 import { t } from '../../i18n'
 import { errorText } from '../../lib/errors'
+import WorkerDot from '../WorkerDot.vue'
 
 /**
  * One business day in History (V2_ORDERS_DELTA C2): each completed order next to the scans of
@@ -82,7 +83,7 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
             <span class="mono"><HighlightText :text="r.order.order_sn" :q="q" /></span>
             <NText v-if="pickupCode(r.order)" type="error"> · <HighlightText :text="pickupCode(r.order)" :q="q" /></NText>
             <NText depth="3" class="meta" tag="div">
-              <HighlightText :text="r.order.shipping_carrier ?? '—'" :q="q" /> · <HighlightText :text="r.order.owner_user ?? t('history.unclaimed')" :q="q" /> ·
+              <HighlightText :text="r.order.shipping_carrier ?? '—'" :q="q" /> · <WorkerDot :name="r.order.owner_user" /><HighlightText :text="r.order.owner_user ?? t('history.unclaimed')" :q="q" /> ·
               <HighlightText :text="r.order.recipient_address?.name ?? '—'" :q="q" />
             </NText>
           </div>
@@ -90,7 +91,7 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
             <div v-for="s in r.scans" :key="s.id" class="scan">
               <span class="mono"><HighlightText :text="s.content" :q="q" /></span>
               <NTag v-for="tag in s.tags" :key="tag" size="small" round style="margin-left: 6px"><HighlightText :text="tag" :q="q" /></NTag>
-              <NText depth="3" class="meta" tag="div"><HighlightText :text="s.owner_user ?? '—'" :q="q" />{{ t('history.scannedClosed', { scanned: formatShort(s.created_at), closed: formatShort(s.closed_at) }) }}</NText>
+              <NText depth="3" class="meta" tag="div"><WorkerDot :name="s.owner_user" /><HighlightText :text="s.owner_user ?? '—'" :q="q" />{{ t('history.scannedClosed', { scanned: formatShort(s.created_at), closed: formatShort(s.closed_at) }) }}</NText>
             </div>
             <NText v-if="!r.scans.length" depth="3" class="meta">{{ t('day.noScan', { at: formatShort(r.order.done_at) }) }}</NText>
           </div>
@@ -104,7 +105,7 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
             <div class="scan">
               <span class="mono"><HighlightText :text="s.content" :q="q" /></span>
               <NTag v-for="tag in s.tags" :key="tag" size="small" round style="margin-left: 6px"><HighlightText :text="tag" :q="q" /></NTag>
-              <NText depth="3" class="meta" tag="div"><HighlightText :text="s.owner_user ?? '—'" :q="q" />{{ t('history.scannedClosed', { scanned: formatShort(s.created_at), closed: formatShort(s.closed_at) }) }}</NText>
+              <NText depth="3" class="meta" tag="div"><WorkerDot :name="s.owner_user" /><HighlightText :text="s.owner_user ?? '—'" :q="q" />{{ t('history.scannedClosed', { scanned: formatShort(s.created_at), closed: formatShort(s.closed_at) }) }}</NText>
             </div>
           </div>
         </template>
