@@ -16,8 +16,13 @@ jsdom.
 npm ci
 npm run dev                    # http://localhost:5173/console/, API proxied to 127.0.0.1:8000
 OC_BACKEND=http://host:8000 npm run dev   # another backend
-npm run typecheck && npm test && npm run build
+npm run lint && npm run typecheck && npm test && npm run build
 ```
+
+ESLint (`eslint.config.js`, T14.4) runs the recommended rules of `@eslint/js`,
+`typescript-eslint` and `eslint-plugin-vue`, without the plugin's template layout rules: formatting
+is not linted. Suppress a finding only on its line, with the reason
+(`<!-- eslint-disable-line <rule> -- why -->` in a template).
 
 The dev server proxies the same paths as nginx (`/auth`, `/admin`, …, `/ws`), so the app is
 same-origin in development and production.

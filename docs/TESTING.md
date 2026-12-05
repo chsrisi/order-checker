@@ -184,7 +184,7 @@ add security scans, `ty`, the format check, console lint and a manual integratio
 | `backend` | `uv sync --locked` (fails when `uv.lock` is out of date with `pyproject.toml`), Ruff lint and `ruff format --check`, `ty check`, the full pytest suite (unit + contract v1 + PostgreSQL integration) |
 | `migrations` | `backend/scripts/ci_migration_gate.sh`: empty → head, and previous `v*` tag → head |
 | `android (client-android)` | Gradle `lint`, unit tests, debug build, unsigned release build |
-| `admin-web (Vue console)` | API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |
+| `admin-web (Vue console)` | ESLint (`npm run lint`), API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |
 | `flutter (client/admin)` | `flutter analyze` and `flutter test` (with `.env` copied from `.env.example`). Frozen v1 apps: not path-filtered, **not part of `ci-ok`** (CI_HARDENING_DELTA CQ4) |
 | `security (gitleaks)` | Secret scan, redacted: a PR's own commits; pushes and manual runs the full history. Config `.gitleaks.toml` (default rules; `docs/external/` allowlisted: vendor doc examples) |
 | `security (semgrep)` | SAST, `p/default`. Ignored paths in `.semgrepignore` (generated code, tests, archive, vendor docs, the v1 Flutter code). A false positive gets an inline `nosemgrep: <rule-id>` comment with the reason; in HTML/XML/Vue templates the comment must start with `nosemgrep` |

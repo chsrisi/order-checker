@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NAlert, NButton, NDatePicker, NEmpty, NInput, NRadioButton, NRadioGroup, NSpin, NTag, NText } from 'naive-ui'
 import DayGroup from './DayGroup.vue'
-import Hl from './Hl.vue'
+import HighlightText from './HighlightText.vue'
 import { api, type Schemas } from '../../api'
 import { withQuery } from '../../api/http'
 import { usePaged } from '../../lib/usePaged'
@@ -234,11 +234,11 @@ const countText = computed(() => {
     <template v-else-if="view === 'orders'">
       <div v-for="o in orders.items.value" :key="o.order_sn" class="row">
         <div>
-          <span class="mono"><Hl :text="o.order_sn" :q="q" /></span>
-          <NText v-if="pickupCode(o)" type="error"> · <Hl :text="pickupCode(o)" :q="q" /></NText>
+          <span class="mono"><HighlightText :text="o.order_sn" :q="q" /></span>
+          <NText v-if="pickupCode(o)" type="error"> · <HighlightText :text="pickupCode(o)" :q="q" /></NText>
           <NText depth="3" class="meta" tag="div">
-            <Hl :text="o.shipping_carrier ?? '—'" :q="q" /> · <Hl :text="o.owner_user ?? t('history.unclaimed')" :q="q" /> ·
-            <Hl :text="o.recipient_address?.name ?? '—'" :q="q" />
+            <HighlightText :text="o.shipping_carrier ?? '—'" :q="q" /> · <HighlightText :text="o.owner_user ?? t('history.unclaimed')" :q="q" /> ·
+            <HighlightText :text="o.recipient_address?.name ?? '—'" :q="q" />
           </NText>
         </div>
         <NText depth="3">{{ t('history.closedAt', { at: formatShort(o.done_at) }) }}</NText>
@@ -247,10 +247,10 @@ const countText = computed(() => {
     <template v-else>
       <div v-for="s in scans.items.value" :key="s.id" class="row">
         <div>
-          <span class="mono"><Hl :text="s.content" :q="q" /></span>
-          <NTag v-for="tag in s.tags" :key="tag" size="small" round style="margin-left: 6px"><Hl :text="tag" :q="q" /></NTag>
+          <span class="mono"><HighlightText :text="s.content" :q="q" /></span>
+          <NTag v-for="tag in s.tags" :key="tag" size="small" round style="margin-left: 6px"><HighlightText :text="tag" :q="q" /></NTag>
         </div>
-        <NText depth="3"><Hl :text="s.owner_user ?? '—'" :q="q" />{{ t('history.scannedClosed', { scanned: formatShort(s.created_at), closed: formatShort(s.closed_at) }) }}</NText>
+        <NText depth="3"><HighlightText :text="s.owner_user ?? '—'" :q="q" />{{ t('history.scannedClosed', { scanned: formatShort(s.created_at), closed: formatShort(s.closed_at) }) }}</NText>
       </div>
     </template>
 
