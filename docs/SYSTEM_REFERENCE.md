@@ -89,7 +89,7 @@ backend/
 frontend/client/              operator app: lib/{main,app_state,models}.dart, lib/screens/*
 frontend/admin/               admin web app: lib/{main,app_state,models,safe_storage*}.dart, lib/views/*,
                               nginx.conf.template, docker-entrypoint.sh
-.github/workflows/ci.yml      backend lint+tests, migration gate, flutter analyze/test per app
+.github/workflows/ci.yml      path-filtered jobs, security scans, ci-ok (TESTING.md "Continuous integration")
 ```
 
 ---
@@ -1111,8 +1111,12 @@ on). The client does not read `GET /meta`.
 - `backend/tests/integration/*_pg.py`: run only with `TEST_DATABASE_URL` pointing at a local
   database named `*_test`; schema from `alembic upgrade head`; covers locks, stock engine
   (both modes), sync, history, retention, outbound, migrations, seed.
-- CI (`.github/workflows/ci.yml`): `uv sync --locked`, Ruff, pytest with a
-  PostgreSQL service; migration gate; `flutter analyze` + `flutter test` per app.
+- CI (`.github/workflows/ci.yml`, hardened in step 14): a PR runs only the jobs whose files
+  changed. Backend: `uv sync --locked`, Ruff lint and format, `ty`, pytest with PostgreSQL;
+  migration gate; Android build and tests; console ESLint, `vue-tsc`, Vitest, build; security
+  scans (gitleaks, Semgrep, pip-audit, npm audit, dependency review); actionlint. `ci-ok` sums
+  them up and is the only required check. Flutter jobs run but don't count; a manual
+  `integration` job runs API smoke tests against a live backend. Details: TESTING.md.
 - Commands: TESTING.md and IMPLEMENTATION_PLAN §1.4.
 
 ---

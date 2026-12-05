@@ -4,6 +4,6 @@ useDefault = true
 
 [[allowlists]]
 # Vendor API docs copied verbatim: the TikTok Shop pages carry example tokens in their request
-# and response samples (CI_HARDENING_REVIEW §2 WS1, CI_HARDENING_DELTA CQ2). Not our secrets.
+# and response samples (docs/archive/CI_HARDENING_REVIEW.md §2 WS1, CI_HARDENING_DELTA CQ2). Not our secrets.
 description = "vendor documentation examples"
 paths = ['''^docs/external/''']

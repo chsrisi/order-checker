@@ -56,3 +56,16 @@ that is built. Their open questions and unfinished items are carried in
 
 Finding and decision IDs used across the code (`F-H3`, `A-10b`, `D4.3`, `P-4`, …) are
 defined in these files.
+
+## Archived 2026-12-05: CI hardening (step 14)
+
+Step 14 closed with [CI_HARDENING_DELTA](CI_HARDENING_DELTA.md) round 2, at `dev` after #45. What
+CI does now is in [TESTING.md](../TESTING.md) "Continuous integration"; follow-ups are in
+[TODO.md](../../TODO.md).
+
+| File | What it was |
+|---|---|
+| [CI_HARDENING_SPEC.md](CI_HARDENING_SPEC.md) | The maintainer's spec: security scans, drift checks, type checking, lint, pipeline hygiene (WS1–WS7) |
+| [CI_HARDENING_REVIEW.md](CI_HARDENING_REVIEW.md) | The spec checked against the code at `4ecf0dd`: WS2 and WS5 already enforced, the audit findings, corrections |
+| [CI_HARDENING_DELTA.md](CI_HARDENING_DELTA.md) | Its decisions: `ty`, no Flutter CI, CQ1–CQ5 (round 1); step closed (round 2) |
+
