@@ -1,0 +1,226 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, defineComponent, h, nextTick, type App } from 'vue'
+import { createPinia, type Pinia } from 'pinia'
+import { NDialogProvider, NMessageProvider } from 'naive-ui'
+import { ApiError } from '../api/http'
+
+/**
+ * The console Finder tray (T17.4, T17.5, delta Q1–Q5): the page at both widths, the head that
+ * opens the map, the selection that drives the sidebar / panel and the highlight, and the
+ * fallbacks without a layout or with the server's switch off.
+ */
+const grid = { colX: [0, 10, 20, 30], rowY: [0, 10, 20] }
+const layoutBody = {
+  version: 2,
+  locationRule: 'exact',
+  floors: [
+    {
+      index: 1, name: 'Lantai 1', grid, outlines: { below: [], right: [] },
+      regions: [
+        { id: 'L1-floor', kind: 'floor', cells: [[1, 1, 3], [2, 1, 3]] },
+        { id: 'L1-a', kind: 'cluster', name: 'A', label: 'L1 Cluster 1', locations: ['101'], cells: [[1, 1, 1]], labelAt: [5, 5] },
+      ],
+    },
+    {
+      index: 2, name: 'Lantai 2', grid, outlines: { below: [], right: [] },
+      regions: [
+        { id: 'L2-floor', kind: 'floor', cells: [[1, 1, 3], [2, 1, 3]] },
+        { id: 'L2-b', kind: 'cluster', name: 'B', label: 'L2 Cluster 1', locations: ['203'], cells: [[1, 2, 2]], labelAt: [15, 5] },
+      ],
+    },
+  ],
+}
+let mapFlag = true
+let layoutAnswer: () => Response | Error = () => new Response(JSON.stringify(layoutBody), { headers: { ETag: '"1"' } })
+vi.mock('../api', () => ({
+  api: () => ({
+    get: async (path: string) => (path === '/meta' ? { features: { warehouse_map: mapFlag } } : []),
+    page: async () => ({ items: [], total: 0 }),
+    send: async () => {
+      const answer = layoutAnswer()
+      if (answer instanceof Error) throw answer
+      return answer
+    },
+    post: async () => ({ token: 't' }),
+    file: async () => ({ blob: new Blob(), name: 'x' }),
+  }),
+}))
+
+const rows = [
+  { id: 1, sku: 'A1', stock: 4, location: '101', item_name: 'Alpha' },
+  { id: 2, sku: 'A1', stock: 6, location: '203', item_name: 'Alpha' },
+  { id: 3, sku: 'B1', stock: 2, location: '203', item_name: 'Beta' },
+  { id: 4, sku: 'C1', stock: 1, location: null, item_name: 'Gamma' },
+]
+
+let host: HTMLElement
+let app: App
+let pinia: Pinia
+function width(mobile: boolean) {
+  window.matchMedia = ((query: string) => ({ matches: mobile, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+}
+async function mount() {
+  const { useStock } = await import('../stores/stock')
+  const view = (await import('./StockView.vue')).default
+  pinia = createPinia()
+  host = document.createElement('div')
+  document.body.append(host)
+  app = createApp(defineComponent({ render: () => h(NMessageProvider, () => h(NDialogProvider, () => h(view))) }))
+  app.use(pinia)
+  useStock(pinia).rows = rows
+  useStock(pinia).loaded = true
+  app.mount(host)
+  await settle()
+}
+const settle = async () => {
+  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0))
+  await nextTick()
+}
+const q = (sel: string) => host.querySelector<HTMLElement>(sel)
+
+beforeEach(() => {
+  mapFlag = true
+  layoutAnswer = () => new Response(JSON.stringify(layoutBody), { headers: { ETag: '"1"' } })
+})
+afterEach(() => {
+  app.unmount()
+  host.remove()
+})
+
+describe('Stock & finder tray, desktop', () => {
+  beforeEach(() => width(false))
+
+  it('shows the head collapsed with no map; clicking it opens the map with a floor chip row', async () => {
+    await mount()
+    expect(q('[data-testid="map-head"]')).not.toBeNull()
+    expect(q('[data-testid="floor-map"]')).toBeNull()
+    q('[data-testid="map-head"]')!.click()
+    await settle()
+    expect(q('[data-testid="floor-map"]')).not.toBeNull()
+    expect(q('[data-testid="tray-side"]')).toBeNull()
+  })
+
+  it('selecting an item opens the map on its floor, highlights its cluster and fills the sidebar', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
+    await settle()
+    expect(q('[data-testid="tray-side"]')!.textContent).toContain('A1')
+    // Most stock is on Lantai 2 (203): the map starts there, with chips for both floors.
+    expect(q('[data-testid="floor-map"]')!.getAttribute('aria-label')).toContain('Lantai 2')
+    expect(q('[data-testid="map-floor-1"]')).not.toBeNull()
+    expect(q('[data-region="L2-b"]')!.getAttribute('aria-pressed')).toBe('true')
+    expect(q('[data-testid="map-head"]')!.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('a cluster tap lists the items stored there in the sidebar', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    useFinderTray(pinia).toggle() // open by hand, nothing selected
+    await settle()
+    q('[data-region="L1-a"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    expect(useFinderTray(pinia).selection).toMatchObject({ kind: 'location', locations: ['101'] })
+    expect(q('[data-testid="tray-side"]')!.textContent).toContain('A1')
+    expect(q('[data-testid="tray-side"]')!.textContent).not.toContain('B1')
+  })
+
+  it('a search that is a location adds a bin row that opens its items', async () => {
+    await mount()
+    const input = host.querySelector<HTMLInputElement>('input')!
+    input.value = '203'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    const row = q('[data-testid="bin-row"]')!
+    expect(row.textContent).toContain('203')
+    expect(row.textContent).toContain('2') // two items
+    row.click()
+    await settle()
+    const side = q('[data-testid="tray-side"]')!.textContent!
+    expect(side).toContain('A1')
+    expect(side).toContain('B1')
+  })
+
+  it('an item on no cluster says it is not on the map', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const { useStock } = await import('../stores/stock')
+    useStock(pinia).rows = [...rows, { id: 5, sku: 'Z9', stock: 3, location: '999', item_name: 'Zed' }]
+    useFinderTray(pinia).select({ kind: 'item', sku: 'Z9' })
+    await settle()
+    expect(q('[data-testid="not-on-map"]')!.textContent).toContain('999')
+  })
+
+  it('a manual collapse sticks while the head text names the selection', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const tray = useFinderTray(pinia)
+    tray.select({ kind: 'item', sku: 'A1' })
+    await settle()
+    q('[data-testid="map-head"]')!.click()
+    await settle()
+    tray.select({ kind: 'item', sku: 'B1' })
+    await settle()
+    expect(q('[data-testid="floor-map"]')).toBeNull()
+    expect(q('[data-testid="map-head"]')!.textContent).toContain('L2 Cluster 1')
+  })
+})
+
+describe('Stock & finder tray, fallbacks', () => {
+  beforeEach(() => width(false))
+
+  it('the server switch off: no head and no map, the sidebar still works', async () => {
+    mapFlag = false
+    await mount()
+    expect(q('[data-testid="map-head"]')).toBeNull()
+    const { useFinderTray } = await import('../stores/finderTray')
+    useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
+    await settle()
+    expect(q('[data-testid="floor-map"]')).toBeNull()
+    expect(q('[data-testid="tray-side"]')).not.toBeNull()
+  })
+
+  it('no layout installed: no head', async () => {
+    layoutAnswer = () => new ApiError(404, 'No warehouse layout installed', 'layout_missing')
+    await mount()
+    expect(q('[data-testid="map-head"]')).toBeNull()
+  })
+
+  it('a layout without a drawing (labels only) draws no map', async () => {
+    layoutAnswer = () => new Response(JSON.stringify({ version: 2, locationRule: 'exact', floors: [{ index: 1, name: 'L1', regions: [{ id: 'x', kind: 'cluster', locations: ['101'], label: 'L1 Cluster 1' }] }] }))
+    await mount()
+    expect(q('[data-testid="map-head"]')).toBeNull()
+  })
+})
+
+describe('Stock & finder tray, phone', () => {
+  beforeEach(() => width(true))
+
+  it('the head sits above the cards; an item opens the bottom panel, not the sidebar or a drawer', async () => {
+    await mount()
+    expect(q('[data-testid="map-head"]')).not.toBeNull()
+    expect(q('[data-testid="tray-side"]')).toBeNull()
+    const { useFinderTray } = await import('../stores/finderTray')
+    useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
+    await settle()
+    expect(q('[data-testid="tray-panel"]')).not.toBeNull()
+    expect(q('[data-testid="tray-side"]')).toBeNull()
+    expect(q('[data-testid="floor-map"]')).not.toBeNull() // half-height panel: the map stays
+  })
+
+  it('the larger panel collapses the map without making it a manual choice', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const tray = useFinderTray(pinia)
+    tray.select({ kind: 'item', sku: 'A1' })
+    await settle()
+    q('[data-testid="panel-size"]')!.click()
+    await settle()
+    expect(q('[data-testid="tray-panel"]')!.className).toContain('large')
+    expect(q('[data-testid="floor-map"]')).toBeNull()
+    expect(tray.manuallyCollapsed).toBe(false)
+    tray.select({ kind: 'item', sku: 'B1' }) // a new pick under the large panel
+    await settle()
+    expect(q('[data-testid="floor-map"]')).toBeNull()
+  })
+})

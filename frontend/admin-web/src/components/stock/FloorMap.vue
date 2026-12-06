@@ -1,0 +1,242 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { NButton, useThemeVars } from 'naive-ui'
+import { isCluster, regionWidth, type MapFloor } from '../../lib/floorMap'
+import type { LayoutRegion } from '../../lib/locations'
+import { t } from '../../i18n'
+
+/**
+ * One floor of the warehouse as SVG (T17.3, P-268): clusters light with their name, landmarks
+ * tinted, the floor as the background, unnamed clusters as outlines only. A highlighted cluster
+ * never relies on colour alone: strong fill, thick outline and its label in bold on a tag.
+ * Wheel or ＋ − to zoom (1–5×), drag to pan, click or Enter on a cluster to select it.
+ */
+const props = defineProps<{ floor: MapFloor; highlighted: Set<string> }>()
+const emit = defineEmits<{ select: [region: LayoutRegion] }>()
+
+const theme = useThemeVars()
+const W = computed(() => props.floor.grid.colX[props.floor.grid.colX.length - 1]!)
+const H = computed(() => props.floor.grid.rowY[props.floor.grid.rowY.length - 1]!)
+
+const zoom = ref(1)
+const pan = ref({ x: 0, y: 0 }) // top-left of the view, in drawing units
+watch(() => props.floor.index, reset)
+function reset() {
+  zoom.value = 1
+  pan.value = { x: 0, y: 0 }
+}
+function clamp() {
+  const vw = W.value / zoom.value
+  const vh = H.value / zoom.value
+  pan.value = { x: Math.min(Math.max(pan.value.x, 0), W.value - vw), y: Math.min(Math.max(pan.value.y, 0), H.value - vh) }
+}
+function zoomBy(factor: number, at?: { x: number; y: number }) {
+  const before = zoom.value
+  const next = Math.min(5, Math.max(1, before * factor))
+  if (next === before) return
+  // Keep the point under the cursor (or the centre) where it is.
+  const cx = at?.x ?? pan.value.x + W.value / before / 2
+  const cy = at?.y ?? pan.value.y + H.value / before / 2
+  pan.value = { x: cx - (cx - pan.value.x) * (before / next), y: cy - (cy - pan.value.y) * (before / next) }
+  zoom.value = next
+  clamp()
+}
+const viewBox = computed(() => `${pan.value.x} ${pan.value.y} ${W.value / zoom.value} ${H.value / zoom.value}`)
+
+const svg = ref<SVGSVGElement | null>(null)
+const pxWidth = ref(600)
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  if (!svg.value || typeof ResizeObserver === 'undefined') return
+  observer = new ResizeObserver(([entry]) => (pxWidth.value = entry?.contentRect.width || pxWidth.value))
+  observer.observe(svg.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
+/** Screen pixels per drawing unit at the current zoom. */
+const scale = computed(() => (pxWidth.value / W.value) * zoom.value)
+
+function toDrawing(e: { clientX: number; clientY: number }) {
+  const box = svg.value!.getBoundingClientRect()
+  return { x: pan.value.x + ((e.clientX - box.left) / box.width) * (W.value / zoom.value), y: pan.value.y + ((e.clientY - box.top) / box.height) * (H.value / zoom.value) }
+}
+function onWheel(e: WheelEvent) {
+  zoomBy(e.deltaY < 0 ? 1.25 : 0.8, toDrawing(e))
+}
+let drag: { x: number; y: number; moved: boolean } | null = null
+let suppressClick = false
+function onDown(e: PointerEvent) {
+  drag = { x: e.clientX, y: e.clientY, moved: false }
+}
+function onMove(e: PointerEvent) {
+  if (!drag || zoom.value === 1) return
+  const dx = e.clientX - drag.x
+  const dy = e.clientY - drag.y
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return
+  drag.moved = true
+  const unit = 1 / scale.value
+  pan.value = { x: pan.value.x - dx * unit, y: pan.value.y - dy * unit }
+  drag.x = e.clientX
+  drag.y = e.clientY
+  clamp()
+}
+function onUp() {
+  suppressClick = !!drag?.moved
+  drag = null
+}
+function pick(region: LayoutRegion) {
+  if (suppressClick) {
+    suppressClick = false
+    return
+  }
+  emit('select', region)
+}
+
+const fillOf = (r: LayoutRegion) =>
+  props.highlighted.has(r.id) ? theme.value.primaryColor : r.kind === 'floor' ? theme.value.cardColor : r.kind === 'cluster' ? (r.name ? theme.value.tableHeaderColor : theme.value.cardColor) : theme.value.warningColor
+/** Landmarks are tinted, not loud: the highlight is the only strong colour on the map. */
+const opacityOf = (r: LayoutRegion) => (r.kind === 'stairs' || r.kind === 'lift' || r.kind === 'wc' ? 0.3 : 1)
+const clickable = (r: LayoutRegion) => isCluster(r) && !!r.locations?.length
+
+function rects(r: LayoutRegion) {
+  const { colX, rowY } = props.floor.grid
+  return (r.cells ?? []).map(([row, c0, c1]) => ({ x: colX[c0! - 1]!, y: rowY[row! - 1]!, w: colX[c1!]! - colX[c0! - 1]!, h: rowY[row!]! - rowY[row! - 1]! }))
+}
+/** Floor first, then everything else; the highlighted last so its edge is on top. */
+const ordered = computed(() => {
+  const rank = (r: LayoutRegion) => (r.kind === 'floor' ? 0 : props.highlighted.has(r.id) ? 2 : 1)
+  return [...props.floor.regions].sort((a, b) => rank(a) - rank(b))
+})
+const lines = computed(() => {
+  const { colX, rowY } = props.floor.grid
+  const out: Array<[number, number, number, number]> = []
+  for (const [r, c] of props.floor.outlines.below) if (c! >= 1 && c! < colX.length && r! >= 0 && r! < rowY.length) out.push([colX[c! - 1]!, rowY[r!]!, colX[c!]!, rowY[r!]!])
+  for (const [c, r] of props.floor.outlines.right) if (r! >= 1 && r! < rowY.length && c! >= 0 && c! < colX.length) out.push([colX[c!]!, rowY[r! - 1]!, colX[c!]!, rowY[r!]!])
+  return out
+})
+/** The edges of the highlighted clusters: a cell side whose neighbour is outside the region. */
+const hitEdges = computed(() => {
+  const { colX, rowY } = props.floor.grid
+  const out: Array<[number, number, number, number]> = []
+  for (const region of props.floor.regions) {
+    if (!props.highlighted.has(region.id)) continue
+    const inside = new Set((region.cells ?? []).flatMap(([r, c0, c1]) => Array.from({ length: c1! - c0! + 1 }, (_, i) => `${r},${c0! + i}`)))
+    for (const key of inside) {
+      const [r, c] = key.split(',').map(Number) as [number, number]
+      const x0 = colX[c - 1]!, x1 = colX[c]!, y0 = rowY[r - 1]!, y1 = rowY[r]!
+      if (!inside.has(`${r - 1},${c}`)) out.push([x0, y0, x1, y0])
+      if (!inside.has(`${r + 1},${c}`)) out.push([x0, y1, x1, y1])
+      if (!inside.has(`${r},${c - 1}`)) out.push([x0, y0, x0, y1])
+      if (!inside.has(`${r},${c + 1}`)) out.push([x1, y0, x1, y1])
+    }
+  }
+  return out
+})
+/** Plain labels show only when they fit their region at this zoom; highlighted ones always. */
+const labels = computed(() =>
+  props.floor.regions
+    .filter((r) => r.labelAt && (r.name || r.label))
+    .map((r) => {
+      const hit = props.highlighted.has(r.id)
+      const text = hit ? (r.label ?? r.name!) : r.name!
+      const fontPx = hit ? 12 : 10
+      const widthPx = text.length * fontPx * 0.6
+      const half = (widthPx / 2 + 6) / scale.value
+      const x = hit ? Math.min(Math.max(r.labelAt![0]!, pan.value.x + half), pan.value.x + W.value / zoom.value - half) : r.labelAt![0]!
+      return { id: r.id, text, hit, x, y: r.labelAt![1]!, fontPx, widthPx, show: hit || widthPx <= regionWidth(props.floor, r) * scale.value }
+    })
+    .filter((l) => l.show),
+)
+const describe = (r: LayoutRegion) => `${r.label ?? r.name ?? r.id}: ${(r.locations ?? []).join(', ')}`
+</script>
+
+<template>
+  <div class="floor-map">
+    <svg
+      ref="svg"
+      shape-rendering="crispEdges"
+      :viewBox="viewBox"
+      role="group"
+      :aria-label="t('finder.map.description', { floor: floor.name })"
+      data-testid="floor-map"
+      @wheel.prevent="onWheel"
+      @pointerdown="onDown"
+      @pointermove="onMove"
+      @pointerup="onUp"
+      @pointerleave="onUp"
+    >
+      <template v-for="r in ordered" :key="r.id">
+        <g
+          v-if="clickable(r)"
+          class="cluster"
+          :data-region="r.id"
+          role="button"
+          tabindex="0"
+          :aria-label="describe(r)"
+          :aria-pressed="highlighted.has(r.id)"
+          @click="pick(r)"
+          @keydown.enter.prevent="emit('select', r)"
+          @keydown.space.prevent="emit('select', r)"
+        >
+          <rect v-for="(c, i) in rects(r)" :key="i" :x="c.x" :y="c.y" :width="c.w" :height="c.h" :fill="fillOf(r)" />
+        </g>
+        <g v-else :data-region="r.id">
+          <rect v-for="(c, i) in rects(r)" :key="i" :x="c.x" :y="c.y" :width="c.w" :height="c.h" :fill="fillOf(r)" :fill-opacity="opacityOf(r)" />
+        </g>
+      </template>
+      <g :stroke="theme.borderColor" :stroke-width="1 / scale" pointer-events="none">
+        <line v-for="(l, i) in lines" :key="i" :x1="l[0]" :y1="l[1]" :x2="l[2]" :y2="l[3]" />
+      </g>
+      <g :stroke="theme.textColor1" :stroke-width="4 / scale" stroke-linecap="square" pointer-events="none">
+        <line v-for="(l, i) in hitEdges" :key="i" :x1="l[0]" :y1="l[1]" :x2="l[2]" :y2="l[3]" />
+      </g>
+      <g pointer-events="none" text-anchor="middle">
+        <template v-for="l in labels" :key="l.id">
+          <rect
+            v-if="l.hit"
+            :x="l.x - (l.widthPx / 2 + 6) / scale"
+            :y="l.y - (l.fontPx / 2 + 4) / scale"
+            :width="(l.widthPx + 12) / scale"
+            :height="(l.fontPx + 8) / scale"
+            :rx="(l.fontPx / 2 + 4) / scale"
+            :fill="theme.cardColor"
+            :stroke="theme.textColor1"
+            :stroke-width="1 / scale"
+          />
+          <text :x="l.x" :y="l.y" dominant-baseline="central" :font-size="l.fontPx / scale" :font-weight="l.hit ? 700 : 400" :fill="l.hit ? theme.textColor1 : theme.textColor3">{{ l.text }}</text>
+        </template>
+      </g>
+    </svg>
+    <div class="zoom">
+      <NButton size="tiny" :aria-label="t('finder.map.zoomIn')" :disabled="zoom >= 5" @click="zoomBy(1.5)">＋</NButton>
+      <NButton size="tiny" :aria-label="t('finder.map.zoomOut')" :disabled="zoom <= 1" @click="zoomBy(1 / 1.5)">－</NButton>
+      <NButton size="tiny" :aria-label="t('finder.map.reset')" :disabled="zoom === 1" @click="reset">⟲</NButton>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.floor-map {
+  position: relative;
+}
+svg {
+  display: block;
+  width: 100%;
+  max-height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+.cluster {
+  cursor: pointer;
+}
+.cluster:focus-visible {
+  outline: 2px solid currentColor;
+}
+.zoom {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+</style>

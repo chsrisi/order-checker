@@ -141,19 +141,10 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   tracking number appears, which `district_info` level is the city). Then MARKETPLACE_REVIEW §5
   questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
 
-- **Console Finder tray in Stock & finder** (requested 2026-12-06, planned, not built): a tray like the
-  Android one (T13.4) in the console's Warehouse → Stock & finder. Layout on desktop:
-
-  ```
-  tables | info
-  -------| sidebar
-   map   |
-  ```
-
-  The tables top left, the map below them, the info sidebar on the right for the whole height.
-  Replaces the backlog's "A map in the console" (S9). Spec and decisions:
-  `docs/CONSOLE_FINDER_TRAY_SPEC.md`, `docs/CONSOLE_FINDER_TRAY_DELTA.md`; planned as step 17
-  (T17.1–T17.6, tracker rows todo), for v0.11.0. Nothing built.
+- **Console Finder tray in Stock & finder** (built 2026-12-06, T17.1–T17.5; **waiting for the
+  maintainer's UX acceptance** at both widths; then T17.6 closes it: archive
+  `docs/CONSOLE_FINDER_TRAY_SPEC.md` and `_DELTA.md`, remove this item and the backlog row
+  "A map in the console"). Ships in v0.11.0.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:
