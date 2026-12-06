@@ -141,10 +141,23 @@ session store (token placement, shared refresh, revocation) and the WS client.
 
 The API models are generated from `backend/openapi/v2.json` at build time, so a contract
 change shows up as a compile error or a failing model test. Emulator checks use an API 30
-image (Android 11, like the MT67). Small_Phone (360×640 dp) is taller than the scanner: check
-layouts also on a short AVD, 480×854 at 240 dpi with `hw.mainKeys=no` (320×569 dp with the
-3-button bar), which reproduced the device-day cut of the Home menu (V2_DEVICE_DAY_TODO
-findings).
+image (Android 11, like the MT67).
+
+**Target device: the Newland MT67** (recorded on device day 2, 2026-12-06):
+
+| Property | Value |
+|---|---|
+| Model (`ro.product.model`) | `NLS-MT67` |
+| Build (`ro.build.display.id`) | `MT67-GL_V3.02.013_111012` |
+| Android | 11 (API 30), Play services present |
+| Screen (`wm size`, `wm density`) | 480×800 px at 240 dpi (hdpi) = 320×533 dp, before the status bar and the 3-button bar |
+| Input | hardware scanner as a keyboard wedge; no soft keyboard while scanning |
+
+Every Android screen is checked at this size before it is done: an AVD with 480×800 at 240 dpi
+and `hw.mainKeys=no`, on the API 30 image. Small_Phone (360×640 dp) and the older 480×854
+short AVD are both taller than the scanner, so a screen that fits there can still be cut on the
+MT67 (device day 1 finding 3, archive/V2_DEVICE_DAY_TODO). Record new device facts here when the
+fleet changes.
 
 ## Test conventions
 
@@ -196,7 +209,7 @@ add security scans, `ty`, the format check, console lint and a manual integratio
 | `admin-web (Vue console)` | ESLint (`npm run lint`), API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |
 | `flutter (client/admin)` | `flutter analyze` and `flutter test` (with `.env` copied from `.env.example`). Frozen v1 apps: not path-filtered, **not part of `ci-ok`** (CI_HARDENING_DELTA CQ4) |
 | `security (gitleaks)` | Secret scan, redacted: a PR's own commits; pushes and manual runs the full history. Config `.gitleaks.toml` (default rules; `docs/external/` allowlisted: vendor doc examples) |
-| `security (semgrep)` | SAST, `p/default`. Ignored paths in `.semgrepignore` (generated code, tests, archive, vendor docs, the v1 Flutter code). A false positive gets an inline `nosemgrep: <rule-id>` comment with the reason; in HTML/XML/Vue templates the comment must start with `nosemgrep` |
+| `security (semgrep)` | SAST, `p/default`. Ignored paths in `.semgrepignore` (generated code, tests, archive, vendor docs, the v1 Flutter code). A false positive gets an inline `nosemgrep: <rule-id>` comment with the reason; in HTML/XML/Vue templates the comment must start with `nosemgrep`. Markdown in `docs/` is scanned too: a literal WebSocket URL scheme without TLS (`ws` followed by `://`) fails `detect-insecure-websocket`, so write it as "`http` → `ws`" |
 | `security (pip-audit)` | Backend runtime dependencies from `uv.lock` (`uv export`, then `pip-audit --disable-pip --no-deps`) |
 | `security (npm audit)` | Console runtime dependencies, fails on high or critical |
 | `security (dependency review)` | PRs only: dependencies the PR adds or changes, fails on high (needs the dependency graph, on since 2026-12-05) |
@@ -224,7 +237,9 @@ podman run --rm -v "$PWD:/src:Z" -w /src docker.io/semgrep/semgrep:1.188.0 \
 ```
 
 (From the main checkout: in a `git worktree`, `.git` is a file and gitleaks needs the main
-checkout's `.git` directory.) Actions are pinned to commit SHAs with the version in a trailing
+checkout's `.git` directory.) If the Semgrep run stops with "failed to change selinux label" (a
+file under `backend/data/` owned by another user), scan a copy of the changed files instead:
+copy them into an empty directory and mount that. Actions are pinned to commit SHAs with the version in a trailing
 comment; update both together (Dependabot does).
 
 ### Repository settings (maintainer; T14.6)

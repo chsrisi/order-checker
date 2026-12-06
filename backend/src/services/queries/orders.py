@@ -238,7 +238,10 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
     status, ship-by, split flag, carrier and items refreshed; their recipient row and buyer
     note are updated only while the order is inside the retention window (A-10b), and a
     purged recipient row is never recreated. Packages whose tracking lookup failed are
-    skipped and keep their previous values.
+    skipped and keep their previous values. For an order whose answer lists packages, the
+    stored packages Shopee no longer returns get ``superseded_at`` (a re-arranged shipment
+    has a new package number); nothing is deleted, an empty list changes nothing and a
+    returned package loses the mark (T16.3).
 
     Returns who claimed an order that left the active list here, for example one cancelled or
     shipped on Shopee: their lists are stale (V2_PICKING_DELTA Q83).
@@ -247,9 +250,7 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
     cutoff = as_utc(now or datetime.now(UTC)) - timedelta(days=config.RECIPIENT_RETENTION_DAYS)
     details = [d for chunk, _, _ in chunk_results for d in chunk]
     order_sns = [d.order_sn for d in details]
-    all_package_nums = [
-        pkg.package_number for d in details if d.package_list for pkg in d.package_list
-    ]
+    stamp = as_utc(now or datetime.now(UTC))
 
     with get_db() as db:
         existing_orders = {
@@ -260,12 +261,15 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
                 .options(selectinload(ShopeeOrder.recipient_address))
             ).scalars()
         }
-        existing_infos = {
-            info.package_number: info
-            for info in db.execute(
-                select(ShopeeOrderInfo).filter(ShopeeOrderInfo.package_number.in_(all_package_nums))
-            ).scalars()
-        }
+        # Keyed by order too: the same package number is unique only within an order (T16.2).
+        existing_infos: dict[tuple[str, str], ShopeeOrderInfo] = {}
+        infos_by_order: dict[str, list[ShopeeOrderInfo]] = {}
+        for info in db.execute(
+            select(ShopeeOrderInfo).filter(ShopeeOrderInfo.order_sn.in_(order_sns))
+        ).scalars():
+            infos_by_order.setdefault(info.order_sn, []).append(info)
+            if info.package_number is not None:
+                existing_infos[(info.order_sn, info.package_number)] = info
 
         for order_details_list, tracking_map, fail_pkgs in chunk_results:
             for order_detail in order_details_list:
@@ -313,10 +317,24 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
                 db.add_all(_item_rows(order_detail))
                 note = order_detail.note if keep_buyer_data else None
 
+                # T16.3: Shopee gives a re-arranged shipment a new package number and stops
+                # returning the old one. Mark such rows superseded, only when the answer lists
+                # packages at all (an empty list proves nothing) and clear the mark of a package
+                # that is returned again. Dead packages Shopee still returns stay as they are.
+                returned = {pkg.package_number for pkg in order_detail.package_list or []}
+                if returned:
+                    for old in infos_by_order.get(order_detail.order_sn, []):
+                        if old.package_number is None:
+                            continue
+                        if old.package_number in returned:
+                            old.superseded_at = None
+                        elif old.superseded_at is None:
+                            old.superseded_at = stamp
+
                 for pkg in order_detail.package_list or []:
                     if pkg.package_number in fail_pkgs:
                         continue
-                    info = existing_infos.get(pkg.package_number)
+                    info = existing_infos.get((order_detail.order_sn, pkg.package_number))
                     tracking_number = pickup_code = None
                     if (
                         order_detail.order_status != "READY_TO_SHIP"
@@ -366,6 +384,27 @@ def local_active_order_sns(exclude: Iterable[str] = ()) -> list[str]:
             )
         ).scalars()
         return [sn for sn in sns if sn not in excluded]
+
+
+def multi_package_order_sns() -> list[str]:
+    """Orders with more than one stored package row: the ones a re-arranged shipment may have
+    left a stale row on (T16.5). Read by `scripts.reconcile_packages`."""
+    with get_db() as db:
+        return list(
+            db.execute(
+                select(ShopeeOrderInfo.order_sn)
+                .group_by(ShopeeOrderInfo.order_sn)
+                .having(func.count(ShopeeOrderInfo.id) > 1)
+                .order_by(ShopeeOrderInfo.order_sn)
+            ).scalars()
+        )
+
+
+def count_superseded_packages() -> int:
+    with get_db() as db:
+        return db.execute(
+            select(func.count(ShopeeOrderInfo.id)).where(ShopeeOrderInfo.superseded_at.isnot(None))
+        ).scalar_one()
 
 
 def purge_recipient_data(cutoff: datetime) -> tuple[int, int]:

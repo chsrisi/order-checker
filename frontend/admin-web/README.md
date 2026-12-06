@@ -2,7 +2,8 @@
 
 The new admin app, served at **`/console/`** next to the Flutter admin at `/` until that one
 retires (V2_DELTA D1, IMPLEMENTATION_PLAN step 7). Screens are rebuilt one at a time for better
-UX, not ported (V2_DELTA Delta 5); each starts with a brief in `docs/V2_UX.md`.
+UX, not ported (V2_DELTA Delta 5). How the screens behave and the rules they follow: `docs/UX.md`
+(a new screen starts with a brief in its feature's spec; the history is `docs/archive/V2_UX.md`).
 
 Stack (V2_DELTA Q13): Vue 3, Vite, Vue Router, Pinia, Naive UI, `bwip-js` (barcodes and QR
 codes, V2_DEVICE_CONTROL_DELTA DC13; import per symbology, e.g. `qrcode` + `drawingSVG` from

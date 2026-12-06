@@ -61,7 +61,9 @@ from .orders import (
     sync_shopee_orders_to_db,
     active_orders_query,
     purge_recipient_data,
+    count_superseded_packages,
     local_active_order_sns,
+    multi_package_order_sns,
     ACTIVE_ORDER_STATUSES,
 )
 from .stocks import (
@@ -169,7 +171,9 @@ __all__ = [
     "sync_shopee_orders_to_db",
     "active_orders_query",
     "purge_recipient_data",
+    "count_superseded_packages",
     "local_active_order_sns",
+    "multi_package_order_sns",
     "transfer_order",
     "ACTIVE_ORDER_STATUSES",
     "update_or_move_stock",

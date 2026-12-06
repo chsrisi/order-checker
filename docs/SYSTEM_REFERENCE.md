@@ -1,9 +1,9 @@
 # System reference
 
-Header checked **2026-12-05** at `dev` `61009b9`: backend `0.9.0`
+Header checked **2026-12-06** at `dev` `9982d88`: backend `0.10.0`
 (`backend/pyproject.toml`), operator client contracts **v1** (root,
-frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `d7e9a1c3b5f2` (device
-config, T8.5), Android app 2.5.0 (versionCode 9). Sections carry their own dates where they
+frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `a8c2e4f6b1d3` (order_info
+superseded, T16.2), Android app 2.5.0 (versionCode 9). Sections carry their own dates where they
 were last brought up to date.
 
 This file describes what the code does now, precisely enough to reason about behaviour
@@ -35,7 +35,7 @@ and the implementation plan.
 | **Admin** | A user with `scope = "admin"`, using the console (`frontend/admin-web`) or the Flutter admin web app (`frontend/admin`). The startup seed creates `ADMIN_USERNAME`; a dev creates others (T11.3). |
 | **Dev** | A user with `scope = "dev"` (T11.3): everything an admin does plus managing admin accounts and the dev tools; never works orders. Created only by `scripts.create_account`. |
 | **Order** | A Shopee order, key `order_sn` (string, starts with `YYMMDD`). Table `shopee.orders`. |
-| **Package / info** | One Shopee package of an order (`shopee.order_info`). A split order (`split_up = true`) has several. Carries tracking number, pickup code, logistics status and buyer note. |
+| **Package / info** | One Shopee package of an order (`shopee.order_info`). A real split has several *live* packages; a re-arranged shipment leaves a dead or superseded one beside the live one (T16.3). Carries tracking number, pickup code, logistics status and buyer note. |
 | **Active order** | `done = false` AND `status IN (READY_TO_SHIP, PROCESSED, RETRY_SHIP)` (`queries/orders.py: active_orders_query`). Only active orders appear in order lists. There is no ship-by cutoff (V2_ORDERS_DELTA F4): a late order stays active until the sync sees it leave those statuses. |
 | **Claim / acquire** | Setting `shopee.orders.owner_user` to an operator. Atomic; see §7.2. |
 | **Pick entry (PIE)** | Row in `orders.pick_item_entries`: "user U picked `qty` of resolved SKU S, optionally for order O". One row per `(sku, order_sn, owner_user)` by construction (not by constraint). `order_sn = NULL` means a *general* (unassigned) pick, unless `task_line_id` is set: then it is a **task pick** (§7.10), which no order or unassigned path ever sees. |
@@ -189,9 +189,15 @@ column was `created_at` before migration `bcc1283662c5`); `owner_user` FK → us
 (claim); `status` (Shopee order status string); `shipping_carrier` nullable (carrier of the
 first package); `done` bool default false; `done_at` nullable.
 
-**`shopee.order_info`** (one row per package): `id` PK; `order_sn` FK; `package_number`;
-`logistics_status`; `tracking_number` (indexed); `pickup_code`; `note` (buyer note, copied to
+**`shopee.order_info`** (one row per package, unique `(order_sn, package_number)`): `id` PK; `order_sn` FK; `package_number`;
+`logistics_status`; `superseded_at` (nullable: Shopee stopped returning the package, T16.2);
+`tracking_number` (indexed); `pickup_code`; `note` (buyer note, copied to
 every package row; cleared by retention).
+`logistics_status` is stored as Shopee sent it (a plain string, never validated).
+`ShopeeLogisticsStatus` in `models.py` lists Shopee's 13 values (one-L `REQUEST_CANCELED`);
+`DEAD_LOGISTICS_STATUSES` (`INVALID`, `REQUEST_CANCELED`) marks a replaced or cancelled
+package, which is not a parcel to pack (step 16, P-259). `split_up` is not a split signal:
+Shopee also sets it on a re-arranged shipment.
 
 **`shopee.order_recipient_address`**: `id` PK; `order_sn` FK; `name`; `city`. One row per
 order at most (relationship is scalar). Deleted by retention.
@@ -260,6 +266,11 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 
 - Deleting an order is never done by the app. Deleting a user (§7.8) unassigns its orders.
 - `ShopeeOrder.info` is a list ordered by `order_info.id` (creation order).
+- Sync and packages (T16.3): `sync_shopee_orders_to_db` matches packages on
+  `(order_sn, package_number)`. For an order whose `get_order_detail` answer has a non-empty
+  `package_list`, stored packages missing from it get `superseded_at = now` (kept as history,
+  never deleted); a package that is returned again loses the mark. A failed chunk, an empty
+  list or a package whose tracking lookup failed supersedes nothing.
 - `WarehouseItem.stocks` loads with `selectin`, so `item.location` is available on detached
   rows.
 
@@ -281,6 +292,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `f6c9a4b2d3e5` | app-written timestamps become `timestamptz` (values kept as UTC) |
 | `a7d1c3e5f2b4` | `orders.tasks`, `orders.task_lines`, `pick_item_entries.task_line_id`; `owner_user` nullable for task picks only (CHECK). Downgrade deletes task picks without returning stock |
 | `d7e9a1c3b5f2` | `auth.devices.config` JSONB nullable (T8.5, additive; downgrade drops the pushed settings, the apps keep what they applied) |
+| `a8c2e4f6b1d3` | `shopee.order_info.superseded_at` (nullable) and unique `(order_sn, package_number)` (T16.2); the upgrade stops with a message if duplicates exist; downgrade drops both |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -631,7 +643,8 @@ sync is not marked complete.
 
 ### 7.3 Order payload (`order_payload.build_order_responses`)
 
-`ShopeeOrderResponse` = order fields + `info` (all packages, by id) + `recipient_address` +
+`ShopeeOrderResponse` = order fields + `info` (all packages, by id, each with `live`: not
+superseded and not `INVALID`/`REQUEST_CANCELED`; additive, never filtered, T16.4) + `recipient_address` +
 `item_list`, where `item_list` is **expanded to warehouse components**:
 
 1. For each sold item: `sku = model_sku or item_sku`, `shopee_id = model_id or item_id`,
@@ -1122,6 +1135,38 @@ on). The client does not read `GET /meta`.
   the card in the other layouts), outlines it (`.oc-jump`, 2 s fade) and drops `sn` from the
   URL. Not ongoing: History with that search.
 
+### 12.4 Android operator app: server profile and address switch (`frontend/client-android`, `net/`)
+
+Checked 2026-12-06. How the app finds the backend (decided in archive/V2_SERVER_ADDRESS §4.2; the
+server side is OPERATIONS "Domain access").
+
+- **Profile** (`ServerProfile`, kept by `settings/ProfileStore`): `primary`, optional
+  `fallback`, optional Access service token (`accessClientId`, `accessClientSecret`). The build
+  default is the LAN address only (`http://192.168.1.50:8000`, `-Poc.defaultServer` for other
+  builds). The `CF-Access-Client-Id` / `-Secret` headers are added only when both halves are
+  set, to every API call, the WebSocket upgrade, the updater and the probes. Addresses must be
+  `http://` or `https://`.
+- **Switch rule** (`AddressSelector`, used by `ApiClient`): the active address is the last one
+  that answered; calls try it first, then the other. A **connection failure** moves to the other
+  address (`ConnectionFailure`): any `IOException` (DNS, TCP, TLS, timeout), Cloudflare 520–527
+  and 530, a response with `cf-mitigated`, or a redirect to `*.cloudflareaccess.com` (an Access
+  block, e.g. a missing or expired token). Any other HTTP answer, 4xx included, is a real answer
+  and never switches.
+- **Back to the primary:** while on the fallback, the app probes `GET /v2/meta` on the primary
+  at most every 3 minutes (checked every 5 s in `AppViewModel`) and moves back when it
+  answers. The top bar shows a **LAN** chip while on the fallback, and Device info names the
+  network in use.
+- **WebSocket:** connects to the active address; the scheme follows it (`http` → `ws`,
+  `https` → `wss`).
+- **Updater** (`UpdateChecker`): tries **every** address of the profile, so a broken tunnel or
+  token never blocks an update on the warehouse Wi-Fi.
+- **Cleartext** only to `192.168.1.50` (`res/xml/network_security_config.xml`); everything
+  else, the domain included, must be HTTPS.
+- **How a profile changes**, never with a relogin (tokens don't depend on the host): hidden
+  settings (PIN), the enrollment QR (its address becomes the primary when no profile is pushed,
+  §10A), or a pushed profile (§10A "Device config"; applied only after `probeProfile` reached
+  one of its addresses with its own token).
+
 ---
 
 ## 13. Tests and CI
@@ -1172,4 +1217,5 @@ plan says so.
 | a config key | `.env.example`, OPERATIONS, and `settings_guard` if it is unsafe in production |
 | token identity (`JWT_*`, `APP_ENV`, `data/keys`) | forced relogin; DEPLOY_RUNBOOK.md window |
 | an admin endpoint | admin app + API.md; nginx proxy list if it is a new top-level path |
+| a screen (Android app or console) | `docs/UX.md` in the same change; Android at the MT67's size, console at 390 px and desktop |
 | a user-facing error (v2, admin) | give it a `code` (`with_code` or `code=`), list it in API.md "Error codes", add it to the apps' translations (T10.4, T10.6); never reuse a code; `test_error_codes.py` checks the query layer and the list |

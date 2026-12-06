@@ -141,7 +141,7 @@ blocker for **parallel tables** (F1b), a **generalised key** (F1a), or neither.
 ### 5.4 Labels (input for barcode rules)
 
 **2026-12-02:** no label API, as for Shopee: labels are printed by hand from each marketplace's
-seller dashboard. Headless printing is a separate feasibility test (device day). The barcode
+seller dashboard. Headless printing is a separate feasibility test ([LABEL_PRINTING_FINDINGS.md](LABEL_PRINTING_FINDINGS.md)). The barcode
 facts below come from a **printed label**, not from the API; `sandbox.py label` stays unused.
 
 - [ ] On a real Tokopedia / TikTok Shop label (photo, digits masked), for **each** barcode and

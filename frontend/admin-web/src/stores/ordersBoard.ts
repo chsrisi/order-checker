@@ -16,23 +16,12 @@ import {
   type Outbound,
 } from '../lib/orders'
 
-export type Layout = 'paired' | 'split'
-const LAYOUT_KEY = 'oc.console.ordersLayout'
 export const STRAY_GROUP = '__stray'
 
-function readLayout(): Layout {
-  try {
-    return localStorage.getItem(LAYOUT_KEY) === 'split' ? 'split' : 'paired'
-  } catch {
-    return 'paired'
-  }
-}
-
 /**
- * What the Ongoing tab shows and acts on, shared by its three layouts (V2_ORDERS_SPEC §9–§13):
- * desktop paired rows (default), the deprecated two lists (Q47), and the mobile tabs.
- * Filters, the tag chip, the scan selection and which cards are open live here so that a
- * layout switch keeps them.
+ * What the Ongoing tab shows and acts on, shared by its two layouts (V2_ORDERS_SPEC §9–§13):
+ * desktop paired rows and the mobile tabs. Filters, the tag chip, the scan selection and which
+ * cards are open live here so that a switch between them keeps them.
  */
 export const useOrdersBoard = defineStore('ordersBoard', () => {
   const data = useOrders()
@@ -44,21 +33,11 @@ export const useOrdersBoard = defineStore('ordersBoard', () => {
   const collapsed = ref(new Set<string>())
   const tag = ref<string | null>(null)
   const selected = ref(new Set<number>())
-  const layout = ref<Layout>(readLayout())
   const mobile = ref(false)
   /** Manual open/closed per order, with the default it overrode (9.1). */
   const expand = ref(new Map<string, { open: boolean; base: boolean }>())
 
-  const paired = computed(() => !mobile.value && layout.value === 'paired')
-
-  function setLayout(next: Layout) {
-    layout.value = next
-    try {
-      localStorage.setItem(LAYOUT_KEY, next)
-    } catch {
-      // blocked storage: the choice lasts for this page only
-    }
-  }
+  const paired = computed(() => !mobile.value)
 
   // ---- orders ----
   const partly = computed(() => partlyPackedOrders(data.orders, data.scans))
@@ -235,10 +214,8 @@ export const useOrdersBoard = defineStore('ordersBoard', () => {
     collapsed,
     tag,
     selected,
-    layout,
     mobile,
     paired,
-    setLayout,
     partly,
     filtered,
     filtersActive,
