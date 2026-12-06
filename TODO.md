@@ -141,7 +141,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   tracking number appears, which `district_info` level is the city). Then MARKETPLACE_REVIEW §5
   questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
 
-- **Console Finder tray in Stock & finder** (requested 2026-12-06, not planned): a tray like the
+- **Console Finder tray in Stock & finder** (requested 2026-12-06, planned, not built): a tray like the
   Android one (T13.4) in the console's Warehouse → Stock & finder. Layout on desktop:
 
   ```
@@ -151,8 +151,9 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   ```
 
   The tables top left, the map below them, the info sidebar on the right for the whole height.
-  Replaces the backlog's "A map in the console" (S9). Needs a spec (and a phone layout, below
-  768 px) before planning.
+  Replaces the backlog's "A map in the console" (S9). Spec and decisions:
+  `docs/CONSOLE_FINDER_TRAY_SPEC.md`, `docs/CONSOLE_FINDER_TRAY_DELTA.md`; planned as step 17
+  (T17.1–T17.6, tracker rows todo), for v0.11.0. Nothing built.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:
@@ -236,6 +237,8 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 - **Automatic count tasks on a pick shortfall** (V2_TASKS_SPEC §7, T10).
 - **Put-away and move tasks** (V2_TASKS_DELTA T5: count only in round 1).
 - **A map in the console** (S9): now the console Finder tray request (§5).
+- **Parts of an assembled item in the console Finder tray** (CONSOLE_FINDER_TRAY_DELTA Q6, pinned
+  2026-12-06): needs an additive `/admin` route, because `/v2/items/{sku}/parts` is version-gated.
 - **Label renaming in the console** (MQ4, §4).
 - **Listings sold without a marketplace BOM** (MQ18): worth a look when the to-record list shows
   many lines resolved by SKU alone.

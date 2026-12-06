@@ -1,5 +1,10 @@
 # Android connection banner: spec (T6.15f)
 
+> **Archived 2026-12-06**: built and merged (PR #63, T6.15f). A historical record, not
+> maintained: what the banner does now is in
+> [client-android/README.md](../../frontend/client-android/README.md) and [UX.md](../UX.md).
+> Not checked when it closed: the banner stacked with the update banner on the MT67.
+
 Status: **decided 2026-12-06** (§8); implementation waits for a go-ahead. Checked against `dev` at `9982d88`. No code
 changes. Planning flow step 1 (CLAUDE.md); if the answers below are taken as recommended, no
 delta round is needed and this becomes one task in the step list.
