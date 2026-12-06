@@ -105,6 +105,15 @@ export function orderStateLabel(state: OrderState): string {
   return tr(ORDER_STATE_KEYS[state])
 }
 
+/**
+ * The parcels to pack: the packages Shopee still returns that are not invalid or cancelled
+ * (`live`, from the server). A re-arranged shipment leaves a dead package beside the live one,
+ * which is not a split. A server without the flag counts every package.
+ */
+export function livePackages(order: Order): NonNullable<Order['info']> {
+  return (order.info ?? []).filter((i) => i.live !== false)
+}
+
 export function pickupCode(order: Order): string | null {
   return order.info?.find((i) => i.pickup_code)?.pickup_code ?? null
 }
@@ -157,7 +166,7 @@ export interface PackageCoverage {
 
 export function packageCoverage(order: Order, scans: Outbound[]): PackageCoverage {
   const scanned = new Set(scans.map((s) => normLabel(s.content)))
-  const info = order.info ?? []
+  const info = livePackages(order)
   return {
     bySn: scanned.has(normLabel(order.order_sn)),
     scanned: info.filter((i) => i.tracking_number && scanned.has(normLabel(i.tracking_number))).length,
@@ -175,7 +184,7 @@ export type PackState = 'none' | 'partial' | 'packed'
 export function packState(order: Order, scans: Outbound[]): PackState {
   const scanned = new Set(scans.map((s) => normLabel(s.content)))
   if (!labelsOf(order).some((l) => scanned.has(l))) return 'none'
-  if ((order.info ?? []).length < 2) return 'packed'
+  if (livePackages(order).length < 2) return 'packed'
   const c = packageCoverage(order, scans)
   return c.scanned < c.total ? 'partial' : 'packed'
 }

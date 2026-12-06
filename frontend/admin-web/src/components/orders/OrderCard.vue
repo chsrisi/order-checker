@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { NCheckbox, NTag, NText, NTooltip } from 'naive-ui'
-import { isLate, orderStateLabel, packageCoverage, pickupCode, progress, scansFor, skuLabel, type Order, type Outbound, type PickEntry } from '../../lib/orders'
+import { isLate, livePackages, orderStateLabel, packageCoverage, pickupCode, progress, scansFor, skuLabel, type Order, type Outbound, type PickEntry } from '../../lib/orders'
 import { formatShort } from '../../lib/time'
 import { useOrdersBoard } from '../../stores/ordersBoard'
 import ClaimActions from './ClaimActions.vue'
@@ -44,6 +44,7 @@ const done = computed(() => props.packed || props.ticked)
 const late = computed(() => isLate(props.order))
 const coverage = computed(() => (props.partly && props.scans ? packageCoverage(props.order, props.scans) : null))
 const mine = computed(() => (props.showScans && props.scans ? scansFor(props.order, props.scans) : []))
+const packages = computed(() => livePackages(props.order))
 const notes = computed(() => (props.order.info ?? []).map((i) => i.note).filter(Boolean))
 
 const stateType = { not_started: 'default', partial: 'warning', done: 'success', extra: 'error' } as const
@@ -92,7 +93,7 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
         <NTag size="small" :type="lineType[line.state]" :bordered="false">{{ line.picked }} / {{ line.required }}</NTag>
       </div>
       <ClaimActions v-if="order.owner_user" :order="order" :picks="picks" />
-      <NText v-if="order.info && order.info.length > 1" depth="3" class="block">{{ t('order.split', { n: order.info.length }) }}</NText>
+      <NText v-if="packages.length > 1" depth="3" class="block">{{ t('order.split', { n: packages.length }) }}</NText>
       <NText v-if="notes.length" depth="3" class="block">{{ t('order.note', { notes: notes.join(' · ') }) }}</NText>
       <NText v-if="mine.length" depth="3" class="block">
         {{ t('order.outboundScans') }}

@@ -170,8 +170,69 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 - **Headless shipping-label printing** (ongoing, the maintainer; moved off the device-day list
   2026-12-06): can a label be printed without the seller dashboard? Findings go in
   `docs/LABEL_PRINTING_FINDINGS.md`; the barcode facts feed MARKETPLACE_SANDBOX_SPEC §5.4.
-- **Shopee packages: possible data handling error** (2026-12-06): the maintainer is checking
-  our handling of packages against Shopee's OpenAPI. If it is real, it becomes a fix soon.
+- **Shopee packages: data handling check** (2026-12-06): the maintainer checked the code
+  against Shopee's official docs. Enum errors are confirmed; the package suspects still need
+  the live-DB queries (and the docs for `get_order_detail` / `get_mass_tracking_number`)
+  before a fix. Nothing here is fixed yet.
+  - **Confirmed, `ShopeeLogisticsStatus` (`backend/src/models.py`):** it lacks
+    `LOGISTICS_PENDING_ARRANGE` and `LOGISTICS_COD_REJECTED`, and spells
+    `LOGISTICS_REQUEST_CANCELLED` where Shopee uses `LOGISTICS_REQUEST_CANCELED`. The enum is
+    used nowhere (`ODPackageList.logistics_status` and the column are plain strings), so no
+    sync breaks today; fix the enum and decide whether to validate or branch on it.
+  - **Order statuses:** the sync fetch list (`shopee_service.py`) is only `READY_TO_SHIP`,
+    `PROCESSED`, `SHIPPED`, `COMPLETED`, `CANCELLED`, so `IN_CANCEL`, `TO_RETURN` and
+    `RETRY_SHIP` are never polled. Decide whether that is intended.
+  - **Suspects (unconfirmed):** (1) `existing_infos` is keyed on `package_number` alone and the
+    column has no unique constraint; (2) package rows are never deleted when Shopee drops or
+    renumbers a package; (3) a non-`READY_TO_SHIP` package in neither the success nor the fail
+    list of `get_mass_tracking_number` gets `tracking_number`/`pickup_code` set to `None`;
+    (4) `shipping_carrier` is read from `package_list[0]` only; (5) the tracking lookup keys
+    on order status, not package `logistics_status`; (6) `package_number` is nullable in the
+    column but required in the pydantic model.
+  - **Live-data findings (2026-12-06, maintainer's queries on the server):**
+    - Live data spells it `LOGISTICS_REQUEST_CANCELED` (one L), confirming the enum error.
+    - Re-arranged shipments, not splits, probably cause the "1 parcel shown as split" symptom
+      (from memory of Shopee's model, verify in its docs): a new `package_number` is issued
+      and the old package stays in `package_list` as `LOGISTICS_INVALID` / `..._CANCELED`.
+      The seller console shows one label and no split message.
+    - **`split_up` is not a reliable split signal.** Dead packages sit beside live ones with
+      both `split_up = f` (INVALID 27 rows) and `t` (51 rows). Example `261116EXJ78SWM`:
+      `split_up = t`, one INVALID + one DELIVERY_DONE, a single real parcel.
+    - **Stale rows (suspect 2):** `261118KK30D48K` is SHIPPED with `split_up = f` and three
+      packages: `OFG248673337229211` READY (an earlier number series), `...246287`
+      PICKUP_DONE, `...246288` INVALID. A shipped order should not keep a READY package, so
+      that row is probably one Shopee no longer returns and we never remove. Unconfirmed:
+      compare with `scripts/shopee_order_probe.py` output for that order on the server.
+    - **Working rule for the fix:** a real split is two or more *live* packages, live meaning
+      not INVALID / REQUEST_CANCELED (the dead set needs checking against Shopee's docs).
+      Count live packages per order instead of reading `split_up`; reconcile rows Shopee no
+      longer returns (delete or mark superseded); check that picking and outbound don't wait
+      on a dead package ("1 done, 2 not done").
+    - **Confirmed against Shopee (probe-style `get_order_detail` call on the server, packages
+      only):** `261118KK30D48K` and `261116EXJ78SWM` are COMPLETED with `split_up = True` and
+      two packages each, DELIVERY_DONE + INVALID (same carrier, consecutive numbers): a
+      re-arranged shipment, not a split. Shopee does not return our third package
+      (`OFG248673337229211`), so that row is stale: **suspect 2 is real**. Correction: Shopee
+      says `split_up = True` for `261118KK30D48K`; our `f` was stale, so some of the 27
+      INVALID/`f` rows may be stale rows, not evidence. `split_up` stays unusable as a split
+      signal because Shopee sets it on re-arranged orders too.
+    - **Our order data for these is stale too** (DB had SHIPPED / PICKUP_DONE / `split_up = f`;
+      Shopee has COMPLETED / DELIVERY_DONE / `True`): the orders were not re-synced after
+      pickup although `COMPLETED` is in the fetch list. Find out why (maybe KNOWN_LIMITATIONS
+      #18) before deciding the fix; stale statuses may matter more than stale packages.
+    - **Note:** `scripts/shopee_order_probe.py` is not a package diagnostic: it asks for
+      `package_list` only (so the parse fails by design) and prints only order number and
+      status. It was built for the sync-regression remediation (CLAIM DELTA CQ8).
+    - **Pending check:** the live-package-count query per `(status, split_up, total, live)`.
+  - **Built, not yet released** (`docs/IMPLEMENTATION_PLAN.md` step 16, T16.1–T16.6, branch
+    `fix/shopee-package-reconcile`): enum fix, migration `a8c2e4f6b1d3` (`superseded_at`, unique
+    `(order_sn, package_number)`), reconcile in the sync, `live` flag and console counts,
+    `scripts.reconcile_packages`, KNOWN_LIMITATIONS #19. Still to do: PR to `dev`; the console
+    checked in a browser at both widths (UX.md 1.3); on release, deploy then run
+    `python -m scripts.reconcile_packages` (count first, then `--confirm`); then check on the
+    server that the live-package-count query matches the seller console and that no order
+    stays "partly packed" because of a dead package. Close this item only when the
+    maintainer says so.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).

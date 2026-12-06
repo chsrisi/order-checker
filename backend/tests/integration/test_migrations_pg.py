@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import create_engine, inspect
 
 from .conftest import alembic_config, reset_schemas
@@ -145,6 +146,69 @@ def test_tasks_downgrade_drops_task_picks_and_keeps_order_picks(pg_url):
                 text("SELECT count(*) FROM orders.pick_stock_allocations")
             ).scalar_one()
         assert owners == [("eko",)] and allocations == 1
+    finally:
+        reset_schemas(engine)
+        command.upgrade(alembic_config(pg_url), "head")
+        engine.dispose()
+
+
+def test_order_info_superseded_migration(pg_url):
+    """T16.2: the duplicate guard stops the upgrade; once clean it adds the column and the
+    constraint, and the downgrade removes both."""
+    from alembic import command
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+
+    engine = create_engine(pg_url)
+    try:
+        reset_schemas(engine)
+        cfg = alembic_config(pg_url)
+        command.upgrade(cfg, "d7e9a1c3b5f2")
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO shopee.orders (order_sn, split_up, ship_by, status, done)"
+                    " VALUES ('S1', false, now(), 'PROCESSED', false)"
+                )
+            )
+            for _ in range(2):
+                conn.execute(
+                    text(
+                        "INSERT INTO shopee.order_info (order_sn, package_number)"
+                        " VALUES ('S1', 'P1')"
+                    )
+                )
+        with pytest.raises(RuntimeError, match="S1 P1 x2"):
+            command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "DELETE FROM shopee.order_info WHERE id = (SELECT max(id) FROM shopee.order_info)"
+                )
+            )
+            conn.execute(text("INSERT INTO shopee.order_info (order_sn) VALUES ('S1'), ('S1')"))
+        command.upgrade(cfg, "head")
+        with engine.connect() as conn:
+            superseded = conn.execute(
+                text("SELECT superseded_at FROM shopee.order_info WHERE package_number = 'P1'")
+            ).scalar_one()
+        assert superseded is None
+        with pytest.raises(IntegrityError), engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO shopee.order_info (order_sn, package_number) VALUES ('S1', 'P1')")
+            )
+        command.downgrade(cfg, "d7e9a1c3b5f2")
+        with engine.connect() as conn:
+            columns = {
+                c
+                for (c,) in conn.execute(
+                    text(
+                        "SELECT column_name FROM information_schema.columns"
+                        " WHERE table_schema = 'shopee' AND table_name = 'order_info'"
+                    )
+                )
+            }
+        assert "superseded_at" not in columns
     finally:
         reset_schemas(engine)
         command.upgrade(alembic_config(pg_url), "head")

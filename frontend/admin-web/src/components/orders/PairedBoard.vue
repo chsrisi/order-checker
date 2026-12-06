@@ -8,7 +8,7 @@ import ScanToolbar from './ScanToolbar.vue'
 import SyncActions from './SyncActions.vue'
 import { useOrders } from '../../stores/orders'
 import { STRAY_GROUP, useOrdersBoard } from '../../stores/ordersBoard'
-import { normLabel, packageCoverage, progress, statusLabel, type Order, type Outbound } from '../../lib/orders'
+import { livePackages, normLabel, packageCoverage, progress, statusLabel, type Order, type Outbound } from '../../lib/orders'
 import { t } from '../../i18n'
 
 /**
@@ -26,7 +26,7 @@ const packedCount = (items: { order: Order }[]) => items.filter((x) => store.pac
 /** Notes above a slot's scans: split coverage, both barcodes (E13), duplicates (E2). */
 function slotNotes(order: Order, scans: Outbound[]) {
   const notes: Array<{ text: string; warn: boolean }> = []
-  if ((order.info ?? []).length > 1) {
+  if (livePackages(order).length > 1) {
     const c = packageCoverage(order, store.scans)
     if (c.scanned < c.total)
       notes.push({ text: t('paired.packagesScanned', { scanned: c.scanned, total: c.total }) + (c.bySn ? t('paired.snScanned') : ''), warn: true })
