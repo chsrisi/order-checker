@@ -209,7 +209,7 @@ add security scans, `ty`, the format check, console lint and a manual integratio
 | `admin-web (Vue console)` | ESLint (`npm run lint`), API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |
 | `flutter (client/admin)` | `flutter analyze` and `flutter test` (with `.env` copied from `.env.example`). Frozen v1 apps: not path-filtered, **not part of `ci-ok`** (CI_HARDENING_DELTA CQ4) |
 | `security (gitleaks)` | Secret scan, redacted: a PR's own commits; pushes and manual runs the full history. Config `.gitleaks.toml` (default rules; `docs/external/` allowlisted: vendor doc examples) |
-| `security (semgrep)` | SAST, `p/default`. Ignored paths in `.semgrepignore` (generated code, tests, archive, vendor docs, the v1 Flutter code). A false positive gets an inline `nosemgrep: <rule-id>` comment with the reason; in HTML/XML/Vue templates the comment must start with `nosemgrep` |
+| `security (semgrep)` | SAST, `p/default`. Ignored paths in `.semgrepignore` (generated code, tests, archive, vendor docs, the v1 Flutter code). A false positive gets an inline `nosemgrep: <rule-id>` comment with the reason; in HTML/XML/Vue templates the comment must start with `nosemgrep`. Markdown in `docs/` is scanned too: a literal WebSocket URL scheme without TLS (`ws` followed by `://`) fails `detect-insecure-websocket`, so write it as "`http` → `ws`" |
 | `security (pip-audit)` | Backend runtime dependencies from `uv.lock` (`uv export`, then `pip-audit --disable-pip --no-deps`) |
 | `security (npm audit)` | Console runtime dependencies, fails on high or critical |
 | `security (dependency review)` | PRs only: dependencies the PR adds or changes, fails on high (needs the dependency graph, on since 2026-12-05) |
@@ -237,7 +237,9 @@ podman run --rm -v "$PWD:/src:Z" -w /src docker.io/semgrep/semgrep:1.188.0 \
 ```
 
 (From the main checkout: in a `git worktree`, `.git` is a file and gitleaks needs the main
-checkout's `.git` directory.) Actions are pinned to commit SHAs with the version in a trailing
+checkout's `.git` directory.) If the Semgrep run stops with "failed to change selinux label" (a
+file under `backend/data/` owned by another user), scan a copy of the changed files instead:
+copy them into an empty directory and mount that. Actions are pinned to commit SHAs with the version in a trailing
 comment; update both together (Dependabot does).
 
 ### Repository settings (maintainer; T14.6)
