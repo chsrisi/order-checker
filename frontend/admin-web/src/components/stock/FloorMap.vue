@@ -135,12 +135,14 @@ const hitEdges = computed(() => {
  * Label size in screen pixels. Android draws 10 / 12 sp on the MT67 (15 / 18 px at 240 dpi) on
  * a map about 370 px wide, so the labels are about 4 % of the map's width. The phone keeps a
  * fixed size (25 % under Android's); the desktop map is much wider, so its labels grow with the
- * map to the same proportion, then 20 % smaller.
+ * map in Android's proportion, cut by half.
  */
 const ANDROID_MAP_PX = 370
+/** Half of Android's proportion: the full proportion read as oversized on the wide desktop map. */
+const DESKTOP_LABEL_SCALE = 0.5
 function labelPx(hit: boolean): number {
   if (props.mobile) return hit ? 13.5 : 11.25
-  return (hit ? 18 : 15) * (pxWidth.value / ANDROID_MAP_PX) * 0.8
+  return (hit ? 18 : 15) * (pxWidth.value / ANDROID_MAP_PX) * DESKTOP_LABEL_SCALE
 }
 /** Plain labels show only when they fit their region at this zoom; highlighted ones always. */
 const labels = computed(() =>
