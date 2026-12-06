@@ -30,7 +30,8 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 **v0.10.0** (release branch `release/v0.10.0`; v0.9.0 is deployed): Shopee package
 reconciliation (step 16: superseded packages, live-package counts in the console, the enum fix),
 the Cloudflare Access secret as a file secret and the pinned `tunnel` network (real client IPs),
-the Dependabot alert bumps (certifi, brotlicffi, Mako, jose) and the UX guide. **One migration**
+the Dependabot alert bumps (certifi, brotlicffi, Mako, jose), the UX guide and the removal of
+the console's two-list Orders layout (#60). **One migration**
 (`a8c2e4f6b1d3`, down revision `d7e9a1c3b5f2`), a server secret file, no relogin, no app
 release. Checklist: `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md` §4 "v0.10.0".
 

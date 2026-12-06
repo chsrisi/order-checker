@@ -83,7 +83,8 @@ marks packages Shopee stops returning as superseded, the console counts only liv
 the logistics status enum matches Shopee. The Cloudflare Access service-token secret moves from
 `.env` to a file secret, and `compose.tunnel.yaml` pins a `tunnel` network so the logs show real
 client IPs. Backend libraries: certifi, brotlicffi, Mako and jose (Dependabot alerts). The UX
-guide replaces V2_UX (docs only).
+guide replaces V2_UX (docs only). The console's old *two lists* layout on Orders and its
+switch are removed (#60, T7.3–T7.9); desktop Orders is paired rows only.
 
 Contracts v1 and v2 unchanged (`info` entries gain an additive `live` flag; `client_v1.json`
 unchanged). **Migration:** `a8c2e4f6b1d3` (`shopee.order_info.superseded_at`, unique
@@ -119,7 +120,8 @@ Rollback: `alembic downgrade d7e9a1c3b5f2` drops both additions, then check out 
 rebuild (DEPLOY_RUNBOOK §3). Without the downgrade the old code runs fine on the new schema, but
 a duplicate package insert would then fail on the unique constraint.
 
-Release notes: in the console, an order whose parcel Shopee re-arranged shows one parcel and
+Release notes: in the console, the *Two lists* switch on Orders is gone (paired rows only on
+desktop; the phone is unchanged). An order whose parcel Shopee re-arranged shows one parcel and
 can be closed normally; only a real split shows several. The server's logs show real client IPs
 and the device access secret is kept in a file. Nothing changes on the scanners.
 
