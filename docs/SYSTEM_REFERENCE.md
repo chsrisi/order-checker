@@ -1143,7 +1143,8 @@ server side is OPERATIONS "Domain access").
   at most every 3 minutes (checked every 5 s in `AppViewModel`) and moves back when it
   answers. The top bar shows a **LAN** chip while on the fallback, and Device info names the
   network in use.
-- **WebSocket:** connects to the active address (`ws://` or `wss://` from `http`/`https`).
+- **WebSocket:** connects to the active address; the scheme follows it (`http` → `ws`,
+  `https` → `wss`).
 - **Updater** (`UpdateChecker`): tries **every** address of the profile, so a broken tunnel or
   token never blocks an update on the warehouse Wi-Fi.
 - **Cleartext** only to `192.168.1.50` (`res/xml/network_security_config.xml`); everything
