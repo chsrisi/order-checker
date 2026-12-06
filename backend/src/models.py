@@ -84,17 +84,32 @@ class ShopeeOrderStatus(str, PyEnum):
 
 
 class ShopeeLogisticsStatus(str, PyEnum):
+    """Package `logistics_status` values of Shopee's `get_order_detail`.
+
+    Not used to validate: the column and `ODPackageList` stay plain strings, so a value
+    Shopee adds later is stored as it came. Spelling follows Shopee (`REQUEST_CANCELED`, one L).
+    """
+
     NOT_START = "LOGISTICS_NOT_START"
+    PENDING_ARRANGE = "LOGISTICS_PENDING_ARRANGE"
     READY = "LOGISTICS_READY"
     REQUEST_CREATED = "LOGISTICS_REQUEST_CREATED"
     PICKUP_DONE = "LOGISTICS_PICKUP_DONE"
     DELIVERY_DONE = "LOGISTICS_DELIVERY_DONE"
     INVALID = "LOGISTICS_INVALID"
-    REQUEST_CANCELLED = "LOGISTICS_REQUEST_CANCELLED"
+    REQUEST_CANCELED = "LOGISTICS_REQUEST_CANCELED"
     PICKUP_FAILED = "LOGISTICS_PICKUP_FAILED"
     PICKUP_RETRY = "LOGISTICS_PICKUP_RETRY"
     DELIVERY_FAILED = "LOGISTICS_DELIVERY_FAILED"
     LOST = "LOGISTICS_LOST"
+    COD_REJECTED = "LOGISTICS_COD_REJECTED"
+
+
+# A package in one of these states was replaced (a re-arranged shipment gets a new
+# `package_number`) or never will ship: it is not a parcel on the shelf (T16.1, P-259).
+DEAD_LOGISTICS_STATUSES = frozenset(
+    {ShopeeLogisticsStatus.INVALID.value, ShopeeLogisticsStatus.REQUEST_CANCELED.value}
+)
 
 
 # SQLAlchemy Models ----

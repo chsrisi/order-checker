@@ -4,6 +4,8 @@ import pytest
 from pydantic import ValidationError
 
 from src.models import (
+    DEAD_LOGISTICS_STATUSES,
+    ShopeeLogisticsStatus,
     OutboundCreate,
     PickItemEntryAssign,
     PickItemEntryCreate,
@@ -89,3 +91,30 @@ def test_warehouse_item_response_from_attributes():
     assert resp.sku == "SKU-100"
     assert resp.item_name == "Test Product"
     assert resp.location == "A-01"
+
+
+# Shopee's package `logistics_status` values (checked against its docs and live data, T16.1).
+SHOPEE_LOGISTICS_STATUSES = {
+    "LOGISTICS_NOT_START",
+    "LOGISTICS_PENDING_ARRANGE",
+    "LOGISTICS_READY",
+    "LOGISTICS_REQUEST_CREATED",
+    "LOGISTICS_PICKUP_DONE",
+    "LOGISTICS_DELIVERY_DONE",
+    "LOGISTICS_INVALID",
+    "LOGISTICS_REQUEST_CANCELED",
+    "LOGISTICS_PICKUP_FAILED",
+    "LOGISTICS_PICKUP_RETRY",
+    "LOGISTICS_DELIVERY_FAILED",
+    "LOGISTICS_LOST",
+    "LOGISTICS_COD_REJECTED",
+}
+
+
+def test_logistics_status_enum_matches_shopee():
+    assert {s.value for s in ShopeeLogisticsStatus} == SHOPEE_LOGISTICS_STATUSES
+
+
+def test_dead_logistics_statuses_are_invalid_and_canceled_only():
+    assert DEAD_LOGISTICS_STATUSES == {"LOGISTICS_INVALID", "LOGISTICS_REQUEST_CANCELED"}
+    assert DEAD_LOGISTICS_STATUSES < SHOPEE_LOGISTICS_STATUSES

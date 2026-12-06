@@ -192,6 +192,11 @@ first package); `done` bool default false; `done_at` nullable.
 **`shopee.order_info`** (one row per package): `id` PK; `order_sn` FK; `package_number`;
 `logistics_status`; `tracking_number` (indexed); `pickup_code`; `note` (buyer note, copied to
 every package row; cleared by retention).
+`logistics_status` is stored as Shopee sent it (a plain string, never validated).
+`ShopeeLogisticsStatus` in `models.py` lists Shopee's 13 values (one-L `REQUEST_CANCELED`);
+`DEAD_LOGISTICS_STATUSES` (`INVALID`, `REQUEST_CANCELED`) marks a replaced or cancelled
+package, which is not a parcel to pack (step 16, P-259). `split_up` is not a split signal:
+Shopee also sets it on a re-arranged shipment.
 
 **`shopee.order_recipient_address`**: `id` PK; `order_sn` FK; `name`; `city`. One row per
 order at most (relationship is scalar). Deleted by retention.
