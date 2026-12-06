@@ -2056,9 +2056,9 @@ PR each. UX acceptance is pinned for later (delta UX-A, TODO.md).
 - Docs: V2_UX.md §2.12 and Orders; SYSTEM_REFERENCE (the `?sn=` deep link).
 - Accept: build, lint, typecheck, Vitest green; UX acceptance pinned (UX-A).
 
-### Step 16: Shopee package reconciliation (TODO.md §5 "Shopee packages")
+### Step 16: Shopee package reconciliation
 
-Planned 2026-12-06 from live data and a Shopee `get_order_detail` check (findings in TODO.md §5).
+Planned 2026-12-06 from live data and a Shopee `get_order_detail` check (the findings are the Cause below).
 No spec or delta: the scope is one bug. The maintainer's answers: stale package rows are marked
 **superseded** (not deleted); dead Shopee packages are **kept and filtered**; the migration is
 accepted. Everything below not marked ✅ is a planning default the maintainer can veto.
@@ -2091,7 +2091,7 @@ T16.5 after T16.3. T16.6 anytime.
 
 **T16.1 Enum and dead statuses**
 - Goal: the enum matches Shopee; one place says which statuses are dead.
-- Refs: TODO.md §5, P-259.
+- Refs: P-259.
 - Change: `ShopeeLogisticsStatus`: add `PENDING_ARRANGE` and `COD_REJECTED`, rename the member
   value to `LOGISTICS_REQUEST_CANCELED` (live data uses one L). `DEAD_LOGISTICS_STATUSES` next
   to it. Nothing else reads the enum today.
@@ -2150,8 +2150,8 @@ T16.5 after T16.3. T16.6 anytime.
 **T16.6 Document the frozen-at-SHIPPED limit**
 - Goal: say that an order stops refreshing once it is `SHIPPED` and past the list window.
 - Change: KNOWN_LIMITATIONS #19 (cause: `local_active_order_sns` takes only
-  `ACTIVE_ORDER_STATUSES`; countermeasure: incremental sync, SHOPEE_SYNC_REVIEW Step C); TODO.md
-  §5 item closed or re-pointed here.
+  `ACTIVE_ORDER_STATUSES`; countermeasure: incremental sync, SHOPEE_SYNC_REVIEW Step C); the
+  TODO item is closed out here.
 - Accept: docs only.
 
 ---
@@ -2359,4 +2359,4 @@ same change as the task.
 | T16.3 | done | 2026-12-06: `sync_shopee_orders_to_db` keys packages on `(order_sn, package_number)` (one query by order) and supersedes the stored packages an order's non-empty `package_list` no longer returns; clears the mark on return; `ODPackageList` unchanged. Tests (`test_sync_pg.py`, +7; two fail without the change): re-arrange across three syncs, dead package still returned, package returns, empty list, order not in the sync, failed tracking, same number on two orders. PostgreSQL 18.4 via Podman. |
 | T16.4 | done | 2026-12-06: `ShopeeOrderInfo.live` property and `ShopeeOrderInfoResponse.live` (default true; additive, `info` unfiltered; `client_v1.json` unchanged and its test passes), exports `openapi/v2.json` and `admin.json` regenerated, `schema.d.ts` regenerated. Console: `livePackages()` in `lib/orders.ts` drives `packageCoverage`, `packState`, the card's split line, `PairedBoard` notes and `CloseDialog`; label matching still uses every tracking number. Tests: `test_models.py` (+7 parametrized), `orders.test.ts` (+1: re-arranged order is packed on its live label, real split with a dead extra still needs both, old server without the flag). Backend 996 passed with PostgreSQL; console typecheck, lint, 196 Vitest, build and `check:api` green. **Not done:** the console layouts checked in a browser at both widths (text-only change, but UX.md 1.3 asks); the Android build and the Flutter apps (no source change; the v2 field has a default). |
 | T16.5 | done | 2026-12-06: `scripts/reconcile_packages.py` (dry run by default; `--confirm` refetches the orders with more than one `order_info` row through `fetch_chunk_details` and `sync_shopee_orders_to_db`; counts only; exit 1 on failed chunks), `queries.multi_package_order_sns`, `count_superseded_packages`. Tests: `test_reconcile_packages_pg.py` (4: selection, supersede and counts, failed chunk, dry run). Docs: OPERATIONS.md. **To run on the server after deploy; not run against Shopee here.** |
-| T16.6 | done | 2026-12-06: KNOWN_LIMITATIONS #19 (orders stop refreshing once SHIPPED); TODO.md §5 item re-pointed. |
+| T16.6 | done | 2026-12-06: KNOWN_LIMITATIONS #19 (orders stop refreshing once SHIPPED). Step 16 merged (#59); the server steps are in TODO.md §1. |

@@ -63,8 +63,9 @@ one-line pointer here.
 **v2 is closed** (2026-12-05, `docs/archive/V2_DELTA.md` Delta 18). Everything not fully done
 is in `TODO.md` at the root: open tracker rows, acceptance waits, open questions, parked work
 and the backlog. Never treat a TODO item as done unless the maintainer said so. v0.9.0 is
-released and deployed; device day 2 ran on 2026-12-06 and is closed. Next: the
-console Finder tray and the Shopee packages check (TODO.md §5). The marketplace review and sandbox are active again; v1 retires
+released and deployed; device day 2 ran on 2026-12-06 and is closed. The Shopee package
+reconciliation (step 16) is merged to `dev` and goes out in v0.10.0 (`release/v0.10.0`). Next:
+the console Finder tray (TODO.md §5). The marketplace review and sandbox are active again; v1 retires
 with the v3 release. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
@@ -85,6 +86,11 @@ with the v3 release. New features are normal features of the current version: no
 - Definition of done: Ruff clean (lint and format), `ty check` clean, full pytest including PostgreSQL integration tests, the
   migration gate when migrations change, `flutter analyze && flutter test` in each touched app,
   docs updated in the same change (`docs/TESTING.md` has the commands).
+- `TODO.md` holds only pending work (not done, not accepted, or not decided). When a task adds
+  or touches an item there: once it is done, ticked and decided, remove it from `TODO.md`
+  instead of leaving it ticked, and close it out where it was decided (tracker row, delta
+  round; for a spec, plan or review, the close step of the planning flow below). Server
+  checks that remain move to `TODO.md` §1 or §3.
 - When a planned task list exists (`docs/IMPLEMENTATION_PLAN.md`: steps 0–13, the last v2 step
   being 13; new steps continue from 14), update its §7 tracker in the same change as the task,
   and `TODO.md` when an item there is planned or closed.
