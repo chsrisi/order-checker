@@ -189,6 +189,26 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
     (4) `shipping_carrier` is read from `package_list[0]` only; (5) the tracking lookup keys
     on order status, not package `logistics_status`; (6) `package_number` is nullable in the
     column but required in the pydantic model.
+  - **Live-data findings (2026-12-06, maintainer's queries on the server):**
+    - Live data spells it `LOGISTICS_REQUEST_CANCELED` (one L), confirming the enum error.
+    - Re-arranged shipments, not splits, probably cause the "1 parcel shown as split" symptom
+      (from memory of Shopee's model, verify in its docs): a new `package_number` is issued
+      and the old package stays in `package_list` as `LOGISTICS_INVALID` / `..._CANCELED`.
+      The seller console shows one label and no split message.
+    - **`split_up` is not a reliable split signal.** Dead packages sit beside live ones with
+      both `split_up = f` (INVALID 27 rows) and `t` (51 rows). Example `261116EXJ78SWM`:
+      `split_up = t`, one INVALID + one DELIVERY_DONE, a single real parcel.
+    - **Stale rows (suspect 2):** `261118KK30D48K` is SHIPPED with `split_up = f` and three
+      packages: `OFG248673337229211` READY (an earlier number series), `...246287`
+      PICKUP_DONE, `...246288` INVALID. A shipped order should not keep a READY package, so
+      that row is probably one Shopee no longer returns and we never remove. Unconfirmed:
+      compare with `scripts/shopee_order_probe.py` output for that order on the server.
+    - **Working rule for the fix:** a real split is two or more *live* packages, live meaning
+      not INVALID / REQUEST_CANCELED (the dead set needs checking against Shopee's docs).
+      Count live packages per order instead of reading `split_up`; reconcile rows Shopee no
+      longer returns (delete or mark superseded); check that picking and outbound don't wait
+      on a dead package ("1 done, 2 not done").
+    - **Pending check:** the live-package-count query per `(status, split_up, total, live)`.
   - **Next:** run the read-only queries on the server (status matrix, out-of-enum values,
     duplicate `package_number`, processed orders with no tracking, split orders), then write
     the fix with tests in both `STOCK_LOCATION_MODE`s where stock is touched.
