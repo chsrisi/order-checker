@@ -15,7 +15,7 @@ import { t } from '../../i18n'
 /**
  * One ongoing order (V2_UX §2.5, V2_ORDERS_SPEC §9.1/§13). Open by default; packed and
  * hand-ticked cards start collapsed. With [showScans] the card lists its outbound scans (mobile
- * and the two-list layout); paired rows show them beside it instead.
+ * only); paired rows show them beside it instead.
  */
 const props = defineProps<{
   order: Order
@@ -25,7 +25,7 @@ const props = defineProps<{
   partly?: boolean
   /** All open scans (for package coverage). */
   scans?: Outbound[]
-  /** List this order's scans inside the card (mobile, two lists). */
+  /** List this order's scans inside the card (mobile). */
   showScans?: boolean
 }>()
 const emit = defineEmits<{ toggleTick: [] }>()
