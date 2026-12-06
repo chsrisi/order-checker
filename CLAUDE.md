@@ -75,6 +75,9 @@ with the v3 release. New features are normal features of the current version: no
   the maintainer says so.
 - Worktrees are created under `.claude/worktrees/` (for example
   `git worktree add .claude/worktrees/<name> -b <branch> dev`), not beside the checkout.
+- Release flow: the release branch (version bump, runbook section, notes) is merged to `dev`
+  first; then a separate `dev` → `master` PR is opened and tagged (`docs/RELEASE.md`). Never open
+  the release branch straight against `master`.
 - Remove the worktree (`git worktree remove`) and its local branch once its PR is merged and the
   work is done. Before removing, check `git status --ignored` in it and ask peer sessions, since
   ignored files (`.env`, `node_modules`, local data) are lost with it.
