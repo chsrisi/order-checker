@@ -2154,6 +2154,87 @@ T16.5 after T16.3. T16.6 anytime.
   TODO item is closed out here.
 - Accept: docs only.
 
+### Step 17: Console Finder tray (CONSOLE_FINDER_TRAY_SPEC, CONSOLE_FINDER_TRAY_DELTA)
+
+Planned 2026-12-06 from the spec (checked against `dev` @ `9982d88`) and delta rounds 1–2.
+Console only; no migration; `client_v1.json` unchanged. Ships in **v0.11.0** as a normal
+feature. Everything below not marked ✅ is a planning default the maintainer can veto.
+
+- **P-264 ✅** The map follows the server's `WAREHOUSE_MAP` (`/meta` `features.warehouse_map`);
+  no layout or the flag off → no head and no map (delta Q1).
+- **P-265 ✅** Desktop grid on the Stock tab: left column two rows (tables, map), right column
+  the sidebar over the full height. The map is collapsed behind a head bar (*Peta ▸*) and
+  expands when an item, a bin result or a cluster is selected; the head collapses it. A manual
+  collapse sticks for the session (store, not `localStorage`). The table area is about 45 vh
+  with internal scroll while the map is open (delta Q2, Q9).
+- **P-266 ✅** One `selection` (`{kind:'item', sku}` or `{kind:'location', location}`) drives the
+  sidebar, the map highlight and the table row. A location selection shows the items stored
+  there (delta Q5).
+- **P-267 ✅** Phone: the same head under the toolbar; the map inline (at most about 50 vh); the
+  tray is a non-modal bottom panel (half height, *Perbesar* to 80 %, ✕) that collapses the map
+  while expanded; items opened from *To record* and *Changes* keep the full-width drawer
+  (delta Q4, Q11).
+- **P-268 ✅** The map is SVG with pointer events: no new dependency. Zoom 1–5×, drag, ＋ −
+  reset; a cluster is a focusable button with an `aria-label`; a highlighted cluster is never
+  shown by colour alone (as on Android).
+- **P-269 ✅** No *Catat lokasi*, no parts of assembled items (pinned in TODO.md), no trial
+  events (delta Q6, Q7).
+- **P-270** Map logic lives in `lib/floorMap.ts` (`clusterFor` with `locationRule` exact/prefix,
+  `mapPlan`, `regionAt`), the same rules as `WarehouseLayout.kt` and the server's
+  `layout_data.py`; the `Layout` type in `lib/locations.ts` grows `grid`, `outlines`, `cells`,
+  `labelAt` (all optional, so labels keep working on an older file).
+
+Dependencies: T17.1 → T17.2 → T17.3 → T17.4 → T17.5. T17.6 last.
+
+**T17.1 UX brief**
+- Goal: the two layouts and the states drawn before code (as for every screen rebuild).
+- Change: `docs/UX.md` §3.6 draft (Finder tray as built-to-be: the head, the states, the phone
+  panel); a prototype under `docs/prototypes/` only if the maintainer asks.
+- Accept: the maintainer's go-ahead on the brief.
+
+**T17.2 Layout types, `/meta` flag, pure map logic**
+- Goal: the data the map needs, tested without a DOM.
+- Refs: P-264, P-270.
+- Change: widen `Layout` in `lib/locations.ts`; `lib/floorMap.ts`; a `meta` read for
+  `features.warehouse_map` (or an existing store if there is one).
+- Tests: `floorMap.test.ts` (exact and prefix rules, a location on no cluster, several floors
+  ordered by stock, `regionAt` on a cell run edge, a layout without `grid` yields no map).
+- Accept: Vitest, `vue-tsc`, ESLint.
+
+**T17.3 `FloorMap.vue`**
+- Goal: render a floor, highlight, zoom, tap, keyboard.
+- Refs: P-268.
+- Change: SVG from `grid`, `outlines` and region `cells`; labels; highlight with fill, thick
+  outline and bold label; zoom and pan; focusable clusters.
+- Tests: component test (clusters rendered, highlight, tap emits the region, a non-cluster
+  region does not, keyboard Enter).
+- Accept: Vitest; looked at in a browser.
+
+**T17.4 Selection and the page layout**
+- Goal: the desktop grid, the head, the selection model, the location list.
+- Refs: P-265, P-266.
+- Change: a small `stores/finderTray.ts` (selection, open state, manual-collapse flag);
+  `StockView` grid; `FinderMapHead.vue`; `LocationItems.vue` (items at a location); floor chips.
+- Tests: store (selection opens the map, manual collapse sticks, manual open re-arms), view
+  (matchMedia stub: grid areas, no layout or flag off → today's page, row → highlight, cluster
+  → location list).
+- Accept: Vitest; checked at desktop width.
+
+**T17.5 Phone**
+- Goal: P-267.
+- Change: the head and inline map below 768 px; the bottom panel; the map collapses while the
+  panel is at 80 %; the drawer stays for To record and Changes.
+- Tests: view tests under the mobile stub (panel instead of the aside, auto-collapse).
+- Accept: Vitest; checked at 390 px (UX.md §1.3).
+
+**T17.6 Close out**
+- Goal: docs match the build; TODO and the tracker closed.
+- Change: UX.md §3.6 as built, SYSTEM_REFERENCE (console Stock & finder), TODO.md §5 item and
+  the backlog row "A map in the console" removed; the spec and delta moved to `docs/archive/`
+  with a dated banner and a row in its README (planning flow step 6); the strings in EN and ID.
+- Accept: ruff untouched, `npm run typecheck`, lint, Vitest, build and `check:api` green;
+  both widths checked; the maintainer's UX acceptance.
+
 ---
 
 ## 5. Backlog (not scheduled)
@@ -2360,3 +2441,9 @@ same change as the task.
 | T16.4 | done | 2026-12-06: `ShopeeOrderInfo.live` property and `ShopeeOrderInfoResponse.live` (default true; additive, `info` unfiltered; `client_v1.json` unchanged and its test passes), exports `openapi/v2.json` and `admin.json` regenerated, `schema.d.ts` regenerated. Console: `livePackages()` in `lib/orders.ts` drives `packageCoverage`, `packState`, the card's split line, `PairedBoard` notes and `CloseDialog`; label matching still uses every tracking number. Tests: `test_models.py` (+7 parametrized), `orders.test.ts` (+1: re-arranged order is packed on its live label, real split with a dead extra still needs both, old server without the flag). Backend 996 passed with PostgreSQL; console typecheck, lint, 196 Vitest, build and `check:api` green. **Not done:** the console layouts checked in a browser at both widths (text-only change, but UX.md 1.3 asks); the Android build and the Flutter apps (no source change; the v2 field has a default). |
 | T16.5 | done | 2026-12-06: `scripts/reconcile_packages.py` (dry run by default; `--confirm` refetches the orders with more than one `order_info` row through `fetch_chunk_details` and `sync_shopee_orders_to_db`; counts only; exit 1 on failed chunks), `queries.multi_package_order_sns`, `count_superseded_packages`. Tests: `test_reconcile_packages_pg.py` (4: selection, supersede and counts, failed chunk, dry run). Docs: OPERATIONS.md. **To run on the server after deploy; not run against Shopee here.** |
 | T16.6 | done | 2026-12-06: KNOWN_LIMITATIONS #19 (orders stop refreshing once SHIPPED). Step 16 merged (#59); the server steps are in TODO.md §1. |
+| T17.1 | done | 2026-12-06: UX brief written as UX.md §3.6 (Finder tray, built-to-match; the head, the states, the phone panel). No prototype (not asked). |
+| T17.2 | done | 2026-12-06: `Layout` widened (`grid`, `outlines`, region `cells`, `labelAt`, all optional); `lib/floorMap.ts` (`clusterFor` exact/prefix, `mapPlan`, `cellAt`, `regionAt`, `regionWidth`); `matchLocation` and `itemsAt` in `lib/stock.ts`; the `/meta` switch in `stores/finderTray.ts`. Tests: `floorMap.test.ts` (9), `stock.test.ts` (+2), `finderTray.test.ts` (5). |
+| T17.3 | done | 2026-12-06: `components/stock/FloorMap.vue` (SVG, zoom 1–5× by wheel and ＋ − ⟲, drag pan, focusable clusters with `aria-label`, highlighted cluster with fill, thick edge and tag; landmarks tinted lightly), `FinderMap.vue` (head, floor chips, not-on-map lines). Looked at in Firefox with the real layout. |
+| T17.4 | done | 2026-12-06: `stores/finderTray.ts` (selection, open, manual collapse, `mapEnabled`), `StockView` (left column tables over map, sticky sidebar, bin row, row highlight), `LocationItems.vue`. Tests: `stockView.test.ts` (desktop, fallbacks: flag off, no layout, layout without a drawing). Strings `finder.*` (EN, ID). |
+| T17.5 | done | 2026-12-06: phone: head under the toolbar with the map inline, bottom panel (`Perbesar` collapses the map without a manual choice), drawer kept for To record and Changes. Tests in `stockView.test.ts` (2). Checked in Firefox at 390 px and 1280 px, not on a real phone and not against a real backend. |
+| T17.6 | in progress | Docs done (UX.md §3.6, TODO.md §5 item updated). **Open:** the maintainer's UX acceptance, then archive the spec and delta, remove the TODO item and the backlog row, SYSTEM_REFERENCE if it lists the page. |

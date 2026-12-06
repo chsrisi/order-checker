@@ -76,6 +76,50 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
+### v0.11.0: console Finder tray with the warehouse map, tunnel address fix (no migration, no relogin)
+
+What changes: Stock & finder in the console gets the Finder tray (step 17): picking an item, a
+bin or a cluster shows where it is, with the floor map (`WAREHOUSE_MAP=true`, same layout files
+as the app) and the items stored there; on a phone the tray is a bottom panel. The Android app
+shows a connection banner while the server is unreachable (T6.15f, app 2.6.0). `compose.tunnel.yaml`
+gets `TUNNEL_IP_RANGE` so `cloudflared` can no longer lose its fixed address to `server` or
+`admin-web`.
+
+Contracts v1 and v2 unchanged. **Migration: none** (head stays `a8c2e4f6b1d3`, the rollback
+point is the same). `.env` and secrets: **none required**. Nobody logs in again. Android: 2.6.0
+(versionCode 10) is a separate over-the-air release (RELEASE.md §5), published **after** this
+deploy and not in the same window.
+
+**Before the window, on the server:** nothing is mandatory. If the v0.10.0 workaround
+`TUNNEL_CLOUDFLARED_IP=10.254.254.6` is still in `.env`, it may stay or go: with `TUNNEL_IP_RANGE`
+(default `10.254.254.4/30`) the fixed address `10.254.254.2` is outside Docker's dynamic pool.
+If you drop it, the `tunnel` network is recreated (it changes `ip_range`), so expect a brief
+reconnect. On a subnet clash set `TUNNEL_SUBNET`, `TUNNEL_CLOUDFLARED_IP` and `TUNNEL_IP_RANGE`
+together (OPERATIONS).
+
+**In the window:** §2, with the tunnel override:
+`docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d --build`.
+
+**Smoke test,** in addition to §2:
+
+- `curl -s http://192.168.1.50:8000/v2/meta` shows `"server_version":"0.11.0"`.
+- `docker compose ps` shows **`cloudflared` up** (not restarting); `docker compose logs cloudflared`
+  has no "Address already in use". The domain `curl` checks pass (OPERATIONS "Domain access").
+- Console, Stock & finder: tap an item that has a bin, the tray shows its bins and (with
+  `WAREHOUSE_MAP=true`) the map expands with the cluster highlighted; collapsing the head bar
+  keeps it collapsed. Check at desktop width and below 768 px.
+
+**Not tested:** the `ip_range` fix has only been checked by the compose-override tests and a
+config render, never on a real Docker daemon. If `cloudflared` is down after the window, put the
+`.env` workaround back (`TUNNEL_CLOUDFLARED_IP=10.254.254.6`) and run `up -d` again.
+
+Rollback: no schema change, so check out `v0.10.0` and rebuild (DEPLOY_RUNBOOK §3).
+
+Release notes: Stock & finder has a Finder tray: select an item, a bin or a cluster to see where
+it is and what else is stored there, with the warehouse map when it is turned on. It works on
+phones too. The scanner app (2.6.0, rolled out separately) shows a banner when the connection
+drops. Nothing else changes for operators.
+
 ### v0.10.0: Shopee package reconciliation, Access secret as a file, tunnel network (one migration, no relogin, no client change)
 
 What changes: orders whose shipment Shopee re-arranged no longer look split (step 16): the sync
@@ -115,6 +159,11 @@ log shows the migration to `a8c2e4f6b1d3`, then `startup_config_accepted`. Then 
   the request log shows visitors' real IPs for `api.<domain>`.
 - Console, Orders: the two orders `261118KK30D48K` and `261116EXJ78SWM` (re-arranged, not split)
   show one parcel and are not "partly packed"; an order with two live packages still needs both.
+
+**Known issue found in the window (2026-12-06):** `cloudflared` failed with "Address already in
+use": Docker gave `server` or `admin-web` the address `10.254.254.2`, which is cloudflared's
+fixed one. Workaround used: `TUNNEL_CLOUDFLARED_IP=10.254.254.6` in `.env`, then `up -d` again.
+The next release adds `TUNNEL_IP_RANGE` to `compose.tunnel.yaml` so it cannot happen.
 
 Rollback: `alembic downgrade d7e9a1c3b5f2` drops both additions, then check out `v0.9.0` and
 rebuild (DEPLOY_RUNBOOK §3). Without the downgrade the old code runs fine on the new schema, but

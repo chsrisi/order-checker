@@ -1,7 +1,7 @@
 # UX guide: the scanner app and the console
 
-Maintained. Checked **2026-12-06** at `dev` `bee8a0d` (Android 2.5.0 / versionCode 9, console in
-backend 0.10.0). How the screens behave and the rules every screen follows. The code wins; this
+Maintained. Checked **2026-12-06** at `dev` `bee8a0d` (Android 2.6.0 / versionCode 10, console in
+backend 0.11.0). How the screens behave and the rules every screen follows. The code wins; this
 guide follows it.
 
 The design history is in [archive/V2_UX.md](archive/V2_UX.md): the v1 problem list (C1–C16,
@@ -248,7 +248,26 @@ The account menu has Theme and Language.
 - **Item card** (side panel / full-width drawer): name, SKU, barcode, each location with its
   quantity and the total, open orders needing it, its last changes.
 - Locations show their labels when a layout is loaded.
-- Requested, not planned: a Finder tray with the map here (TODO.md §5).
+- **Finder tray** (Stock tab; built, T17.1–T17.5; spec and decisions in
+  [CONSOLE_FINDER_TRAY_SPEC](CONSOLE_FINDER_TRAY_SPEC.md) and its delta). One selection drives
+  the table row, the sidebar and the map:
+  - **Selecting** an item (row, barcode hit), a location (a *📍 Lokasi 203 · n barang* row under
+    the search when the search is a location on record) or a cluster (a tap on the map)
+    selects it. The sidebar shows the item card, or *items at this location*; each line opens
+    its item.
+  - **Map** (server `WAREHOUSE_MAP` on and a layout with a drawing): a head bar *Peta ▸* under
+    the table. Closed by default; selecting expands it on the floor with the most stock of the
+    item, its clusters filled, outlined and labelled (never colour alone), floor chips when it
+    is on several floors, *… tidak ada di denah* for a location on no cluster. The head
+    collapses it (then it shows *Peta · L2 Cluster 1*); a manual collapse sticks for the
+    session, opening it by hand re-arms the default. Wheel or ＋ − to zoom (1–5×), drag to pan,
+    clusters are keyboard buttons. Flag off or no layout: no head, the page as before.
+  - **Desktop:** tables top left (about 45 vh with internal scroll while the map is open), the
+    map below, the sidebar on the right (sticky).
+  - **Phone (below 768 px):** the head sits under the toolbar and the map opens inline; the
+    tray is a non-modal bottom panel (half height, *Perbesar* to 80 %, ✕) that collapses the
+    map while large. Items opened from To record and Changes keep the full-width drawer.
+  - No *Catat lokasi*, no parts of assembled items (TODO.md §7), no trial events.
 
 ### 3.7 Settings, Import and Dev
 
@@ -265,8 +284,7 @@ The account menu has Theme and Language.
 
 UX items not built or not decided; each is tracked in [TODO.md](../TODO.md):
 
-- Console Finder tray with the map in Stock & finder (§5).
-- Connection banner on Android (T6.15f); a "not on the map" warning in Stockkeeping (§7).
+- A "not on the map" warning in Stockkeeping (§7).
 - Finder extras: order labels and SNs, live and recent searches; a full-map screen (§7).
 - Count screen: skipping the location scan (UX-T6), task screens iterated after use (UX-T7)
   (§4).

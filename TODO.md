@@ -27,6 +27,19 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ## 1. Release (next)
 
+**v0.11.0** (release branch `release/v0.11.0`; v0.10.0 is merged and deployed, tag per its row
+below): the console Finder tray with the warehouse map (step 17, #66), the Android connection
+banner (T6.15f, #63), the tunnel `ip_range` fix (#65). **No migration**, no `.env` change
+required, no relogin. Android 2.6.0 (versionCode 10, #67) goes out over the air **after** the
+deploy. Checklist: `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md` §4 "v0.11.0".
+
+- [ ] Release PR `dev` → `master` (CI green, contract v1 unchanged), tagged `v0.11.0`.
+- [ ] **Deploy** with the tunnel override (same command as v0.10.0); smoke test also checks
+      `cloudflared` is up. The `ip_range` fix was never run on a real Docker daemon.
+- [ ] **After:** the console Finder tray checked in a browser at both widths on the server
+      (`WAREHOUSE_MAP=true`), then the UX acceptance of step 17 (T17.6 closes the spec and delta).
+- [ ] Publish Android 2.6.0 (RELEASE.md §5), not in the same window; one device first.
+
 **v0.10.0** (release branch `release/v0.10.0`; v0.9.0 is deployed): Shopee package
 reconciliation (step 16: superseded packages, live-package counts in the console, the enum fix),
 the Cloudflare Access secret as a file secret and the pinned `tunnel` network (real client IPs),
@@ -65,7 +78,7 @@ Close it, or say what keeps it open.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T6.15 | in progress | T6.15d Finder round 1: V2_STOCK_DELTA round 3 decided the Finder tray (T13.4) *is* Finder round 1 ✔? T6.15f: Device info with Log out is built; **the connection banner is not** (only the "Live updates" row in Device info; checked in the code 2026-12-05). Also folded into T6.11/T6.15 and never ticked item by item: the old backlog's "Client v2" list (unlimited reconnect backoff F-H8, URL-encoded queries, WS frames parsed by `type`, no Register button, `/meta`, a typed client, resolved SKUs in the over-quantity warning, orders cleared on logout). Close the row, or keep it for the banner. |
+| T6.15 | in progress | T6.15d Finder round 1: V2_STOCK_DELTA round 3 decided the Finder tray (T13.4) *is* Finder round 1 ✔? Also folded into T6.11/T6.15 and never ticked item by item: the old backlog's "Client v2" list (unlimited reconnect backoff F-H8, URL-encoded queries, WS frames parsed by `type`, no Register button, `/meta`, a typed client, resolved SKUs in the over-quantity warning, orders cleared on logout). Close the row. |
 
 ### 2.2 Waiting for a check on the server
 
@@ -141,18 +154,10 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   tracking number appears, which `district_info` level is the city). Then MARKETPLACE_REVIEW §5
   questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
 
-- **Console Finder tray in Stock & finder** (requested 2026-12-06, not planned): a tray like the
-  Android one (T13.4) in the console's Warehouse → Stock & finder. Layout on desktop:
-
-  ```
-  tables | info
-  -------| sidebar
-   map   |
-  ```
-
-  The tables top left, the map below them, the info sidebar on the right for the whole height.
-  Replaces the backlog's "A map in the console" (S9). Needs a spec (and a phone layout, below
-  768 px) before planning.
+- **Console Finder tray in Stock & finder** (built 2026-12-06, T17.1–T17.5; **waiting for the
+  maintainer's UX acceptance** at both widths; then T17.6 closes it: archive
+  `docs/CONSOLE_FINDER_TRAY_SPEC.md` and `_DELTA.md`, remove this item and the backlog row
+  "A map in the console"). Ships in v0.11.0.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:
@@ -200,7 +205,6 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 - **Operations phones as devices, camera scanning** (plan §5; DC12, DC14): own spec; CameraX +
   `zxing-cpp` recommended (no Play Services), alternative ML Kit bundled; phone layouts; a phone
   on mobile data uses the domain (live since 2026-12-06).
-- **Connection banner** on Android (T6.15f, §2).
 - **Stockkeeping "not on the map" warning** (V2_UX §2.10, ex T6.26): when a layout is loaded, a
   location that matches no cluster asks "203A isn't on the map: use it anyway?". Today only the
   Finder tray says *tidak ada di denah* (checked in the code 2026-12-05).
@@ -237,6 +241,10 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 - **Automatic count tasks on a pick shortfall** (V2_TASKS_SPEC §7, T10).
 - **Put-away and move tasks** (V2_TASKS_DELTA T5: count only in round 1).
 - **A map in the console** (S9): now the console Finder tray request (§5).
+- **Map label overlap** (console Finder tray, 2026-12-06): the highlighted cluster's tag can cover a
+  neighbouring cluster's name (203's tag over 204); Android does the same. Needs a placement rule.
+- **Parts of an assembled item in the console Finder tray** (CONSOLE_FINDER_TRAY_DELTA Q6, pinned
+  2026-12-06): needs an additive `/admin` route, because `/v2/items/{sku}/parts` is version-gated.
 - **Label renaming in the console** (MQ4, §4).
 - **Listings sold without a marketplace BOM** (MQ18): worth a look when the to-record list shows
   many lines resolved by SKU alone.

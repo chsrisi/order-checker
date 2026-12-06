@@ -103,6 +103,9 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
     /** The language to show (P-41); MainActivity recreates when it differs from its own. */
     val language: StateFlow<Language> = graph.session.language
     val wsState = graph.ws.state
+    val connectionBanner: StateFlow<Boolean> =
+        connectionBannerVisible(graph.ws.state, screen.map { it is Screen.Home })
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val meta = graph.meta.meta
     val languageChoice: StateFlow<Boolean> =
         meta.map(::offersLanguageChoice).stateIn(viewModelScope, SharingStarted.Eagerly, false)

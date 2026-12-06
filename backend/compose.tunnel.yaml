@@ -30,7 +30,9 @@
 # trust the whole subnet or `*`: LAN requests to the published ports can arrive from a Docker
 # gateway address and would then choose their own IP. Requests through admin-web (nginx) still
 # log nginx's address. Change TUNNEL_SUBNET / TUNNEL_CLOUDFLARED_IP in .env only if the default
-# subnet clashes with a network on the host; the address must stay inside the subnet.
+# subnet clashes with a network on the host; the address must stay inside the subnet and outside
+# TUNNEL_IP_RANGE, the part of the subnet that server and admin-web get their addresses from
+# (at least two usable addresses).
 #
 # Image: pinned; `--token-file` checked with `tunnel run --help` on 2026.10.7. Bump on purpose.
 
@@ -75,6 +77,10 @@ networks:
     ipam:
       config:
         - subnet: ${TUNNEL_SUBNET:-10.254.254.0/29}
+          # Dynamic addresses (server, admin-web) come only from this range. Without it Docker
+          # hands out the lowest free address, which is cloudflared's fixed one, to whichever
+          # starts first, and cloudflared fails with "Address already in use".
+          ip_range: ${TUNNEL_IP_RANGE:-10.254.254.4/30}
 
 secrets:
   cloudflared_token:

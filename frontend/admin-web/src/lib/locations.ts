@@ -11,11 +11,28 @@ export interface LayoutRegion {
   name?: string | null
   locations?: string[]
   label?: string | null
+  /** Where the name is drawn, in drawing units (the map only). */
+  labelAt?: number[] | null
+  /** Runs `[row, firstCol, lastCol]`, 1-based (the map only). */
+  cells?: number[][]
+}
+/** Column and row edges in drawing units: column c spans `colX[c-1]..colX[c]` (T17.2, the map only). */
+export interface LayoutGrid {
+  colX: number[]
+  rowY: number[]
+}
+export interface LayoutFloor {
+  index: number
+  name: string
+  regions: LayoutRegion[]
+  grid?: LayoutGrid
+  /** Lines under cell `[row, col]` and right of `[col, row]` (the map only). */
+  outlines?: { below: number[][]; right: number[][] }
 }
 export interface Layout {
   version: number
   locationRule: 'exact' | 'prefix'
-  floors: Array<{ index: number; name: string; regions: LayoutRegion[] }>
+  floors: LayoutFloor[]
 }
 
 /** Labels and locations compare trimmed, spaces collapsed, case ignored. */

@@ -38,6 +38,7 @@
     <string name="ws_connected">connected</string>
     <string name="ws_connecting">connecting…</string>
     <string name="ws_offline">offline</string>
+    <string name="connection_banner">Not connected. Data may be out of date. Reconnecting…</string>
     <string name="network_fallback">LAN fallback</string>
     <string name="network_primary">primary</string>
     <string name="device_unregistered">not registered (log in first)</string>
