@@ -9,7 +9,7 @@ import { useOrdersBoard } from '../../stores/ordersBoard'
 import { groupByStatus, statusLabel } from '../../lib/orders'
 import { t } from '../../i18n'
 
-/** The order list on its own: mobile's Orders tab and the deprecated two-list layout. */
+/** The order list on its own: mobile's Orders tab. */
 const store = useOrders()
 const board = useOrdersBoard()
 const groups = computed(() => groupByStatus(board.filtered, store.packed))

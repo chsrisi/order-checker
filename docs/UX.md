@@ -210,8 +210,8 @@ The account menu has Theme and Language.
 
 - **Desktop, Ongoing:** paired rows: each ongoing order beside the open scans that pack it; scans
   that match no order first (*⚠ Scans with no ongoing order*); empty slots say why. Inline filter
-  chips; a footer with the counts. The old *two lists* layout is still behind a switch, marked
-  deprecated (to be removed, TODO.md §7).
+  chips; a footer with the counts. The old *two lists* layout and its switch are gone (removed
+  2026-12-06).
 - **Phone:** tabs *Pesanan · Pengiriman keluar (n) · Riwayat*; a card lists its scans.
 - **Order card:** SN, pickup code, state in words (*Not started*, *Picking n/m*, *Picked*,
   *partly packed · 1/2 packages*, counted over live packages only (a superseded, invalid or cancelled package is not a parcel, T16.4), *Late*), worker with colour, ship-by, courier; packed and
@@ -268,6 +268,5 @@ UX items not built or not decided; each is tracked in [TODO.md](../TODO.md):
 - Console Finder tray with the map in Stock & finder (§5).
 - Connection banner on Android (T6.15f); a "not on the map" warning in Stockkeeping (§7).
 - Finder extras: order labels and SNs, live and recent searches; a full-map screen (§7).
-- Remove the deprecated two-list layout on Orders (§7).
 - Count screen: skipping the location scan (UX-T6), task screens iterated after use (UX-T7)
   (§4).

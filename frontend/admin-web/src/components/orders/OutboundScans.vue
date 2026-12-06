@@ -9,7 +9,7 @@ import { useOrdersBoard } from '../../stores/ordersBoard'
 import { labelIndex, orderForScan } from '../../lib/orders'
 import { t } from '../../i18n'
 
-/** The scan list on its own, newest first: mobile's Outbound tab and the deprecated two-list layout. */
+/** The scan list on its own, newest first: mobile's Outbound tab. */
 const store = useOrders()
 const board = useOrdersBoard()
 const index = computed(() => labelIndex(store.orders))

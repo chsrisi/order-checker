@@ -1,21 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NAlert, NRadioButton, NRadioGroup, NTabPane, NTabs, useMessage, useThemeVars } from 'naive-ui'
+import { NTabPane, NTabs, useMessage, useThemeVars } from 'naive-ui'
 import OngoingOrders from '../components/orders/OngoingOrders.vue'
 import OutboundScans from '../components/orders/OutboundScans.vue'
 import OrderHistory from '../components/orders/OrderHistory.vue'
 import PairedBoard from '../components/orders/PairedBoard.vue'
 import { useOrders } from '../stores/orders'
-import { useOrdersBoard, type Layout } from '../stores/ordersBoard'
+import { useOrdersBoard } from '../stores/ordersBoard'
 import { useIsMobile } from '../lib/useIsMobile'
 import { findJumpTarget, JUMP_HIGHLIGHT_MS, prefersReducedMotion } from '../lib/orderJump'
 import { t } from '../i18n'
 
 /**
- * Orders (V2_UX §2.5, V2_ORDERS_SPEC round 4). Desktop: paired rows, each order beside the
- * scans that pack it (Q47); the two separate lists stay behind a switch, deprecated. Mobile:
- * Orders and Outbound are tabs of their own.
+ * Orders (UX guide, V2_ORDERS_SPEC round 4). Desktop: paired rows, each order beside the
+ * scans that pack it (Q47). Mobile: Orders and Outbound are tabs of their own.
  */
 const orders = useOrders()
 orders.start()
@@ -81,27 +80,12 @@ watch(
 
 <template>
   <NTabs v-model:value="tab" type="line" animated :style="jumpColor">
-    <template v-if="!mobile" #suffix>
-      <NRadioGroup v-if="tab === 'ongoing'" :value="board.layout" size="small" @update:value="(v: Layout) => board.setLayout(v)">
-        <NRadioButton value="paired">{{ t('orders.layout.paired') }}</NRadioButton>
-        <NRadioButton value="split">{{ t('orders.layout.split') }}</NRadioButton>
-      </NRadioGroup>
-    </template>
     <template v-if="mobile">
       <NTabPane name="ongoing" :tab="t('orders.tab.orders')"><OngoingOrders /></NTabPane>
       <NTabPane name="outbound" :tab="t('orders.tab.outbound', { n: orders.scans.length })"><OutboundScans /></NTabPane>
     </template>
     <NTabPane v-else name="ongoing" :tab="t('orders.tab.ongoing')">
-      <PairedBoard v-if="board.layout === 'paired'" />
-      <template v-else>
-        <NAlert type="warning" :show-icon="false" style="margin-bottom: 10px">
-          {{ t('orders.splitDeprecated') }}
-        </NAlert>
-        <div class="split">
-          <OngoingOrders class="col" />
-          <OutboundScans class="col" />
-        </div>
-      </template>
+      <PairedBoard />
     </NTabPane>
     <NTabPane name="history" :tab="t('orders.tab.history')"><OrderHistory :find="find" /></NTabPane>
   </NTabs>
@@ -123,20 +107,5 @@ watch(
   .oc-jump {
     animation: none;
   }
-}
-</style>
-
-<style scoped>
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-.col {
-  min-width: 0;
-  max-height: calc(100vh - 200px);
-  overflow-y: auto;
-  padding-right: 4px;
 }
 </style>

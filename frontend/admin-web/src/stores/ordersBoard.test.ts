@@ -90,14 +90,13 @@ describe('orders board jump to an order (T15.2)', () => {
     const board = useOrdersBoard()
     const data = useOrders()
     board.mobile = false
-    board.setLayout('paired')
     data.orders = [order('A')]
     board.tag = 'Morning'
     expect(board.reveal('A').cleared).toBe(true)
     expect(board.tag).toBeNull()
   })
 
-  it('keeps the tag chip on the two lists, where it filters scans only', () => {
+  it('keeps the tag chip on the mobile tabs, where it filters scans only', () => {
     const board = useOrdersBoard()
     useOrders().orders = [order('A')]
     board.mobile = true
