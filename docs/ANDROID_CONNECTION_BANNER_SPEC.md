@@ -1,6 +1,6 @@
 # Android connection banner: spec (T6.15f)
 
-Status: **draft for the maintainer, 2026-12-06.** Checked against `dev` at `9982d88`. No code
+Status: **decided 2026-12-06** (§8); implementation waits for a go-ahead. Checked against `dev` at `9982d88`. No code
 changes. Planning flow step 1 (CLAUDE.md); if the answers below are taken as recommended, no
 delta round is needed and this becomes one task in the step list.
 
@@ -90,3 +90,9 @@ A pure function `connectionBannerVisible(state, sinceMillis, now)` (unit-testabl
 | Q5 | Wording says "data may be out of date"; is that the right promise? | Yes. After reconnect the snapshots are re-requested, so the claim is exactly what is at stake. |
 | Q6 | Show on Settings and Login too? | No: Login has no live data, Settings is a PIN-gated admin screen. Home only. |
 | Q7 | Update the v1 wording in DEPLOY_RUNBOOK §3 / KL #8? | Leave until v1 retires with v3 (TODO §6); they are correct for v1. |
+
+## 8. Decisions (maintainer, 2026-12-06)
+
+Q1 accepted: small change, no delta. **Q2: no** *Try now* button (§5's optional action is dropped).
+Q3 to Q7 accepted as recommended (5 s grace, no HTTP failures in the banner, wording as in §5,
+Home only, v1 notes left alone). Open: none.
