@@ -2056,6 +2056,104 @@ PR each. UX acceptance is pinned for later (delta UX-A, TODO.md).
 - Docs: V2_UX.md §2.12 and Orders; SYSTEM_REFERENCE (the `?sn=` deep link).
 - Accept: build, lint, typecheck, Vitest green; UX acceptance pinned (UX-A).
 
+### Step 16: Shopee package reconciliation (TODO.md §5 "Shopee packages")
+
+Planned 2026-12-06 from live data and a Shopee `get_order_detail` check (findings in TODO.md §5).
+No spec or delta: the scope is one bug. The maintainer's answers: stale package rows are marked
+**superseded** (not deleted); dead Shopee packages are **kept and filtered**; the migration is
+accepted. Everything below not marked ✅ is a planning default the maintainer can veto.
+
+**Cause.** `sync_shopee_orders_to_db` only inserts and updates `shopee.order_info`. When Shopee
+re-arranges a shipment it issues a new `package_number` and keeps the old one in `package_list`
+as `LOGISTICS_INVALID` or `LOGISTICS_REQUEST_CANCELED`; a package that Shopee stops returning
+stays in our table forever. The console counts `order.info.length` as the packages
+(`lib/orders.ts` `packageCoverage`, `packState`; `OrderCard.vue`; `PairedBoard.vue`), so such an
+order looks split and stays *partly packed*. `split_up` is no signal: Shopee sets it on
+re-arranged orders too. Separately, orders frozen at `SHIPPED` stop refreshing (T16.6).
+
+- **P-257 ✅** Superseded rows are kept with `order_info.superseded_at` (nullable timestamptz).
+- **P-258 ✅** Dead Shopee packages stay stored; they are filtered when counted or shown.
+- **P-259** A package is *live* when `superseded_at IS NULL` and its status is not
+  `LOGISTICS_INVALID` / `LOGISTICS_REQUEST_CANCELED`. A real split is 2+ live packages.
+- **P-260** Reconcile only for an order whose chunk was fetched and whose `package_list` is
+  not empty; a failed chunk or an empty list supersedes nothing. A returned package clears its
+  `superseded_at`.
+- **P-261** Superseded and dead tracking numbers still match scans (an old label resolves to
+  its order) but never count towards live totals.
+- **P-262** The v1 contract stays as is: `info` is not filtered; each entry gets an additive
+  `live: bool` (`client_v1.json` may only grow). The console uses it. A frozen v1 client keeps
+  showing every package.
+- **P-263** Existing stale rows are cleaned by a one-off script (`--confirm`), not by widening
+  the sync window.
+
+Dependencies: T16.1 → T16.3 → T16.4. T16.2 before T16.3 (needs the constraint to key on).
+T16.5 after T16.3. T16.6 anytime.
+
+**T16.1 Enum and dead statuses**
+- Goal: the enum matches Shopee; one place says which statuses are dead.
+- Refs: TODO.md §5, P-259.
+- Change: `ShopeeLogisticsStatus`: add `PENDING_ARRANGE` and `COD_REJECTED`, rename the member
+  value to `LOGISTICS_REQUEST_CANCELED` (live data uses one L). `DEAD_LOGISTICS_STATUSES` next
+  to it. Nothing else reads the enum today.
+- Tests: the enum values against a literal list; the dead set.
+- Docs: SYSTEM_REFERENCE (order data).
+- Accept: Ruff, `ty`, pytest green.
+
+**T16.2 Migration: `superseded_at` and uniqueness**
+- Goal: a package row is one per `(order_sn, package_number)`, and can be marked superseded.
+- Refs: P-257.
+- Change: first run on the server a duplicate check
+  (`SELECT order_sn, package_number, count(*) FROM shopee.order_info GROUP BY 1,2 HAVING count(*) > 1`);
+  the migration **fails** with a clear message on duplicates rather than pick a winner. Then
+  add `superseded_at` and `UNIQUE (order_sn, package_number)`; downgrade drops both. Additive.
+- Tests: the migration gate; a test that a duplicate insert fails.
+- Docs: SYSTEM_REFERENCE migration table and `order_info` columns.
+- Accept: migration gate green; maintainer ran the duplicate check on the server first.
+
+**T16.3 Reconcile in the sync**
+- Goal: rows Shopee no longer returns are superseded; the live set matches Shopee.
+- Refs: P-259, P-260.
+- Change: `sync_shopee_orders_to_db` keys `existing_infos` on `(order_sn, package_number)`; after
+  the upserts of an order, set `superseded_at = now` on its rows missing from the returned
+  `package_list`; clear it on rows returned. `ODPackageList` unchanged.
+- Tests: re-arrange (a new number appears, the old row is superseded); a package that returns;
+  a failed chunk; an empty `package_list`; the same package number on two orders; a dead status
+  stays stored and unsuperseded. Both `STOCK_LOCATION_MODE`s are not involved (no stock).
+- Docs: SYSTEM_REFERENCE sync section; KNOWN_LIMITATIONS #18 cross-reference.
+- Accept: full pytest with PostgreSQL green.
+
+**T16.4 Live flag and console**
+- Goal: the console counts live packages; the contract grows additively.
+- Refs: P-262, P-261.
+- Change: `ShopeeOrderInfoResponse.live` (computed from P-259), regenerate
+  `frontend/admin-web/src/api/schema.d.ts`. `lib/orders.ts` (`packageCoverage`, `packState`),
+  `OrderCard.vue` and `PairedBoard.vue` count `info.filter(i => i.live)`; label matching still
+  uses all tracking numbers (P-261). Check the Flutter admin (`frontend/admin`) and Android
+  client for any package count (today they only read pickup code and tracking numbers).
+- Tests: `client_v1.json` unchanged or grown; backend response test; Vitest for coverage, state
+  and the split line with one live + one dead package; both layouts of the card (desktop and
+  below 768 px) checked.
+- Docs: SYSTEM_REFERENCE, V2_UX.md Orders.
+- Accept: backend gate; `flutter analyze && flutter test` where touched; console build, lint,
+  typecheck, Vitest green.
+
+**T16.5 Cleanup script**
+- Goal: reconcile the orders already stale.
+- Refs: P-263.
+- Change: `scripts/reconcile_packages.py`: dry run by default, `--confirm` to write; selects
+  orders with more than one `order_info` row, refetches them through the sync's chunk fetcher
+  and reconciler (T16.3), prints counts only, no buyer data. Run after the migration.
+- Tests: the selection, dry run writes nothing, `--confirm` supersedes.
+- Docs: `docs/OPERATIONS.md` (command), `docs/TESTING.md`.
+- Accept: ruff, `ty`, pytest green; maintainer ran it on the server.
+
+**T16.6 Document the frozen-at-SHIPPED limit**
+- Goal: say that an order stops refreshing once it is `SHIPPED` and past the list window.
+- Change: KNOWN_LIMITATIONS #19 (cause: `local_active_order_sns` takes only
+  `ACTIVE_ORDER_STATUSES`; countermeasure: incremental sync, SHOPEE_SYNC_REVIEW Step C); TODO.md
+  §5 item closed or re-pointed here.
+- Accept: docs only.
+
 ---
 
 ## 5. Backlog (not scheduled)
@@ -2256,3 +2354,9 @@ same change as the task.
 | T14.6 | done | Applied by the maintainer 2026-12-05 (checked through the API: the ruleset requires only `ci-ok`; dependency graph on, 375 packages; Dependabot alerts on, 0 open). 2026-12-05: TESTING.md "Repository settings": replace the ruleset's four required checks with `ci-ok` (UI steps and a `gh api` alternative); Dependabot alerts on. Accept: the maintainer applies it; a PR shows `ci-ok` as the only required check |
 | T15.1 | done (accepted 2026-12-06) | 2026-12-05: `lib/workerColor.ts` (`PALETTE` 12 × light/dark, `hashIndex` FNV-1a, `assignColors` sorted tie-break, `workerColor`, `cardLineStyle`), `stores/workerColors.ts` (shared assignment, loads the worker list once), `lib/useWorkerColor.ts` (theme), `components/WorkerDot.vue`. OrderCard left line + dot; dots in ScanRow, DayGroup (History), Tasks section headers, Workers (table and cards). Tests: `workerColor.test.ts` (9: palette contrast 3:1 on light and both dark backgrounds, stable hash, 12 distinct, order independent, clash moves the later name, >12 workers, unknown name, theme variant, card line). Accept: UX acceptance pinned for later (CONSOLE_UX_DELTA UX-A) **Accepted 2026-12-06** after the v0.9.0 deploy (smoke test passed). |
 | T15.2 | done (accepted 2026-12-06) | 2026-12-05: `ordersBoard.reveal(sn)` (clears only the hiding filters: category, courier, hide done, search, and the tag chip in paired rows; opens group and card; `focus`), `lib/orderJump.ts` (`orderJumpLink`, `findJumpTarget` with frame retries, reduced motion), `OrdersView` handles `?sn=` after the orders load (Ongoing, scroll, `.oc-jump` outline fading over 2 s, query dropped; not ongoing → History with that search), `data-jump` on paired rows and on cards outside paired. Tasks: desktop cell is a `RouterLink`, mobile card is wrapped in one. Strings `orders.jump.*` (EN, ID). Tests: `ordersBoard.test.ts` (+6: not found, filters kept when shown, only hiding filters cleared, group and card opened, tag chip in paired, tag chip kept outside paired), `orderJump.test.ts` (3). Not checked in a real browser. Accept: UX acceptance pinned for later (CONSOLE_UX_DELTA UX-A) **Accepted 2026-12-06** after the v0.9.0 deploy (smoke test passed). |
+| T16.1 | todo | Enum fix and dead statuses (P-259). |
+| T16.2 | todo | Migration `superseded_at` + unique `(order_sn, package_number)`; duplicate check on the server first. |
+| T16.3 | todo | Reconcile in the sync (P-260). |
+| T16.4 | todo | `live` flag (additive) and console counts (P-262). |
+| T16.5 | todo | `reconcile_packages` one-off script (P-263). |
+| T16.6 | todo | KNOWN_LIMITATIONS #19 (frozen at SHIPPED). |

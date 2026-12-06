@@ -224,6 +224,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
       `package_list` only (so the parse fails by design) and prints only order number and
       status. It was built for the sync-regression remediation (CLAIM DELTA CQ8).
     - **Pending check:** the live-package-count query per `(status, split_up, total, live)`.
+  - **Planned:** `docs/IMPLEMENTATION_PLAN.md` step 16 (T16.1–T16.6), awaiting the go-ahead.
   - **Next:** run the read-only queries on the server (status matrix, out-of-enum values,
     duplicate `package_number`, processed orders with no tracking, split orders), then write
     the fix with tests in both `STOCK_LOCATION_MODE`s where stock is touched.
