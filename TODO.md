@@ -125,7 +125,6 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 | BOM Q1–Q4 | G1 `model_id` → `item_id` fallback; G3 SKU normalizing; G4/G5 empty BOMs reported; G6 `quantity_standard` as yield | The review's recommendations, after its read-only SQL on prod | BOM_RESOLUTION_TEST_REVIEW §4, §6.4 |
 | BOM Q8 | Fix the prod BOM data (lines that resolve to nothing) | Relayed to the BOM maintainer | BOM_RESOLUTION_TEST_REVIEW §6.4 |
 | BOM tests | The proposed `_Catalog` tests (G1–G12, variant listing, both stock modes, `test_bom_router_selectors` fix) were never written | Write them once the prod data check shows which cases are real | BOM_RESOLUTION_TEST_REVIEW §4 |
-| Q20 | Pilot order: the second device after a full day on v2 | Both scanners already run v2 (Delta 15) ✔? Close it | V2_DELTA |
 | Q21 | Google developer registration before the 2027 enforcement | Register the package once the key exists | V2_DELTA, V2_SPEC §12.6 |
 | Q22 | Newland broadcast scan API | Later, optional; wedge stays | V2_DELTA |
 | Q43 | "Disable worker" that keeps history | Kept as is; needs an additive column | V2_DELTA |
