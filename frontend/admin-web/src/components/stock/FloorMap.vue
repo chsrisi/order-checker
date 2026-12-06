@@ -138,7 +138,8 @@ const labels = computed(() =>
     .map((r) => {
       const hit = props.highlighted.has(r.id)
       const text = hit ? (r.label ?? r.name!) : r.name!
-      const fontPx = hit ? 14 : 12
+      // Android draws 10 / 12 sp on the MT67 (15 / 18 px at 240 dpi); the console uses 25 % less.
+      const fontPx = hit ? 13.5 : 11.25
       const widthPx = text.length * fontPx * 0.6
       const half = (widthPx / 2 + 6) / scale.value
       const x = hit ? Math.min(Math.max(r.labelAt![0]!, pan.value.x + half), pan.value.x + W.value / zoom.value - half) : r.labelAt![0]!
@@ -184,7 +185,7 @@ const describe = (r: LayoutRegion) => `${r.label ?? r.name ?? r.id}: ${(r.locati
           <rect v-for="(c, i) in rects(r)" :key="i" :x="c.x" :y="c.y" :width="c.w" :height="c.h" :fill="fillOf(r)" :fill-opacity="opacityOf(r)" />
         </g>
       </template>
-      <g :stroke="theme.textColor3" stroke-opacity="0.7" :stroke-width="1.2 / scale" pointer-events="none">
+      <g :stroke="theme.textColor3" stroke-opacity="0.7" :stroke-width="1 / scale" pointer-events="none">
         <line v-for="(l, i) in lines" :key="i" :x1="l[0]" :y1="l[1]" :x2="l[2]" :y2="l[3]" />
       </g>
       <g :stroke="theme.textColor1" :stroke-width="4 / scale" stroke-linecap="square" pointer-events="none">
