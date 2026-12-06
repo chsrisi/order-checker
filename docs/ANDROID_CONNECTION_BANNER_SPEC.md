@@ -96,3 +96,11 @@ A pure function `connectionBannerVisible(state, sinceMillis, now)` (unit-testabl
 Q1 accepted: small change, no delta. **Q2: no** *Try now* button (§5's optional action is dropped).
 Q3 to Q7 accepted as recommended (5 s grace, no HTTP failures in the banner, wording as in §5,
 Home only, v1 notes left alone). Open: none.
+
+## 9. MT67 check (2026-12-06)
+
+AVD `MT67` (API 30 `google_apis_playstore`, 480×800 at 240 dpi, `hw.mainKeys=no`), debug build
+against a throwaway local backend, logged in as a test worker. Connected: no banner. Backend
+stopped: after about 5 s the amber strip shows on Home and on *Ambil barang*, wraps to two
+lines, pushes the content down and leaves the scan field fully visible. Backend restarted: the
+strip is gone after the reconnect. Not checked: the banner together with the update banner.
