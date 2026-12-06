@@ -643,7 +643,8 @@ sync is not marked complete.
 
 ### 7.3 Order payload (`order_payload.build_order_responses`)
 
-`ShopeeOrderResponse` = order fields + `info` (all packages, by id) + `recipient_address` +
+`ShopeeOrderResponse` = order fields + `info` (all packages, by id, each with `live`: not
+superseded and not `INVALID`/`REQUEST_CANCELED`; additive, never filtered, T16.4) + `recipient_address` +
 `item_list`, where `item_list` is **expanded to warehouse components**:
 
 1. For each sold item: `sku = model_sku or item_sku`, `shopee_id = model_id or item_id`,

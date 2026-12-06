@@ -6,6 +6,8 @@ from pydantic import ValidationError
 from src.models import (
     DEAD_LOGISTICS_STATUSES,
     ShopeeLogisticsStatus,
+    ShopeeOrderInfo,
+    ShopeeOrderInfoResponse,
     OutboundCreate,
     PickItemEntryAssign,
     PickItemEntryCreate,
@@ -118,3 +120,20 @@ def test_logistics_status_enum_matches_shopee():
 def test_dead_logistics_statuses_are_invalid_and_canceled_only():
     assert DEAD_LOGISTICS_STATUSES == {"LOGISTICS_INVALID", "LOGISTICS_REQUEST_CANCELED"}
     assert DEAD_LOGISTICS_STATUSES < SHOPEE_LOGISTICS_STATUSES
+
+
+@pytest.mark.parametrize(
+    ("status", "superseded", "live"),
+    [
+        ("LOGISTICS_READY", None, True),
+        ("LOGISTICS_PICKUP_DONE", None, True),
+        (None, None, True),  # a package without a status is not dead
+        ("LOGISTICS_INVALID", None, False),
+        ("LOGISTICS_REQUEST_CANCELED", None, False),
+        ("LOGISTICS_READY", datetime(2026, 12, 6, tzinfo=UTC), False),  # Shopee dropped it
+        ("SOMETHING_NEW_FROM_SHOPEE", None, True),  # unknown statuses stay live
+    ],
+)
+def test_order_info_response_live_flag(status, superseded, live):
+    info = ShopeeOrderInfo(id=1, order_sn="S", logistics_status=status, superseded_at=superseded)
+    assert ShopeeOrderInfoResponse.model_validate(info).live is live

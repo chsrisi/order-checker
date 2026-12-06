@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { NAlert, NButton, NModal, NSpace, NTable, NText } from 'naive-ui'
-import { countByTag, ordersClosedBy, packageCoverage, scansFor, strayScans, type Order, type Outbound } from '../../lib/orders'
+import { countByTag, livePackages, ordersClosedBy, packageCoverage, scansFor, strayScans, type Order, type Outbound } from '../../lib/orders'
 import type { CloseResult } from '../../stores/orders'
 import { t } from '../../i18n'
 import { errorText } from '../../lib/errors'
@@ -31,7 +31,7 @@ const ordersDone = computed(() => ordersClosedBy(props.orders, props.scans))
 const labels = computed(() => [...new Set(props.scans.map((s) => s.content))])
 const partial = computed(() =>
   props.orders
-    .filter((o) => (o.info ?? []).length > 1 && scansFor(o, props.scans).length > 0)
+    .filter((o) => livePackages(o).length > 1 && scansFor(o, props.scans).length > 0)
     .map((o) => ({ sn: o.order_sn, c: packageCoverage(o, props.scans) }))
     .filter((x) => x.c.scanned < x.c.total),
 )

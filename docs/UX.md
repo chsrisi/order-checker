@@ -214,7 +214,7 @@ The account menu has Theme and Language.
   deprecated (to be removed, TODO.md §7).
 - **Phone:** tabs *Pesanan · Pengiriman keluar (n) · Riwayat*; a card lists its scans.
 - **Order card:** SN, pickup code, state in words (*Not started*, *Picking n/m*, *Picked*,
-  *partly packed · 1/2 packages*, *Late*), worker with colour, ship-by, courier; packed and
+  *partly packed · 1/2 packages*, counted over live packages only (a superseded, invalid or cancelled package is not a parcel, T16.4), *Late*), worker with colour, ship-by, courier; packed and
   hand-ticked cards start collapsed and sink under *Packed · n*. A claimed card has *Berikan ke…*
   + **Pindahkan** (reassign with its picks) and **Lepas** (release; disabled while it has picks).
   Hand-ticks live in this browser only.

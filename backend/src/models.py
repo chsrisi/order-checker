@@ -520,6 +520,12 @@ class ShopeeOrderInfo(Base):
 
     order: Mapped["ShopeeOrder"] = relationship("ShopeeOrder", back_populates="info")
 
+    @property
+    def live(self) -> bool:
+        """A parcel to pack: Shopee still returns it and it is not replaced or cancelled
+        (T16.4, P-259). A real split is two or more live packages; `split_up` says nothing."""
+        return self.superseded_at is None and self.logistics_status not in DEAD_LOGISTICS_STATUSES
+
 
 class ShopeeOrderRecipientAddress(Base):
     __tablename__ = "order_recipient_address"
@@ -1283,6 +1289,9 @@ class ShopeeOrderInfoResponse(BaseModel):
     tracking_number: Optional[str] = None
     pickup_code: Optional[str] = None
     note: Optional[str] = None
+    # Additive (P-262): false for a superseded, invalid or cancelled package. `info` itself is
+    # never filtered, so a client that ignores the flag keeps seeing every package.
+    live: bool = True
 
     model_config = ConfigDict(from_attributes=True)
 
