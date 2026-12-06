@@ -152,9 +152,6 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   The tables top left, the map below them, the info sidebar on the right for the whole height.
   Replaces the backlog's "A map in the console" (S9). Needs a spec (and a phone layout, below
   768 px) before planning.
-- **Headless shipping-label printing** (ongoing, the maintainer; moved off the device-day list
-  2026-12-06): can a label be printed without the seller dashboard? Findings go in
-  `docs/LABEL_PRINTING_FINDINGS.md`; the barcode facts feed MARKETPLACE_SANDBOX_SPEC §5.4.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:
@@ -223,6 +220,10 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 - **Show automatic closes in History** (Q55: logged only; needs an additive column).
 - **Shopee order list step can miss orders** (KNOWN_LIMITATIONS #18, countermeasure not applied).
 - **Admin shortfall / reconciliation report** (plan §5, Q5).
+- **Headless shipping-label printing** (proof of concept done 2026-12-06, operational use
+  parked): can a label be printed without the seller dashboard? Findings:
+  `docs/LABEL_PRINTING_FINDINGS.md`; the barcode facts feed MARKETPLACE_SANDBOX_SPEC §5.4. Needs
+  its own spec if it goes ahead.
 - **Barcode rules as configuration** (V2_ORDERS_SPEC §12; Delta 13): before marketplaces and UOM.
 - Orders spec ideas for later (V2_ORDERS_SPEC): "last synced" time, a per-device default for
   card expansion, keeping a moved card in place until the next interaction.
