@@ -224,10 +224,15 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
       `package_list` only (so the parse fails by design) and prints only order number and
       status. It was built for the sync-regression remediation (CLAIM DELTA CQ8).
     - **Pending check:** the live-package-count query per `(status, split_up, total, live)`.
-  - **Planned:** `docs/IMPLEMENTATION_PLAN.md` step 16 (T16.1–T16.6), awaiting the go-ahead.
-  - **Next:** run the read-only queries on the server (status matrix, out-of-enum values,
-    duplicate `package_number`, processed orders with no tracking, split orders), then write
-    the fix with tests in both `STOCK_LOCATION_MODE`s where stock is touched.
+  - **Built, not yet released** (`docs/IMPLEMENTATION_PLAN.md` step 16, T16.1–T16.6, branch
+    `fix/shopee-package-reconcile`): enum fix, migration `a8c2e4f6b1d3` (`superseded_at`, unique
+    `(order_sn, package_number)`), reconcile in the sync, `live` flag and console counts,
+    `scripts.reconcile_packages`, KNOWN_LIMITATIONS #19. Still to do: PR to `dev`; the console
+    checked in a browser at both widths (UX.md 1.3); on release, deploy then run
+    `python -m scripts.reconcile_packages` (count first, then `--confirm`); then check on the
+    server that the live-package-count query matches the seller console and that no order
+    stays "partly packed" because of a dead package. Close this item only when the
+    maintainer says so.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).

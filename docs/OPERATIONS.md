@@ -437,6 +437,14 @@ The v2 app has no picks without an order and does not show v1's. `python -m
 scripts.release_unassigned_picks` counts them; `--confirm` deletes them and returns their stock
 (`pick_restore`). Unlike the cutover script below, it leaves order picks alone.
 
+### Reconciling stale packages (after the step 16 migration)
+A re-arranged Shopee shipment gets a new package number; before T16.3 the old row stayed.
+`python -m scripts.reconcile_packages` counts the orders with more than one package row (no
+Shopee call); `--confirm` refetches them through the sync's own fetch and upsert, which marks
+the stale rows `superseded_at` and refreshes those orders' status and items. Nothing is
+deleted, it prints counts only and is safe to repeat. Exit code 1 means some chunks Shopee did
+not answer: run it again. Run it once after deploying the `a8c2e4f6b1d3` migration.
+
 ### Asking Shopee about one order (read-only)
 `python -m scripts.shopee_order_probe [ORDER_SN ...]` calls `get_order_detail` the way the sync
 does and prints Shopee's answer: the error envelope, and for each order only its number and

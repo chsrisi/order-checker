@@ -386,6 +386,27 @@ def local_active_order_sns(exclude: Iterable[str] = ()) -> list[str]:
         return [sn for sn in sns if sn not in excluded]
 
 
+def multi_package_order_sns() -> list[str]:
+    """Orders with more than one stored package row: the ones a re-arranged shipment may have
+    left a stale row on (T16.5). Read by `scripts.reconcile_packages`."""
+    with get_db() as db:
+        return list(
+            db.execute(
+                select(ShopeeOrderInfo.order_sn)
+                .group_by(ShopeeOrderInfo.order_sn)
+                .having(func.count(ShopeeOrderInfo.id) > 1)
+                .order_by(ShopeeOrderInfo.order_sn)
+            ).scalars()
+        )
+
+
+def count_superseded_packages() -> int:
+    with get_db() as db:
+        return db.execute(
+            select(func.count(ShopeeOrderInfo.id)).where(ShopeeOrderInfo.superseded_at.isnot(None))
+        ).scalar_one()
+
+
 def purge_recipient_data(cutoff: datetime) -> tuple[int, int]:
     """Delete recipient addresses and clear buyer notes of orders past retention (A-10b).
 
