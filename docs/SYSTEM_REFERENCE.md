@@ -35,7 +35,7 @@ and the implementation plan.
 | **Admin** | A user with `scope = "admin"`, using the console (`frontend/admin-web`) or the Flutter admin web app (`frontend/admin`). The startup seed creates `ADMIN_USERNAME`; a dev creates others (T11.3). |
 | **Dev** | A user with `scope = "dev"` (T11.3): everything an admin does plus managing admin accounts and the dev tools; never works orders. Created only by `scripts.create_account`. |
 | **Order** | A Shopee order, key `order_sn` (string, starts with `YYMMDD`). Table `shopee.orders`. |
-| **Package / info** | One Shopee package of an order (`shopee.order_info`). A split order (`split_up = true`) has several. Carries tracking number, pickup code, logistics status and buyer note. |
+| **Package / info** | One Shopee package of an order (`shopee.order_info`). A real split has several *live* packages; a re-arranged shipment leaves a dead or superseded one beside the live one (T16.3). Carries tracking number, pickup code, logistics status and buyer note. |
 | **Active order** | `done = false` AND `status IN (READY_TO_SHIP, PROCESSED, RETRY_SHIP)` (`queries/orders.py: active_orders_query`). Only active orders appear in order lists. There is no ship-by cutoff (V2_ORDERS_DELTA F4): a late order stays active until the sync sees it leave those statuses. |
 | **Claim / acquire** | Setting `shopee.orders.owner_user` to an operator. Atomic; see §7.2. |
 | **Pick entry (PIE)** | Row in `orders.pick_item_entries`: "user U picked `qty` of resolved SKU S, optionally for order O". One row per `(sku, order_sn, owner_user)` by construction (not by constraint). `order_sn = NULL` means a *general* (unassigned) pick, unless `task_line_id` is set: then it is a **task pick** (§7.10), which no order or unassigned path ever sees. |
@@ -266,6 +266,11 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 
 - Deleting an order is never done by the app. Deleting a user (§7.8) unassigns its orders.
 - `ShopeeOrder.info` is a list ordered by `order_info.id` (creation order).
+- Sync and packages (T16.3): `sync_shopee_orders_to_db` matches packages on
+  `(order_sn, package_number)`. For an order whose `get_order_detail` answer has a non-empty
+  `package_list`, stored packages missing from it get `superseded_at = now` (kept as history,
+  never deleted); a package that is returned again loses the mark. A failed chunk, an empty
+  list or a package whose tracking lookup failed supersedes nothing.
 - `WarehouseItem.stocks` loads with `selectin`, so `item.location` is available on detached
   rows.
 
