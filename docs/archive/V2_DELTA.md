@@ -226,7 +226,7 @@ your go-ahead, beginning with T6.0.
 | Q26 | Feature parity is **rebuilt, not ported**. The Flutter screens are not copied: their UX and usability are questionable in places. The v2 client and the Vue admin are designed and built **iteratively** for better UX. | ✅ |
 | Q27 | The **device day is postponed** (T6.14 MT67 part, T6.16). Next: feature parity for **both** the client (T6.15) and the admin (step 7). Step 7 no longer waits for the device day; this supersedes P-17. | ✅ |
 | Q20 | The first pilot round moves **one device** to v2. | ✅ (second device 📌) |
-| – | v0.6.0 is tagged and deployed. Still to do: the v1 and laptop smoke tests, and publishing 2.0.0. Maintainer checklist: [V2_DEVICE_DAY_TODO.md](../V2_DEVICE_DAY_TODO.md). | ✅ |
+| – | v0.6.0 is tagged and deployed. Still to do: the v1 and laptop smoke tests, and publishing 2.0.0. Maintainer checklist: [V2_DEVICE_DAY_TODO.md](V2_DEVICE_DAY_TODO.md). | ✅ |
 
 ### D5.2 Consequences
 

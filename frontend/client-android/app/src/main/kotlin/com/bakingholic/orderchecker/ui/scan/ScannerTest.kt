@@ -22,7 +22,7 @@ import com.bakingholic.orderchecker.scan.ScanSuffix
 
 /**
  * Hidden-settings section: pick the wedge suffix and see what the scanner actually sends. It
- * accepts any suffix so the device-day check (V2_DEVICE_DAY_TODO §E) can read it off the screen.
+ * accepts any suffix so the device-day check (archive/V2_DEVICE_DAY_TODO §E) can read it off the screen.
  */
 @Composable
 fun ScannerTest(suffix: ScanSuffix, onSuffixChange: (ScanSuffix) -> Unit) {

@@ -1122,6 +1122,38 @@ on). The client does not read `GET /meta`.
   the card in the other layouts), outlines it (`.oc-jump`, 2 s fade) and drops `sn` from the
   URL. Not ongoing: History with that search.
 
+### 12.4 Android operator app: server profile and address switch (`frontend/client-android`, `net/`)
+
+Checked 2026-12-06. How the app finds the backend (decided in archive/V2_SERVER_ADDRESS §4.2; the
+server side is OPERATIONS "Domain access").
+
+- **Profile** (`ServerProfile`, kept by `settings/ProfileStore`): `primary`, optional
+  `fallback`, optional Access service token (`accessClientId`, `accessClientSecret`). The build
+  default is the LAN address only (`http://192.168.1.50:8000`, `-Poc.defaultServer` for other
+  builds). The `CF-Access-Client-Id` / `-Secret` headers are added only when both halves are
+  set, to every API call, the WebSocket upgrade, the updater and the probes. Addresses must be
+  `http://` or `https://`.
+- **Switch rule** (`AddressSelector`, used by `ApiClient`): the active address is the last one
+  that answered; calls try it first, then the other. A **connection failure** moves to the other
+  address (`ConnectionFailure`): any `IOException` (DNS, TCP, TLS, timeout), Cloudflare 520–527
+  and 530, a response with `cf-mitigated`, or a redirect to `*.cloudflareaccess.com` (an Access
+  block, e.g. a missing or expired token). Any other HTTP answer, 4xx included, is a real answer
+  and never switches.
+- **Back to the primary:** while on the fallback, the app probes `GET /v2/meta` on the primary
+  at most every 3 minutes (checked every 5 s in `AppViewModel`) and moves back when it
+  answers. The top bar shows a **LAN** chip while on the fallback, and Device info names the
+  network in use.
+- **WebSocket:** connects to the active address; the scheme follows it (`http` → `ws`,
+  `https` → `wss`).
+- **Updater** (`UpdateChecker`): tries **every** address of the profile, so a broken tunnel or
+  token never blocks an update on the warehouse Wi-Fi.
+- **Cleartext** only to `192.168.1.50` (`res/xml/network_security_config.xml`); everything
+  else, the domain included, must be HTTPS.
+- **How a profile changes**, never with a relogin (tokens don't depend on the host): hidden
+  settings (PIN), the enrollment QR (its address becomes the primary when no profile is pushed,
+  §10A), or a pushed profile (§10A "Device config"; applied only after `probeProfile` reached
+  one of its addresses with its own token).
+
 ---
 
 ## 13. Tests and CI

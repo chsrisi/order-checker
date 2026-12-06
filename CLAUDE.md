@@ -62,9 +62,9 @@ one-line pointer here.
 
 **v2 is closed** (2026-12-05, `docs/archive/V2_DELTA.md` Delta 18). Everything not fully done
 is in `TODO.md` at the root: open tracker rows, acceptance waits, open questions, parked work
-and the backlog. Never treat a TODO item as done unless the maintainer said so. Next: the
-release to `master` (TODO.md §1), then device day 2 on Android 2.5.0 / versionCode 9
-(`docs/V2_DEVICE_DAY_TODO.md`). The marketplace review and sandbox are active again; v1 retires
+and the backlog. Never treat a TODO item as done unless the maintainer said so. v0.9.0 is
+released and deployed; device day 2 ran on 2026-12-06 and is closed. Next: the
+console Finder tray and the Shopee packages check (TODO.md §5). The marketplace review and sandbox are active again; v1 retires
 with the v3 release. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
@@ -78,6 +78,8 @@ with the v3 release. New features are normal features of the current version: no
 - The console (`frontend/admin-web`) is used on desktop **and** on phones: every console screen
   needs both layouts (below 768 px: cards and stacked controls, not a squeezed table) and is
   checked at both widths before it is done (`docs/V2_UX.md` §2.3).
+- Every Android screen is checked at the MT67's size (480×800 at 240 dpi, an AVD with
+  `hw.mainKeys=no`; `docs/TESTING.md`) before it is done.
 - Every fix comes with a test that fails without it. Stock logic is tested in both
   `STOCK_LOCATION_MODE`s.
 - Definition of done: Ruff clean (lint and format), `ty check` clean, full pytest including PostgreSQL integration tests, the

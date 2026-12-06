@@ -1,5 +1,9 @@
 # Console UX follow-ups: worker colours and order jump (spec)
 
+> **Archived 2026-12-06**: step 15 closed (CONSOLE_UX_DELTA round 2), released in v0.9.0. A
+> historical record, not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md)
+> and [V2_UX.md](../V2_UX.md) §2.5, §2.12.
+
 Status: **decided** (CONSOLE_UX_DELTA round 1, 2026-12-05); planned as step 15. Checked against `dev` at `d533752`.
 Answers go into a `CONSOLE_UX_DELTA.md` round; after that, a plan step (step 15) in
 `docs/IMPLEMENTATION_PLAN.md`.
