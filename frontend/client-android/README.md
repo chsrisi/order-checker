@@ -129,6 +129,11 @@ The device's system language is ignored.
   is rejected the app logs out (this is how "log out everywhere" reaches a device).
 - `/v2/ws` reconnects forever with backoff (1 s doubling to 30 s, ±20 %) and at once when the
   network comes back. Close 4401 or 1008 → one fresh ticket, then a session check.
+- **Connection banner** (`ui/ConnectionBanner.kt`): on Home, once live updates have been down
+  for 5 s (timer keyed on "not connected", so retry cycles do not restart it), a slim amber
+  strip says the data may be out of date and the app is reconnecting. It reflects live updates
+  only, not HTTP failures (a failed scan shows its own message), has no button, and is not
+  shown on Login, Settings or the update screens.
 
 ## Over-the-air updates
 
