@@ -99,3 +99,9 @@ accepted. What the screens do now and the rules they follow are in [UX.md](../UX
 | File | What it was |
 |---|---|
 | [V2_UX.md](V2_UX.md) | v1 UX problem list (C1–C16, A1–A11), one brief per screen with its rounds (§2.1–§2.12), the Finder proposal and tray (§3), the D7 questions (Q31–Q38) |
+
+## Archived 2026-12-06: Android connection banner
+
+| File | What it was |
+|---|---|
+| [ANDROID_CONNECTION_BANNER_SPEC.md](ANDROID_CONNECTION_BANNER_SPEC.md) | Spec for T6.15f, the Home connection banner: when it shows (5 s grace), wording, decisions (§8) and the MT67 check (§9) |
