@@ -76,6 +76,55 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
+### v0.10.0: Shopee package reconciliation, Access secret as a file, tunnel network (one migration, no relogin, no client change)
+
+What changes: orders whose shipment Shopee re-arranged no longer look split (step 16): the sync
+marks packages Shopee stops returning as superseded, the console counts only live packages, and
+the logistics status enum matches Shopee. The Cloudflare Access service-token secret moves from
+`.env` to a file secret, and `compose.tunnel.yaml` pins a `tunnel` network so the logs show real
+client IPs. Backend libraries: certifi, brotlicffi, Mako and jose (Dependabot alerts). The UX
+guide replaces V2_UX (docs only). The console's old *two lists* layout on Orders and its
+switch are removed (#60, T7.3–T7.9); desktop Orders is paired rows only.
+
+Contracts v1 and v2 unchanged (`info` entries gain an additive `live` flag; `client_v1.json`
+unchanged). **Migration:** `a8c2e4f6b1d3` (`shopee.order_info.superseded_at`, unique
+`(order_sn, package_number)`), down revision `d7e9a1c3b5f2`, which is the rollback revision. It
+stops with a message if a duplicate `(order_sn, package_number)` exists; the maintainer's check
+on 2026-12-06 found none. `.env` and secrets: **yes**, see below. Nobody logs in again. No
+Android release: 2.5.0 (versionCode 9) keeps working.
+
+**Before the window, on the server:**
+
+- Create `backend/.secrets/device_access_client_secret` (one line, the service token's Client
+  Secret; same owner and mode as the other server secrets), then **remove
+  `DEVICE_ACCESS_CLIENT_SECRET` from `.env`**. `DEVICE_ACCESS_CLIENT_ID` stays in `.env`.
+- `ip route` shows nothing in `10.254.254.0/29`. On a clash set `TUNNEL_SUBNET` and
+  `TUNNEL_CLOUDFLARED_IP` in `.env`.
+
+**In the window:** §2, with the tunnel override:
+`docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d --build`. The
+log shows the migration to `a8c2e4f6b1d3`, then `startup_config_accepted`. Then run
+`python -m scripts.reconcile_packages` (it only counts), and once the count looks right
+`python -m scripts.reconcile_packages --confirm` (OPERATIONS).
+
+**Smoke test,** in addition to §2:
+
+- `curl -s http://192.168.1.50:8000/v2/meta` shows `"server_version":"0.10.0"`.
+- A scanner fetches its config without a change in the console (same Access token, so the config
+  version stays the same); the domain `curl` checks pass (OPERATIONS "Domain access", Checks);
+  the request log shows visitors' real IPs for `api.<domain>`.
+- Console, Orders: the two orders `261118KK30D48K` and `261116EXJ78SWM` (re-arranged, not split)
+  show one parcel and are not "partly packed"; an order with two live packages still needs both.
+
+Rollback: `alembic downgrade d7e9a1c3b5f2` drops both additions, then check out `v0.9.0` and
+rebuild (DEPLOY_RUNBOOK §3). Without the downgrade the old code runs fine on the new schema, but
+a duplicate package insert would then fail on the unique constraint.
+
+Release notes: in the console, the *Two lists* switch on Orders is gone (paired rows only on
+desktop; the phone is unchanged). An order whose parcel Shopee re-arranged shows one parcel and
+can be closed normally; only a real split shows several. The server's logs show real client IPs
+and the device access secret is kept in a file. Nothing changes on the scanners.
+
 ### v0.9.0: console worker colours and order jump, library updates (no relogin, no client change)
 
 What changes: the console (worker colours T15.1, jump from Tasks to the order T15.2, the

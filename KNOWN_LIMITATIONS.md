@@ -295,7 +295,7 @@ This document tracks known architectural, library, and system limitations within
   packages stay at `LOGISTICS_PICKUP_DONE` instead of `DELIVERY_DONE`. A package change after
   that (a re-arranged shipment) is not reconciled either, so a stale package row can survive on
   such an order. Nothing in the app depends on `COMPLETED`; packing and the outbound close use
-  the shipped state. Found 2026-12-06 on two live orders (TODO.md §5, step 16).
+  the shipped state. Found 2026-12-06 on two live orders (IMPLEMENTATION_PLAN step 16).
 - **Countermeasure (not applied)**: the incremental sync by `update_time` (SHOPEE_SYNC_REVIEW
   Step C), or keep `SHIPPED` / `TO_CONFIRM_RECEIVE` orders in the refresh set for a few days.
   `scripts.reconcile_packages` repairs the multi-package orders once (OPERATIONS.md).
