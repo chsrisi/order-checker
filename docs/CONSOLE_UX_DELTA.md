@@ -38,3 +38,21 @@ of the built result for later (TODO.md).
 | WC1–WC6 | ✅ | see above | — | — |
 | OJ1–OJ5 | ✅ | see above | — | — |
 | UX-A | 📌 | UX acceptance of the built step 15 | pinned for later (TODO.md §2.4) | after T15.1/T15.2 are built |
+
+## Round 2 (2026-12-06, after the v0.9.0 deploy)
+
+### Decisions
+
+| Ref | Decision |
+|---|---|
+| UX-A | Step 15 accepted: worker colours (T15.1) and the order jump (T15.2), after the v0.9.0 deploy and its smoke test. |
+
+### Consequences
+
+- Step 15 is done. This spec and delta can move to `docs/archive/` at the close-out.
+
+### Open questions
+
+| Ref | State | Question | Working default | Needed by |
+|---|---|---|---|---|
+| UX-A | ✅ | accepted 2026-12-06 | — | — |

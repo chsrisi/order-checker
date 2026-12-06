@@ -1,5 +1,10 @@
 # v2 device day: maintainer checklist (T6.14 MT67 part + T6.16)
 
+> **Archived 2026-12-06**: device day 2 done, T6.14 and T6.16 closed. A historical record, not
+> maintained. The MT67's facts and the layout check are in [TESTING.md](../TESTING.md); what is
+> still open (the map trial, T13.8) is in [TODO.md](../../TODO.md). Headless label printing
+> moved to [LABEL_PRINTING_FINDINGS.md](../LABEL_PRINTING_FINDINGS.md).
+
 Status 2026-11-23: **postponed** (V2_DELTA Delta 5). v0.6.0 is deployed; feature parity
 (T6.15, step 7) comes first. This round pilots **one device** (Q20). The second device and
 v1 retirement come later.
@@ -7,14 +12,14 @@ v1 retirement come later.
 **Device day 2: postponed again (2026-12-01, V2_DELTA Delta 16).**
 
 **Device day 2 runs on Android 2.5.0 (versionCode 9)** (2026-12-05): steps 8 and 13 and the scan
-queue ship in it; everything still to check is also listed in [TODO.md](../TODO.md) §3.
+queue ship in it; everything still to check is also listed in [TODO.md](../../TODO.md) §3.
 
 **Device day 2: 2026-12-06.** Device facts recorded (C); scan queue and device control accepted
 (E: T12.2, T8.2–T8.5 with DC9); takeover (T12.4), per-worker language (T10.8) and the Finder
 tray (T13.4) accepted; operators accepted Picking and Outbound (T6.20) and login requests
 (T6.23, T7.12) and the new Indonesian words (LQ12); *Pengiriman keluar* fits (LQ13). Still
 open: the map trial (T13.8), headless label printing. The MT67's screen is now the Android
-layout baseline ([TESTING.md](TESTING.md)).
+layout baseline ([TESTING.md](../TESTING.md)).
 
 **Device day 1: 2026-11-28**, on v0.7.0. Everything done except recording the device facts
 (model, build), which follow on day 2. **Both scanners now run v2, build 3 (2.1.0)**, tested and
@@ -140,7 +145,7 @@ device.
   - Play Protect yes/no and how often
   - wedge suffix
   - any failed step, with a screenshot
-- [ ] **Feasibility, optional:** headless printing of a shipping label (Shopee, later Tokopedia /
+- [ ] **Feasibility, optional** (moved 2026-12-06 to [LABEL_PRINTING_FINDINGS.md](../LABEL_PRINTING_FINDINGS.md)): headless printing of a shipping label (Shopee, later Tokopedia /
       TikTok Shop) without the seller dashboard; note what worked and what the printer needs
       (MARKETPLACE_SANDBOX_SPEC §5.4).
 - [ ] **If it goes badly:** `adb uninstall com.bakingholic.orderchecker` (v1 is unaffected).

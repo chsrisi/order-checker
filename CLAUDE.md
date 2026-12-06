@@ -63,7 +63,7 @@ one-line pointer here.
 **v2 is closed** (2026-12-05, `docs/archive/V2_DELTA.md` Delta 18). Everything not fully done
 is in `TODO.md` at the root: open tracker rows, acceptance waits, open questions, parked work
 and the backlog. Never treat a TODO item as done unless the maintainer said so. v0.9.0 is
-released and deployed; device day 2 ran on 2026-12-06 (what is left: TODO.md §3). Next: the
+released and deployed; device day 2 ran on 2026-12-06 and is closed. Next: the
 console Finder tray and the Shopee packages check (TODO.md §5). The marketplace review and sandbox are active again; v1 retires
 with the v3 release. New features are normal features of the current version: no `V2_` prefix.
 

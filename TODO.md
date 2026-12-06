@@ -52,19 +52,9 @@ Close it, or say what keeps it open.
 |---|---|---|
 | T6.15 | in progress | T6.15d Finder round 1: V2_STOCK_DELTA round 3 decided the Finder tray (T13.4) *is* Finder round 1 ✔? T6.15f: Device info with Log out is built; **the connection banner is not** (only the "Live updates" row in Device info; checked in the code 2026-12-05). Also folded into T6.11/T6.15 and never ticked item by item: the old backlog's "Client v2" list (unlimited reconnect backoff F-H8, URL-encoded queries, WS frames parsed by `type`, no Register button, `/meta`, a typed client, resolved SKUs in the over-quantity warning, orders cleared on logout). Close the row, or keep it for the banner. |
 | T7.3–T7.9 | in progress | The row says no placeholders are left (2026-12-01) ✔? Never marked done. The deprecated "two lists" switch on Orders is still in the code (V2_UX §2.5: "to be removed later"). |
-| T6.2 | done | "Not yet done: the emulator check of a v1 device after log out everywhere". V2_DEVICE_DAY_TODO E ticks "Revocation, v1" on device day 1 ✔? Update the row. |
+| T6.2 | done | "Not yet done: the emulator check of a v1 device after log out everywhere". archive/V2_DEVICE_DAY_TODO E ticks "Revocation, v1" on device day 1 ✔? Update the row. |
 
-### 2.2 Waiting for device day 2
-
-Checks on the MT67s (build 9 / 2.5.0 unless noted); the list in §3 and `docs/V2_DEVICE_DAY_TODO.md`.
-Accepted on device day 2 (2026-12-06): T8.2, T8.3, T8.4b, T8.5, T10.8, T12.2, T12.4.
-
-| Task | Tracker status | What is left |
-|---|---|---|
-| T6.14 | in progress | The MT67 part (step 6) with the real key, on device day 2. |
-| T6.16 | in progress | Device facts recorded 2026-12-06 (NLS-MT67, 480×800 at 240); LQ12 and LQ13 done. Left: the map trial (T13.8). |
-
-### 2.3 Waiting for a check on the server
+### 2.2 Waiting for a check on the server
 
 Run by the maintainer after the release is deployed (§3 "On the server").
 
@@ -74,15 +64,15 @@ Run by the maintainer after the release is deployed (§3 "On the server").
 | T11.6 | built, acceptance open | Your dry run of an import on a copy of real data before the first apply. |
 | T12.1 | done | Accept open: on the server, claim a made-up SN (404, one `shopee.claim_lookup` `found: false`); later, an order older than 2 days. |
 
-### 2.4 Waiting for your UX acceptance
+### 2.3 Waiting for your UX acceptance
 
 A look in the console or on the emulator.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T13.8 | built, acceptance open (build 9) | Your UX acceptance, then the floor trial (T6.16). Not built: the optional *Full map* screen (MQ1). |
+| T13.8 | built, acceptance open (build 9) | Your UX acceptance, then the floor trial on the MT67 with `WAREHOUSE_MAP` on. Not built: the optional *Full map* screen (MQ1). |
 
-### 2.5 Pinned for operators' feedback
+### 2.4 Pinned for operators' feedback
 
 Not open acceptance: reviewed once operators have used it (Delta 16). T6.20, T6.23 and T7.12 were accepted by operators on 2026-12-06.
 
@@ -90,7 +80,7 @@ Not open acceptance: reviewed once operators have used it (Delta 16). T6.20, T6.
 |---|---|---|
 | T7.13, T6.15e, T9.3, T9.4 | done (UX accepted) | Operations feedback "to come", as follow-up rounds, not open acceptance (Delta 16). Listed so the feedback has a place. |
 
-### 2.6 Waiting for v3
+### 2.5 Waiting for v3
 
 | Task | Tracker status | What is left |
 |---|---|---|
@@ -100,15 +90,11 @@ Not open acceptance: reviewed once operators have used it (Delta 16). T6.20, T6.
 
 The same waits as §2, grouped by where they happen.
 
-### Device day 2 (build 9 / 2.5.0; `docs/V2_DEVICE_DAY_TODO.md`)
+### On the MT67
 
-Done 2026-12-06: C (device facts), E (scan queue T12.2, device control T8.2–T8.5 with DC9),
-takeover T12.4, the Finder tray T13.4, operators' acceptance of T6.20, the login requests
-(L1–L9) and the new Indonesian words (LQ12), and *Pengiriman keluar* fits on the MT67 (LQ13).
+Device day 2 is done (2026-12-06; checklist archived, `docs/archive/V2_DEVICE_DAY_TODO.md`).
 
-- [ ] The map (T13.8) on the MT67 once `WAREHOUSE_MAP` is on for the trial.
-- [ ] F: the T6.14 MT67 part (step 6, real key) to close.
-- [ ] F, optional: headless shipping-label printing feasibility (MARKETPLACE_SANDBOX_SPEC §5.4).
+- [ ] The map (T13.8): UX acceptance, then the floor trial once `WAREHOUSE_MAP` is on.
 
 ### On the server (maintainer)
 
@@ -143,10 +129,10 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 | Q21 | Google developer registration before the 2027 enforcement | Register the package once the key exists | V2_DELTA, V2_SPEC §12.6 |
 | Q22 | Newland broadcast scan API | Later, optional; wedge stays | V2_DELTA |
 | Q43 | "Disable worker" that keeps history | Kept as is; needs an additive column | V2_DELTA |
-| Q84 | Finder: who uses it and for what (F1) | The tray answered most of it; ask operators on the device day | V2_DELTA, V2_UX §3.1 |
+| Q84 | Finder: who uses it and for what (F1) | The tray answered most of it; ask operators | V2_DELTA, V2_UX §3.1 |
 | UX-T6, T7 | Count screen: skip the location scan? Task screens iterated once used | No for now; revisit after use | V2_UX §2.9, V2_TASKS_DELTA |
 | Marketplace | Is the integration still v3 (Delta 17), now that the review and sandbox continue (Delta 18)? | v3 | V2_DELTA Delta 18 |
-| Naming | Rename the still-active `V2_UX.md`, `V2_SERVER_ADDRESS.md`, `V2_DEVICE_DAY_TODO.md` now that v2 is closed? | Keep the names (code comments cite them) | this close-out |
+| Naming | Rename the still-active `V2_UX.md` and `V2_SERVER_ADDRESS.md` now that v2 is closed? | Keep the names (code comments cite them) | this close-out |
 
 ## 5. Active work (not planned)
 
@@ -169,6 +155,9 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   The tables top left, the map below them, the info sidebar on the right for the whole height.
   Replaces the backlog's "A map in the console" (S9). Needs a spec (and a phone layout, below
   768 px) before planning.
+- **Headless shipping-label printing** (ongoing, the maintainer; moved off the device-day list
+  2026-12-06): can a label be printed without the seller dashboard? Findings go in
+  `docs/LABEL_PRINTING_FINDINGS.md`; the barcode facts feed MARKETPLACE_SANDBOX_SPEC §5.4.
 - **Shopee packages: possible data handling error** (2026-12-06): the maintainer is checking
   our handling of packages against Shopee's OpenAPI. If it is real, it becomes a fix soon.
 - **Worker colours and order jump: step 15, accepted 2026-12-06 and released in v0.9.0.**

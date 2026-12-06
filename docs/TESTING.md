@@ -156,7 +156,7 @@ image (Android 11, like the MT67).
 Every Android screen is checked at this size before it is done: an AVD with 480×800 at 240 dpi
 and `hw.mainKeys=no`, on the API 30 image. Small_Phone (360×640 dp) and the older 480×854
 short AVD are both taller than the scanner, so a screen that fits there can still be cut on the
-MT67 (device day 1 finding 3, V2_DEVICE_DAY_TODO). Record new device facts here when the
+MT67 (device day 1 finding 3, archive/V2_DEVICE_DAY_TODO). Record new device facts here when the
 fleet changes.
 
 ## Test conventions

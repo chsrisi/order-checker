@@ -69,3 +69,11 @@ CI does now is in [TESTING.md](../TESTING.md) "Continuous integration"; follow-u
 | [CI_HARDENING_REVIEW.md](CI_HARDENING_REVIEW.md) | The spec checked against the code at `4ecf0dd`: WS2 and WS5 already enforced, the audit findings, corrections |
 | [CI_HARDENING_DELTA.md](CI_HARDENING_DELTA.md) | Its decisions: `ty`, no Flutter CI, CQ1–CQ5 (round 1); step closed (round 2) |
 
+## Archived 2026-12-06: device day
+
+Device day 2 ran on 2026-12-06 (v0.9.0, Android 2.5.0 / versionCode 9); T6.14 and T6.16 closed. The
+MT67's facts and the layout check now live in [TESTING.md](../TESTING.md).
+
+| File | What it was |
+|---|---|
+| [V2_DEVICE_DAY_TODO.md](V2_DEVICE_DAY_TODO.md) | The maintainer's checklist for device days 1 and 2 (install, OTA, scanner, device control, operators' feedback) and the day 1 findings |
