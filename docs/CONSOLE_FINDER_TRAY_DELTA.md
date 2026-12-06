@@ -17,7 +17,7 @@ spec.
 | Q7 | No trial events from the console | ✅ |
 | Q8 | The map replaces the backlog row "A map in the console" and the UX.md "Requested, not planned" line when it ships | ✅ |
 | Q9 | Table height fixed (about 45 vh, internal scroll), no splitter | ✅ |
-| Q10 | Version / PR split | ❓ working default below; being coordinated with the maintainer's other session |
+| Q10 | Version / PR split: docs PR first, then implementation PR; ships in v0.11.0 (the other session agrees; docs PR rebases onto `dev` after v0.10.0 merges, small TODO/plan edits) | ✅ (round 2) |
 
 ### Consequences of Q2 (the head)
 
@@ -53,5 +53,23 @@ ships in the **release after v0.10.0** (v0.11.0), as a normal feature (no `V2_` 
 
 | # | Question | Status |
 |---|---|---|
-| Q10 | Version and PR split | ❓ default above |
-| Q11 | Phone map: the default above (same head, inline when open), or a full-screen map page? | ❓ default: inline |
+| Q10 | Version and PR split | ✅ round 2 |
+| Q11 | Phone map: same head, inline when open | ✅ round 2 |
+
+## Round 2 (2026-12-06)
+
+| # | Decision | Status |
+|---|---|---|
+| Q10 | Docs PR first (spec, delta, plan step with the UX brief, tracker rows), then the implementation PR; release v0.11.0. Rebase the docs PR onto `dev` after the v0.10.0 release merged; keep TODO.md and plan edits small | ✅ |
+| Q11 | Phone map inline under the head | ✅ |
+| Q2 (refined) | **Selecting an item, a bin result or a cluster expands the map by default** and highlights it; the head is how it is collapsed again (no map, no highlight). With nothing selected the map stays collapsed (head only) | ✅ |
+
+Round 1's "selecting does not force the map open" is replaced by the Q2 refinement above.
+
+### Rule for a manual collapse (working default, veto open)
+
+If the user collapses the map by hand, it stays collapsed for the rest of the session: later
+selections update the head's text (*Peta · L2 Cluster 3*) but do not reopen it. Opening it by
+hand makes the default (open on selection) apply again. State lives in a store, not
+`localStorage`. The same on the phone; there the 80 % panel still collapses the map while it is
+expanded.
