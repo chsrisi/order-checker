@@ -15,6 +15,7 @@ from sqlalchemy import (
     BigInteger,
     Float,
     Index,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -500,7 +501,12 @@ class ShopeeOrder(Base):
 
 class ShopeeOrderInfo(Base):
     __tablename__ = "order_info"
-    __table_args__ = {"schema": "shopee"}
+    __table_args__ = (
+        UniqueConstraint(
+            "order_sn", "package_number", name="uq_order_info_order_sn_package_number"
+        ),
+        {"schema": "shopee"},
+    )
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     order_sn: Mapped[str] = mapped_column(ForeignKey("shopee.orders.order_sn"))
     package_number: Mapped[Optional[str]] = mapped_column(String)
@@ -508,6 +514,9 @@ class ShopeeOrderInfo(Base):
     tracking_number: Mapped[Optional[str]] = mapped_column(String, index=True)
     pickup_code: Mapped[Optional[str]] = mapped_column(String)
     note: Mapped[Optional[str]] = mapped_column(String)
+    # Set when Shopee stops returning this package (a re-arranged shipment gets a new number);
+    # the row is kept as history (T16.2, P-257). Cleared if the package returns.
+    superseded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     order: Mapped["ShopeeOrder"] = relationship("ShopeeOrder", back_populates="info")
 

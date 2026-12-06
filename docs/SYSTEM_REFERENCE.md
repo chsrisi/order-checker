@@ -2,7 +2,7 @@
 
 Header checked **2026-12-05** at `dev` `61009b9`: backend `0.9.0`
 (`backend/pyproject.toml`), operator client contracts **v1** (root,
-frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `d7e9a1c3b5f2` (device
+frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `a8c2e4f6b1d3` (device
 config, T8.5), Android app 2.5.0 (versionCode 9). Sections carry their own dates where they
 were last brought up to date.
 
@@ -189,8 +189,9 @@ column was `created_at` before migration `bcc1283662c5`); `owner_user` FK → us
 (claim); `status` (Shopee order status string); `shipping_carrier` nullable (carrier of the
 first package); `done` bool default false; `done_at` nullable.
 
-**`shopee.order_info`** (one row per package): `id` PK; `order_sn` FK; `package_number`;
-`logistics_status`; `tracking_number` (indexed); `pickup_code`; `note` (buyer note, copied to
+**`shopee.order_info`** (one row per package, unique `(order_sn, package_number)`): `id` PK; `order_sn` FK; `package_number`;
+`logistics_status`; `superseded_at` (nullable: Shopee stopped returning the package, T16.2);
+`tracking_number` (indexed); `pickup_code`; `note` (buyer note, copied to
 every package row; cleared by retention).
 `logistics_status` is stored as Shopee sent it (a plain string, never validated).
 `ShopeeLogisticsStatus` in `models.py` lists Shopee's 13 values (one-L `REQUEST_CANCELED`);
@@ -286,6 +287,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `f6c9a4b2d3e5` | app-written timestamps become `timestamptz` (values kept as UTC) |
 | `a7d1c3e5f2b4` | `orders.tasks`, `orders.task_lines`, `pick_item_entries.task_line_id`; `owner_user` nullable for task picks only (CHECK). Downgrade deletes task picks without returning stock |
 | `d7e9a1c3b5f2` | `auth.devices.config` JSONB nullable (T8.5, additive; downgrade drops the pushed settings, the apps keep what they applied) |
+| `a8c2e4f6b1d3` | `shopee.order_info.superseded_at` (nullable) and unique `(order_sn, package_number)` (T16.2); the upgrade stops with a message if duplicates exist; downgrade drops both |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
