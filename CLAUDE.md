@@ -64,8 +64,8 @@ one-line pointer here.
 is in `TODO.md` at the root: open tracker rows, acceptance waits, open questions, parked work
 and the backlog. Never treat a TODO item as done unless the maintainer said so. v0.9.0 is
 released and deployed; device day 2 ran on 2026-12-06 and is closed. The Shopee package
-reconciliation (step 16) is merged to `dev` and goes out in v0.10.0 (`release/v0.10.0`). Next:
-the console Finder tray (TODO.md §5). The marketplace review and sandbox are active again; v1 retires
+reconciliation (step 16) went out in v0.10.0. The console Finder tray (step 17) is merged to `dev`
+and goes out in v0.11.0 (`release/v0.11.0`; UX acceptance in TODO.md §5). The marketplace review and sandbox are active again; v1 retires
 with the v3 release. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
@@ -75,6 +75,9 @@ with the v3 release. New features are normal features of the current version: no
   the maintainer says so.
 - Worktrees are created under `.claude/worktrees/` (for example
   `git worktree add .claude/worktrees/<name> -b <branch> dev`), not beside the checkout.
+- Release flow: the release branch (version bump, runbook section, notes) is merged to `dev`
+  first; then a separate `dev` → `master` PR is opened and tagged (`docs/RELEASE.md`). Never open
+  the release branch straight against `master`.
 - Remove the worktree (`git worktree remove`) and its local branch once its PR is merged and the
   work is done. Before removing, check `git status --ignored` in it and ask peer sessions, since
   ignored files (`.env`, `node_modules`, local data) are lost with it.

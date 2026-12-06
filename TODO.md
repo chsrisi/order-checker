@@ -27,6 +27,19 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ## 1. Release (next)
 
+**v0.11.0** (release branch `release/v0.11.0`; v0.10.0 is merged and deployed, tag per its row
+below): the console Finder tray with the warehouse map (step 17, #66), the Android connection
+banner (T6.15f, #63), the tunnel `ip_range` fix (#65). **No migration**, no `.env` change
+required, no relogin. Android 2.6.0 (versionCode 10, #67) goes out over the air **after** the
+deploy. Checklist: `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md` §4 "v0.11.0".
+
+- [ ] Release PR `dev` → `master` (CI green, contract v1 unchanged), tagged `v0.11.0`.
+- [ ] **Deploy** with the tunnel override (same command as v0.10.0); smoke test also checks
+      `cloudflared` is up. The `ip_range` fix was never run on a real Docker daemon.
+- [ ] **After:** the console Finder tray checked in a browser at both widths on the server
+      (`WAREHOUSE_MAP=true`), then the UX acceptance of step 17 (T17.6 closes the spec and delta).
+- [ ] Publish Android 2.6.0 (RELEASE.md §5), not in the same window; one device first.
+
 **v0.10.0** (release branch `release/v0.10.0`; v0.9.0 is deployed): Shopee package
 reconciliation (step 16: superseded packages, live-package counts in the console, the enum fix),
 the Cloudflare Access secret as a file secret and the pinned `tunnel` network (real client IPs),
