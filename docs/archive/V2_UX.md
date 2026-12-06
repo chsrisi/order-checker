@@ -1,5 +1,9 @@
 # v2 UX: problem list and screen briefs
 
+> **Archived 2026-12-06**: the screens are built and accepted. A historical record, not maintained:
+> how the screens behave now and the rules they follow are in [UX.md](../UX.md). Code comments
+> cite this file's sections ("V2_UX §2.10"); they stay as they are.
+
 Side discussion for V2_DELTA Delta 5–6 (Q26, Q28–Q30). The v2 operator client
 (`frontend/client-android`) and the Vue admin (`frontend/admin-web`) are **rebuilt, not ported**.
 This file holds:
@@ -224,7 +228,7 @@ classic admin. Notes for you to try:
 Picking has **Input** (Order: the scan box; Item: SKU, quantity, Submit Scan, the order's card)
 and **List** (scan or search; expanded cards; *Picked · n* collapsed at the bottom). A tap on a
 line selects its order and shows Remove → Unassign, which returns stock at once. Replaces the
-unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md](archive/V2_PICKING_DELTA.md).
+unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md](V2_PICKING_DELTA.md).
 
 **Scan queue: built (2026-12-04, T12.2, SHOPEE_CLAIM_DELTA CQ2).** The Picking order scan and
 Outbound no longer drop or refuse a scan while the previous one saves. Each scan gets a line
@@ -313,7 +317,7 @@ picks) and **Lepas** (release, with a confirm; disabled while the order has pick
 - Scans and orders closed before v0.4 have no close time and do not appear in *By close*.
 
 **Round 2: Ongoing rebuilt from the round 4 prototype (2026-11-24).** Spec and edge cases:
-[V2_ORDERS_SPEC.md](archive/V2_ORDERS_SPEC.md) §9–§13; decisions: [V2_ORDERS_DELTA.md](archive/V2_ORDERS_DELTA.md).
+[V2_ORDERS_SPEC.md](V2_ORDERS_SPEC.md) §9–§13; decisions: [V2_ORDERS_DELTA.md](V2_ORDERS_DELTA.md).
 
 - **Desktop paired rows** (Q47): each ongoing order beside the open scans that pack it, one
   shared scroll. Scans that match no ongoing order come first, under *⚠ Scans with no ongoing

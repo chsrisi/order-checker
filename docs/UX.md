@@ -1,0 +1,273 @@
+# UX guide: the scanner app and the console
+
+Maintained. Checked **2026-12-06** at `dev` `bee8a0d` (Android 2.5.0 / versionCode 9, console in
+backend 0.9.0). How the screens behave and the rules every screen follows. The code wins; this
+guide follows it.
+
+The design history is in [archive/V2_UX.md](archive/V2_UX.md): the v1 problem list (C1–C16,
+A1–A11), one brief per screen with its rounds, and the questions answered on the way (Q31–Q38,
+K1–K4, F1–F8, UX-T1–T7). Code comments cite it by section ("V2_UX §2.10"); those sections are
+still there. Implementation detail is in [SYSTEM_REFERENCE.md](SYSTEM_REFERENCE.md) §12; the
+picking rules in [archive/V2_PICKING_DELTA.md](archive/V2_PICKING_DELTA.md).
+
+**Changing a screen:** a new screen or a real redesign starts with a brief in its feature's spec
+(as CONSOLE_UX_SPEC did for step 15), with a wireframe and the questions; the maintainer accepts
+it before it is built. When it is built, update this guide in the same change.
+
+Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient-android) ·
+[3. Console](#3-console-frontendadmin-web) · [4. Open](#4-open)
+
+---
+
+## 1. Rules
+
+### 1.1 Both apps
+
+- **Indonesian by default**, English per account. A worker's or admin's language is saved on the
+  account (not the device or browser) and applies from the first screen after a login; the login
+  screen and everything after logout are Indonesian. Every visible string comes from the
+  resources (Android `values/` and `values-en/`, console `src/i18n/`). Glossary and word choices:
+  [archive/V2_LOCALIZATION_DELTA.md](archive/V2_LOCALIZATION_DELTA.md).
+- **Never colour alone.** A state also has a word: *Picking 2/5*, *Blocked*, "large change",
+  *Late*.
+- **Feedback stays out of the way.** Results and errors are inline lines or toasts. A modal is
+  only for a question that needs an answer (a confirm, a choice).
+- **Destructive or final actions ask first**, saying what they do (delete, revoke, release,
+  cancel with picks, close a period). Actions that are easy to undo act at once with a toast
+  (approve a device, log one out).
+- **One way to refresh: live data.** Lists follow the WebSocket events; no refresh buttons except
+  where the server work is explicit (Sync Shopee).
+
+### 1.2 Scanner app
+
+- **Target device: the Newland MT67**, 480×800 at 240 dpi (320×533 dp). Every screen is checked
+  at that size before it is done (an AVD with `hw.mainKeys=no`; [TESTING.md](TESTING.md)).
+  Small_Phone and taller AVDs hide cut-offs.
+- **Scanning** goes through `ui/scan/ScanField`: read-only while scanning (no soft keyboard;
+  characters come from the key events, so the scanner must be in keystroke mode), submits on
+  the device's suffix (Enter by default, Tab per device), clears and takes the focus back after
+  every submit and dialog, ignores blank input and a double-fire within 300 ms. A tap or **Type**
+  opens the keyboard for typing by hand. The hidden settings have a scanner test.
+- **The scan field keeps the focus.** The top bar, menus and the task ⋯ never take key focus, so
+  a scanner's Enter can't press Back. A field is never disabled while saving: a scan in that
+  moment is refused with "Still saving. Scan … again." (Stockkeeping, Tasks, Finder) or queued
+  (Picking order scan, Outbound).
+- **Big targets:** at least 48 dp; Home buttons share the screen height (72 dp down to 48 dp)
+  and the menu scrolls below that.
+- **Errors are lines under the field**, red until the same value succeeds or × dismisses it; a
+  scan never waits for a dialog.
+- **No relogin for settings:** server address, suffix and map switch change from the hidden
+  settings, the enrollment QR or the console's device settings.
+
+### 1.3 Console
+
+- **Every page works on desktop and phone.** Below 768 px (`useIsMobile`) tables become cards
+  (or scroll sideways when they are a secondary detail table) and filters stack full width.
+  A page is checked at 390 px and at desktop width before it is done.
+- **Navigation:** a left sidebar on desktop, the same menu in a ☰ drawer on phones (one menu
+  definition, `src/nav.ts`; pages a role can't use are hidden).
+- **A page's main action** (New worker, New task, Enroll a device, New admin) is a solid
+  `type="primary"` button; `secondary` tints are for row actions and toggles.
+- **Admins look at stock, they don't change it.** Stock changes come from the scanners.
+- **Worker colours:** each worker has a colour from their username (12, light and dark sets),
+  shown as a dot before the name everywhere and as the left line of a claimed order card.
+- **Deep links:** `/orders?find=<order or label>` opens History with that search;
+  `/orders?sn=<order>` lands on the order in Ongoing; `/tasks?task=N` opens a task.
+
+---
+
+## 2. Scanner app (`frontend/client-android`)
+
+### 2.1 Login
+
+- **Worker** dropdown (the 20 latest usernames on this device, kept across logout; removable in
+  the hidden settings), *Log in*, *Manual input*. Choosing *Log in* shows the password and *Ask
+  admin to approve*. Back returns to the start.
+- **Ask admin to approve:** a waiting view with a 2-digit code, countdown and Cancel; the console
+  shows the request on its header and Dashboard.
+- **Switched by the console:** while idle in the foreground, the login screen polls every 5 s.
+  A direct switch logs in by itself ("Logged in by the admin as *eko*"); a preselect opens the
+  password step for that worker. The reason for a logout is shown under "Session ended".
+  A revoked device says so and stops polling.
+
+### 2.2 Shell, Home and Device info
+
+- **Top bar:** title (Back arrow off Home), a **LAN** chip when on the fallback address, the
+  username on the right, which opens Device info.
+- **Home:** **Tasks (n)**, Picking, Outbound, Stockkeeping, Finder, in that order; the count is
+  open tasks plus claimed orders not yet *Picked*, blocked tasks not counted.
+- **Device info:** worker, device and status, app version, server facts, stock mode, live
+  updates, network (main or LAN fallback), **Language** (*Indonesia* / *English*, saved to the
+  account; the screen switches once the server took it) and **Log out** (asks first when scans
+  are still queued).
+- **Hidden settings** (hold the version label 5 s, PIN): server profile (addresses and Access
+  token), check for an update, enroll by QR, scanner test and suffix, *Peta gudang* switch, known
+  workers.
+- **Updates:** a banner for an optional update, a blocking screen for a required one; the
+  console's *Update now* shows Android's install prompt once no scan is queued.
+
+### 2.3 Picking
+
+- Two tabs: **Input** and **List** (*Daftar*).
+- **Input, Order mode:** only the scan box; scanning an order label claims it (YYMMDD… shape
+  checked first). **Item mode** (after a claim): SKU, quantity, Submit and the selected order's
+  card. Over-quantity is warned after the pick, on the SKU the server stored.
+- **Scan queue** (order scans): each scan gets a line, orange *… queued* while waiting or sending
+  (*Order not found; refreshing…* while it syncs), gone when saved, red *… failed, please rescan*
+  with the reason until rescanned or dismissed. An order held by another worker names them and
+  offers **Ambil alih** (take over, with a confirm: the order and its picks move to you, stock
+  unchanged); the old holder sees that the order left.
+- **List:** every claimed order, expanded, the selected one highlighted; *Picked · n* collapsed
+  at the bottom. A search bar on top takes typing and scans (SN, pickup code, tracking number,
+  SKU, name) and never picks. A tap on any line selects its order; a line with picks offers
+  **Remove** → unassign, which returns the stock at once.
+
+### 2.4 Outbound
+
+- One scan field and the worker's own **open** label scans (until a period close), newest on top
+  (the list returns to the top on each scan), with a tag filter. Scans are queued like Picking's: a label already scanned is
+  grey *… already scanned* for 5 s.
+
+### 2.5 Tasks
+
+- **List:** manual tasks first (oldest first), then claimed orders by ship-by; *Blocked* shown in
+  words. An order row opens Picking with that order; it leaves the list once *Picked*.
+- **Count task:** Stockkeeping's Count locked to the task's location and item, **blind** (the
+  recorded quantity is never shown); a wrong shelf or item is refused. Save → back to the list.
+- **Pick task:** the task's lines under the scan fields (required and picked), the over-pick
+  warning, Remove on a tapped line; done when every line is exact.
+- **Can't finish** (⋯): a reason (*Not enough stock*, *Item not found*, *Damaged* or free text);
+  the task waits as *Blocked* for an admin.
+
+### 2.6 Stockkeeping
+
+- Three actions with one line each: **Receive** (add), **Count** (set), **Move** (transfer).
+- Every action is the same steps with a step bar: **Location › Item › Quantity › Confirm** (Move
+  adds a destination). The item step takes a SKU, a supplier barcode or anything the server's
+  lookup finds once, and shows the recorded quantity there. Confirm shows before → after per
+  location and a button naming the action ("Count 36"). A Count that changes more than half the
+  recorded quantity says "large change".
+- After confirming: a result line, then the next item **at the same location**; *Done* leaves.
+  No undo.
+- **`single` mode:** an item recorded elsewhere asks *Use 201* or *Move it to 203 first* (never a
+  silent move); Move moves everything.
+- Locations compare case-insensitively and keep the spelling on record. With a warehouse layout,
+  locations show their labels (*L2 Cluster 5 · 210*) and a typed label counts as its id.
+
+### 2.7 Finder
+
+- One scan/search field. Results show each item's locations. A search with **one result**, or a
+  tap, opens the **tray**: a panel at the bottom (half the screen, *Perbesar* to 80 %, ✕), not a
+  modal, so a new scan goes to the field and replaces it. The tray survives leaving the Finder.
+- **Tray content** (live): each location with its quantity, most first; stock without a location;
+  the total. No stock: *Stok belum dicatat* and **Catat lokasi** (a Count locked to the item,
+  inside the Finder). An assembled item without stock lists its parts (*Dirakit dari*), each
+  with its locations or its own *Catat lokasi*.
+- **Bin lookup:** a search that is a location on record adds *📍 Lokasi 203 · barang: n* on top,
+  opening the items kept there.
+- **Map** (server `WAREHOUSE_MAP` and the device's *Peta gudang* both on): the floor of the
+  item's location above its lines; the item's cluster filled, outlined and labelled; floor chips
+  when it is on several floors; *tidak ada di denah* for a location on no cluster; tapping a
+  cluster opens its location tray. Pinch to zoom, drag to pan. No full-map screen yet.
+
+---
+
+## 3. Console (`frontend/admin-web`)
+
+Groups and pages (`src/nav.ts`): **Dashboard** · **Administration**: Workers, Devices, Settings ·
+**Operations**: Orders, Tasks · **Warehouse**: Stock & finder, Import · **Dev** (dev account):
+Accounts, Shopee, Logs, Audit log. Indonesian names: Administrasi (Pekerja, Perangkat,
+Pengaturan), Operasional (Pesanan, Tugas), Gudang (Stok & cari barang); Dashboard stays English.
+The account menu has Theme and Language.
+
+### 3.1 Dashboard
+
+- Device cards (label or model, status line, worker, app, last seen; revoked hidden), login
+  requests waiting for approval, *Blocked tasks (n)* linking to Tasks, shortcuts to the groups.
+
+### 3.2 Workers
+
+- Search and **New worker** (username rule checked inline). Desktop table / phone cards with
+  *devices now*, Language, and a ⋯ menu: reset password (says it signs out everywhere), log out
+  everywhere, delete (the dialog lists everything it removes and suggests a reset instead).
+
+### 3.3 Devices
+
+- Table / cards with a **status line**: *● Online · dina*, *◐ Logged out, reachable*, *○
+  Offline*, or a running switch or command. *Show revoked (n)*.
+- Actions by status: pending → **Approve**; active → **Switch worker…**; ⋯: Rename…, Device
+  settings…, Update now, Reload settings (active only), Log out this device, Revoke… (asks;
+  final). A revoked device has no actions.
+- **Switch worker…:** search, *Log in directly (no password)* or *Select on the scanner*, a
+  summary line saying exactly what happens; then the card shows waiting, done, expired (*Try
+  again*), replaced or dropped.
+- **Device settings…:** server address and fallback, scan input, suffix, map; empty means the
+  device keeps its own. The device moves only after the new address answers.
+- **Enroll a device:** a one-time QR with the code in large type, its validity and address;
+  "Enrolled: <name>" when the scanner uses it.
+
+### 3.4 Orders
+
+- **Desktop, Ongoing:** paired rows: each ongoing order beside the open scans that pack it; scans
+  that match no order first (*⚠ Scans with no ongoing order*); empty slots say why. Inline filter
+  chips; a footer with the counts. The old *two lists* layout is still behind a switch, marked
+  deprecated (to be removed, TODO.md §7).
+- **Phone:** tabs *Pesanan · Pengiriman keluar (n) · Riwayat*; a card lists its scans.
+- **Order card:** SN, pickup code, state in words (*Not started*, *Picking n/m*, *Picked*,
+  *partly packed · 1/2 packages*, *Late*), worker with colour, ship-by, courier; packed and
+  hand-ticked cards start collapsed and sink under *Packed · n*. A claimed card has *Berikan ke…*
+  + **Pindahkan** (reassign with its picks) and **Lepas** (release; disabled while it has picks).
+  Hand-ticks live in this browser only.
+- **Close:** the button names its scope (*Close all N scans…*, *… "tag"…*, *Close N selected…*);
+  the review is frozen when it opens and lists scans per tag and the orders that become done.
+- **History:** *By day* · *By close* · *Orders done* · *Closed scans*, one server-side search
+  (from 2 characters, `/` focuses, Esc clears), a date range, *Load more*; an exact SN, tracking
+  number or label answers "did it leave?".
+- Sync Shopee on demand; the server also syncs every `SHOPEE_AUTO_SYNC_SECONDS`, resting
+  21:00–06:00.
+
+### 3.5 Tasks
+
+- Filters (worker, type, status; default Open + Blocked, *Recently closed* folded) and **New
+  task** (*Count* · *Pick*). The list is grouped by worker (unassigned first, highlighted), each
+  worker followed by their claimed orders as read-only rows linking to the order.
+- **New count:** item search; a bin in `multi` mode, the item's location shown in `single` mode;
+  says the count is blind. **New pick:** lines (a bundle shows "picked as: …"), reference,
+  worker.
+- **Detail** (side panel / page): lines, stock log rows, the count result ("Counted 17 ·
+  recorded 20 · −3"); Reassign, Cancel (asks whether to return picked stock), Close as picked
+  for a blocked pick task.
+
+### 3.6 Stock & finder
+
+- Tabs **Stock** (live table / cards; search over SKU, name, location or barcode; chips *Zero or
+  less*, *No location*, a location picker; CSV), **Changes** (every stock change, newest first,
+  last 7 days by default, filters; reasons in words with links to the order or task) and
+  **To record** (*Belum dicatat*: parts sold in 90 days with no location, with the coverage line;
+  CSV).
+- **Item card** (side panel / full-width drawer): name, SKU, barcode, each location with its
+  quantity and the total, open orders needing it, its last changes.
+- Locations show their labels when a layout is loaded.
+- Requested, not planned: a Finder tray with the map here (TODO.md §5).
+
+### 3.7 Settings, Import and Dev
+
+- **Settings:** the server IP Shopee last refused, with copy.
+- **Warehouse → Import** (admins and dev): upload an Excel file, always a dry run first, then
+  apply; seeding outside development needs a typed confirmation.
+- **Dev → Accounts** (admin accounts), **Shopee** (tokens and the authorization-code exchange,
+  edited in an unlock window that keeps edits when it ends), **Logs** (a card opens the full JSON
+  line), **Audit log**.
+
+---
+
+## 4. Open
+
+UX items not built or not decided; each is tracked in [TODO.md](../TODO.md):
+
+- Console Finder tray with the map in Stock & finder (§5).
+- Connection banner on Android (T6.15f); a "not on the map" warning in Stockkeeping (§7).
+- Finder extras: order labels and SNs, live and recent searches; a full-map screen (§7).
+- Remove the deprecated two-list layout on Orders (§7).
+- Count screen: skipping the location scan (UX-T6), task screens iterated after use (UX-T7)
+  (§4).
