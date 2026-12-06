@@ -239,8 +239,6 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 - **A map in the console** (S9): now the console Finder tray request (§5).
 - **Parts of an assembled item in the console Finder tray** (CONSOLE_FINDER_TRAY_DELTA Q6, pinned
   2026-12-06): needs an additive `/admin` route, because `/v2/items/{sku}/parts` is version-gated.
-- **Parts of an assembled item in the console Finder tray** (CONSOLE_FINDER_TRAY_DELTA Q6, pinned
-  2026-12-06): needs an additive `/admin` route, because `/v2/items/{sku}/parts` is version-gated.
 - **Label renaming in the console** (MQ4, §4).
 - **Listings sold without a marketplace BOM** (MQ18): worth a look when the to-record list shows
   many lines resolved by SKU alone.
