@@ -73,6 +73,8 @@ with the v3 release. New features are normal features of the current version: no
 - Branches: feature branch off `dev` → PR to `dev` → release PR to `master` + tag
   (`docs/RELEASE.md`). Commit locally; push, tag, open PRs or change GitHub settings only when
   the maintainer says so.
+- Worktrees are created under `.claude/worktrees/` (for example
+  `git worktree add .claude/worktrees/<name> -b <branch> dev`), not beside the checkout.
 - Ask before adding a runtime dependency, dropping a table or column, or changing anything the
   operator client calls (`backend/tests/contracts/client_v1.json` must stay unchanged or grow
   additively).
