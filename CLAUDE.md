@@ -75,6 +75,9 @@ with the v3 release. New features are normal features of the current version: no
   the maintainer says so.
 - Worktrees are created under `.claude/worktrees/` (for example
   `git worktree add .claude/worktrees/<name> -b <branch> dev`), not beside the checkout.
+- Remove the worktree (`git worktree remove`) and its local branch once its PR is merged and the
+  work is done. Before removing, check `git status --ignored` in it and ask peer sessions, since
+  ignored files (`.env`, `node_modules`, local data) are lost with it.
 - Ask before adding a runtime dependency, dropping a table or column, or changing anything the
   operator client calls (`backend/tests/contracts/client_v1.json` must stay unchanged or grow
   additively).
