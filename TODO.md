@@ -160,10 +160,6 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   `docs/LABEL_PRINTING_FINDINGS.md`; the barcode facts feed MARKETPLACE_SANDBOX_SPEC §5.4.
 - **Shopee packages: possible data handling error** (2026-12-06): the maintainer is checking
   our handling of packages against Shopee's OpenAPI. If it is real, it becomes a fix soon.
-- **Worker colours and order jump: step 15, accepted 2026-12-06 and released in v0.9.0.**
-  `docs/CONSOLE_UX_SPEC.md`, all answers in `docs/CONSOLE_UX_DELTA.md` round 1 (WC1–WC6,
-  OJ1–OJ5 as recommended). Tasks T15.1 (worker colours) and T15.2 (order jump from Tasks) in
-  `docs/IMPLEMENTATION_PLAN.md`. Close-out of the spec and delta (archive) still to do.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).

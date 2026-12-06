@@ -77,3 +77,14 @@ MT67's facts and the layout check now live in [TESTING.md](../TESTING.md).
 | File | What it was |
 |---|---|
 | [V2_DEVICE_DAY_TODO.md](V2_DEVICE_DAY_TODO.md) | The maintainer's checklist for device days 1 and 2 (install, OTA, scanner, device control, operators' feedback) and the day 1 findings |
+
+## Archived 2026-12-06: console worker colours and order jump (step 15)
+
+Step 15 closed with [CONSOLE_UX_DELTA](CONSOLE_UX_DELTA.md) round 2 (accepted after the v0.9.0
+deploy). What is built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) and
+[V2_UX.md](../V2_UX.md) §2.5, §2.12.
+
+| File | What it was |
+|---|---|
+| [CONSOLE_UX_SPEC.md](CONSOLE_UX_SPEC.md) | Spec at `d533752`: worker colours in the console and the order jump from Tasks |
+| [CONSOLE_UX_DELTA.md](CONSOLE_UX_DELTA.md) | Its decisions: WC1–WC6, OJ1–OJ5 (round 1); UX-A accepted (round 2) |

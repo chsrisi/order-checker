@@ -1,5 +1,9 @@
 # Console UX follow-ups: decision delta
 
+> **Archived 2026-12-06**: step 15 closed (CONSOLE_UX_DELTA round 2), released in v0.9.0. A
+> historical record, not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md)
+> and [V2_UX.md](../V2_UX.md) §2.5, §2.12.
+
 Decisions on `docs/CONSOLE_UX_SPEC.md` (checked against `dev` at `d533752`). Precedence:
 **this delta > IMPLEMENTATION_PLAN step 15 > the spec**. Later rounds win; earlier rounds are
 never rewritten.
@@ -49,7 +53,7 @@ of the built result for later (TODO.md).
 
 ### Consequences
 
-- Step 15 is done. This spec and delta can move to `docs/archive/` at the close-out.
+- Step 15 is done; this spec and delta moved to `docs/archive/` (2026-12-06).
 
 ### Open questions
 

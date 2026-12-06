@@ -2021,6 +2021,10 @@ suppress the rest per line with `TODO(ci-hardening)` and count them in the PR de
 
 ### Step 15: Console worker colours and order jump (CONSOLE_UX_SPEC, CONSOLE_UX_DELTA)
 
+**Closed 2026-12-06** ([archive/CONSOLE_UX_DELTA.md](archive/CONSOLE_UX_DELTA.md) round 2): T15.1
+and T15.2 accepted after the v0.9.0 deploy. The spec and delta are in `docs/archive/`; what is
+built: SYSTEM_REFERENCE (console, worker colours, `?sn=`) and V2_UX §2.5, §2.12.
+
 Frontend only, in `frontend/admin-web`. Precedence: CONSOLE_UX_DELTA > this plan >
 CONSOLE_UX_SPEC. All questions decided in delta round 1. T15.1 and T15.2 are independent; one
 PR each. UX acceptance is pinned for later (delta UX-A, TODO.md).
