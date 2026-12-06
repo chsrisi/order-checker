@@ -170,8 +170,28 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 - **Headless shipping-label printing** (ongoing, the maintainer; moved off the device-day list
   2026-12-06): can a label be printed without the seller dashboard? Findings go in
   `docs/LABEL_PRINTING_FINDINGS.md`; the barcode facts feed MARKETPLACE_SANDBOX_SPEC §5.4.
-- **Shopee packages: possible data handling error** (2026-12-06): the maintainer is checking
-  our handling of packages against Shopee's OpenAPI. If it is real, it becomes a fix soon.
+- **Shopee packages: data handling check** (2026-12-06): the maintainer checked the code
+  against Shopee's official docs. Enum errors are confirmed; the package suspects still need
+  the live-DB queries (and the docs for `get_order_detail` / `get_mass_tracking_number`)
+  before a fix. Nothing here is fixed yet.
+  - **Confirmed, `ShopeeLogisticsStatus` (`backend/src/models.py`):** it lacks
+    `LOGISTICS_PENDING_ARRANGE` and `LOGISTICS_COD_REJECTED`, and spells
+    `LOGISTICS_REQUEST_CANCELLED` where Shopee uses `LOGISTICS_REQUEST_CANCELED`. The enum is
+    used nowhere (`ODPackageList.logistics_status` and the column are plain strings), so no
+    sync breaks today; fix the enum and decide whether to validate or branch on it.
+  - **Order statuses:** the sync fetch list (`shopee_service.py`) is only `READY_TO_SHIP`,
+    `PROCESSED`, `SHIPPED`, `COMPLETED`, `CANCELLED`, so `IN_CANCEL`, `TO_RETURN` and
+    `RETRY_SHIP` are never polled. Decide whether that is intended.
+  - **Suspects (unconfirmed):** (1) `existing_infos` is keyed on `package_number` alone and the
+    column has no unique constraint; (2) package rows are never deleted when Shopee drops or
+    renumbers a package; (3) a non-`READY_TO_SHIP` package in neither the success nor the fail
+    list of `get_mass_tracking_number` gets `tracking_number`/`pickup_code` set to `None`;
+    (4) `shipping_carrier` is read from `package_list[0]` only; (5) the tracking lookup keys
+    on order status, not package `logistics_status`; (6) `package_number` is nullable in the
+    column but required in the pydantic model.
+  - **Next:** run the read-only queries on the server (status matrix, out-of-enum values,
+    duplicate `package_number`, processed orders with no tracking, split orders), then write
+    the fix with tests in both `STOCK_LOCATION_MODE`s where stock is touched.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).
