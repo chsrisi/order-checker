@@ -1,8 +1,9 @@
 # v2 discussion: how devices reach the server (LAN IP vs domain)
 
 Status: **decided: option C** ([V2_DELTA.md](archive/V2_DELTA.md) D4, 2026-11-22). Stage 1 (LAN) is
-what v0.6.0 builds. Stage 2 is the maintainer's runbook in §7, to do later. Q6a–Q6e are
-answered in D4. Nothing here is implemented yet.
+what v0.6.0 builds. Stage 2 (the maintainer's runbook in §7): **tested by the maintainer and
+working as intended (2026-12-06)**. Q6a–Q6e are answered in D4. Still open from §3.3: Uvicorn's
+`--proxy-headers` and `CF-Connecting-IP` in the request log (TODO.md §7).
 
 ---
 
@@ -267,7 +268,11 @@ admin. Values marked **VERIFY** must be checked against the Cloudflare dashboard
 1. **Access → Service credentials → Service tokens → Create:** name `order-checker-devices`,
    duration **Non-expiring** (VERIFY it is offered; otherwise the longest available, plus an
    expiry alert). Copy the **Client ID** and **Client Secret** into your password manager. The
-   secret is shown only once.
+   secret is shown only once. For the profiles the console pushes (T8.5): the Client ID goes in
+   `.env` as `DEVICE_ACCESS_CLIENT_ID`, the Client Secret in
+   `backend/.secrets/device_access_client_secret` (one line, the same owner and mode as the
+   other `.secrets/` files), which `compose.tunnel.yaml` mounts into the server. Never put the
+   secret in `.env`.
 2. **Access → Applications → Add → Self-hosted:**
    - Name: *Order Checker device API*. Domain: `api.<domain>`, all paths.
    - Policy *Devices*: Action **Service Auth** (not *Allow*, which would redirect to a login

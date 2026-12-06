@@ -35,7 +35,10 @@ migrations, no `.env` changes, no relogin, no app release. Checklist: `docs/RELE
 - [x] Release PR `dev` → `master` merged (#54, #55); tagged `v0.9.0`.
 - [x] Deployed (2026-12-06); smoke test passed, T15.1 and T15.2 accepted.
 
-No next release is planned yet.
+No next release is planned yet. For the next one: the Access service-token secret is now a file
+secret (2026-12-06): before deploying, move `DEVICE_ACCESS_CLIENT_SECRET` out of `.env` into
+`backend/.secrets/device_access_client_secret` and deploy with `compose.tunnel.yaml` (goes into
+that release's DEPLOY_RUNBOOK §4 section).
 
 ## 2. Open tracker rows
 
@@ -247,8 +250,9 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 
 ### Backend, operations and infrastructure
 
-- **Stage 2: the domain through Cloudflare Tunnel** (V2_SERVER_ADDRESS §7): `compose.tunnel.yaml`
-  exists; Uvicorn still runs without `--proxy-headers`; the runbook is not done.
+- **Stage 2 follow-up** (V2_SERVER_ADDRESS §3.3): stage 2 is tested and works (2026-12-06); Uvicorn
+  still runs without `--proxy-headers`, so logs show the cloudflared container's IP, not
+  `CF-Connecting-IP`.
 - **Shopee sync off the request path** (plan §5): auto-sync runs in the background; a requested
   sync still runs on the request path. With the sync refactor (§6).
 - **Multi-worker readiness**: Redis pub/sub fan-out and a distributed sync lock (ARCHITECTURE).

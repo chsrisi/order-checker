@@ -12,8 +12,11 @@
 #
 # Create both Access applications before the hostnames, or both are public in between.
 #
-# Required file (never committed; backend/.gitignore covers .secrets/):
-#   .secrets/cloudflared_token   the tunnel token from the dashboard, one line
+# Required files (never committed; backend/.gitignore covers .secrets/):
+#   .secrets/cloudflared_token            the tunnel token from the dashboard, one line
+#   .secrets/device_access_client_secret  the Access service token's Client Secret (T8.5), one
+#                                         line; its Client ID stays in .env
+#                                         (DEVICE_ACCESS_CLIENT_ID), it is not a secret
 #
 # Compose (without Swarm) bind-mounts file secrets with their host owner and mode; `mode:` is
 # not applied. The image runs as UID 65532, so a token file that is 600 and owned by you is
@@ -23,6 +26,13 @@
 # Image: pinned; `--token-file` checked with `tunnel run --help` on 2026.10.7. Bump on purpose.
 
 services:
+  server:
+    # The Access service-token secret pushed to devices in their server profile (T8.5). A file
+    # secret like the others in compose.prod.yaml, never DEVICE_ACCESS_CLIENT_SECRET in .env.
+    secrets:
+      - source: device_access_client_secret
+        mode: 0444
+
   cloudflared:
     image: cloudflare/cloudflared:2026.10.7
     restart: unless-stopped
@@ -41,3 +51,5 @@ services:
 secrets:
   cloudflared_token:
     file: ./.secrets/cloudflared_token
+  device_access_client_secret:
+    file: ./.secrets/device_access_client_secret
