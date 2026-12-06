@@ -23,6 +23,15 @@
 # unreadable inside the container. Hand it to that UID:
 #   sudo chown 65532:65532 .secrets/cloudflared_token && sudo chmod 400 .secrets/cloudflared_token
 #
+# Client IPs (V2_SERVER_ADDRESS §3.2): Uvicorn applies X-Forwarded-For only from addresses in
+# FORWARDED_ALLOW_IPS (its default is 127.0.0.1). Cloudflare puts the visitor's IP there, so the
+# server trusts exactly one address: cloudflared's, fixed on the `tunnel` network below.
+# cloudflared is on that network only, so everything it sends arrives from that address. Never
+# trust the whole subnet or `*`: LAN requests to the published ports can arrive from a Docker
+# gateway address and would then choose their own IP. Requests through admin-web (nginx) still
+# log nginx's address. Change TUNNEL_SUBNET / TUNNEL_CLOUDFLARED_IP in .env only if the default
+# subnet clashes with a network on the host; the address must stay inside the subnet.
+#
 # Image: pinned; `--token-file` checked with `tunnel run --help` on 2026.10.7. Bump on purpose.
 
 services:
@@ -32,6 +41,16 @@ services:
     secrets:
       - source: device_access_client_secret
         mode: 0444
+    environment:
+      - FORWARDED_ALLOW_IPS=${TUNNEL_CLOUDFLARED_IP:-10.254.254.2}
+    networks:
+      - default
+      - tunnel
+
+  admin-web:
+    networks:
+      - default
+      - tunnel
 
   cloudflared:
     image: cloudflare/cloudflared:2026.10.7
@@ -44,9 +63,18 @@ services:
       - /run/secrets/cloudflared_token
     secrets:
       - cloudflared_token
+    networks:
+      tunnel:
+        ipv4_address: ${TUNNEL_CLOUDFLARED_IP:-10.254.254.2}
     depends_on:
       - server
       - admin-web
+
+networks:
+  tunnel:
+    ipam:
+      config:
+        - subnet: ${TUNNEL_SUBNET:-10.254.254.0/29}
 
 secrets:
   cloudflared_token:
