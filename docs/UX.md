@@ -1,7 +1,7 @@
 # UX guide: the scanner app and the console
 
 Maintained. Checked **2026-12-06** at `dev` `bee8a0d` (Android 2.5.0 / versionCode 9, console in
-backend 0.9.0). How the screens behave and the rules every screen follows. The code wins; this
+backend 0.10.0). How the screens behave and the rules every screen follows. The code wins; this
 guide follows it.
 
 The design history is in [archive/V2_UX.md](archive/V2_UX.md): the v1 problem list (C1–C16,
