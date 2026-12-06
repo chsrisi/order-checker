@@ -65,7 +65,7 @@ Close it, or say what keeps it open.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T6.15 | in progress | T6.15d Finder round 1: V2_STOCK_DELTA round 3 decided the Finder tray (T13.4) *is* Finder round 1 ✔? T6.15f: Device info with Log out is built; **the connection banner is not** (only the "Live updates" row in Device info; checked in the code 2026-12-05). Also folded into T6.11/T6.15 and never ticked item by item: the old backlog's "Client v2" list (unlimited reconnect backoff F-H8, URL-encoded queries, WS frames parsed by `type`, no Register button, `/meta`, a typed client, resolved SKUs in the over-quantity warning, orders cleared on logout). Close the row, or keep it for the banner. |
+| T6.15 | in progress | T6.15d Finder round 1: V2_STOCK_DELTA round 3 decided the Finder tray (T13.4) *is* Finder round 1 ✔? Also folded into T6.11/T6.15 and never ticked item by item: the old backlog's "Client v2" list (unlimited reconnect backoff F-H8, URL-encoded queries, WS frames parsed by `type`, no Register button, `/meta`, a typed client, resolved SKUs in the over-quantity warning, orders cleared on logout). Close the row. |
 
 ### 2.2 Waiting for a check on the server
 
@@ -200,7 +200,6 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 - **Operations phones as devices, camera scanning** (plan §5; DC12, DC14): own spec; CameraX +
   `zxing-cpp` recommended (no Play Services), alternative ML Kit bundled; phone layouts; a phone
   on mobile data uses the domain (live since 2026-12-06).
-- **Connection banner** on Android (T6.15f, §2).
 - **Stockkeeping "not on the map" warning** (V2_UX §2.10, ex T6.26): when a layout is loaded, a
   location that matches no cluster asks "203A isn't on the map: use it anyway?". Today only the
   Finder tray says *tidak ada di denah* (checked in the code 2026-12-05).

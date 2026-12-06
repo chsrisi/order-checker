@@ -42,6 +42,7 @@
     <string name="ws_connected">terhubung</string>
     <string name="ws_connecting">menghubungkan…</string>
     <string name="ws_offline">terputus</string>
+    <string name="connection_banner">Tidak terhubung. Data mungkin belum terbaru. Mencoba lagi…</string>
     <string name="network_fallback">cadangan LAN</string>
     <string name="network_primary">utama</string>
     <string name="device_unregistered">belum terdaftar (masuk dulu)</string>

@@ -26,6 +26,7 @@ import com.bakingholic.orderchecker.core.LanguageStore
 import com.bakingholic.orderchecker.core.withLanguage
 import com.bakingholic.orderchecker.device.DeviceStatus
 import com.bakingholic.orderchecker.ui.AppViewModel
+import com.bakingholic.orderchecker.ui.ConnectionBanner
 import com.bakingholic.orderchecker.ui.ops.InfoRow
 import com.bakingholic.orderchecker.ui.ops.MainShell
 import com.bakingholic.orderchecker.ui.LoginScreen
@@ -94,6 +95,7 @@ private fun App(vm: AppViewModel, language: Language) {
     val settingsOpen by vm.settingsOpen.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
     val ws by vm.wsState.collectAsStateWithLifecycle()
+    val connectionBanner by vm.connectionBanner.collectAsStateWithLifecycle()
     val onFallback by vm.onFallback.collectAsStateWithLifecycle()
     val meta by vm.meta.collectAsStateWithLifecycle()
     val update by vm.updateState.collectAsStateWithLifecycle()
@@ -107,6 +109,7 @@ private fun App(vm: AppViewModel, language: Language) {
     Surface(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
         Column {
             if (!update.blocking() && !settingsOpen) UpdateBanner(update, vm::installUpdate, vm::postponeUpdate)
+            if (!settingsOpen) ConnectionBanner(connectionBanner)
             Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                 when {
                     settingsOpen -> SettingsScreen(

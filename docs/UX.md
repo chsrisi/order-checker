@@ -266,7 +266,7 @@ The account menu has Theme and Language.
 UX items not built or not decided; each is tracked in [TODO.md](../TODO.md):
 
 - Console Finder tray with the map in Stock & finder (§5).
-- Connection banner on Android (T6.15f); a "not on the map" warning in Stockkeeping (§7).
+- A "not on the map" warning in Stockkeeping (§7).
 - Finder extras: order labels and SNs, live and recent searches; a full-map screen (§7).
 - Count screen: skipping the location scan (UX-T6), task screens iterated after use (UX-T7)
   (§4).
