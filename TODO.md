@@ -65,7 +65,6 @@ Close it, or say what keeps it open.
 | Task | Tracker status | What is left |
 |---|---|---|
 | T6.15 | in progress | T6.15d Finder round 1: V2_STOCK_DELTA round 3 decided the Finder tray (T13.4) *is* Finder round 1 ✔? T6.15f: Device info with Log out is built; **the connection banner is not** (only the "Live updates" row in Device info; checked in the code 2026-12-05). Also folded into T6.11/T6.15 and never ticked item by item: the old backlog's "Client v2" list (unlimited reconnect backoff F-H8, URL-encoded queries, WS frames parsed by `type`, no Register button, `/meta`, a typed client, resolved SKUs in the over-quantity warning, orders cleared on logout). Close the row, or keep it for the banner. |
-| T7.3–T7.9 | in progress | The row says no placeholders are left (2026-12-01) ✔? Never marked done. The deprecated "two lists" switch on Orders is still in the code (V2_UX §2.5: "to be removed later"). |
 
 ### 2.2 Waiting for a check on the server
 
@@ -215,7 +214,6 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 
 ### Orders and picking
 
-- **Remove the deprecated two-list layout** on the console's Orders page (V2_UX §2.5).
 - **Supplier barcodes in the Picking List search** (Q80).
 - **Cancelled orders with picks**: a list for operators to return the stock (Q65, KNOWN_LIMITATIONS #15).
 - **Choosing the bin** of a pick or an unassign in `multi` mode (Q68, KNOWN_LIMITATIONS #16).
