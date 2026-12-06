@@ -1204,4 +1204,5 @@ plan says so.
 | a config key | `.env.example`, OPERATIONS, and `settings_guard` if it is unsafe in production |
 | token identity (`JWT_*`, `APP_ENV`, `data/keys`) | forced relogin; DEPLOY_RUNBOOK.md window |
 | an admin endpoint | admin app + API.md; nginx proxy list if it is a new top-level path |
+| a screen (Android app or console) | `docs/UX.md` in the same change; Android at the MT67's size, console at 390 px and desktop |
 | a user-facing error (v2, admin) | give it a `code` (`with_code` or `code=`), list it in API.md "Error codes", add it to the apps' translations (T10.4, T10.6); never reuse a code; `test_error_codes.py` checks the query layer and the list |

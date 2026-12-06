@@ -90,3 +90,12 @@ deploy). What is built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) and
 | [CONSOLE_UX_SPEC.md](CONSOLE_UX_SPEC.md) | Spec at `d533752`: worker colours in the console and the order jump from Tasks |
 | [CONSOLE_UX_DELTA.md](CONSOLE_UX_DELTA.md) | Its decisions: WC1–WC6, OJ1–OJ5 (round 1); UX-A accepted (round 2) |
 | [V2_SERVER_ADDRESS.md](V2_SERVER_ADDRESS.md) | How devices reach the server: LAN vs domain (option C), the address-switch rule, the stage 2 runbook. Stage 2 live 2026-12-06; current reference in SYSTEM_REFERENCE §12.4 and OPERATIONS "Domain access" |
+
+## Archived 2026-12-06: v2 UX briefs
+
+The per-screen design loop of v2 (V2_DELTA Delta 5, Q26–Q30) is done: every screen is built and
+accepted. What the screens do now and the rules they follow are in [UX.md](../UX.md).
+
+| File | What it was |
+|---|---|
+| [V2_UX.md](V2_UX.md) | v1 UX problem list (C1–C16, A1–A11), one brief per screen with its rounds (§2.1–§2.12), the Finder proposal and tray (§3), the D7 questions (Q31–Q38) |

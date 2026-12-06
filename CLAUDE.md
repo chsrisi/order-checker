@@ -77,7 +77,7 @@ with the v3 release. New features are normal features of the current version: no
   additively).
 - The console (`frontend/admin-web`) is used on desktop **and** on phones: every console screen
   needs both layouts (below 768 px: cards and stacked controls, not a squeezed table) and is
-  checked at both widths before it is done (`docs/V2_UX.md` §2.3).
+  checked at both widths before it is done (`docs/UX.md` §1.3).
 - Every Android screen is checked at the MT67's size (480×800 at 240 dpi, an AVD with
   `hw.mainKeys=no`; `docs/TESTING.md`) before it is done.
 - Every fix comes with a test that fails without it. Stock logic is tested in both

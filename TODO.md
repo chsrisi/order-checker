@@ -145,7 +145,6 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 | Q84 | Finder: who uses it and for what (F1) | The tray answered most of it; ask operators | V2_DELTA, V2_UX §3.1 |
 | UX-T6, T7 | Count screen: skip the location scan? Task screens iterated once used | No for now; revisit after use | V2_UX §2.9, V2_TASKS_DELTA |
 | Marketplace | Is the integration still v3 (Delta 17), now that the review and sandbox continue (Delta 18)? | v3 | V2_DELTA Delta 18 |
-| Naming | Rename the still-active `V2_UX.md` now that v2 is closed? | Keep the names (code comments cite them) | this close-out |
 
 ## 5. Active work (not planned)
 
