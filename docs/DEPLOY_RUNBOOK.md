@@ -116,6 +116,11 @@ log shows the migration to `a8c2e4f6b1d3`, then `startup_config_accepted`. Then 
 - Console, Orders: the two orders `261118KK30D48K` and `261116EXJ78SWM` (re-arranged, not split)
   show one parcel and are not "partly packed"; an order with two live packages still needs both.
 
+**Known issue found in the window (2026-12-06):** `cloudflared` failed with "Address already in
+use": Docker gave `server` or `admin-web` the address `10.254.254.2`, which is cloudflared's
+fixed one. Workaround used: `TUNNEL_CLOUDFLARED_IP=10.254.254.6` in `.env`, then `up -d` again.
+The next release adds `TUNNEL_IP_RANGE` to `compose.tunnel.yaml` so it cannot happen.
+
 Rollback: `alembic downgrade d7e9a1c3b5f2` drops both additions, then check out `v0.9.0` and
 rebuild (DEPLOY_RUNBOOK §3). Without the downgrade the old code runs fine on the new schema, but
 a duplicate package insert would then fail on the unique constraint.
