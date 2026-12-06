@@ -1,4 +1,4 @@
-# Cloudflare Tunnel override (opt-in, stage 2 of docs/V2_SERVER_ADDRESS.md §7).
+# Cloudflare Tunnel override (opt-in): docs/OPERATIONS.md "Domain access (Cloudflare Tunnel)".
 #
 #   docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d
 #
@@ -23,7 +23,7 @@
 # unreadable inside the container. Hand it to that UID:
 #   sudo chown 65532:65532 .secrets/cloudflared_token && sudo chmod 400 .secrets/cloudflared_token
 #
-# Client IPs (V2_SERVER_ADDRESS §3.2): Uvicorn applies X-Forwarded-For only from addresses in
+# Client IPs (OPERATIONS "Domain access"): Uvicorn applies X-Forwarded-For only from addresses in
 # FORWARDED_ALLOW_IPS (its default is 127.0.0.1). Cloudflare puts the visitor's IP there, so the
 # server trusts exactly one address: cloudflared's, fixed on the `tunnel` network below.
 # cloudflared is on that network only, so everything it sends arrives from that address. Never

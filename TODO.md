@@ -137,7 +137,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 | Q84 | Finder: who uses it and for what (F1) | The tray answered most of it; ask operators | V2_DELTA, V2_UX §3.1 |
 | UX-T6, T7 | Count screen: skip the location scan? Task screens iterated once used | No for now; revisit after use | V2_UX §2.9, V2_TASKS_DELTA |
 | Marketplace | Is the integration still v3 (Delta 17), now that the review and sandbox continue (Delta 18)? | v3 | V2_DELTA Delta 18 |
-| Naming | Rename the still-active `V2_UX.md` and `V2_SERVER_ADDRESS.md` now that v2 is closed? | Keep the names (code comments cite them) | this close-out |
+| Naming | Rename the still-active `V2_UX.md` now that v2 is closed? | Keep the names (code comments cite them) | this close-out |
 
 ## 5. Active work (not planned)
 
@@ -204,7 +204,7 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 
 - **Operations phones as devices, camera scanning** (plan §5; DC12, DC14): own spec; CameraX +
   `zxing-cpp` recommended (no Play Services), alternative ML Kit bundled; phone layouts; a phone
-  on mobile data needs stage 2.
+  on mobile data uses the domain (live since 2026-12-06).
 - **Connection banner** on Android (T6.15f, §2).
 - **Stockkeeping "not on the map" warning** (V2_UX §2.10, ex T6.26): when a layout is loaded, a
   location that matches no cluster asks "203A isn't on the map: use it anyway?". Today only the

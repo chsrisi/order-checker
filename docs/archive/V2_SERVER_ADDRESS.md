@@ -1,6 +1,11 @@
 # v2 discussion: how devices reach the server (LAN IP vs domain)
 
-Status: **decided: option C** ([V2_DELTA.md](archive/V2_DELTA.md) D4, 2026-11-22). Stage 1 (LAN) is
+> **Archived 2026-12-06**: stage 2 is live (both scanners on the domain, LAN as fallback). A
+> historical record, not maintained. Current reference: the app's address switch in
+> [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) §12.4; the tunnel, Access, client IPs, rollback
+> and token rotation in [OPERATIONS.md](../OPERATIONS.md) "Domain access (Cloudflare Tunnel)".
+
+Status: **decided: option C** ([V2_DELTA.md](V2_DELTA.md) D4, 2026-11-22). Stage 1 (LAN) is
 what v0.6.0 builds. Stage 2 (the maintainer's runbook in §7): **tested by the maintainer and
 working as intended (2026-12-06)**. Q6a–Q6e are answered in D4. Client IPs behind the tunnel: done
 (2026-12-06, §3.2).
@@ -240,7 +245,7 @@ admin. Values marked **VERIFY** must be checked against the Cloudflare dashboard
 2. **Networks → Tunnels → Create a tunnel** → type *Cloudflared*, name `order-checker`. Copy the
    tunnel token into `backend/.secrets/cloudflared_token` (one line), like the other file
    secrets. Do not install a connector on the host: the container below is the connector.
-3. The override is in [`backend/compose.tunnel.yaml`](../backend/compose.tunnel.yaml) (image pinned to
+3. The override is in [`backend/compose.tunnel.yaml`](../../backend/compose.tunnel.yaml) (image pinned to
    2026.10.7, `--token-file` checked). The image runs as UID 65532 and Compose bind-mounts file
    secrets with their host owner, so give the token file to that UID:
    `sudo chown 65532:65532 .secrets/cloudflared_token && sudo chmod 400 .secrets/cloudflared_token`.

@@ -13,7 +13,7 @@ This plan turns the decisions in these files into tasks:
 - [archive/STOCK_MODEL_DISCUSSION.md](archive/STOCK_MODEL_DISCUSSION.md)
 
 Steps 6–8 come from [V2_SPEC.md](archive/V2_SPEC.md), [V2_DELTA.md](archive/V2_DELTA.md) (rounds D1–D4) and
-[V2_SERVER_ADDRESS.md](V2_SERVER_ADDRESS.md). Precedence there: **V2_DELTA > this plan >
+[V2_SERVER_ADDRESS.md](archive/V2_SERVER_ADDRESS.md). Precedence there: **V2_DELTA > this plan >
 V2_SPEC**.
 
 The branch-split files were archived on 2026-11-21 (see [archive/README.md](archive/README.md)); current
@@ -2098,7 +2098,7 @@ Every finding in the base review maps to a task or to an explicit deferral.
 | D1 APK served by the backend, Q5 | T6.5 (T8.2 device credential later) |
 | D1 TH.3 Windows dropped | TH.3 |
 | Q1 MT67 keyboard wedge (Q22 broadcast API pinned) | T6.15a, T6.14 |
-| Q6 option C, stage 1 | T6.11 (stage 2: backlog, V2_SERVER_ADDRESS §7) |
+| Q6 option C, stage 1 | T6.11 (stage 2: live 2026-12-06, OPERATIONS "Domain access") |
 | Q7 directories | T6.10, T7.1 |
 | Q9 device token (revisited: key signatures now, token in T8.2; V2_WORKER_SWITCH_DELTA W3) | T8.1, T8.2 |
 | Worker switch W1–W9 (V2_WORKER_SWITCH_DELTA), P-23–P-27 | T8.1, T8.4a, T8.6, T8.7 |

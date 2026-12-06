@@ -14,7 +14,6 @@ This directory is the maintained technical reference for the project.
 | [Deploy runbook](DEPLOY_RUNBOOK.md) | Maintainers | When to deploy (outside operating hours), the window, rollback, each release's own steps |
 | [TODO](../TODO.md) | Maintainer / agents | Everything not fully done: open tracker rows, acceptance waits, open questions, active and parked work, backlog (since v2 closed, 2026-12-05) |
 | [UX problems and screen briefs](V2_UX.md) | Maintainer / agents | Per-screen briefs and rounds for the Android app and the console; the Finder tray (§3.2) |
-| [Server address](V2_SERVER_ADDRESS.md) | Maintainer / agents | LAN vs domain; stage 1 is built, the stage 2 runbook (§7) is still to do |
 | [Label printing findings](LABEL_PRINTING_FINDINGS.md) | Maintainer | Headless shipping-label printing: feasibility check, ongoing |
 | [Marketplace review](MARKETPLACE_REVIEW.md), [sandbox spec](MARKETPLACE_SANDBOX_SPEC.md), [findings](MARKETPLACE_SANDBOX_FINDINGS.md) ([template](MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md)) | Maintainer / agents | Tokopedia / TikTok Shop: active again (V2_DELTA Delta 18); the integration itself is v3 |
 | [Shopee sync review](SHOPEE_SYNC_REVIEW.md) | Maintainer / agents | Q25: measure, incremental sync, KNOWN_LIMITATIONS #17; parked for v3 with the marketplace work |

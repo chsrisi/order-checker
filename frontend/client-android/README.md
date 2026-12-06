@@ -57,8 +57,8 @@ Then publish it with the backend script (`docs/OPERATIONS.md` "Publishing a clie
 ## Server profile and hidden settings
 
 The app talks to the backend through a **server profile**: `primary`, optional `fallback`,
-optional Cloudflare Access service token (`docs/V2_SERVER_ADDRESS.md` §4.2). The build default
-is the stage-1 LAN server `http://192.168.1.50:8000`; override it per build with
+optional Cloudflare Access service token (`docs/SYSTEM_REFERENCE.md` §12.4). The build default
+is the LAN server `http://192.168.1.50:8000`; override it per build with
 `-Poc.defaultServer=...` (for example `http://10.0.2.2:8000` for the emulator and a local
 backend). A connection failure (DNS, TCP, TLS, timeout, Cloudflare 52x, Access block page)
 moves to the other address; any HTTP answer, even 4xx, does not. On the fallback, a "LAN" chip

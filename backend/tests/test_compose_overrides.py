@@ -44,7 +44,7 @@ def test_access_secret_is_never_passed_through_the_environment():
         assert "DEVICE_ACCESS_CLIENT_SECRET=" not in text, name
 
 
-# ---- client IPs behind the tunnel (V2_SERVER_ADDRESS §3.2) ----
+# ---- client IPs behind the tunnel (OPERATIONS "Domain access") ----
 
 
 def _default(value: str) -> str:
