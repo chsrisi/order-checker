@@ -92,9 +92,9 @@ function pick(region: LayoutRegion) {
 }
 
 const fillOf = (r: LayoutRegion) =>
-  props.highlighted.has(r.id) ? theme.value.primaryColor : r.kind === 'floor' ? theme.value.cardColor : r.kind === 'cluster' ? (r.name ? theme.value.tableHeaderColor : theme.value.cardColor) : theme.value.warningColor
+  props.highlighted.has(r.id) ? theme.value.primaryColor : r.kind === 'floor' ? theme.value.cardColor : r.kind === 'cluster' ? (r.name ? theme.value.textColor3 : theme.value.cardColor) : theme.value.warningColor
 /** Landmarks are tinted, not loud: the highlight is the only strong colour on the map. */
-const opacityOf = (r: LayoutRegion) => (r.kind === 'stairs' || r.kind === 'lift' || r.kind === 'wc' ? 0.3 : 1)
+const opacityOf = (r: LayoutRegion) => (r.kind === 'stairs' || r.kind === 'lift' || r.kind === 'wc' ? 0.3 : r.kind === 'cluster' && r.name && !props.highlighted.has(r.id) ? 0.16 : 1)
 const clickable = (r: LayoutRegion) => isCluster(r) && !!r.locations?.length
 
 function rects(r: LayoutRegion) {
@@ -138,7 +138,7 @@ const labels = computed(() =>
     .map((r) => {
       const hit = props.highlighted.has(r.id)
       const text = hit ? (r.label ?? r.name!) : r.name!
-      const fontPx = hit ? 12 : 10
+      const fontPx = hit ? 14 : 12
       const widthPx = text.length * fontPx * 0.6
       const half = (widthPx / 2 + 6) / scale.value
       const x = hit ? Math.min(Math.max(r.labelAt![0]!, pan.value.x + half), pan.value.x + W.value / zoom.value - half) : r.labelAt![0]!
@@ -155,6 +155,7 @@ const describe = (r: LayoutRegion) => `${r.label ?? r.name ?? r.id}: ${(r.locati
       ref="svg"
       shape-rendering="crispEdges"
       :viewBox="viewBox"
+      :style="{ aspectRatio: `${W} / ${H}` }"
       role="group"
       :aria-label="t('finder.map.description', { floor: floor.name })"
       data-testid="floor-map"
@@ -177,13 +178,13 @@ const describe = (r: LayoutRegion) => `${r.label ?? r.name ?? r.id}: ${(r.locati
           @keydown.enter.prevent="emit('select', r)"
           @keydown.space.prevent="emit('select', r)"
         >
-          <rect v-for="(c, i) in rects(r)" :key="i" :x="c.x" :y="c.y" :width="c.w" :height="c.h" :fill="fillOf(r)" />
+          <rect v-for="(c, i) in rects(r)" :key="i" :x="c.x" :y="c.y" :width="c.w" :height="c.h" :fill="fillOf(r)" :fill-opacity="opacityOf(r)" />
         </g>
         <g v-else :data-region="r.id">
           <rect v-for="(c, i) in rects(r)" :key="i" :x="c.x" :y="c.y" :width="c.w" :height="c.h" :fill="fillOf(r)" :fill-opacity="opacityOf(r)" />
         </g>
       </template>
-      <g :stroke="theme.borderColor" :stroke-width="1 / scale" pointer-events="none">
+      <g :stroke="theme.textColor3" stroke-opacity="0.7" :stroke-width="1.2 / scale" pointer-events="none">
         <line v-for="(l, i) in lines" :key="i" :x1="l[0]" :y1="l[1]" :x2="l[2]" :y2="l[3]" />
       </g>
       <g :stroke="theme.textColor1" :stroke-width="4 / scale" stroke-linecap="square" pointer-events="none">
