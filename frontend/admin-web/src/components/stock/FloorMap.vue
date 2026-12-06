@@ -11,7 +11,7 @@ import { t } from '../../i18n'
  * never relies on colour alone: strong fill, thick outline and its label in bold on a tag.
  * Wheel or ＋ − to zoom (1–5×), drag to pan, click or Enter on a cluster to select it.
  */
-const props = defineProps<{ floor: MapFloor; highlighted: Set<string> }>()
+const props = defineProps<{ floor: MapFloor; highlighted: Set<string>; mobile?: boolean }>()
 const emit = defineEmits<{ select: [region: LayoutRegion] }>()
 
 const theme = useThemeVars()
@@ -131,6 +131,17 @@ const hitEdges = computed(() => {
   }
   return out
 })
+/**
+ * Label size in screen pixels. Android draws 10 / 12 sp on the MT67 (15 / 18 px at 240 dpi) on
+ * a map about 370 px wide, so the labels are about 4 % of the map's width. The phone keeps a
+ * fixed size (25 % under Android's); the desktop map is much wider, so its labels grow with the
+ * map to the same proportion, then 20 % smaller.
+ */
+const ANDROID_MAP_PX = 370
+function labelPx(hit: boolean): number {
+  if (props.mobile) return hit ? 13.5 : 11.25
+  return (hit ? 18 : 15) * (pxWidth.value / ANDROID_MAP_PX) * 0.8
+}
 /** Plain labels show only when they fit their region at this zoom; highlighted ones always. */
 const labels = computed(() =>
   props.floor.regions
@@ -138,12 +149,11 @@ const labels = computed(() =>
     .map((r) => {
       const hit = props.highlighted.has(r.id)
       const text = hit ? (r.label ?? r.name!) : r.name!
-      // Android draws 10 / 12 sp on the MT67 (15 / 18 px at 240 dpi); the console uses 25 % less.
-      const fontPx = hit ? 13.5 : 11.25
+      const fontPx = labelPx(hit)
       const widthPx = text.length * fontPx * 0.6
-      const half = (widthPx / 2 + 6) / scale.value
+      const half = (widthPx / 2 + fontPx * 0.45) / scale.value
       const x = hit ? Math.min(Math.max(r.labelAt![0]!, pan.value.x + half), pan.value.x + W.value / zoom.value - half) : r.labelAt![0]!
-      return { id: r.id, text, hit, x, y: r.labelAt![1]!, fontPx, widthPx, show: hit || widthPx <= regionWidth(props.floor, r) * scale.value }
+      return { id: r.id, text, hit, x, y: r.labelAt![1]!, fontPx, widthPx, padX: fontPx * 0.45, padY: fontPx * 0.3, show: hit || widthPx <= regionWidth(props.floor, r) * scale.value }
     })
     .filter((l) => l.show),
 )
@@ -188,23 +198,23 @@ const describe = (r: LayoutRegion) => `${r.label ?? r.name ?? r.id}: ${(r.locati
       <g :stroke="theme.textColor3" stroke-opacity="0.7" :stroke-width="1 / scale" pointer-events="none">
         <line v-for="(l, i) in lines" :key="i" :x1="l[0]" :y1="l[1]" :x2="l[2]" :y2="l[3]" />
       </g>
-      <g :stroke="theme.textColor1" :stroke-width="4 / scale" stroke-linecap="square" pointer-events="none">
+      <g :stroke="theme.textColor3" :stroke-width="4 / scale" stroke-linecap="square" pointer-events="none">
         <line v-for="(l, i) in hitEdges" :key="i" :x1="l[0]" :y1="l[1]" :x2="l[2]" :y2="l[3]" />
       </g>
       <g pointer-events="none" text-anchor="middle">
         <template v-for="l in labels" :key="l.id">
           <rect
             v-if="l.hit"
-            :x="l.x - (l.widthPx / 2 + 6) / scale"
-            :y="l.y - (l.fontPx / 2 + 4) / scale"
-            :width="(l.widthPx + 12) / scale"
-            :height="(l.fontPx + 8) / scale"
-            :rx="(l.fontPx / 2 + 4) / scale"
-            :fill="theme.cardColor"
-            :stroke="theme.textColor1"
+            :x="l.x - (l.widthPx / 2 + l.padX) / scale"
+            :y="l.y - (l.fontPx / 2 + l.padY) / scale"
+            :width="(l.widthPx + 2 * l.padX) / scale"
+            :height="(l.fontPx + 2 * l.padY) / scale"
+            :rx="(l.fontPx / 2 + l.padY) / scale"
+            :fill="theme.primaryColor"
+            :stroke="theme.textColor3"
             :stroke-width="1 / scale"
           />
-          <text :x="l.x" :y="l.y" dominant-baseline="central" :font-size="l.fontPx / scale" :font-weight="l.hit ? 700 : 400" :fill="l.hit ? theme.textColor1 : theme.textColor3">{{ l.text }}</text>
+          <text :x="l.x" :y="l.y" dominant-baseline="central" :font-size="l.fontPx / scale" :font-weight="l.hit ? 700 : 400" :fill="l.hit ? '#fff' : theme.textColor3">{{ l.text }}</text>
         </template>
       </g>
     </svg>

@@ -68,7 +68,7 @@ const summary = computed(() => {
         </NButton>
         <NText depth="3">{{ t('finder.head.hint') }}</NText>
       </div>
-      <FloorMap :floor="floor" :highlighted="plan.highlighted" @select="(r) => emit('cluster', r)" />
+      <FloorMap :floor="floor" :highlighted="plan.highlighted" :mobile="mobile" @select="(r) => emit('cluster', r)" />
       <div v-for="l in plan.notOnMap" :key="l" class="off" data-testid="not-on-map">
         <NText type="warning">{{ t('finder.map.notOnMap', { location: l }) }}</NText>
       </div>
