@@ -208,6 +208,21 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
       Count live packages per order instead of reading `split_up`; reconcile rows Shopee no
       longer returns (delete or mark superseded); check that picking and outbound don't wait
       on a dead package ("1 done, 2 not done").
+    - **Confirmed against Shopee (probe-style `get_order_detail` call on the server, packages
+      only):** `261118KK30D48K` and `261116EXJ78SWM` are COMPLETED with `split_up = True` and
+      two packages each, DELIVERY_DONE + INVALID (same carrier, consecutive numbers): a
+      re-arranged shipment, not a split. Shopee does not return our third package
+      (`OFG248673337229211`), so that row is stale: **suspect 2 is real**. Correction: Shopee
+      says `split_up = True` for `261118KK30D48K`; our `f` was stale, so some of the 27
+      INVALID/`f` rows may be stale rows, not evidence. `split_up` stays unusable as a split
+      signal because Shopee sets it on re-arranged orders too.
+    - **Our order data for these is stale too** (DB had SHIPPED / PICKUP_DONE / `split_up = f`;
+      Shopee has COMPLETED / DELIVERY_DONE / `True`): the orders were not re-synced after
+      pickup although `COMPLETED` is in the fetch list. Find out why (maybe KNOWN_LIMITATIONS
+      #18) before deciding the fix; stale statuses may matter more than stale packages.
+    - **Note:** `scripts/shopee_order_probe.py` is not a package diagnostic: it asks for
+      `package_list` only (so the parse fails by design) and prints only order number and
+      status. It was built for the sync-regression remediation (CLAIM DELTA CQ8).
     - **Pending check:** the live-package-count query per `(status, split_up, total, live)`.
   - **Next:** run the read-only queries on the server (status matrix, out-of-enum values,
     duplicate `package_number`, processed orders with no tracking, split orders), then write
