@@ -32,9 +32,10 @@ migrations, no `.env` changes, no relogin, no app release. Checklist: `docs/RELE
 - [x] v0.8.1 merged (#33), tagged and deployed (2026-12-05).
 - [x] Release branch `release/v0.9.0` (2026-12-05): backend 0.9.0 and `uv lock`; the
       DEPLOY_RUNBOOK §4 "v0.9.0" section.
-- [ ] Release PR `dev` → `master` merged; tag `v0.9.0` (maintainer).
-- [ ] Deploy (DEPLOY_RUNBOOK §2 and "v0.9.0"): an image rebuild; its smoke test includes the
-      console checks of T15.1 and T15.2.
+- [x] Release PR `dev` → `master` merged (#54, #55); tagged `v0.9.0`.
+- [x] Deployed (2026-12-06); smoke test passed, T15.1 and T15.2 accepted.
+
+No next release is planned yet.
 
 ## 2. Open tracker rows
 
@@ -56,18 +57,12 @@ Close it, or say what keeps it open.
 ### 2.2 Waiting for device day 2
 
 Checks on the MT67s (build 9 / 2.5.0 unless noted); the list in §3 and `docs/V2_DEVICE_DAY_TODO.md`.
+Accepted on device day 2 (2026-12-06): T8.2, T8.3, T8.4b, T8.5, T10.8, T12.2, T12.4.
 
 | Task | Tracker status | What is left |
 |---|---|---|
 | T6.14 | in progress | The MT67 part (step 6) with the real key, on device day 2. |
-| T6.16 | in progress | Device day 2: record model and build (`getprop`, `wm size`, `wm density`); operators' feedback. |
-| T8.2 | built, acceptance open (build 9) | Device day 2: both MT67s show "Update token: yes". Closing public update access (`CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`) is a later, separate step. |
-| T8.3 | built, acceptance open (build 9) | Device day 2: DC9 (QR read off the monitor; Keystore AES-GCM after a restart). |
-| T8.4b | built, acceptance open (build 9) | *Update now* reaches a device that is logged in and one on the login screen. |
-| T8.5 | built, acceptance open (build 9) | A pushed profile moves a device without a relogin (device day 2, real addresses). |
-| T10.8 | built, acceptance open (build 7) | Per-worker language on the device; not checked on the short AVD. |
-| T12.2 | built, acceptance open (build 8) | Scan queue on the device with a slow backend (V2_DEVICE_DAY_TODO E). |
-| T12.4 | built, acceptance open (build 8) | Worker B takes over worker A's order with a pick, removes it, A's app says the order left; console release and reassign. |
+| T6.16 | in progress | Device facts recorded 2026-12-06 (NLS-MT67, 480×800 at 240). Left: the map trial (T13.8), operators' feedback on the words (LQ12, LQ13). |
 
 ### 2.3 Waiting for a check on the server
 
@@ -85,18 +80,14 @@ A look in the console or on the emulator.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T13.4 | built, acceptance open (build 9) | Your UX acceptance of the Finder tray. |
-| T13.7 | built, acceptance open | Your look at the Stock page with labels. |
 | T13.8 | built, acceptance open (build 9) | Your UX acceptance, then the floor trial (T6.16). Not built: the optional *Full map* screen (MQ1). |
 
 ### 2.5 Pinned for operators' feedback
 
-Not open acceptance: reviewed once operators have used it (Delta 16, V2_PICKING_DELTA rounds 9–10, V2_LOGIN_REQUEST_DELTA round 2).
+Not open acceptance: reviewed once operators have used it (Delta 16). T6.20, T6.23 and T7.12 were accepted by operators on 2026-12-06.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T6.20 | built, final acceptance pinned | UX acceptance after the device day and operators' feedback (V2_PICKING_DELTA rounds 9–10). |
-| T6.23, T7.12 | done | Final review of login requests pinned for after the device day (V2_LOGIN_REQUEST_DELTA round 2: L1–L9). |
 | T7.13, T6.15e, T9.3, T9.4 | done (UX accepted) | Operations feedback "to come", as follow-up rounds, not open acceptance (Delta 16). Listed so the feedback has a place. |
 
 ### 2.6 Waiting for v3
@@ -111,17 +102,14 @@ The same waits as §2, grouped by where they happen.
 
 ### Device day 2 (build 9 / 2.5.0; `docs/V2_DEVICE_DAY_TODO.md`)
 
-- [ ] C: record `ro.product.model`, `ro.build.display.id`, `wm size`, `wm density` (T6.16; confirms
-      device-day-1 finding 3's short-screen fix).
-- [ ] E: scan queue (T12.2): 10 fast outbound scans, two orders back to back, a made-up SN.
-- [ ] E: device control (T8.2–T8.5): set `DEVICE_ENROLL_ADDRESS` first; DC9 QR off the monitor and
-      AES-GCM after a restart; device settings pushed (suffix Tab and back, *Peta gudang*); *Update
-      now* logged in and on the login screen; both MT67s with an update token.
-- [ ] Takeover (T12.4) between two workers.
+Done 2026-12-06: C (device facts), E (scan queue T12.2, device control T8.2–T8.5 with DC9),
+takeover T12.4, the Finder tray T13.4, and operators' acceptance of T6.20 and the login requests
+(L1–L9).
+
 - [ ] LQ13: *Pengiriman keluar* fits on the MT67 screen.
-- [ ] Finder tray and map (T13.4, T13.8) on the MT67 once `WAREHOUSE_MAP` is on for the trial.
-- [ ] F: operators' feedback: Picking and Outbound (T6.20), login requests (L1–L9), the new
-      Indonesian words (LQ12); send the results for the tracker (T6.14, T6.16).
+- [ ] The map (T13.8) on the MT67 once `WAREHOUSE_MAP` is on for the trial.
+- [ ] F: operators' feedback on the new Indonesian words (LQ12); the T6.14 MT67 part (step 6, real
+      key) to close.
 - [ ] F, optional: headless shipping-label printing feasibility (MARKETPLACE_SANDBOX_SPEC §5.4).
 
 ### On the server (maintainer)
@@ -132,12 +120,13 @@ The same waits as §2, grouped by where they happen.
 - [ ] T11.4: a real Shopee code exchange.
 - [ ] T12.1: claim a made-up SN.
 - [ ] CQ9 (§4): the two-SN probe.
-- [ ] Later, separate: `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN=true` once every device shows an update
-      token (T8.2, OPERATIONS), never in the same window as the map rollout.
+- [ ] Later, separate: `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN=true` (OPERATIONS). Its precondition
+      is met: both MT67s show an update token (T8.2, 2026-12-06). Never in the same window as the
+      map rollout.
 
 ### In a browser (console)
 
-- [ ] T13.7 labels on Stock.
+- [x] T13.7 labels on Stock: accepted 2026-12-06.
 - [x] DQ14 Dev section layout: accepted 2026-12-05 (desktop tables, phone cards; PR #53).
 
 ## 4. Open questions
@@ -148,7 +137,6 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 |---|---|---|---|
 | CQ9 | Does one unknown SN fail a whole `get_order_detail` request? Run `python -m scripts.shopee_order_probe <a real open SN> 991231ZZZZZZZZ` on the server. | Unknown; if yes, a small sync task (retry a failed chunk without the unknown SN) | SHOPEE_CLAIM_DELTA round 3 |
 | CQ6 | Did the 502 on a refresh coincide with an access-token expiry? (grep command in the delta) | KNOWN_LIMITATIONS #17's area | SHOPEE_CLAIM_DELTA round 1 |
-| DC9 | MT67: QR off a screen, Keystore AES-GCM | Both work; typed code as fallback; else app-private storage + a KL entry | V2_DEVICE_CONTROL_DELTA R1.3 |
 | LQ12, LQ13 | Operators read the new words; *Pengiriman keluar* on the MT67 | Watch the first day; keep the full label | V2_LOCALIZATION_DELTA round 6 |
 | MQ4 | Names for the unnamed clusters; may admins rename labels in the console? | Pinned. Renaming needs a small additive table (location → label), an admin page and the audit log; until then edit the data and redeploy | V2_STOCK_DELTA round 9 |
 | BOM Q1–Q4 | G1 `model_id` → `item_id` fallback; G3 SKU normalizing; G4/G5 empty BOMs reported; G6 `quantity_standard` as yield | The review's recommendations, after its read-only SQL on prod | BOM_RESOLUTION_TEST_REVIEW §4, §6.4 |
@@ -172,10 +160,24 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   tracking number appears, which `district_info` level is the city). Then MARKETPLACE_REVIEW §5
   questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
 
-- **Worker colours and order jump: decided and planned as step 15 (2026-12-05); T15.1 and T15.2 built.**
+- **Console Finder tray in Stock & finder** (requested 2026-12-06, not planned): a tray like the
+  Android one (T13.4) in the console's Warehouse → Stock & finder. Layout on desktop:
+
+  ```
+  tables | info
+  -------| sidebar
+   map   |
+  ```
+
+  The tables top left, the map below them, the info sidebar on the right for the whole height.
+  Replaces the backlog's "A map in the console" (S9). Needs a spec (and a phone layout, below
+  768 px) before planning.
+- **Shopee packages: possible data handling error** (2026-12-06): the maintainer is checking
+  our handling of packages against Shopee's OpenAPI. If it is real, it becomes a fix soon.
+- **Worker colours and order jump: step 15, accepted 2026-12-06 and released in v0.9.0.**
   `docs/CONSOLE_UX_SPEC.md`, all answers in `docs/CONSOLE_UX_DELTA.md` round 1 (WC1–WC6,
   OJ1–OJ5 as recommended). Tasks T15.1 (worker colours) and T15.2 (order jump from Tasks) in
-  `docs/IMPLEMENTATION_PLAN.md`. Go-ahead given 2026-12-05. UX acceptance pinned for later.
+  `docs/IMPLEMENTATION_PLAN.md`. Close-out of the spec and delta (archive) still to do.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).
@@ -249,7 +251,7 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
   production and receiving tasks.
 - **Automatic count tasks on a pick shortfall** (V2_TASKS_SPEC §7, T10).
 - **Put-away and move tasks** (V2_TASKS_DELTA T5: count only in round 1).
-- **A map in the console** (S9; after the Android trial).
+- **A map in the console** (S9): now the console Finder tray request (§5).
 - **Label renaming in the console** (MQ4, §4).
 - **Listings sold without a marketplace BOM** (MQ18): worth a look when the to-record list shows
   many lines resolved by SKU alone.

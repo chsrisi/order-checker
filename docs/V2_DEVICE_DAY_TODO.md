@@ -9,6 +9,11 @@ v1 retirement come later.
 **Device day 2 runs on Android 2.5.0 (versionCode 9)** (2026-12-05): steps 8 and 13 and the scan
 queue ship in it; everything still to check is also listed in [TODO.md](../TODO.md) §3.
 
+**Device day 2: 2026-12-06.** Device facts recorded (C); scan queue and device control accepted
+(E: T12.2, T8.2–T8.5 with DC9); takeover (T12.4), per-worker language (T10.8) and the Finder
+tray (T13.4) accepted; operators accepted Picking and Outbound (T6.20) and login requests
+(T6.23, T7.12). Still open: LQ12, LQ13, the map trial (T13.8), headless label printing.
+
 **Device day 1: 2026-11-28**, on v0.7.0. Everything done except recording the device facts
 (model, build), which follow on day 2. **Both scanners now run v2, build 3 (2.1.0)**, tested and
 used in operation; v1 was to be sunset after one observed operating week (V2_DELTA Delta 15); since Delta 18 (2026-12-05) it retires with the v3 release. Findings and fixes: "Device day 1 findings" below.
@@ -58,10 +63,11 @@ device.
 
 ## C. Pilot device: install, grant, register (T6.14 steps 1–2, T6.16 step 2)
 
-- [ ] Record: `adb shell getprop ro.product.model`, `adb shell getprop ro.build.display.id`,
+- [x] Record: `adb shell getprop ro.product.model`, `adb shell getprop ro.build.display.id`,
       Play services present (`adb shell pm list packages com.google.android.gms`): **Play
       services present** (day 1); model and build on day 2. Also record the screen:
-      `adb shell wm size` and `adb shell wm density` (see the findings below)
+      `adb shell wm size` and `adb shell wm density` (see the findings below).
+      **Day 2:** `NLS-MT67`, `MT67-GL_V3.02.013_111012`, 480×800, density 240
 - [x] `adb install oc-1.apk` (installs beside v1; v1 stays)
 - [x] Grant "install unknown apps":
       `adb shell appops set com.bakingholic.orderchecker REQUEST_INSTALL_PACKAGES allow`
@@ -80,7 +86,8 @@ device.
       `app_version_code: 2`
 - [x] **Play Protect:** note whether "App scan recommended" appears, and on which updates.
       Choose More details → **Install without scanning**. Never "Scan app" (it uploads the APK).
-      **Result (day 1): it pops up on every install**, as on the emulator (T6.14)
+      **Result (day 1): it pops up on every install**, as on the emulator (T6.14).
+      **Day 2: only on the first update**; later updates needed only the install confirmation
 - [x] **Required update:** build 3, publish with `--min-supported 3`; the blocking "Update
       required" screen appears; update
 - [x] **Logged out:** log out, publish 4, update from the login screen
@@ -98,35 +105,35 @@ device.
 - [x] **Revocation, v1** (open since T6.2): log the test operator into v1 on the pilot device,
       "log out everywhere" → v1 shows its login screen on its next request
 
-- [ ] **Scan queue (T12.2):** scan 10 outbound labels as fast as possible: all 10 are in the
+- [x] **Scan queue (T12.2):** scan 10 outbound labels as fast as possible: all 10 are in the
       list, no line stays orange. Scan two orders back to back on Picking: both are claimed, the
       second is selected. Scan a made-up order (`991231ZZZZZZZZ`): a red line that stays until ×.
 
-- [ ] **Device control (step 8: T8.2, T8.5, T8.4b, T8.3).** Set `DEVICE_ENROLL_ADDRESS` (the LAN
+- [x] **Device control (step 8: T8.2, T8.5, T8.4b, T8.3).** Accepted 2026-12-06. Set `DEVICE_ENROLL_ADDRESS` (the LAN
       address) in the backend `.env` first.
-  - [ ] **DC9, QR from a screen:** console → Devices → *Enroll a device*; on the MT67, hidden
+  - [x] **DC9, QR from a screen:** console → Devices → *Enroll a device*; on the MT67, hidden
         settings → *Enroll by QR*, scan the QR **off the monitor**. If the wedge can't read it,
         type the code instead and note it (the camera reader is a later step).
-  - [ ] Enrollment: the console dialog says "Enrolled: …"; the device is *Active* with
+  - [x] Enrollment: the console dialog says "Enrolled: …"; the device is *Active* with
         "Update token: yes"; a worker logs in.
-  - [ ] **DC9, Keystore AES-GCM:** after a restart of the app the device still shows "Update
+  - [x] **DC9, Keystore AES-GCM:** after a restart of the app the device still shows "Update
         token: yes" and *Update now* still works (the token decrypted).
-  - [ ] *Device settings…*: set the scanner suffix to Tab and back; the MT67 picks it up at its
+  - [x] *Device settings…*: set the scanner suffix to Tab and back; the MT67 picks it up at its
         next login or poll (or *Reload settings*).
-  - [ ] *Update now* with a newer build published: logged in (scan queue empty) and on the login
+  - [x] *Update now* with a newer build published: logged in (scan queue empty) and on the login
         screen; the install prompt appears, the console line says "done (installing N)".
-  - [ ] Both MT67s show "Update token: yes". Closing public update access
+  - [x] Both MT67s show "Update token: yes". Closing public update access
         (`CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN`) is a later, separate step (OPERATIONS), never in
         the same window as the map rollout.
 
 ## F. Wrap up
 
-- [ ] **Operators' feedback** (pinned, V2_DELTA Delta 12): Picking and Outbound (T6.20), and
+- [x] **Operators' feedback** (pinned, V2_DELTA Delta 12; accepted 2026-12-06): Picking and Outbound (T6.20), and
       login requests (L1–L9: the 2-minute wait, the 2-digit code, the console badge). Note what
       they trip over
 - [ ] Leave the pilot device on the newest build; operators keep v1 for real work until parity
       ships
-- [ ] Send the results to the agent for the §7 tracker (T6.14, T6.16):
+- [x] Send the results to the agent for the §7 tracker (T6.14, T6.16):
   - model and Android build
   - Play Protect yes/no and how often
   - wedge suffix
