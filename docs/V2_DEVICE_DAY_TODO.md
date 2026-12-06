@@ -12,7 +12,9 @@ queue ship in it; everything still to check is also listed in [TODO.md](../TODO.
 **Device day 2: 2026-12-06.** Device facts recorded (C); scan queue and device control accepted
 (E: T12.2, T8.2–T8.5 with DC9); takeover (T12.4), per-worker language (T10.8) and the Finder
 tray (T13.4) accepted; operators accepted Picking and Outbound (T6.20) and login requests
-(T6.23, T7.12). Still open: LQ12, LQ13, the map trial (T13.8), headless label printing.
+(T6.23, T7.12) and the new Indonesian words (LQ12); *Pengiriman keluar* fits (LQ13). Still
+open: the map trial (T13.8), headless label printing. The MT67's screen is now the Android
+layout baseline ([TESTING.md](TESTING.md)).
 
 **Device day 1: 2026-11-28**, on v0.7.0. Everything done except recording the device facts
 (model, build), which follow on day 2. **Both scanners now run v2, build 3 (2.1.0)**, tested and

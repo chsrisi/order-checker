@@ -62,7 +62,7 @@ Accepted on device day 2 (2026-12-06): T8.2, T8.3, T8.4b, T8.5, T10.8, T12.2, T1
 | Task | Tracker status | What is left |
 |---|---|---|
 | T6.14 | in progress | The MT67 part (step 6) with the real key, on device day 2. |
-| T6.16 | in progress | Device facts recorded 2026-12-06 (NLS-MT67, 480×800 at 240). Left: the map trial (T13.8), operators' feedback on the words (LQ12, LQ13). |
+| T6.16 | in progress | Device facts recorded 2026-12-06 (NLS-MT67, 480×800 at 240); LQ12 and LQ13 done. Left: the map trial (T13.8). |
 
 ### 2.3 Waiting for a check on the server
 
@@ -103,13 +103,11 @@ The same waits as §2, grouped by where they happen.
 ### Device day 2 (build 9 / 2.5.0; `docs/V2_DEVICE_DAY_TODO.md`)
 
 Done 2026-12-06: C (device facts), E (scan queue T12.2, device control T8.2–T8.5 with DC9),
-takeover T12.4, the Finder tray T13.4, and operators' acceptance of T6.20 and the login requests
-(L1–L9).
+takeover T12.4, the Finder tray T13.4, operators' acceptance of T6.20, the login requests
+(L1–L9) and the new Indonesian words (LQ12), and *Pengiriman keluar* fits on the MT67 (LQ13).
 
-- [ ] LQ13: *Pengiriman keluar* fits on the MT67 screen.
 - [ ] The map (T13.8) on the MT67 once `WAREHOUSE_MAP` is on for the trial.
-- [ ] F: operators' feedback on the new Indonesian words (LQ12); the T6.14 MT67 part (step 6, real
-      key) to close.
+- [ ] F: the T6.14 MT67 part (step 6, real key) to close.
 - [ ] F, optional: headless shipping-label printing feasibility (MARKETPLACE_SANDBOX_SPEC §5.4).
 
 ### On the server (maintainer)
@@ -137,7 +135,6 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 |---|---|---|---|
 | CQ9 | Does one unknown SN fail a whole `get_order_detail` request? Run `python -m scripts.shopee_order_probe <a real open SN> 991231ZZZZZZZZ` on the server. | Unknown; if yes, a small sync task (retry a failed chunk without the unknown SN) | SHOPEE_CLAIM_DELTA round 3 |
 | CQ6 | Did the 502 on a refresh coincide with an access-token expiry? (grep command in the delta) | KNOWN_LIMITATIONS #17's area | SHOPEE_CLAIM_DELTA round 1 |
-| LQ12, LQ13 | Operators read the new words; *Pengiriman keluar* on the MT67 | Watch the first day; keep the full label | V2_LOCALIZATION_DELTA round 6 |
 | MQ4 | Names for the unnamed clusters; may admins rename labels in the console? | Pinned. Renaming needs a small additive table (location → label), an admin page and the audit log; until then edit the data and redeploy | V2_STOCK_DELTA round 9 |
 | BOM Q1–Q4 | G1 `model_id` → `item_id` fallback; G3 SKU normalizing; G4/G5 empty BOMs reported; G6 `quantity_standard` as yield | The review's recommendations, after its read-only SQL on prod | BOM_RESOLUTION_TEST_REVIEW §4, §6.4 |
 | BOM Q8 | Fix the prod BOM data (lines that resolve to nothing) | Relayed to the BOM maintainer | BOM_RESOLUTION_TEST_REVIEW §6.4 |
