@@ -35,12 +35,20 @@ migrations, no `.env` changes, no relogin, no app release. Checklist: `docs/RELE
 - [x] Release PR `dev` → `master` merged (#54, #55); tagged `v0.9.0`.
 - [x] Deployed (2026-12-06); smoke test passed, T15.1 and T15.2 accepted.
 
-No next release is planned yet. For the next one: the Access service-token secret is now a file
-secret (2026-12-06): before deploying, move `DEVICE_ACCESS_CLIENT_SECRET` out of `.env` into
-`backend/.secrets/device_access_client_secret` and deploy with `compose.tunnel.yaml` (goes into
-that release's DEPLOY_RUNBOOK §4 section). Same window: `compose.tunnel.yaml` now pins a `tunnel`
-network (`10.254.254.0/29`) so the logs show visitors' IPs; check it doesn't clash with a host
-network (`ip route`), then after the deploy look for real IPs in the request log.
+**Next release** (not planned yet): what it must carry, on branch `fix/access-secret-file`
+until merged. Each item goes into that release's DEPLOY_RUNBOOK §4 section.
+
+- [ ] **Before the window, on the server:** create `backend/.secrets/device_access_client_secret`
+      (one line, the service token's Client Secret; same owner and mode as the other server
+      secrets), then **remove `DEVICE_ACCESS_CLIENT_SECRET` from `.env`**. `DEVICE_ACCESS_CLIENT_ID`
+      stays in `.env`.
+- [ ] **Before the window:** `ip route` on the server shows nothing in `10.254.254.0/29` (the new
+      pinned `tunnel` network); on a clash set `TUNNEL_SUBNET` / `TUNNEL_CLOUDFLARED_IP` in `.env`.
+- [ ] **Deploy** with the tunnel override:
+      `docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d --build`.
+- [ ] **After:** a scanner fetches its config without a change in the console (same Access
+      token, so the config version stays the same); the domain `curl` checks pass (OPERATIONS
+      "Domain access" → Checks); the request log shows visitors' real IPs for `api.<domain>`.
 
 ## 2. Open tracker rows
 
