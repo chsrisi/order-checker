@@ -223,7 +223,7 @@ line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false`
 | `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN` | bool | `false` | No | When true, the update endpoints answer only to an approved device's update token (T8.2, V2_DEVICE_CONTROL_DELTA DC2). Turn it on only after every device in use shows "Update token: yes" (see "Closing public update access"). |
 | `DEVICE_ACCESS_CLIENT_ID` | string | — | No | Cloudflare Access service-token id added to a server profile pushed to a device (T8.5, P-74). Set with the secret for the domain ("Domain access"); empty: the devices keep the token typed in their hidden settings. |
 | `DEVICE_ACCESS_CLIENT_SECRET` | string | — | No | Its secret, **as a file secret only**: `.secrets/device_access_client_secret`, mounted by `compose.tunnel.yaml` (never in `.env`). Never stored per device; sent only in `GET /v2/device/config` to a device with a valid update token. |
-| `TUNNEL_SUBNET`, `TUNNEL_CLOUDFLARED_IP` | string | `10.254.254.0/29`, `10.254.254.6` | No | Compose only, `compose.tunnel.yaml` (stage 2): the pinned `tunnel` network and cloudflared's fixed address on it. The server's `FORWARDED_ALLOW_IPS` is set to that address, so logs show the visitor's IP ("Domain access"). cloudflared sits on the last usable address (`.6`); `server` and `admin-web` get the lowest free ones (`.2`, `.3`), so they never take it. There is no `ip_range`: it caused "no available IPv4 addresses on this network's address pools" (v0.11.0 deploy), and without a fixed `.2` Docker handed cloudflared's address to another service ("Address already in use", v0.10.0). Change only if the subnet clashes with a host network; keep cloudflared's address inside the subnet and its last usable one, never `.1`. Don't set `FORWARDED_ALLOW_IPS` yourself. |
+| `TUNNEL_SUBNET`, `TUNNEL_SERVER_IP`, `TUNNEL_ADMIN_WEB_IP`, `TUNNEL_CLOUDFLARED_IP` | string | `10.254.254.0/29`, `10.254.254.2`, `10.254.254.3`, `10.254.254.6` | No | Compose only, `compose.tunnel.yaml` (stage 2): the pinned `tunnel` network and the fixed address of each member on it. The server's `FORWARDED_ALLOW_IPS` is set to cloudflared's address, so logs show the visitor's IP ("Domain access"). Every member is pinned so nothing is left to Docker's allocator: a dynamic member gets the lowest free address and once took cloudflared's ("Address already in use", v0.10.0); an `ip_range` pool failed with "no available IPv4 addresses on this network's address pools" (v0.11.0). Change all four together, only if the subnet clashes with a host network; the addresses stay inside the subnet, distinct, never `.1`. Don't set `FORWARDED_ALLOW_IPS` yourself. |
 | `DEVICE_ASSIGNMENT_TTL_SECONDS` | int | `600` | No | How long a worker switch from the console waits for the scanner to collect it (V2_WORKER_SWITCH_DELTA W4). Audit: log events `device.logout`, `device.assignment.*`, `device.approved`, `device.revoked`; since T8.4b also rows in `auth.audit_log` (`device.*`, the console's Dev → Audit log). |
 | `DEVICE_ENROLL_ADDRESS` | string | — | No | The server address put into the console's enrollment QR (T8.3), one a new scanner reaches first: the LAN address, e.g. `http://192.168.1.50:8000`. Unset: *Enroll a device* says so and makes no code. |
 | `DEVICE_COMMAND_TTL_SECONDS` | int | `86400` | No | How long an *Update now* / *Reload settings* command waits for its device (T8.4b). |
@@ -766,13 +766,14 @@ fallback. The design and its decisions are in
     and mode as the other server secrets. Its Client ID is `DEVICE_ACCESS_CLIENT_ID` in `.env`.
     Never put the secret in `.env`.
 - **Client IPs:** the override pins a `tunnel` network (`TUNNEL_SUBNET`, default
-  `10.254.254.0/29`), puts `cloudflared` on it alone at `TUNNEL_CLOUDFLARED_IP` (default
-  `10.254.254.6`) and sets the server's `FORWARDED_ALLOW_IPS` to that address. Uvicorn then
+  `10.254.254.0/29`) with a fixed address for each member (`server` `.2`, `admin-web` `.3`,
+  `cloudflared` `.6`, `TUNNEL_*_IP`), puts `cloudflared` on it alone and sets the server's `FORWARDED_ALLOW_IPS` to that address. Uvicorn then
   takes the visitor's IP from Cloudflare's `X-Forwarded-For`, and the request log, login and
   device records show it. Trust only that address, never the subnet or `*`: LAN requests to the
   published ports can arrive from a Docker gateway address. Requests through `admin-web`
-  (nginx) log nginx's address. Change the two variables only if the subnet clashes with a host
-  network (`ip route`).
+  (nginx) log nginx's address. Change the four variables together, only if the subnet clashes
+  with a host network (`ip route`). Moving a member's address needs `docker compose ... down`
+  first: a running container may still hold it.
 - **Cloudflare limits:**
   - ~100 s to the first response byte, else **524**. The only long call is a requested Shopee
     sync (`GET /shopee/orders?refresh=true`, 4–5 s on average when measured); watch

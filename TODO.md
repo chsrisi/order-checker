@@ -36,6 +36,14 @@ release. If the server's `.env` has a `TUNNEL_IP_RANGE` line, remove it. Checkli
 - [ ] Release PR `dev` → `master` (CI green, contract v1 unchanged), tagged `v0.11.1`.
 - [ ] **Deploy** with the tunnel override; smoke test in the runbook section.
 
+**Next release** (not versioned yet; fixes from the review of the Sonnet commits, 2026-12-07):
+
+- `compose.tunnel.yaml` pins `server` (`.2`) and `admin-web` (`.3`) on the `tunnel` network, next
+  to cloudflared (`.6`). **Deploy note for its runbook section:** the running containers hold
+  `.2`/`.3` in either order, so run `docker compose -f compose.yaml -f compose.prod.yaml -f
+  compose.tunnel.yaml down` before `up -d` (brief reconnect), then
+  `docker network inspect backend_tunnel` shows server `.2`, admin-web `.3`, cloudflared `.6`.
+
 **v0.10.0 and v0.11.0 are deployed** (2026-12-07): the tunnel runs with cloudflared at `.6`,
 Android 2.6.0 is published, the Cloudflare client secret is a file secret, the domain access
 checks pass and fail as intended, and `scripts.reconcile_packages` has run. Left from those
