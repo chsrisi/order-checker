@@ -56,7 +56,7 @@ export interface PlanLocation {
 export interface MapPlan {
   /** Floors with a highlighted cluster, most stock first, with how many locations each. */
   floors: Array<{ floor: MapFloor; locations: number; qty: number }>
-  /** Cluster ids to highlight, per floor index. */
+  /** Cluster ids to highlight, on any floor (region ids are unique across floors). */
   highlighted: Set<string>
   /** Locations that are on no cluster (*not on the map*). */
   notOnMap: string[]

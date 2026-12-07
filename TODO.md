@@ -33,7 +33,8 @@ address (cloudflared fixed at `.6`, no `ip_range`, #71). **No migration**, no re
 release. If the server's `.env` has a `TUNNEL_IP_RANGE` line, remove it. Checklist:
 `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md` §4 "v0.11.1".
 
-- [ ] Release PR `dev` → `master` (CI green, contract v1 unchanged), tagged `v0.11.1`.
+- [ ] Release PR `dev` → `master` (CI green, contract v1 unchanged), tagged `v0.11.1`. ✔? #72
+      (release branch → `dev`) and #73 (`dev` → `master`) merged, tag `v0.11.1` on `63100b0`.
 - [ ] **Deploy** with the tunnel override; smoke test in the runbook section.
 
 **Next release** (not versioned yet; fixes from the review of the Sonnet commits, 2026-12-07):
@@ -256,7 +257,7 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 
 - **Shopee sync off the request path** (plan §5): auto-sync runs in the background; a requested
   sync still runs on the request path. With the sync refactor (§6).
-- **Multi-worker readiness**: Redis pub/sub fan-out and a distributed sync lock (ARCHITECTURE).
+- **Multi-worker readiness**: Redis pub/sub fan-out and a distributed sync lock for the Shopee fetch (ARCHITECTURE; the database upsert is already serialized by an advisory lock).
 - **Push server setting changes to the apps live** (KNOWN_LIMITATIONS #3; `/v2/meta` and the
   per-device config cover the rest).
 - **Console end-to-end tests** (CI hardening spec WS6 follow-up): Playwright against the

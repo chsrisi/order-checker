@@ -105,11 +105,15 @@ then `up -d` again (brief reconnect).
   domain `curl` checks pass (OPERATIONS "Domain access").
 - Console, Stock & finder: tap an item that has a bin; the tray shows the map with the cluster
   highlighted. Check at desktop width **and** below 768 px (a phone); that is the pending UX
-  acceptance of step 17 (TODO.md §5).
+  acceptance of step 17 (TODO.md §5). The map needs `WAREHOUSE_MAP=true`, which is already set
+  on the server (it also drives the console map; OPERATIONS).
 
-Rollback: no schema change, so check out `v0.11.0` and rebuild (DEPLOY_RUNBOOK §3). The old
-`ip_range` would not start on the server, so a rollback keeps `.6` in `.env` and
-`TUNNEL_IP_RANGE` unset.
+Rollback: no schema change, so check out `v0.11.0` and rebuild (DEPLOY_RUNBOOK §3). v0.11.0's
+`compose.tunnel.yaml` applies its `ip_range` even with `TUNNEL_IP_RANGE` unset (it has a
+default), and that range does not start on the server. So keep v0.11.1's file:
+`git checkout v0.11.0 && git checkout v0.11.1 -- backend/compose.tunnel.yaml` (only the tunnel
+network differs), with `.6` for cloudflared. (Corrected 2026-12-07: this said to leave
+`TUNNEL_IP_RANGE` unset, which does not remove the range.)
 
 Release notes: the Finder tray in Stock & finder now shows the warehouse map. Nothing else
 changes for operators.
@@ -120,8 +124,8 @@ What changes: Stock & finder in the console gets the Finder tray (step 17): pick
 bin or a cluster shows where it is, with the floor map (`WAREHOUSE_MAP=true`, same layout files
 as the app) and the items stored there; on a phone the tray is a bottom panel. The Android app
 shows a connection banner while the server is unreachable (T6.15f, app 2.6.0). `compose.tunnel.yaml`
-moves `cloudflared`'s fixed address to `10.254.254.6` (the subnet's last usable one) so it can no
-longer lose it to `server` or `admin-web`.
+gets `TUNNEL_IP_RANGE` so `cloudflared` can no longer lose its fixed address to `server` or
+`admin-web`.
 
 Contracts v1 and v2 unchanged. **Migration: none** (head stays `a8c2e4f6b1d3`, the rollback
 point is the same). `.env` and secrets: **none required**. Nobody logs in again. Android: 2.6.0
@@ -129,12 +133,11 @@ point is the same). `.env` and secrets: **none required**. Nobody logs in again.
 deploy and not in the same window.
 
 **Before the window, on the server:** nothing is mandatory. If the v0.10.0 workaround
-`TUNNEL_CLOUDFLARED_IP=10.254.254.6` is still in `.env`, it may stay or go: `.6` is now the
-default. Remove any `TUNNEL_IP_RANGE` line from `.env` (the variable no longer exists). If
-`up -d` fails with "no available IPv4 addresses on this network's address pools" for
-`backend_tunnel`, the network was created with the old `ip_range`: `docker compose down`, then
-`docker network rm backend_tunnel` if it is left, then `up -d` again. On a subnet clash set
-`TUNNEL_SUBNET` and `TUNNEL_CLOUDFLARED_IP` together (OPERATIONS).
+`TUNNEL_CLOUDFLARED_IP=10.254.254.6` is still in `.env`, it may stay or go: with `TUNNEL_IP_RANGE`
+(default `10.254.254.4/30`) the fixed address `10.254.254.2` is outside Docker's dynamic pool.
+If you drop it, the `tunnel` network is recreated (it changes `ip_range`), so expect a brief
+reconnect. On a subnet clash set `TUNNEL_SUBNET`, `TUNNEL_CLOUDFLARED_IP` and `TUNNEL_IP_RANGE`
+together (OPERATIONS).
 
 **In the window:** §2, with the tunnel override:
 `docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d --build`.
@@ -148,9 +151,16 @@ default. Remove any `TUNNEL_IP_RANGE` line from `.env` (the variable no longer e
   `WAREHOUSE_MAP=true`) the map expands with the cluster highlighted; collapsing the head bar
   keeps it collapsed. Check at desktop width and below 768 px.
 
-**Not tested:** the fixed `.6` address has only been checked by the compose-override tests and a
-config render on the new design; the `.6` workaround itself ran on the real server in v0.10.0.
-The first `ip_range` attempt failed there ("no available IPv4 addresses", `backend_tunnel`).
+**Not tested:** the `ip_range` fix has only been checked by the compose-override tests and a
+config render, never on a real Docker daemon. If `cloudflared` is down after the window, put the
+`.env` workaround back (`TUNNEL_CLOUDFLARED_IP=10.254.254.6`) and run `up -d` again.
+
+**Found in the window (recorded 2026-12-07):** the `ip_range` failed on the server with "no
+available IPv4 addresses on this network's address pools" (`backend_tunnel`); the tunnel runs
+with cloudflared at `10.254.254.6`. Fixed in v0.11.1 (fixed `.6`, no `ip_range`, #71). Note: the
+`v0.11.0` tag still carries the `ip_range` and the `.2` default; see the v0.11.1 rollback for
+running v0.11.0 with v0.11.1's `compose.tunnel.yaml`. (Between
+2026-12-07 and this note, this section described the v0.11.1 fix as if v0.11.0 had shipped it.)
 
 Rollback: no schema change, so check out `v0.10.0` and rebuild (DEPLOY_RUNBOOK §3).
 
@@ -202,8 +212,9 @@ log shows the migration to `a8c2e4f6b1d3`, then `startup_config_accepted`. Then 
 **Known issue found in the window (2026-12-06):** `cloudflared` failed with "Address already in
 use": Docker gave `server` or `admin-web` the address `10.254.254.2`, which is cloudflared's
 fixed one. Workaround used: `TUNNEL_CLOUDFLARED_IP=10.254.254.6` in `.env`, then `up -d` again.
-v0.11.0 first tried an `ip_range`, which failed on the server ("no available IPv4 addresses"); the
-default is now `10.254.254.6` with no `ip_range`.
+The next release adds `TUNNEL_IP_RANGE` to `compose.tunnel.yaml` so it cannot happen.
+(Recorded later: that `ip_range` failed on the server in the v0.11.0 window; v0.11.1 fixes
+cloudflared at `.6` with no `ip_range`.)
 
 Rollback: `alembic downgrade d7e9a1c3b5f2` drops both additions, then check out `v0.9.0` and
 rebuild (DEPLOY_RUNBOOK §3). Without the downgrade the old code runs fine on the new schema, but

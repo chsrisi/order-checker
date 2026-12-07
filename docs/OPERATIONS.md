@@ -236,7 +236,7 @@ line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false`
 | `JWT_LEEWAY_SECONDS` | float | `30.0` | No | Clock-skew leeway in seconds for JWT verification (`nbf`/`exp`). |
 | `WS_TICKET_TTL_SECONDS` | int | `30` | No | Validity duration in seconds for one-time WebSocket connection tickets generated via `/auth/ws-token`. |
 | `WAREHOUSE_DATA_DIR` | string | `data/warehouse` | No | Where the server reads `warehouse-layout.json` and `cluster-locations.json` (T13.6). Mounted read-only from `WAREHOUSE_VOLUME` (default `./data/warehouse`). See "Warehouse layout". |
-| `WAREHOUSE_MAP` | bool | `false` | No | The operator app draws the floor map in the Finder tray (`features.warehouse_map` in `/meta`). The layout is served either way, for the location labels. |
+| `WAREHOUSE_MAP` | bool | `false` | No | The floor map (`features.warehouse_map` in `/meta`): the operator app draws it in the Finder tray (a device also needs its own *Peta gudang* switch on), and the console draws it in Stock & finder (step 17, no other switch). The layout is served either way, for the location labels. On in production. |
 | `SHOPEE_CONFIG_UNLOCK_TTL_SECONDS` | int | `120` | No | Validity duration in seconds for temporary admin configuration unlock tokens (`cfg_token:*`). |
 
 **Key rotation lifecycle.** Every 24 hours the rotation task works in two stages:
@@ -442,7 +442,9 @@ A re-arranged Shopee shipment gets a new package number; before T16.3 the old ro
 `python -m scripts.reconcile_packages` counts the orders with more than one package row (no
 Shopee call); `--confirm` refetches them through the sync's own fetch and upsert, which marks
 the stale rows `superseded_at` and refreshes those orders' status and items. Nothing is
-deleted, it prints counts only and is safe to repeat. Exit code 1 means some chunks Shopee did
+deleted, it prints counts only and is safe to repeat. It can run while the server syncs: the
+upsert waits for the server's (a PostgreSQL advisory lock), so the two never insert the same
+package twice. Exit code 1 means some chunks Shopee did
 not answer: run it again. Run it once after deploying the `a8c2e4f6b1d3` migration.
 
 ### Asking Shopee about one order (read-only)
@@ -953,8 +955,8 @@ to edit and regenerate them).
    `GET /v2/layout` (any login): 200 with an `ETag`. A 503 `layout_invalid` means a rule is
    broken; the log line `warehouse layout refused:` names each problem, and nothing is served
    until it is fixed. 404 `layout_missing`: a file is not there.
-3. The map shows in the app only with `WAREHOUSE_MAP=true` (restart to change it). Labels
-   show without it.
+3. The map shows in the app and in the console's Stock & finder only with
+   `WAREHOUSE_MAP=true` (restart to change it). Labels show without it.
 
 Trial events (`POST /v2/events`) are INFO log lines whose message starts with `client_event`,
 followed by one JSON object (`name`, `user`, `sid`, `props`); nothing is stored in the

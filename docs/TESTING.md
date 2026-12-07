@@ -49,6 +49,10 @@ PYTHONPATH=. uv run python tests/test_openapi_exports.py --write
   migrated schema (no autogenerate drift).
 - Each test starts from truncated tables (`pg_session_factory` fixture), and every
   `get_db()` in the app is routed to the test database.
+- Operational scripts that write are tested here against a faked Shopee: for example
+  `test_reconcile_packages_pg.py` (`scripts.reconcile_packages`: selection, dry run, failed
+  chunk, supersede and counts) and `test_sync_pg.py` (the package reconcile and the advisory
+  lock that makes concurrent writers take turns).
 
 The Docker test stack starts a throwaway `test-postgres` service automatically. For a
 host-side loop, any container engine works:

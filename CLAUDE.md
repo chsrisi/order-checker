@@ -64,20 +64,18 @@ one-line pointer here.
 is in `TODO.md` at the root: open tracker rows, acceptance waits, open questions, parked work
 and the backlog. Never treat a TODO item as done unless the maintainer said so. v0.9.0 is
 released and deployed; device day 2 ran on 2026-12-06 and is closed. The Shopee package
-reconciliation (step 16) went out in v0.10.0. The console Finder tray (step 17) is merged to `dev`
-went out in v0.11.0; v0.11.1 (`release/v0.11.1`) fixes its nginx `/v2` proxy and the tunnel address (UX acceptance in TODO.md §5). The marketplace review and sandbox are active again; v1 retires
+reconciliation (step 16) went out in v0.10.0 and the console Finder tray (step 17) in v0.11.0;
+v0.11.1 (merged and tagged 2026-12-07, deploy in TODO.md §1) fixes its nginx `/v2` proxy and
+the tunnel address. The tray's UX acceptance is open (TODO.md §5). The marketplace review and sandbox are active again; v1 retires
 with the v3 release. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
 
-- Branches: feature branch off `dev` → PR to `dev` → release PR to `master` + tag
-  (`docs/RELEASE.md`). Commit locally; push, tag, open PRs or change GitHub settings only when
-  the maintainer says so.
+- Branches: feature branch off `dev` → PR to `dev`; releases as in `docs/RELEASE.md` (release
+  branch → `dev` first, then a `dev` → `master` PR and the tag). Commit locally; push, tag, open
+  PRs or change GitHub settings only when the maintainer says so.
 - Worktrees are created under `.claude/worktrees/` (for example
   `git worktree add .claude/worktrees/<name> -b <branch> dev`), not beside the checkout.
-- Release flow: the release branch (version bump, runbook section, notes) is merged to `dev`
-  first; then a separate `dev` → `master` PR is opened and tagged (`docs/RELEASE.md`). Never open
-  the release branch straight against `master`.
 - Remove the worktree (`git worktree remove`) and its local branch once its PR is merged and the
   work is done. Before removing, check `git status --ignored` in it and ask peer sessions, since
   ignored files (`.env`, `node_modules`, local data) are lost with it.
