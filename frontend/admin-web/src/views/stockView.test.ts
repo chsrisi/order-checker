@@ -166,6 +166,76 @@ describe('Stock & finder tray, desktop', () => {
   })
 })
 
+describe('Stock & finder tray, map interaction', () => {
+  beforeEach(() => width(false))
+
+  const svg = () => q('[data-testid="floor-map"]')!
+  const wheel = (ctrlKey: boolean) => {
+    const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100, ctrlKey })
+    svg().dispatchEvent(e)
+    return e
+  }
+
+  it('a live stock frame keeps the floor the user picked', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const { useStock } = await import('../stores/stock')
+    useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
+    await settle()
+    q('[data-testid="map-floor-1"]')!.click()
+    await settle()
+    expect(svg().getAttribute('aria-label')).toContain('Lantai 1')
+    useStock(pinia).rows = rows.map((r) => ({ ...r })) // a stocks_update frame, same data
+    await settle()
+    expect(svg().getAttribute('aria-label')).toContain('Lantai 1')
+    useFinderTray(pinia).select({ kind: 'item', sku: 'B1' }) // a new selection starts on its own floor
+    await settle()
+    expect(svg().getAttribute('aria-label')).toContain('Lantai 2')
+  })
+
+  it('at 1× the page scrolls over the map; zoomed in, the map takes the gestures', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    useFinderTray(pinia).toggle()
+    await settle()
+    expect(svg().style.touchAction).toBe('pan-y')
+    expect(wheel(false).defaultPrevented).toBe(false) // plain wheel at 1×: the page scrolls
+    expect(wheel(true).defaultPrevented).toBe(true) // Ctrl + wheel zooms
+    await settle()
+    expect(svg().style.touchAction).toBe('none')
+    expect(wheel(false).defaultPrevented).toBe(true) // zoomed in: the wheel zooms
+  })
+
+  it('two fingers pinch-zoom the map, also at 1×', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const tray = useFinderTray(pinia)
+    tray.toggle()
+    await settle()
+    const finger = (type: string, pointerId: number, x: number) => {
+      const e = new MouseEvent(type, { bubbles: true, clientX: x, clientY: 50 })
+      Object.defineProperty(e, 'pointerId', { value: pointerId })
+      svg().dispatchEvent(e)
+    }
+    expect(svg().getAttribute('viewBox')).toBe('0 0 30 20')
+    finger('pointerdown', 1, 100)
+    finger('pointerdown', 2, 200)
+    finger('pointermove', 2, 300) // the fingers spread to twice the distance
+    await settle()
+    expect(svg().getAttribute('viewBox')!.split(' ').slice(2)).toEqual(['15', '10']) // 2×
+    expect(svg().style.touchAction).toBe('none')
+    finger('pointerup', 2, 300)
+    finger('pointerup', 1, 100)
+    // the next ordinary tap still selects
+    const cluster = q('[data-region="L1-a"]')!
+    finger('pointerdown', 3, 10)
+    finger('pointerup', 3, 10)
+    cluster.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    expect(tray.selection).toMatchObject({ kind: 'location', locations: ['101'] })
+  })
+})
+
 describe('Stock & finder tray, fallbacks', () => {
   beforeEach(() => width(false))
 

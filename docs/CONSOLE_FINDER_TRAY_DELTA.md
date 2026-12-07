@@ -73,3 +73,18 @@ selections update the head's text (*Peta · L2 Cluster 3*) but do not reopen it.
 hand makes the default (open on selection) apply again. State lives in a store, not
 `localStorage`. The same on the phone; there the 80 % panel still collapses the map while it is
 expanded.
+
+## Round 3 (2026-12-07): map gestures, after the review of the step 17 code
+
+The review found that the built map swallowed every touch (`touch-action: none`), so a swipe
+over the phone's inline map never scrolled the page; pinch (Phone, round 1) was not built; and
+the desktop wheel always zoomed, so the page did not scroll with the pointer over the map.
+
+| # | Decision | Status |
+|---|---|---|
+| Q12 | At 1× a one-finger swipe over the map scrolls the page; zoomed in, a drag pans the map | ✅ |
+| Q13 | Two-finger pinch zooms the map (1–5×) at any zoom, as round 1's Phone section said | ✅ |
+| Q14 | The mouse wheel zooms only once the map is zoomed in, or with Ctrl; at 1× it scrolls the page. ＋ − ⟲ unchanged | ✅ |
+
+Consequence: round 1's "pinch/drag, plus ＋ − buttons" (Phone) now holds as built; T17.3's
+"zoom by wheel" is narrowed by Q14.

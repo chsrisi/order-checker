@@ -18,8 +18,11 @@ const floors = computed(() => drawableFloors(props.layout))
 const plan = computed(() => mapPlan(props.layout, props.locations))
 
 const chosen = ref<number | null>(null)
-// A new selection starts on the floor with the most stock; a stale choice falls back.
-watch(plan, () => (chosen.value = null))
+// A new selection starts on the floor with the most stock; a stale choice falls back. Keyed on
+// what is highlighted, not on the plan itself: a live stock frame rebuilds the plan with the
+// same clusters and must keep the floor the user picked.
+const planKey = computed(() => JSON.stringify([[...plan.value.highlighted].sort(), plan.value.notOnMap]))
+watch(planKey, () => (chosen.value = null))
 const floor = computed(() => {
   const wanted = chosen.value ?? plan.value.floors[0]?.floor.index ?? floors.value[0]?.index
   return floors.value.find((f) => f.index === wanted) ?? floors.value[0] ?? null

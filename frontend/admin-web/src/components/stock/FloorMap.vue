@@ -9,7 +9,9 @@ import { t } from '../../i18n'
  * One floor of the warehouse as SVG (T17.3, P-268): clusters light with their name, landmarks
  * tinted, the floor as the background, unnamed clusters as outlines only. A highlighted cluster
  * never relies on colour alone: strong fill, thick outline and its label in bold on a tag.
- * Wheel or ＋ − to zoom (1–5×), drag to pan, click or Enter on a cluster to select it.
+ * ＋ −, two-finger pinch, or the wheel once zoomed in (or with Ctrl) zoom 1–5×; zoomed in, a drag
+ * pans; at 1× the page scrolls over the map (CONSOLE_FINDER_TRAY_DELTA round 3). Click or Enter
+ * on a cluster to select it.
  */
 const props = defineProps<{ floor: MapFloor; highlighted: Set<string>; mobile?: boolean }>()
 const emit = defineEmits<{ select: [region: LayoutRegion] }>()
@@ -55,19 +57,53 @@ onBeforeUnmount(() => observer?.disconnect())
 /** Screen pixels per drawing unit at the current zoom. */
 const scale = computed(() => (pxWidth.value / W.value) * zoom.value)
 
-function toDrawing(e: { clientX: number; clientY: number }) {
+function toDrawing(e: { clientX: number; clientY: number }): { x: number; y: number } | undefined {
   const box = svg.value!.getBoundingClientRect()
+  if (!box.width || !box.height) return undefined // not laid out: zoom about the centre
   return { x: pan.value.x + ((e.clientX - box.left) / box.width) * (W.value / zoom.value), y: pan.value.y + ((e.clientY - box.top) / box.height) * (H.value / zoom.value) }
 }
+/** The wheel zooms once the map is zoomed in, or with Ctrl; at 1× it scrolls the page. */
 function onWheel(e: WheelEvent) {
+  if (zoom.value === 1 && !e.ctrlKey) return
+  e.preventDefault()
   zoomBy(e.deltaY < 0 ? 1.25 : 0.8, toDrawing(e))
 }
+/**
+ * At 1× a one-finger vertical swipe scrolls the page (there is nothing to pan); zoomed in, a drag
+ * pans. Two fingers pinch-zoom at any zoom: `pan-y` leaves pinches to us, not to the browser.
+ */
+const touchAction = computed(() => (zoom.value === 1 ? 'pan-y' : 'none'))
 let drag: { x: number; y: number; moved: boolean } | null = null
 let suppressClick = false
+/** Pointers down on the map (touch fingers, or the mouse), for the pinch. */
+const pointers = new Map<number, { clientX: number; clientY: number }>()
+let pinch: { spread: number; zoom: number } | null = null
+const two = () => [...pointers.values()] as [{ clientX: number; clientY: number }, { clientX: number; clientY: number }]
+function spread() {
+  const [a, b] = two()
+  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+}
+function centre() {
+  const [a, b] = two()
+  return { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }
+}
 function onDown(e: PointerEvent) {
+  pointers.set(e.pointerId ?? 0, { clientX: e.clientX, clientY: e.clientY })
+  if (pointers.size === 2) {
+    // A second finger turns the drag into a pinch.
+    pinch = { spread: spread(), zoom: zoom.value }
+    drag = null
+    return
+  }
   drag = { x: e.clientX, y: e.clientY, moved: false }
 }
 function onMove(e: PointerEvent) {
+  const id = e.pointerId ?? 0
+  if (pointers.has(id)) pointers.set(id, { clientX: e.clientX, clientY: e.clientY })
+  if (pinch && pointers.size === 2) {
+    if (pinch.spread > 0) zoomBy((pinch.zoom * spread()) / pinch.spread / zoom.value, toDrawing(centre()))
+    return
+  }
   if (!drag || zoom.value === 1) return
   const dx = e.clientX - drag.x
   const dy = e.clientY - drag.y
@@ -79,8 +115,16 @@ function onMove(e: PointerEvent) {
   drag.y = e.clientY
   clamp()
 }
-function onUp() {
-  suppressClick = !!drag?.moved
+function onUp(e: PointerEvent) {
+  pointers.delete(e.pointerId ?? 0)
+  if (pinch) {
+    // The pinch ends when a finger lifts; the one left neither pans nor taps.
+    if (pointers.size < 2) pinch = null
+    suppressClick = true
+    drag = null
+    return
+  }
+  if (drag) suppressClick = drag.moved
   drag = null
 }
 function pick(region: LayoutRegion) {
@@ -168,15 +212,16 @@ const describe = (r: LayoutRegion) => `${r.label ?? r.name ?? r.id}: ${(r.locati
       ref="svg"
       shape-rendering="crispEdges"
       :viewBox="viewBox"
-      :style="{ aspectRatio: `${W} / ${H}` }"
+      :style="{ aspectRatio: `${W} / ${H}`, touchAction }"
       role="group"
       :aria-label="t('finder.map.description', { floor: floor.name })"
       data-testid="floor-map"
-      @wheel.prevent="onWheel"
+      @wheel="onWheel"
       @pointerdown="onDown"
       @pointermove="onMove"
       @pointerup="onUp"
       @pointerleave="onUp"
+      @pointercancel="onUp"
     >
       <template v-for="r in ordered" :key="r.id">
         <g
@@ -236,7 +281,6 @@ svg {
   display: block;
   width: 100%;
   max-height: 100%;
-  touch-action: none;
   user-select: none;
 }
 .cluster {

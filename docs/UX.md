@@ -260,8 +260,9 @@ The account menu has Theme and Language.
     item, its clusters filled, outlined and labelled (never colour alone), floor chips when it
     is on several floors, *… tidak ada di denah* for a location on no cluster. The head
     collapses it (then it shows *Peta · L2 Cluster 1*); a manual collapse sticks for the
-    session, opening it by hand re-arms the default. Wheel or ＋ − to zoom (1–5×), drag to pan,
-    clusters are keyboard buttons. Flag off or no layout: no head, the page as before.
+    session, opening it by hand re-arms the default. ＋ − (or two-finger pinch, or the wheel once zoomed
+    in or with Ctrl) zoom 1–5×; zoomed in, a drag pans; at 1× the page scrolls over the map
+    (CONSOLE_FINDER_TRAY_DELTA round 3). Clusters are keyboard buttons. Flag off or no layout: no head, the page as before.
   - **Desktop:** tables top left (about 45 vh with internal scroll while the map is open), the
     map below, the sidebar on the right (sticky).
   - **Phone (below 768 px):** the head sits under the toolbar and the map opens inline; the
