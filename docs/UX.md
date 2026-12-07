@@ -268,6 +268,11 @@ The account menu has Theme and Language.
     below it; the map below that, 25 % of the window height when open (head and floor chips
     included; a *not on the map* note shares the chips' line); the sidebar on the right scrolls
     on its own (CONSOLE_FINDER_TRAY_DELTA round 4).
+  - **Location selection = location filter** (delta round 5): a cluster click, the bin row
+    (which clears the search) and the multi-select location dropdown set both the sidebar's
+    location list and the table's filter. The sidebar ✕, the same cluster again or the filter's
+    × clear both; an item opened from the filtered table keeps the filter, and its ✕ goes back
+    to the location list.
   - **Phone (below 768 px):** the toolbar sticks under the app bar while the cards scroll; the
     head sits under the toolbar and the map opens inline; the
     tray is a non-modal bottom panel (half height, *Perbesar* to 80 %, ✕) that collapses the

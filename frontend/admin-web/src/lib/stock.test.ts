@@ -34,7 +34,7 @@ describe('stock by item', () => {
 
 describe('stock filter', () => {
   const items = stockByItem(rows)
-  const none: StockFilter = { q: '', zero: false, noLocation: false, location: null }
+  const none: StockFilter = { q: '', zero: false, noLocation: false, locations: [] }
   const skus = (f: Partial<typeof none>) => filterStock(items, { ...none, ...f }).map((i) => i.sku)
 
   it('searches SKU, name and location', () => {
@@ -46,7 +46,9 @@ describe('stock filter', () => {
   it('applies the chips', () => {
     expect(skus({ zero: true })).toEqual(['SKU-C'])
     expect(skus({ noLocation: true })).toEqual(['SKU-A'])
-    expect(skus({ location: '203' })).toEqual(['SKU-B'])
+    expect(skus({ locations: ['203'] })).toEqual(['SKU-B'])
+    expect(skus({ locations: ['203', '201'] })).toEqual(['SKU-A', 'SKU-B']) // any of them (a cluster)
+    expect(skus({ locations: [' 203 '] })).toEqual(['SKU-B']) // compared like the map's locations
   })
 })
 
@@ -99,7 +101,7 @@ describe('location labels in stock (T13.7)', () => {
 
   it('finds an item by its location label', () => {
     const items = stockByItem(rows)
-    const none: StockFilter = { q: '', zero: false, noLocation: false, location: null }
+    const none: StockFilter = { q: '', zero: false, noLocation: false, locations: [] }
     expect(filterStock(items, { ...none, q: 'cluster 1' }, labelOf).map((i) => i.sku)).toEqual(['SKU-B'])
     expect(filterStock(items, { ...none, q: 'cluster 1' }).map((i) => i.sku)).toEqual([]) // no layout
   })

@@ -264,6 +264,66 @@ describe('Stock & finder page layout', () => {
   })
 })
 
+describe('Stock & finder: a location selection is the location filter (delta round 5)', () => {
+  beforeEach(() => width(false))
+
+  const count = () => [...host.querySelectorAll('.n-text')].map((e) => e.textContent ?? '').find((x) => /\d+ (dari|of) \d+/.test(x))
+  const sideClose = () => q('[data-testid="tray-side"] button')!
+  const cluster = (id: string) => q(`[data-region="${id}"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+
+  it('a cluster click filters the table; the same cluster again clears both', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const tray = useFinderTray(pinia)
+    tray.toggle()
+    await settle()
+    expect(count()).toMatch(/^3 /)
+    cluster('L1-a')
+    await settle()
+    expect(tray.selection).toMatchObject({ kind: 'location', locations: ['101'] })
+    expect(count()).toMatch(/^1 /) // only A1 is stored at 101
+    expect(q('[data-testid="location-filter"]')!.textContent).toContain('101')
+    cluster('L1-a')
+    await settle()
+    expect(tray.selection).toBeNull()
+    expect(count()).toMatch(/^3 /)
+  })
+
+  it('an item opened from the filtered table keeps the filter; its ✕ goes back to the location, the next ✕ clears both', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const tray = useFinderTray(pinia)
+    tray.toggle()
+    await settle()
+    cluster('L1-a')
+    await settle()
+    q('[data-testid="stock-table"] tbody tr')!.click()
+    await settle()
+    expect(tray.selection).toMatchObject({ kind: 'item', sku: 'A1' })
+    expect(count()).toMatch(/^1 /)
+    sideClose().click()
+    await settle()
+    expect(tray.selection).toMatchObject({ kind: 'location', locations: ['101'], title: 'L1 Cluster 1' })
+    sideClose().click()
+    await settle()
+    expect(tray.selection).toBeNull()
+    expect(count()).toMatch(/^3 /)
+  })
+
+  it('the bin row selects the location like a cluster: filter set, search cleared', async () => {
+    await mount()
+    const input = host.querySelector<HTMLInputElement>('[data-testid="stock-toolbar"] input')!
+    input.value = '203'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    q('[data-testid="bin-row"]')!.click()
+    await settle()
+    expect(input.value).toBe('')
+    expect(count()).toMatch(/^2 /) // A1 and B1 at 203
+    expect(q('[data-testid="location-filter"]')!.textContent).toContain('203')
+  })
+})
+
 describe('Stock & finder tray, fallbacks', () => {
   beforeEach(() => width(false))
 

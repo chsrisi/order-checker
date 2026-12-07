@@ -105,3 +105,16 @@ sizes are computed from the drawn size, not the width; labels never go below the
 the *not on the map* note sits on the chips' line in the strip. Found while checking it in a
 browser: on a phone with the tray open, the page itself took the bottom panel's class and turned
 into a fixed box over the app bar (T17.5 defect, fixed with it).
+
+## Round 5 (2026-12-07): a location selection is the location filter
+
+| # | Decision | Status |
+|---|---|---|
+| Q18 | One linked state: a cluster click, the bin row and the toolbar's location dropdown set both the location selection (sidebar list, map highlight) and the table's location filter. Cleared together by the sidebar ✕, a click on the same cluster, or the filter's own ×. Opening an item from the filtered table keeps the filter | ✅ |
+| Q19 | The location dropdown is multi-select; a cluster with several locations fills in all of them | ✅ |
+| Q20 | The bin row works like a cluster click and clears the search text, so the filter alone applies | ✅ |
+| Q21 | Desktop map strip: 25 vh as round 4, or 33 vh (compared side by side 2026-12-07) | ❓ working default 25 vh |
+
+Detail (working default, veto open): the ✕ of an item opened from a filtered table goes back
+to the location list (with the cluster's title); the next ✕ clears the selection and the
+filter. The dropdown shows the first location and *+N*.

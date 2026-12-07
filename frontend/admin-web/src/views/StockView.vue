@@ -26,7 +26,7 @@ import { api, type Schemas } from '../api'
 import { withQuery } from '../api/http'
 import { saveBlob } from '../lib/download'
 import { allLocations, filterStock, itemsAt, matchLocation, type ItemStock } from '../lib/stock'
-import { drawableFloors } from '../lib/floorMap'
+import { drawableFloors, sameLocation } from '../lib/floorMap'
 import { useIsMobile } from '../lib/useIsMobile'
 import { useFillHeight } from '../lib/useFillHeight'
 import { useOrders } from '../stores/orders'
@@ -56,7 +56,10 @@ const tab = ref<'stock' | 'unrecorded' | 'changes'>('stock')
 const query = ref('')
 const zero = ref(false)
 const noLocation = ref(false)
-const location = ref<string | null>(null)
+/** The location filter (several for a cluster); linked to a location selection, see below. */
+const filterLocations = ref<string[]>([])
+/** The title of that location selection (a cluster's label), to come back to it after an item. */
+const filterTitle = ref<string | undefined>()
 const locations = computed(() => allLocations(stock.rows).map((l) => ({ label: show(l), value: l })))
 
 /** The map shows when the server's switch is on and a layout with a drawing is installed (P-264). */
@@ -74,7 +77,7 @@ const selected = computed<ItemStock | null>(() => {
 const changesSku = ref<string | null>(null)
 
 const shown = computed(() =>
-  filterStock(stock.items, { q: query.value, zero: zero.value, noLocation: noLocation.value, location: location.value }, (l) => labelOf(l, layout.index)),
+  filterStock(stock.items, { q: query.value, zero: zero.value, noLocation: noLocation.value, locations: filterLocations.value }, (l) => labelOf(l, layout.index)),
 )
 
 // A scanned or typed barcode finds its item through the server (supplier barcodes aren't in the
@@ -100,8 +103,17 @@ watch(query, (text) => {
 function open(sku: string, viaBarcode: string | null = null) {
   tray.select({ kind: 'item', sku, barcode: viaBarcode })
 }
+/**
+ * The sidebar's ✕ (also the drawer and the phone panel). An item opened from a table filtered by
+ * location goes back to that location's list; a location selection is cleared together with
+ * its filter (one linked state, CONSOLE_FINDER_TRAY_DELTA round 5).
+ */
 function close() {
-  tray.select(null)
+  if (selection.value?.kind === 'item' && filterLocations.value.length) {
+    selectLocations(filterLocations.value, filterTitle.value)
+    return
+  }
+  clearLocations()
 }
 function allChanges(sku: string) {
   changesSku.value = sku
@@ -116,10 +128,46 @@ const planLocations = computed(() => {
   if (s?.kind === 'location') return s.locations.map((location) => ({ location, qty: 0 }))
   return []
 })
+/**
+ * A location selection and the toolbar's location filter are one state (delta round 5): a
+ * cluster click, the bin row and the dropdown set both; the ✕, the same cluster again or the
+ * filter's own × clear both. Opening an item keeps the filter.
+ */
+function selectLocations(locations: string[], title?: string) {
+  // The recorded spelling, so the dropdown shows the chosen locations as its tags.
+  const recorded = [...new Set(locations.map((l) => matchLocation(stock.rows, l) ?? l))]
+  filterLocations.value = recorded
+  filterTitle.value = title
+  if (!recorded.length) {
+    tray.select(null)
+    return
+  }
+  tray.select({ kind: 'location', locations: recorded, title: title ?? recorded.map((l) => displayLocation(l, layout.index)).join(', ') })
+}
+function clearLocations() {
+  filterLocations.value = []
+  tray.select(null)
+}
+const sameLocations = (a: string[], b: string[]) => a.length === b.length && a.every((l) => b.some((m) => sameLocation(l, m)))
 function selectCluster(region: LayoutRegion) {
   const locations = region.locations ?? []
   if (!locations.length) return
-  tray.select({ kind: 'location', locations, title: region.label ?? region.name ?? locations[0]! })
+  const s = selection.value
+  if (s?.kind === 'location' && sameLocations(s.locations, locations.map((l) => matchLocation(stock.rows, l) ?? l))) {
+    clearLocations() // the same cluster again deselects
+    return
+  }
+  selectLocations(locations, region.label ?? region.name ?? undefined)
+}
+/** The dropdown, by hand: the map highlights what it holds; emptied (its ×), both clear. */
+function onFilterLocations(next: string[] | null) {
+  const locations = next ?? []
+  if (!locations.length) {
+    filterLocations.value = []
+    if (selection.value?.kind === 'location') tray.select(null)
+    return
+  }
+  selectLocations(locations)
 }
 
 // Bin lookup (P-83): a search that is a location on record adds a row that opens its items.
@@ -129,8 +177,10 @@ const bin = computed(() => {
   const location = matchLocation(stock.rows, locationFromInput(q, layout.index))
   return location ? { location, n: itemsAt(stock.rows, [location]).length } : null
 })
+/** Same as a cluster click; the search text is cleared so the filter alone applies. */
 function openBin(location: string) {
-  tray.select({ kind: 'location', locations: [location], title: displayLocation(location, layout.index) })
+  query.value = ''
+  selectLocations([location])
 }
 
 // Desktop Stock tab: the page fills the window and never scrolls as a whole. The tabs, the
@@ -194,7 +244,19 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
             <NButton size="small" :type="noLocation ? 'primary' : 'default'" :secondary="noLocation" @click="noLocation = !noLocation">
               {{ noLocation ? '✓ ' : '' }}{{ t('stock.noLocationLabel') }}
             </NButton>
-            <NSelect v-model:value="location" :options="locations" clearable filterable size="small" :placeholder="t('stock.col.location')" style="width: 200px" />
+            <NSelect
+              :value="filterLocations"
+              :options="locations"
+              multiple
+              clearable
+              filterable
+              :max-tag-count="1"
+              size="small"
+              :placeholder="t('stock.col.location')"
+              style="width: 220px"
+              data-testid="location-filter"
+              @update:value="onFilterLocations"
+            />
             <NButton size="small" @click="exportCsv">{{ t('outbound.export') }}</NButton>
           </div>
           <FinderMap
