@@ -289,6 +289,24 @@ describe('Stock & finder: a location selection is the location filter (delta rou
     expect(count()).toMatch(/^3 /)
   })
 
+  it('clearing the selection stays on the floor that was showing', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const tray = useFinderTray(pinia)
+    tray.toggle()
+    await settle()
+    q('[data-testid="floor-map"]') // opened on Lantai 1 (nothing selected)
+    ;[...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Lantai 2')!.click()
+    await settle()
+    cluster('L2-b') // 203, on Lantai 2
+    await settle()
+    expect(q('[data-testid="floor-map"]')!.getAttribute('aria-label')).toContain('Lantai 2')
+    cluster('L2-b') // the same cluster again clears the selection and the filter
+    await settle()
+    expect(tray.selection).toBeNull()
+    expect(q('[data-testid="floor-map"]')!.getAttribute('aria-label')).toContain('Lantai 2')
+  })
+
   it('an item opened from the filtered table keeps the filter; its ✕ goes back to the location, the next ✕ clears both', async () => {
     await mount()
     const { useFinderTray } = await import('../stores/finderTray')

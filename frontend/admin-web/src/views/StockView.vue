@@ -185,7 +185,7 @@ function openBin(location: string) {
 
 // Desktop Stock tab: the page fills the window and never scrolls as a whole. The tabs, the
 // toolbar and the table header stay put, the table body scrolls with its pagination pinned
-// below, and the open map takes 25 % of the window height under it.
+// below, and the open map takes 30 % of the window height under it.
 const fill = computed(() => !mobile.value && tab.value === 'stock')
 const pageEl = ref<HTMLElement | null>(null)
 const fillHeight = useFillHeight(pageEl, fill)

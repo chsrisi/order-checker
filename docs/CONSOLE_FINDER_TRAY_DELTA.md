@@ -118,3 +118,10 @@ into a fixed box over the app bar (T17.5 defect, fixed with it).
 Detail (working default, veto open): the ✕ of an item opened from a filtered table goes back
 to the location list (with the cluster's title); the next ✕ clears the selection and the
 filter. The dropdown shows the first location and *+N*.
+
+## Round 6 (2026-12-07)
+
+| # | Decision | Status |
+|---|---|---|
+| Q21 | The open desktop map strip is **30 vh** (head included); replaces round 4's 25 % (Q16) | ✅ |
+| Q22 | Clearing the selection (its filter's ×, the ✕, the same cluster again) keeps the map on the floor that was showing, not the first floor | ✅ |

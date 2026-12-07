@@ -197,7 +197,7 @@ const hitEdges = computed(() => {
 const ANDROID_MAP_PX = 370
 /** 40 % of Android's proportion (a 60 % cut): the full proportion read as oversized on the wide desktop map. */
 const DESKTOP_LABEL_SCALE = 0.4
-/** The phone's sizes are also the floor on the desktop: a small drawing (the 25 % strip) must not
+/** The phone's sizes are also the floor on the desktop: a small drawing (the 30 % strip) must not
  * shrink its labels below what reads. */
 const PHONE_LABEL_PX = { hit: 13.5, plain: 11.25 }
 function labelPx(hit: boolean): number {

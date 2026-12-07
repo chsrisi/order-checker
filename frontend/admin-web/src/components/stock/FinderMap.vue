@@ -11,7 +11,7 @@ import { t } from '../../i18n'
  * when the selection is on several floors, the floor, and what is on no cluster. The head
  * says where the selection is while the map is closed.
  */
-/** `fill`: the desktop Stock tab, where the open map is 25 % of the window height under the table. */
+/** `fill`: the desktop Stock tab, where the open map is 30 % of the window height under the table. */
 const props = defineProps<{ layout: Layout; open: boolean; locations: PlanLocation[]; mobile: boolean; fill?: boolean }>()
 const emit = defineEmits<{ toggle: []; cluster: [region: LayoutRegion] }>()
 
@@ -23,7 +23,15 @@ const chosen = ref<number | null>(null)
 // what is highlighted, not on the plan itself: a live stock frame rebuilds the plan with the
 // same clusters and must keep the floor the user picked.
 const planKey = computed(() => JSON.stringify([[...plan.value.highlighted].sort(), plan.value.notOnMap]))
-watch(planKey, () => (chosen.value = null))
+watch(
+  () => [planKey.value, plan.value] as const,
+  ([key, next], [oldKey, old]) => {
+    if (key === oldKey) return
+    // Cleared (nothing highlighted any more): stay on the floor that was showing, not floor 1.
+    if (!next.floors.length) chosen.value = chosen.value ?? old.floors[0]?.floor.index ?? null
+    else chosen.value = null
+  },
+)
 const floor = computed(() => {
   const wanted = chosen.value ?? plan.value.floors[0]?.floor.index ?? floors.value[0]?.index
   return floors.value.find((f) => f.index === wanted) ?? floors.value[0] ?? null
@@ -119,13 +127,13 @@ const summary = computed(() => {
 .mobile .body :deep(svg) {
   max-height: 50vh;
 }
-/* Desktop Stock tab: the open map (head included) is 25 % of the window height; the drawing
+/* Desktop Stock tab: the open map (head included) is 30 % of the window height; the drawing
    fits the space left, the not-on-map lines scroll if there are many. */
 .finder-map.fill {
   flex: none;
 }
 .finder-map.fill.open {
-  height: 25vh;
+  height: 30vh;
   display: flex;
   flex-direction: column;
 }
