@@ -231,6 +231,20 @@ def _past_retention(order: ShopeeOrder, cutoff: datetime) -> bool:
     return not order.done and order.ship_by is not None and as_utc(order.ship_by) < cutoff
 
 
+# Serializes the upsert below across processes: the API's background and requested syncs, the
+# refresh on claim, `scripts.reconcile_packages` and any second worker. The in-process
+# `cache_mgr.lock` cannot reach a script run with `docker compose exec`. Without it two writers
+# can insert the same new package and one fails on the unique (order_sn, package_number).
+# Transaction-scoped: released at commit or rollback. The value is arbitrary ("OCSY").
+SYNC_UPSERT_LOCK_KEY = 0x4F435359
+
+
+def _lock_sync_upsert(db) -> None:
+    """Wait for any other writer of the Shopee order tables (PostgreSQL only)."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(select(func.pg_advisory_xact_lock(SYNC_UPSERT_LOCK_KEY)))
+
+
 def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> list[str]:
     """Upsert order details from Shopee (T4.8 / F-M3).
 
@@ -241,7 +255,8 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
     skipped and keep their previous values. For an order whose answer lists packages, the
     stored packages Shopee no longer returns get ``superseded_at`` (a re-arranged shipment
     has a new package number); nothing is deleted, an empty list changes nothing and a
-    returned package loses the mark (T16.3).
+    returned package loses the mark (T16.3). Writers take turns through a PostgreSQL advisory
+    lock (``SYNC_UPSERT_LOCK_KEY``), held until the commit.
 
     Returns who claimed an order that left the active list here, for example one cancelled or
     shipped on Shopee: their lists are stale (V2_PICKING_DELTA Q83).
@@ -253,6 +268,8 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
     stamp = as_utc(now or datetime.now(UTC))
 
     with get_db() as db:
+        # Before reading: a writer that waited must see the rows the other one committed.
+        _lock_sync_upsert(db)
         existing_orders = {
             o.order_sn: o
             for o in db.execute(
