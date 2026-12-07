@@ -1,6 +1,6 @@
 # System reference
 
-Header checked **2026-12-06** at `dev` `9982d88`: backend `0.11.0`
+Header checked **2026-12-06** at `dev` `9982d88`: backend `0.11.1`
 (`backend/pyproject.toml`), operator client contracts **v1** (root,
 frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `a8c2e4f6b1d3` (order_info
 superseded, T16.2), Android app 2.6.0 (versionCode 10). Sections carry their own dates where they
@@ -1108,8 +1108,9 @@ on). The client does not read `GET /meta`.
   HTTP, non-secure context).
 - Served by nginx (`nginx.conf.template`): static app. Flutter web file names are not
   content-hashed, so static files are sent `Cache-Control: no-cache` (revalidated by ETag)
-  and `index.html`, `/.env`, `/assets/.env` `no-store`; `/auth /admin /outbound /items /stocks /shopee /pick-items /meta /.well-known`
-  and `/ws` (with upgrade headers) are proxied to `BACKEND_HOST:BACKEND_PORT`, so the app is
+  and `index.html`, `/.env`, `/assets/.env` `no-store`; `/auth /admin /outbound /items /stocks /shopee /pick-items /meta /v2 /.well-known`
+  (a path missing here falls through to `index.html`: the console's `GET /v2/layout` did in v0.11.0, so the
+  Finder tray showed no map; `test_nginx_proxy.py` guards it) and `/ws` (with upgrade headers) are proxied to `BACKEND_HOST:BACKEND_PORT`, so the app is
   same-origin and needs no CORS.
 - `docker-entrypoint.sh` writes `assets/.env` at container start from a mounted `/app/.env`
   or from `BASE`/`BASE_URL`/`WS_URL` (defaults `/`, i.e. same origin).

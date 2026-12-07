@@ -86,30 +86,28 @@ def test_cloudflared_is_only_on_the_pinned_tunnel_network():
 
 
 def test_dynamic_addresses_never_reach_cloudflareds_fixed_one():
-    """Docker hands the lowest free address to whichever service starts first. Without an
-    ip_range the server took cloudflared's fixed address and cloudflared failed to start
-    ("Address already in use", v0.10.0 deploy)."""
+    """Docker hands the lowest free address to whichever service starts first. cloudflared sits on
+    the last usable address, so server and admin-web (.2, .3) never reach it (v0.10.0: a fixed
+    .2 was taken, "Address already in use"). No ip_range: it failed on the server with "no
+    available IPv4 addresses on this network's address pools" (v0.11.0 deploy)."""
     compose = _load("compose.tunnel.yaml")
     config = compose["networks"]["tunnel"]["ipam"]["config"][0]
     subnet = ipaddress.ip_network(_default(config["subnet"]))
-    pool = ipaddress.ip_network(_default(config["ip_range"]))
     fixed = ipaddress.ip_address(
         _default(compose["services"]["cloudflared"]["networks"]["tunnel"]["ipv4_address"])
     )
-    usable = [a for a in pool if a not in (subnet.network_address, subnet.broadcast_address)]
-    gateway = next(subnet.hosts())
+    hosts = list(subnet.hosts())
 
-    assert pool.subnet_of(subnet)
-    assert fixed not in pool
-    assert gateway not in pool
-    # server and admin-web are the two dynamic members, even if Docker skips the pool's first address
-    assert len(usable) - 1 >= 2
+    assert "ip_range" not in config
+    assert fixed == hosts[-1]
+    # gateway + server + admin-web take the lowest hosts and still leave cloudflared's
+    assert len(hosts) >= 4
 
 
 def test_uvicorn_reads_the_trust_list_from_the_environment(monkeypatch):
-    monkeypatch.setenv("FORWARDED_ALLOW_IPS", "10.254.254.2")
+    monkeypatch.setenv("FORWARDED_ALLOW_IPS", "10.254.254.6")
 
     config = uvicorn.Config("src.main:app")
 
     assert config.proxy_headers is True
-    assert config.forwarded_allow_ips == "10.254.254.2"
+    assert config.forwarded_allow_ips == "10.254.254.6"
