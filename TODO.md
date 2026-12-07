@@ -27,43 +27,21 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ## 1. Release (next)
 
-**v0.11.0** (release branch `release/v0.11.0`; v0.10.0 is merged and deployed, tag per its row
-below): the console Finder tray with the warehouse map (step 17, #66), the Android connection
-banner (T6.15f, #63), the tunnel `ip_range` fix (#65). **No migration**, no `.env` change
-required, no relogin. Android 2.6.0 (versionCode 10, #67) goes out over the air **after** the
-deploy. Checklist: `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md` §4 "v0.11.0".
+**v0.10.0 and v0.11.0 are deployed** (2026-12-07): the tunnel runs with cloudflared at `.6`,
+Android 2.6.0 is published, the Cloudflare client secret is a file secret, the domain access
+checks pass and fail as intended, and `scripts.reconcile_packages` has run. Left from those
+windows:
 
-- [ ] Release PR `dev` → `master` (CI green, contract v1 unchanged), tagged `v0.11.0`.
-- [ ] **Deploy** with the tunnel override (same command as v0.10.0); smoke test also checks
-      `cloudflared` is up. The `ip_range` fix was never run on a real Docker daemon.
-- [ ] **After:** the console Finder tray checked in a browser at both widths on the server
-      (`WAREHOUSE_MAP=true`), then the UX acceptance of step 17 (T17.6 closes the spec and delta).
-- [ ] Publish Android 2.6.0 (RELEASE.md §5), not in the same window; one device first.
-
-**v0.10.0** (release branch `release/v0.10.0`; v0.9.0 is deployed): Shopee package
-reconciliation (step 16: superseded packages, live-package counts in the console, the enum fix),
-the Cloudflare Access secret as a file secret and the pinned `tunnel` network (real client IPs),
-the Dependabot alert bumps (certifi, brotlicffi, Mako, jose), the UX guide and the removal of
-the console's two-list Orders layout (#60). **One migration**
-(`a8c2e4f6b1d3`, down revision `d7e9a1c3b5f2`), a server secret file, no relogin, no app
-release. Checklist: `docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md` §4 "v0.10.0".
-
-- [ ] Release PR `dev` → `master` (CI green, contract v1 unchanged), tagged `v0.10.0`.
-- [ ] **Before the window, on the server:** create `backend/.secrets/device_access_client_secret`
-      (one line, the service token's Client Secret; same owner and mode as the other server
-      secrets), then **remove `DEVICE_ACCESS_CLIENT_SECRET` from `.env`**. `DEVICE_ACCESS_CLIENT_ID`
-      stays in `.env`.
-- [ ] **Before the window:** `ip route` on the server shows nothing in `10.254.254.0/29` (the new
-      pinned `tunnel` network); on a clash set `TUNNEL_SUBNET` / `TUNNEL_CLOUDFLARED_IP` in `.env`.
-- [ ] **Deploy** with the tunnel override:
-      `docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d --build`.
-- [ ] **After:** a scanner fetches its config without a change in the console (same Access
-      token, so the config version stays the same); the domain `curl` checks pass (OPERATIONS
-      "Domain access" → Checks); the request log shows visitors' real IPs for `api.<domain>`.
-- [ ] **After, packages:** `python -m scripts.reconcile_packages` (count first, then
-      `--confirm`); then the live-package-count query matches the seller console and no order
-      stays "partly packed" because of a dead package. Console checked in a browser at both
-      widths (UX.md 1.3: T16.4 changed text only).
+- [ ] **Console Finder tray: does not show up** on the server (reported 2026-12-07). Cause found:
+      the admin image's nginx did not proxy `/v2`, so `GET /v2/layout` returned the Flutter
+      admin's `index.html` and the console had no layout. Fix on `fix/console-v2-proxy`
+      (`/v2` in the proxy regex, `test_nginx_proxy.py`); goes out in v0.11.1. After the deploy:
+      `curl -s -o /dev/null -w '%{content_type}' http://<host>:3000/v2/layout` is JSON, not
+      `text/html`; the tray shows the map on desktop **and** on a phone (not checked yet).
+- [ ] A scanner fetches its config without a change in the console (not reported yet).
+- [ ] After the package reconciliation: the live-package-count query matches the seller console,
+      no order stays "partly packed" because of a dead package, and the console is checked at
+      both widths (not reported yet).
 
 ## 2. Open tracker rows
 
@@ -155,7 +133,8 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
 
 - **Console Finder tray in Stock & finder** (built 2026-12-06, T17.1–T17.5; **waiting for the
-  maintainer's UX acceptance** at both widths; then T17.6 closes it: archive
+  maintainer's UX acceptance** at both widths; on the server it **does not show up** (2026-12-07,
+  §1) and it is not checked on a phone; then T17.6 closes it: archive
   `docs/CONSOLE_FINDER_TRAY_SPEC.md` and `_DELTA.md`, remove this item and the backlog row
   "A map in the console"). Ships in v0.11.0.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
