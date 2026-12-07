@@ -1108,8 +1108,9 @@ on). The client does not read `GET /meta`.
   HTTP, non-secure context).
 - Served by nginx (`nginx.conf.template`): static app. Flutter web file names are not
   content-hashed, so static files are sent `Cache-Control: no-cache` (revalidated by ETag)
-  and `index.html`, `/.env`, `/assets/.env` `no-store`; `/auth /admin /outbound /items /stocks /shopee /pick-items /meta /.well-known`
-  and `/ws` (with upgrade headers) are proxied to `BACKEND_HOST:BACKEND_PORT`, so the app is
+  and `index.html`, `/.env`, `/assets/.env` `no-store`; `/auth /admin /outbound /items /stocks /shopee /pick-items /meta /v2 /.well-known`
+  (a path missing here falls through to `index.html`: the console's `GET /v2/layout` did in v0.11.0, so the
+  Finder tray showed no map; `test_nginx_proxy.py` guards it) and `/ws` (with upgrade headers) are proxied to `BACKEND_HOST:BACKEND_PORT`, so the app is
   same-origin and needs no CORS.
 - `docker-entrypoint.sh` writes `assets/.env` at container start from a mounted `/app/.env`
   or from `BASE`/`BASE_URL`/`WS_URL` (defaults `/`, i.e. same origin).
