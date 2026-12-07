@@ -88,3 +88,20 @@ the desktop wheel always zoomed, so the page did not scroll with the pointer ove
 
 Consequence: round 1's "pinch/drag, plus ＋ − buttons" (Phone) now holds as built; T17.3's
 "zoom by wheel" is narrowed by Q14.
+
+## Round 4 (2026-12-07): frozen header and footer, a 25 % map
+
+Found on the built page: the whole Stock & finder content scrolled, toolbar and map included,
+and the table area was a fixed 45 vh box.
+
+| # | Decision | Status |
+|---|---|---|
+| Q15 | Desktop Stock tab: the page fills the window and never scrolls as a whole. Frozen header = the tabs, the toolbar and the table header; frozen footer = the table's pagination; only the table body scrolls. The map sits below the table. Replaces round 1's Q9 (about 45 vh with internal scroll) | ✅ |
+| Q16 | The expanded desktop map is 25 % of the window height, its head included | ✅ |
+| Q17 | Phone: the toolbar sticks under the app bar while the cards scroll (there is no table header on a phone) | ✅ |
+
+Consequences: the drawing letterboxes inside the 25 % strip, so the map's zoom, drag and label
+sizes are computed from the drawn size, not the width; labels never go below the phone's sizes;
+the *not on the map* note sits on the chips' line in the strip. Found while checking it in a
+browser: on a phone with the tray open, the page itself took the bottom panel's class and turned
+into a fixed box over the app bar (T17.5 defect, fixed with it).

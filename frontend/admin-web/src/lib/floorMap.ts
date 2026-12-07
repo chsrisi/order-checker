@@ -115,3 +115,31 @@ export function regionWidth(floor: MapFloor, region: LayoutRegion): number {
 export function sameLocation(a: string | null | undefined, b: string | null | undefined): boolean {
   return !!a && !!b && norm(a) === norm(b)
 }
+
+/**
+ * Screen pixels per drawing unit for a view of [viewW] × [viewH] drawing units shown in a box of
+ * [boxW] × [boxH] pixels with `preserveAspectRatio="xMidYMid meet"` (the SVG default): the
+ * tighter side decides. A box without a height yet (not laid out) uses the width.
+ */
+export function fitScale(boxW: number, boxH: number, viewW: number, viewH: number): number {
+  const byWidth = boxW / viewW
+  return boxH > 0 ? Math.min(byWidth, boxH / viewH) : byWidth
+}
+
+/**
+ * A point in the box ([x], [y] pixels from its top left) as drawing coordinates, for a view
+ * starting at [view].x / [view].y and [view].w × [view].h units, letterboxed and centred as the
+ * browser draws it.
+ */
+export function boxToDrawing(
+  x: number,
+  y: number,
+  boxW: number,
+  boxH: number,
+  view: { x: number; y: number; w: number; h: number },
+): { x: number; y: number } {
+  const s = fitScale(boxW, boxH, view.w, view.h)
+  const offX = (boxW - view.w * s) / 2
+  const offY = (boxH - view.h * s) / 2
+  return { x: view.x + (x - offX) / s, y: view.y + (y - offY) / s }
+}

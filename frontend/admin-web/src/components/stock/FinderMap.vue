@@ -11,7 +11,8 @@ import { t } from '../../i18n'
  * when the selection is on several floors, the floor, and what is on no cluster. The head
  * says where the selection is while the map is closed.
  */
-const props = defineProps<{ layout: Layout; open: boolean; locations: PlanLocation[]; mobile: boolean }>()
+/** `fill`: the desktop Stock tab, where the open map is 25 % of the window height under the table. */
+const props = defineProps<{ layout: Layout; open: boolean; locations: PlanLocation[]; mobile: boolean; fill?: boolean }>()
 const emit = defineEmits<{ toggle: []; cluster: [region: LayoutRegion] }>()
 
 const floors = computed(() => drawableFloors(props.layout))
@@ -44,7 +45,7 @@ const summary = computed(() => {
 </script>
 
 <template>
-  <section class="finder-map" :class="{ open, mobile }">
+  <section class="finder-map" :class="{ open, mobile, fill }" data-testid="finder-map">
     <button class="head" type="button" :aria-expanded="open" aria-controls="finder-map-body" data-testid="map-head" @click="emit('toggle')">
       <span class="caret">{{ open ? '▾' : '▸' }}</span>
       <strong>{{ t('finder.head') }}</strong>
@@ -52,7 +53,7 @@ const summary = computed(() => {
       <NText v-else-if="summary" depth="3">· {{ summary }}</NText>
     </button>
     <div v-if="open && floor" id="finder-map-body" class="body">
-      <div v-if="chips.length" class="chips">
+      <div v-if="chips.length || (fill && plan.notOnMap.length)" class="chips">
         <NButton
           v-for="c in chips"
           :key="c.floor.index"
@@ -64,6 +65,8 @@ const summary = computed(() => {
         >
           {{ t('finder.map.floorChip', { floor: c.floor.name, n: c.locations }) }}
         </NButton>
+        <!-- desktop strip: one line beside the chips, so the drawing keeps the height -->
+        <NText v-if="fill && plan.notOnMap.length" type="warning" data-testid="not-on-map">{{ t('finder.map.notOnMap', { location: plan.notOnMap.join(', ') }) }}</NText>
       </div>
       <div v-else-if="!plan.highlighted.size && !plan.notOnMap.length" class="chips">
         <NButton v-for="f in floors" :key="f.index" size="tiny" :type="f.index === floor.index ? 'primary' : 'default'" :secondary="f.index === floor.index" @click="chosen = f.index">
@@ -71,8 +74,8 @@ const summary = computed(() => {
         </NButton>
         <NText depth="3">{{ t('finder.head.hint') }}</NText>
       </div>
-      <FloorMap :floor="floor" :highlighted="plan.highlighted" :mobile="mobile" @select="(r) => emit('cluster', r)" />
-      <div v-for="l in plan.notOnMap" :key="l" class="off" data-testid="not-on-map">
+      <FloorMap class="floor" :floor="floor" :highlighted="plan.highlighted" :mobile="mobile" :fill="fill" @select="(r) => emit('cluster', r)" />
+      <div v-for="l in fill ? [] : plan.notOnMap" :key="l" class="off" data-testid="not-on-map">
         <NText type="warning">{{ t('finder.map.notOnMap', { location: l }) }}</NText>
       </div>
     </div>
@@ -116,4 +119,24 @@ const summary = computed(() => {
 .mobile .body :deep(svg) {
   max-height: 50vh;
 }
+/* Desktop Stock tab: the open map (head included) is 25 % of the window height; the drawing
+   fits the space left, the not-on-map lines scroll if there are many. */
+.finder-map.fill {
+  flex: none;
+}
+.finder-map.fill.open {
+  height: 25vh;
+  display: flex;
+  flex-direction: column;
+}
+.fill .body {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 4px;
+}
+.fill .body .floor {
+  flex: 1;
+  min-height: 0;
+}
+
 </style>

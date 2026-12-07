@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NButton, useThemeVars } from 'naive-ui'
-import { isCluster, regionWidth, type MapFloor } from '../../lib/floorMap'
+import { boxToDrawing, fitScale, isCluster, regionWidth, type MapFloor } from '../../lib/floorMap'
 import type { LayoutRegion } from '../../lib/locations'
 import { t } from '../../i18n'
 
@@ -13,7 +13,9 @@ import { t } from '../../i18n'
  * pans; at 1× the page scrolls over the map (CONSOLE_FINDER_TRAY_DELTA round 3). Click or Enter
  * on a cluster to select it.
  */
-const props = defineProps<{ floor: MapFloor; highlighted: Set<string>; mobile?: boolean }>()
+/** `fill`: the drawing fits the box it is given (both sides), letterboxed, instead of taking the
+ * full width at its own aspect ratio. */
+const props = defineProps<{ floor: MapFloor; highlighted: Set<string>; mobile?: boolean; fill?: boolean }>()
 const emit = defineEmits<{ select: [region: LayoutRegion] }>()
 
 const theme = useThemeVars()
@@ -46,21 +48,32 @@ function zoomBy(factor: number, at?: { x: number; y: number }) {
 const viewBox = computed(() => `${pan.value.x} ${pan.value.y} ${W.value / zoom.value} ${H.value / zoom.value}`)
 
 const svg = ref<SVGSVGElement | null>(null)
-const pxWidth = ref(600)
+const box = ref({ width: 600, height: 0 })
 let observer: ResizeObserver | undefined
 onMounted(() => {
   if (!svg.value || typeof ResizeObserver === 'undefined') return
-  observer = new ResizeObserver(([entry]) => (pxWidth.value = entry?.contentRect.width || pxWidth.value))
+  observer = new ResizeObserver(([entry]) => {
+    if (entry?.contentRect.width) box.value = { width: entry.contentRect.width, height: entry.contentRect.height }
+  })
   observer.observe(svg.value)
 })
 onBeforeUnmount(() => observer?.disconnect())
+/**
+ * Screen pixels per drawing unit at 1×. The SVG letterboxes (`xMidYMid meet`): when its box is
+ * flatter than the floor the height decides, otherwise the width.
+ */
+const baseScale = computed(() => fitScale(box.value.width, box.value.height, W.value, H.value))
 /** Screen pixels per drawing unit at the current zoom. */
-const scale = computed(() => (pxWidth.value / W.value) * zoom.value)
+const scale = computed(() => baseScale.value * zoom.value)
+/** The drawing's width on screen at 1× (for the label size). */
+const drawnWidth = computed(() => W.value * baseScale.value)
 
 function toDrawing(e: { clientX: number; clientY: number }): { x: number; y: number } | undefined {
-  const box = svg.value!.getBoundingClientRect()
-  if (!box.width || !box.height) return undefined // not laid out: zoom about the centre
-  return { x: pan.value.x + ((e.clientX - box.left) / box.width) * (W.value / zoom.value), y: pan.value.y + ((e.clientY - box.top) / box.height) * (H.value / zoom.value) }
+  const rect = svg.value!.getBoundingClientRect()
+  if (!rect.width || !rect.height) return undefined // not laid out: zoom about the centre
+  // Same letterboxing as the browser's, from the rendered size.
+  const view = { x: pan.value.x, y: pan.value.y, w: W.value / zoom.value, h: H.value / zoom.value }
+  return boxToDrawing(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height, view)
 }
 /** The wheel zooms once the map is zoomed in, or with Ctrl; at 1× it scrolls the page. */
 function onWheel(e: WheelEvent) {
@@ -184,9 +197,13 @@ const hitEdges = computed(() => {
 const ANDROID_MAP_PX = 370
 /** 40 % of Android's proportion (a 60 % cut): the full proportion read as oversized on the wide desktop map. */
 const DESKTOP_LABEL_SCALE = 0.4
+/** The phone's sizes are also the floor on the desktop: a small drawing (the 25 % strip) must not
+ * shrink its labels below what reads. */
+const PHONE_LABEL_PX = { hit: 13.5, plain: 11.25 }
 function labelPx(hit: boolean): number {
-  if (props.mobile) return hit ? 13.5 : 11.25
-  return (hit ? 18 : 15) * (pxWidth.value / ANDROID_MAP_PX) * DESKTOP_LABEL_SCALE
+  const phone = hit ? PHONE_LABEL_PX.hit : PHONE_LABEL_PX.plain
+  if (props.mobile) return phone
+  return Math.max(phone, (hit ? 18 : 15) * (drawnWidth.value / ANDROID_MAP_PX) * DESKTOP_LABEL_SCALE)
 }
 /** Plain labels show only when they fit their region at this zoom; highlighted ones always. */
 const labels = computed(() =>
@@ -207,12 +224,12 @@ const describe = (r: LayoutRegion) => `${r.label ?? r.name ?? r.id}: ${(r.locati
 </script>
 
 <template>
-  <div class="floor-map">
+  <div :class="['floor-map', { fill }]">
     <svg
       ref="svg"
       shape-rendering="crispEdges"
       :viewBox="viewBox"
-      :style="{ aspectRatio: `${W} / ${H}`, touchAction }"
+      :style="{ aspectRatio: fill ? undefined : `${W} / ${H}`, touchAction }"
       role="group"
       :aria-label="t('finder.map.description', { floor: floor.name })"
       data-testid="floor-map"
@@ -282,6 +299,13 @@ svg {
   width: 100%;
   max-height: 100%;
   user-select: none;
+}
+.floor-map.fill {
+  height: 100%;
+}
+.floor-map.fill svg {
+  height: 100%;
+  max-height: none;
 }
 .cluster {
   cursor: pointer;

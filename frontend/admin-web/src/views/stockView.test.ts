@@ -236,6 +236,34 @@ describe('Stock & finder tray, map interaction', () => {
   })
 })
 
+describe('Stock & finder page layout', () => {
+  it('desktop Stock tab: the page fills the window, the table scrolls inside, the open map is a fixed strip', async () => {
+    width(false)
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
+    await settle()
+    expect(q('[data-testid="stock-page"]')!.className).toContain('fill')
+    // the table keeps its header and pagination while its body scrolls
+    expect(q('[data-testid="stock-table"]')!.className).toContain('n-data-table--flex-height')
+    expect(q('[data-testid="finder-map"]')!.className).toContain('fill')
+  })
+
+  it('phone: no fill, the toolbar is the sticky one', async () => {
+    width(true)
+    await mount()
+    expect(q('[data-testid="stock-page"]')!.className).not.toContain('fill')
+    expect(q('[data-testid="stock-toolbar"]')).not.toBeNull()
+    expect(q('[data-testid="finder-map"]')!.className).not.toContain('fill')
+    // the bottom panel's own class must not also land on the page (it made the page a fixed box)
+    const { useFinderTray } = await import('../stores/finderTray')
+    useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
+    await settle()
+    const page = q('[data-testid="stock-page"]')!.classList
+    for (const cls of q('[data-testid="tray-panel"]')!.classList) expect(page.contains(cls)).toBe(false)
+  })
+})
+
 describe('Stock & finder tray, fallbacks', () => {
   beforeEach(() => width(false))
 

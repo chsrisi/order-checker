@@ -263,9 +263,13 @@ The account menu has Theme and Language.
     session, opening it by hand re-arms the default. ＋ − (or two-finger pinch, or the wheel once zoomed
     in or with Ctrl) zoom 1–5×; zoomed in, a drag pans; at 1× the page scrolls over the map
     (CONSOLE_FINDER_TRAY_DELTA round 3). Clusters are keyboard buttons. Flag off or no layout: no head, the page as before.
-  - **Desktop:** tables top left (about 45 vh with internal scroll while the map is open), the
-    map below, the sidebar on the right (sticky).
-  - **Phone (below 768 px):** the head sits under the toolbar and the map opens inline; the
+  - **Desktop:** the Stock tab fills the window and never scrolls as a whole: the tabs, the
+    toolbar and the table header stay put, only the table body scrolls, its pagination pinned
+    below it; the map below that, 25 % of the window height when open (head and floor chips
+    included; a *not on the map* note shares the chips' line); the sidebar on the right scrolls
+    on its own (CONSOLE_FINDER_TRAY_DELTA round 4).
+  - **Phone (below 768 px):** the toolbar sticks under the app bar while the cards scroll; the
+    head sits under the toolbar and the map opens inline; the
     tray is a non-modal bottom panel (half height, *Perbesar* to 80 %, ✕) that collapses the
     map while large. Items opened from To record and Changes keep the full-width drawer.
   - No *Catat lokasi*, no parts of assembled items (TODO.md §7), no trial events.
