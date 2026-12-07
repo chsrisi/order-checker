@@ -76,6 +76,44 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
+### v0.11.1: console Finder tray map and tunnel address fixes (no migration, no relogin)
+
+What changes: v0.11.0 shipped two defects. The console's Finder tray never showed its map,
+because the admin image's nginx did not proxy `/v2` and `GET /v2/layout` returned the Flutter
+admin's `index.html` (#70). The `ip_range` on the `tunnel` network failed on the server with
+"no available IPv4 addresses on this network's address pools"; `cloudflared` is now fixed at
+`10.254.254.6` with no `ip_range`, and `TUNNEL_IP_RANGE` is gone (#71).
+
+Contracts v1 and v2 unchanged. **Migration: none** (head stays `a8c2e4f6b1d3`). Secrets: none.
+Nobody logs in again. No Android release.
+
+**Before the window, on the server:** remove any `TUNNEL_IP_RANGE` line from `.env`. Keep
+`TUNNEL_CLOUDFLARED_IP=10.254.254.6` or drop it (`.6` is the default).
+
+**In the window:** §2, with the tunnel override, rebuilding the console image:
+`docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d --build`.
+If `up -d` fails with "no available IPv4 addresses" for `backend_tunnel`, the network still has
+the old `ip_range`: `docker compose ... down`, `docker network rm backend_tunnel` if it is left,
+then `up -d` again (brief reconnect).
+
+**Smoke test,** in addition to §2:
+
+- `curl -s http://192.168.1.50:8000/v2/meta` shows `"server_version":"0.11.1"`.
+- `curl -s -o /dev/null -w '%{content_type}' http://192.168.1.50:3000/v2/layout` is not
+  `text/html` (JSON error without a token).
+- `docker compose ps` shows `cloudflared` up; its logs have no "Address already in use". The
+  domain `curl` checks pass (OPERATIONS "Domain access").
+- Console, Stock & finder: tap an item that has a bin; the tray shows the map with the cluster
+  highlighted. Check at desktop width **and** below 768 px (a phone); that is the pending UX
+  acceptance of step 17 (TODO.md §5).
+
+Rollback: no schema change, so check out `v0.11.0` and rebuild (DEPLOY_RUNBOOK §3). The old
+`ip_range` would not start on the server, so a rollback keeps `.6` in `.env` and
+`TUNNEL_IP_RANGE` unset.
+
+Release notes: the Finder tray in Stock & finder now shows the warehouse map. Nothing else
+changes for operators.
+
 ### v0.11.0: console Finder tray with the warehouse map, tunnel address fix (no migration, no relogin)
 
 What changes: Stock & finder in the console gets the Finder tray (step 17): picking an item, a

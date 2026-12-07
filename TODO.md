@@ -27,6 +27,15 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ## 1. Release (next)
 
+**v0.11.1** (release branch `release/v0.11.1`; v0.11.0 is deployed): two fixes found in the
+v0.11.0 window: the console Finder tray's map (nginx did not proxy `/v2`, #70) and the tunnel
+address (cloudflared fixed at `.6`, no `ip_range`, #71). **No migration**, no relogin, no app
+release. If the server's `.env` has a `TUNNEL_IP_RANGE` line, remove it. Checklist:
+`docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md` §4 "v0.11.1".
+
+- [ ] Release PR `dev` → `master` (CI green, contract v1 unchanged), tagged `v0.11.1`.
+- [ ] **Deploy** with the tunnel override; smoke test in the runbook section.
+
 **v0.10.0 and v0.11.0 are deployed** (2026-12-07): the tunnel runs with cloudflared at `.6`,
 Android 2.6.0 is published, the Cloudflare client secret is a file secret, the domain access
 checks pass and fail as intended, and `scripts.reconcile_packages` has run. Left from those
@@ -34,8 +43,8 @@ windows:
 
 - [ ] **Console Finder tray: does not show up** on the server (reported 2026-12-07). Cause found:
       the admin image's nginx did not proxy `/v2`, so `GET /v2/layout` returned the Flutter
-      admin's `index.html` and the console had no layout. Fix on `fix/console-v2-proxy`
-      (`/v2` in the proxy regex, `test_nginx_proxy.py`); goes out in v0.11.1. After the deploy:
+      admin's `index.html` and the console had no layout. Fixed in #70 (`/v2` in the proxy
+      regex, `test_nginx_proxy.py`); goes out in v0.11.1. After the deploy:
       `curl -s -o /dev/null -w '%{content_type}' http://<host>:3000/v2/layout` is JSON, not
       `text/html`; the tray shows the map on desktop **and** on a phone (not checked yet).
 - [ ] A scanner fetches its config without a change in the console (not reported yet).
