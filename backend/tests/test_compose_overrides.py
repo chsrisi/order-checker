@@ -85,23 +85,37 @@ def test_cloudflared_is_only_on_the_pinned_tunnel_network():
         assert "tunnel" in compose["services"][service]["networks"], service
 
 
-def test_dynamic_addresses_never_reach_cloudflareds_fixed_one():
-    """Docker hands the lowest free address to whichever service starts first. cloudflared sits on
-    the last usable address, so server and admin-web (.2, .3) never reach it (v0.10.0: a fixed
-    .2 was taken, "Address already in use"). No ip_range: it failed on the server with "no
-    available IPv4 addresses on this network's address pools" (v0.11.0 deploy)."""
+def _tunnel_address(compose: dict, service: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
+    return ipaddress.ip_address(
+        _default(compose["services"][service]["networks"]["tunnel"]["ipv4_address"])
+    )
+
+
+def test_every_tunnel_member_has_its_own_fixed_address():
+    """Nothing on the tunnel network is left to Docker's allocator. A dynamic member took
+    cloudflared's fixed address in the v0.10.0 window ("Address already in use"), and an
+    ip_range failed on the server ("no available IPv4 addresses", v0.11.0)."""
     compose = _load("compose.tunnel.yaml")
     config = compose["networks"]["tunnel"]["ipam"]["config"][0]
     subnet = ipaddress.ip_network(_default(config["subnet"]))
-    fixed = ipaddress.ip_address(
-        _default(compose["services"]["cloudflared"]["networks"]["tunnel"]["ipv4_address"])
-    )
     hosts = list(subnet.hosts())
+    members = ("server", "admin-web", "cloudflared")
+    addresses = {service: _tunnel_address(compose, service) for service in members}
 
     assert "ip_range" not in config
-    assert fixed == hosts[-1]
-    # gateway + server + admin-web take the lowest hosts and still leave cloudflared's
-    assert len(hosts) >= 4
+    assert len(set(addresses.values())) == len(members)
+    for service, address in addresses.items():
+        assert address in hosts, service
+        assert address != hosts[0], service  # .1 is the gateway
+    assert addresses == {
+        "server": hosts[1],
+        "admin-web": hosts[2],
+        "cloudflared": hosts[-1],
+    }
+    # no other service joins the network without an address
+    for name, service in compose["services"].items():
+        if "tunnel" in (service.get("networks") or {}):
+            assert name in members, name
 
 
 def test_uvicorn_reads_the_trust_list_from_the_environment(monkeypatch):

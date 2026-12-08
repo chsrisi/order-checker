@@ -260,11 +260,21 @@ The account menu has Theme and Language.
     item, its clusters filled, outlined and labelled (never colour alone), floor chips when it
     is on several floors, *… tidak ada di denah* for a location on no cluster. The head
     collapses it (then it shows *Peta · L2 Cluster 1*); a manual collapse sticks for the
-    session, opening it by hand re-arms the default. Wheel or ＋ − to zoom (1–5×), drag to pan,
-    clusters are keyboard buttons. Flag off or no layout: no head, the page as before.
-  - **Desktop:** tables top left (about 45 vh with internal scroll while the map is open), the
-    map below, the sidebar on the right (sticky).
-  - **Phone (below 768 px):** the head sits under the toolbar and the map opens inline; the
+    session, opening it by hand re-arms the default. ＋ − (or two-finger pinch, or the wheel once zoomed
+    in or with Ctrl) zoom 1–5×; zoomed in, a drag pans; at 1× the page scrolls over the map
+    (CONSOLE_FINDER_TRAY_DELTA round 3). Clusters are keyboard buttons. Flag off or no layout: no head, the page as before.
+  - **Desktop:** the Stock tab fills the window and never scrolls as a whole: the tabs, the
+    toolbar and the table header stay put, only the table body scrolls, its pagination pinned
+    below it; the map below that, 30 % of the window height when open (head and floor chips
+    included; a *not on the map* note shares the chips' line); the sidebar on the right scrolls
+    on its own (CONSOLE_FINDER_TRAY_DELTA rounds 4 and 6).
+  - **Location selection = location filter** (delta round 5): a cluster click, the bin row
+    (which clears the search) and the multi-select location dropdown set both the sidebar's
+    location list and the table's filter. The sidebar ✕, the same cluster again or the filter's
+    × clear both; an item opened from the filtered table keeps the filter, and its ✕ goes back
+    to the location list. Clearing a selection keeps the map on the floor it showed.
+  - **Phone (below 768 px):** the toolbar sticks under the app bar while the cards scroll; the
+    head sits under the toolbar and the map opens inline; the
     tray is a non-modal bottom panel (half height, *Perbesar* to 80 %, ✕) that collapses the
     map while large. Items opened from To record and Changes keep the full-width drawer.
   - No *Catat lokasi*, no parts of assembled items (TODO.md §7), no trial events.

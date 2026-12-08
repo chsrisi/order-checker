@@ -1,7 +1,9 @@
 # Release checklist
 
-What a release goes through, from `dev` to production. Branch model: feature branches → `dev` →
-release PR → `master` + tag `vX.Y.Z` (archive/BRANCH_SPLIT_REVIEW.md §4.1). How the deploy itself
+What a release goes through, from `dev` to production. Branch model: feature branches → `dev`;
+a release branch `release/vX.Y.Z` off `dev` → PR to `dev`; then a separate `dev` → `master` PR,
+tagged `vX.Y.Z` (archive/BRANCH_SPLIT_REVIEW.md §4.1). The release branch is never opened
+against `master`. How the deploy itself
 runs (when, backup, deploy, smoke test, rollback, and each release's own steps) is
 [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md).
 
@@ -24,6 +26,7 @@ of a release (KNOWN_LIMITATIONS #8).
 - [ ] Release notes: anything operators or admins notice (relogin, new console pages, an app
       update to install).
 - [ ] Docs up to date: API.md, OPERATIONS.md, KNOWN_LIMITATIONS.md, SYSTEM_REFERENCE.md.
+- [ ] The release branch merged into `dev` by its own PR (never straight to `master`).
 
 ## 2. Release PR (`dev` → `master`)
 

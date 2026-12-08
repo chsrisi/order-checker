@@ -270,7 +270,10 @@ BOM, item and ERP tables are populated outside this application (no API writes t
   `(order_sn, package_number)`. For an order whose `get_order_detail` answer has a non-empty
   `package_list`, stored packages missing from it get `superseded_at = now` (kept as history,
   never deleted); a package that is returned again loses the mark. A failed chunk, an empty
-  list or a package whose tracking lookup failed supersedes nothing.
+  list or a package whose tracking lookup failed supersedes nothing. The upsert's transaction
+  first takes the PostgreSQL advisory lock `SYNC_UPSERT_LOCK_KEY` (`pg_advisory_xact_lock`), so
+  writers in other processes (`scripts.reconcile_packages`, a second worker) take turns; the
+  in-process `cache_mgr.lock` does not reach them.
 - `WarehouseItem.stocks` loads with `selectin`, so `item.location` is available on detached
   rows.
 
@@ -981,7 +984,7 @@ committed export `backend/openapi/v2.json`.
   `WAREHOUSE_DATA_DIR`. Both are validated together on every change (by size and mtime); a
   pair that breaks a rule answers 503 `layout_invalid` and is never served in part. ETag = hash
   of the served bytes. `features.warehouse_map` in `/meta` (`WAREHOUSE_MAP`) only tells the
-  app whether to draw the map. `POST /v2/events` (version-gated) writes `client_event` log
+  app and the console (Stock & finder, step 17) whether to draw the map. `POST /v2/events` (version-gated) writes `client_event` log
   lines for the map trial.
 - `config.CLIENT_CONTRACT = 2`, `/meta` reports `{min: 1, max: 2}`.
 - OTA (T6.5, `routers/client_release.py`): `GET /v2/client/latest` and
@@ -1159,6 +1162,10 @@ server side is OPERATIONS "Domain access").
   network in use.
 - **WebSocket:** connects to the active address; the scheme follows it (`http` → `ws`,
   `https` → `wss`).
+- **Connection banner** (T6.15f, `ui/ConnectionBanner.kt`, app 2.6.0): on Home only, once the
+  WebSocket has not been `CONNECTED` for 5 s (the timer keys on "not connected", so the retry
+  cycle does not restart it), an amber strip says the data may be out of date and the app is
+  reconnecting. Live updates only, not HTTP failures; no button.
 - **Updater** (`UpdateChecker`): tries **every** address of the profile, so a broken tunnel or
   token never blocks an update on the warehouse Wi-Fi.
 - **Cleartext** only to `192.168.1.50` (`res/xml/network_security_config.xml`); everything

@@ -29,11 +29,13 @@
 # cloudflared is on that network only, so everything it sends arrives from that address. Never
 # trust the whole subnet or `*`: LAN requests to the published ports can arrive from a Docker
 # gateway address and would then choose their own IP. Requests through admin-web (nginx) still
-# log nginx's address. Change TUNNEL_SUBNET / TUNNEL_CLOUDFLARED_IP in .env only if the default
-# subnet clashes with a network on the host; the address must stay inside the subnet and be its
-# last usable one (.6 of the /29): Docker hands server and admin-web the lowest free addresses
-# (.2, .3), so they never reach it. There is deliberately no ip_range: with one, Docker failed
-# with "no available IPv4 addresses on this network's address pools" (v0.11.0 deploy).
+# log nginx's address. Every member of the network has a fixed address, so nothing is left to
+# Docker's allocator: server .2, admin-web .3, cloudflared .6 (the last usable one). Docker gives a
+# dynamic member the lowest free address, which took cloudflared's fixed .2 in the v0.10.0 window
+# ("Address already in use"); an `ip_range` pool failed on the server with "no available IPv4
+# addresses on this network's address pools" (v0.11.0). Change TUNNEL_SUBNET and the three
+# addresses together in .env, only if the default subnet clashes with a network on the host;
+# all three stay inside the subnet, distinct, never the gateway (.1).
 #
 # Image: pinned; `--token-file` checked with `tunnel run --help` on 2026.10.7. Bump on purpose.
 
@@ -47,13 +49,15 @@ services:
     environment:
       - FORWARDED_ALLOW_IPS=${TUNNEL_CLOUDFLARED_IP:-10.254.254.6}
     networks:
-      - default
-      - tunnel
+      default:
+      tunnel:
+        ipv4_address: ${TUNNEL_SERVER_IP:-10.254.254.2}
 
   admin-web:
     networks:
-      - default
-      - tunnel
+      default:
+      tunnel:
+        ipv4_address: ${TUNNEL_ADMIN_WEB_IP:-10.254.254.3}
 
   cloudflared:
     image: cloudflare/cloudflared:2026.10.7

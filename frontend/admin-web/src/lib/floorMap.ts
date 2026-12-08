@@ -56,7 +56,7 @@ export interface PlanLocation {
 export interface MapPlan {
   /** Floors with a highlighted cluster, most stock first, with how many locations each. */
   floors: Array<{ floor: MapFloor; locations: number; qty: number }>
-  /** Cluster ids to highlight, per floor index. */
+  /** Cluster ids to highlight, on any floor (region ids are unique across floors). */
   highlighted: Set<string>
   /** Locations that are on no cluster (*not on the map*). */
   notOnMap: string[]
@@ -114,4 +114,32 @@ export function regionWidth(floor: MapFloor, region: LayoutRegion): number {
 /** Two locations are the same when they compare equal after trimming, collapsing spaces, ignoring case. */
 export function sameLocation(a: string | null | undefined, b: string | null | undefined): boolean {
   return !!a && !!b && norm(a) === norm(b)
+}
+
+/**
+ * Screen pixels per drawing unit for a view of [viewW] × [viewH] drawing units shown in a box of
+ * [boxW] × [boxH] pixels with `preserveAspectRatio="xMidYMid meet"` (the SVG default): the
+ * tighter side decides. A box without a height yet (not laid out) uses the width.
+ */
+export function fitScale(boxW: number, boxH: number, viewW: number, viewH: number): number {
+  const byWidth = boxW / viewW
+  return boxH > 0 ? Math.min(byWidth, boxH / viewH) : byWidth
+}
+
+/**
+ * A point in the box ([x], [y] pixels from its top left) as drawing coordinates, for a view
+ * starting at [view].x / [view].y and [view].w × [view].h units, letterboxed and centred as the
+ * browser draws it.
+ */
+export function boxToDrawing(
+  x: number,
+  y: number,
+  boxW: number,
+  boxH: number,
+  view: { x: number; y: number; w: number; h: number },
+): { x: number; y: number } {
+  const s = fitScale(boxW, boxH, view.w, view.h)
+  const offX = (boxW - view.w * s) / 2
+  const offY = (boxH - view.h * s) / 2
+  return { x: view.x + (x - offX) / s, y: view.y + (y - offY) / s }
 }

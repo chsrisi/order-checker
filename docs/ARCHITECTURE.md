@@ -93,7 +93,10 @@ verification to tolerate key rotation.
 6. WebSocket updates are sent to administrators and the requesting operator.
 
 The cache and lock are per API process. Multiple workers can therefore perform
-parallel upstream synchronizations; distributed locking is a future scaling task.
+parallel upstream synchronizations; distributed locking is a future scaling task. Only the
+database upsert is serialized across processes: `sync_shopee_orders_to_db` takes a PostgreSQL
+advisory lock (`SYNC_UPSERT_LOCK_KEY`) for its transaction, so a second worker or
+`scripts.reconcile_packages` waits its turn instead of inserting the same package twice.
 
 ### Fulfillment and item resolution
 

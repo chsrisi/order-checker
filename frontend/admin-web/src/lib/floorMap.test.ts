@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Layout } from './locations'
-import { cellAt, clusterFor, drawableFloors, mapPlan, regionAt, regionWidth } from './floorMap'
+import { boxToDrawing, cellAt, clusterFor, drawableFloors, fitScale, mapPlan, regionAt, regionWidth } from './floorMap'
 
 const grid = { colX: [0, 10, 20, 30, 40], rowY: [0, 10, 20, 30] }
 const outlines = { below: [], right: [] }
@@ -91,5 +91,33 @@ describe('regionAt', () => {
   })
   it('a region spans its leftmost to rightmost cell', () => {
     expect(regionWidth(floor, floor.regions[1]!)).toBe(20)
+  })
+})
+
+describe('letterboxed map (desktop map at 25 % of the window)', () => {
+  // A floor 1365 × 360 units, as Lantai 1, in a box flatter than it: the height decides.
+  const view = { x: 0, y: 0, w: 1365, h: 360 }
+  it('takes the tighter side as the scale', () => {
+    expect(fitScale(1000, 100, 1365, 360)).toBeCloseTo(100 / 360) // height-bound
+    expect(fitScale(1000, 1000, 1365, 360)).toBeCloseTo(1000 / 1365) // width-bound
+    expect(fitScale(1000, 0, 1365, 360)).toBeCloseTo(1000 / 1365) // not laid out yet
+  })
+  it('maps a pixel to the drawing past the empty bands', () => {
+    const s = 100 / 360
+    const band = (1000 - 1365 * s) / 2 // empty left and right
+    const centre = boxToDrawing(500, 50, 1000, 100, view) // the centre stays the centre
+    expect(centre.x).toBeCloseTo(682.5)
+    expect(centre.y).toBeCloseTo(180)
+    const left = boxToDrawing(band, 0, 1000, 100, view)
+    expect(left.x).toBeCloseTo(0)
+    expect(left.y).toBeCloseTo(0)
+    // Without the letterbox the same pixel would read as about 238 units in, not 0.
+    expect((band / 1000) * 1365).toBeGreaterThan(200)
+  })
+  it('follows the zoomed view', () => {
+    const zoomed = { x: 100, y: 50, w: 1365 / 2, h: 180 }
+    const p = boxToDrawing(500, 50, 1000, 100, zoomed)
+    expect(p.x).toBeCloseTo(100 + 1365 / 4)
+    expect(p.y).toBeCloseTo(140)
   })
 })

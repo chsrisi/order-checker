@@ -41,16 +41,18 @@ export interface StockFilter {
   q: string
   zero: boolean
   noLocation: boolean
-  location: string | null
+  /** Items with stock rows at any of these (none: no filter); compared like the map's locations. */
+  locations: string[]
 }
 
 /** Search over SKU, name, location and its label (case-insensitive) plus the filter chips. */
 export function filterStock(items: ItemStock[], f: StockFilter, labelOf: (location: string) => string | null = () => null): ItemStock[] {
   const q = f.q.trim().toLowerCase()
+  const at = new Set(f.locations.map(norm))
   return items.filter((item) => {
     if (f.zero && item.total > 0) return false
     if (f.noLocation && !item.locations.some((l) => l.location === null)) return false
-    if (f.location && !item.locations.some((l) => l.location === f.location)) return false
+    if (at.size && !item.locations.some((l) => l.location !== null && at.has(norm(l.location)))) return false
     if (!q) return true
     return (
       item.sku.toLowerCase().includes(q) ||

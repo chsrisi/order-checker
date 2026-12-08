@@ -219,3 +219,47 @@ def test_same_package_number_on_two_orders_stays_separate(pg_session_factory):
     assert (
         _infos(pg_session_factory, "TWIN-B")["SHARED"].logistics_status == "LOGISTICS_PICKUP_DONE"
     )
+
+
+def test_upsert_waits_for_another_writer_holding_the_sync_lock(pg_session_factory):
+    """Writers in other processes (scripts.reconcile_packages, a second worker) take turns: the
+    upsert waits on the advisory lock, then sees the other writer's rows (no duplicate insert)."""
+    import threading
+
+    from sqlalchemy import func
+
+    from src.services.queries.orders import SYNC_UPSERT_LOCK_KEY
+
+    other = pg_session_factory()
+    other.execute(select(func.pg_advisory_xact_lock(SYNC_UPSERT_LOCK_KEY)))
+    detail = _detail("LOCKED")
+    done = threading.Event()
+    errors: list[BaseException] = []
+
+    def run():
+        try:
+            queries.sync_shopee_orders_to_db([([detail], {}, set())])
+        except BaseException as exc:  # surfaced below
+            errors.append(exc)
+        finally:
+            done.set()
+
+    worker = threading.Thread(target=run)
+    worker.start()
+    try:
+        assert not done.wait(0.5)  # blocked while the other writer holds the lock
+        # The other writer stores the same order and package, then commits (releases the lock).
+        add_order(other, "LOCKED")
+        other.flush()
+        other.add(
+            ShopeeOrderInfo(order_sn="LOCKED", package_number="PKG-LOCKED", logistics_status="X")
+        )
+        other.commit()
+        assert done.wait(10)
+    finally:
+        other.close()
+        worker.join(10)
+    assert not errors, errors
+    infos = _infos(pg_session_factory, "LOCKED")
+    assert list(infos) == ["PKG-LOCKED"]
+    assert infos["PKG-LOCKED"].logistics_status == "LOGISTICS_READY"

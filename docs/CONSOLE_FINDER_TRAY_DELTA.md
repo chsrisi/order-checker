@@ -73,3 +73,55 @@ selections update the head's text (*Peta · L2 Cluster 3*) but do not reopen it.
 hand makes the default (open on selection) apply again. State lives in a store, not
 `localStorage`. The same on the phone; there the 80 % panel still collapses the map while it is
 expanded.
+
+## Round 3 (2026-12-07): map gestures, after the review of the step 17 code
+
+The review found that the built map swallowed every touch (`touch-action: none`), so a swipe
+over the phone's inline map never scrolled the page; pinch (Phone, round 1) was not built; and
+the desktop wheel always zoomed, so the page did not scroll with the pointer over the map.
+
+| # | Decision | Status |
+|---|---|---|
+| Q12 | At 1× a one-finger swipe over the map scrolls the page; zoomed in, a drag pans the map | ✅ |
+| Q13 | Two-finger pinch zooms the map (1–5×) at any zoom, as round 1's Phone section said | ✅ |
+| Q14 | The mouse wheel zooms only once the map is zoomed in, or with Ctrl; at 1× it scrolls the page. ＋ − ⟲ unchanged | ✅ |
+
+Consequence: round 1's "pinch/drag, plus ＋ − buttons" (Phone) now holds as built; T17.3's
+"zoom by wheel" is narrowed by Q14.
+
+## Round 4 (2026-12-07): frozen header and footer, a 25 % map
+
+Found on the built page: the whole Stock & finder content scrolled, toolbar and map included,
+and the table area was a fixed 45 vh box.
+
+| # | Decision | Status |
+|---|---|---|
+| Q15 | Desktop Stock tab: the page fills the window and never scrolls as a whole. Frozen header = the tabs, the toolbar and the table header; frozen footer = the table's pagination; only the table body scrolls. The map sits below the table. Replaces round 1's Q9 (about 45 vh with internal scroll) | ✅ |
+| Q16 | The expanded desktop map is 25 % of the window height, its head included | ✅ |
+| Q17 | Phone: the toolbar sticks under the app bar while the cards scroll (there is no table header on a phone) | ✅ |
+
+Consequences: the drawing letterboxes inside the 25 % strip, so the map's zoom, drag and label
+sizes are computed from the drawn size, not the width; labels never go below the phone's sizes;
+the *not on the map* note sits on the chips' line in the strip. Found while checking it in a
+browser: on a phone with the tray open, the page itself took the bottom panel's class and turned
+into a fixed box over the app bar (T17.5 defect, fixed with it).
+
+## Round 5 (2026-12-07): a location selection is the location filter
+
+| # | Decision | Status |
+|---|---|---|
+| Q18 | One linked state: a cluster click, the bin row and the toolbar's location dropdown set both the location selection (sidebar list, map highlight) and the table's location filter. Cleared together by the sidebar ✕, a click on the same cluster, or the filter's own ×. Opening an item from the filtered table keeps the filter | ✅ |
+| Q19 | The location dropdown is multi-select; a cluster with several locations fills in all of them | ✅ |
+| Q20 | The bin row works like a cluster click and clears the search text, so the filter alone applies | ✅ |
+| Q21 | Desktop map strip: 25 vh as round 4, or 33 vh (compared side by side 2026-12-07) | ❓ working default 25 vh |
+
+Detail (working default, veto open): the ✕ of an item opened from a filtered table goes back
+to the location list (with the cluster's title); the next ✕ clears the selection and the
+filter. The dropdown shows the first location and *+N*.
+
+## Round 6 (2026-12-07)
+
+| # | Decision | Status |
+|---|---|---|
+| Q21 | The open desktop map strip is **30 vh** (head included); replaces round 4's 25 % (Q16) | ✅ |
+| Q22 | Clearing the selection (its filter's ×, the ✕, the same cluster again) keeps the map on the floor that was showing, not the first floor | ✅ |
