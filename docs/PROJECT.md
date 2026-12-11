@@ -14,6 +14,7 @@ This directory is the maintained technical reference for the project.
 | [Deploy runbook](DEPLOY_RUNBOOK.md) | Maintainers | When to deploy (outside operating hours), the window, rollback, each release's own steps |
 | [TODO](../TODO.md) | Maintainer / agents | Everything not fully done: open tracker rows, acceptance waits, open questions, active and parked work, backlog (since v2 closed, 2026-12-05) |
 | [UX guide](UX.md) | Maintainer / agents | How the scanner app and the console screens behave now, and the rules every screen follows (MT67 size, both console widths, scanning, language) |
+| [Console search edge cases](CONSOLE_SEARCH_EDGE_CASES.md) | Maintainer / agents | Edge cases of looser item search and the field-dropdown comparison; input for a spec, nothing decided |
 | [Label printing findings](LABEL_PRINTING_FINDINGS.md) | Maintainer | Headless shipping-label printing: feasibility check, ongoing |
 | [Marketplace review](MARKETPLACE_REVIEW.md), [sandbox spec](MARKETPLACE_SANDBOX_SPEC.md), [findings](MARKETPLACE_SANDBOX_FINDINGS.md) ([template](MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md)) | Maintainer / agents | Tokopedia / TikTok Shop: active again (V2_DELTA Delta 18); the integration itself is v3 |
 | [Shopee sync review](SHOPEE_SYNC_REVIEW.md) | Maintainer / agents | Q25: measure, incremental sync, KNOWN_LIMITATIONS #17; parked for v3 with the marketplace work |
