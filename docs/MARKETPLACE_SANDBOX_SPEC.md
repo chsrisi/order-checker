@@ -133,7 +133,7 @@ blocker for **parallel tables** (F1b), a **generalised key** (F1a), or neither.
       package, several orders)?
 - [x] (`AWAITING_COLLECTION`) `no_tracking`: when does the tracking number appear (which status)?
 - [x] (`L2`) Recipient: where is the city in Indonesian `district_info`?
-- [ ] `no_seller_sku` and bundles: how do bundles and variants arrive? Does `seller_sku` match
+- [ ] (bundles: can't be created in the sandbox, unknown, findings F28) `no_seller_sku` and bundles: how do bundles and variants arrive? Does `seller_sku` match
       our catalog SKUs (BOM by SKU) or do we need a `(channel, external_id)` BOM key (review F1)?
 - [ ] Unread keys: anything we should keep (e.g. `fulfillment_type`, `warehouse_id`, `is_on_hold_order`)?
 - [ ] Retention: what TikTok Shop's data rules require for buyer data (our default: 30 days).
