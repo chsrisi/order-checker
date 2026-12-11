@@ -20,6 +20,7 @@ tasks (``expand_lines``, V2_TASKS_DELTA R1.4, P-28). A BOM generalization plugs 
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Iterable, Optional
 
 from sqlalchemy import select, tuple_
@@ -268,3 +269,45 @@ def build_order_responses(db: Session, orders: list[MarketplaceOrder]) -> list[S
             )
         )
     return responses
+
+
+@dataclass(frozen=True)
+class UnmappedLine:
+    """An order line that resolves to no item (T18.8, CATALOG_DATA_DISCUSSION revision 2): no
+    listing BOM for it, and its SKU is neither an item nor a standard BOM. It shows by its
+    listing name and can't be picked."""
+
+    order_sn: str
+    platform: str
+    listing_id: Optional[str]
+    sku: Optional[str]
+    name: Optional[str]
+    quantity: int
+
+
+def unmapped_lines(db: Session, orders: list[MarketplaceOrder]) -> list[UnmappedLine]:
+    catalog = _Catalog(db)
+    pairs = [(order, raw) for order in orders for raw in order.item_list or []]
+    catalog.load_marketplace(listing_key(order.source, raw) for order, raw in pairs)
+    skus = [raw.model_sku or raw.item_sku or "" for _, raw in pairs]
+    catalog.load_standard_closure(skus)
+    catalog.load_items(skus)
+    found = []
+    for (order, raw), sku in zip(pairs, skus):
+        key = listing_key(order.source, raw)
+        bom = catalog.marketplace.get(key) if key is not None else None
+        if bom is not None and bom[2]:  # a listing BOM without parts resolves to nothing
+            continue
+        if sku and (catalog.items.get(sku) is not None or catalog.standard.get(sku) is not None):
+            continue
+        found.append(
+            UnmappedLine(
+                order_sn=order.order_sn,
+                platform=order.platform,
+                listing_id=key[1] if key else None,
+                sku=sku or None,
+                name=_listing_name(raw),
+                quantity=raw.model_quantity_purchased or 1,
+            )
+        )
+    return found

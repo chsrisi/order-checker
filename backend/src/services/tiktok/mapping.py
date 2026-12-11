@@ -98,6 +98,7 @@ class MappedOrder:
     # Why the order is not stored at all, if it isn't: "skipped" (quietly) or "unstorable".
     skip: Optional[str] = None
     split_or_combine: Optional[str] = None
+    created_at: Optional[datetime] = None
 
     @property
     def gone(self) -> bool:
@@ -203,6 +204,7 @@ def map_order(order: dict[str, Any]) -> Optional[MappedOrder]:
     else:
         m.issues.append(Issue(UNKNOWN_STATUS, raw_status or None))
 
+    m.created_at = _seconds(order.get("create_time"))
     m.ship_by = _seconds(order.get("rts_sla_time")) or _seconds(order.get("shipping_due_time"))
     m.carrier = _text(order.get("shipping_provider"))
     m.delivery_option = _text(order.get("delivery_option_name"))

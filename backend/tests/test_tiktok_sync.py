@@ -246,3 +246,19 @@ def test_sync_now_never_raises_and_the_button_waits_thirty_seconds(monkeypatch, 
     assert "tiktok_sync_failed" in caplog.text
     asyncio.run(sy.sync_from_button())  # straight after a run: skipped
     assert runs == ["on"]
+
+
+def test_the_newest_tokopedia_order_and_the_first_good_run_are_kept():
+    kv, rec = KV(), Recorder()
+    orders = [
+        {**tt_order(1), "create_time": NOW - 500},
+        {**tt_order(2), "create_time": NOW - 100},
+        {**tt_order(3, platform="TIKTOK_SHOP"), "create_time": NOW - 10},
+    ]
+    asyncio.run(make(kv, Client([orders]), rec).run(sy.SHADOW))
+    assert kv.values[sy.KEY_LAST_TOKOPEDIA] == str(NOW - 100)
+    assert kv.values[sy.KEY_SINCE] == str(NOW)
+    older = [{**tt_order(4), "create_time": NOW - 9999}]
+    asyncio.run(make(kv, Client([older]), rec, now=NOW + 600).run(sy.ON))
+    assert kv.values[sy.KEY_LAST_TOKOPEDIA] == str(NOW - 100)  # never moves back
+    assert kv.values[sy.KEY_SINCE] == str(NOW)  # set once

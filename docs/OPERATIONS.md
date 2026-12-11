@@ -693,7 +693,10 @@ read at each run (a restart applies a change):
 like Shopee's. Unpaid and on-hold orders are left out until they can be shipped. An order the
 server can't handle (an unfamiliar status, a bundle, no deadline, a number Shopee already
 uses) is never dropped silently: it is logged as `marketplace.order_issue` and kept in
-`marketplace.order_issues` until it is understood (the console list comes with T18.8). Such
+`marketplace.order_issues` until it is understood, and shown above the console's Orders page
+(*Orders need attention*, with order lines that match no item, from every marketplace). Devs
+also see red warnings there: TikTok not connected, its authorization ending within 14 days, its
+sync failing, or no Tokopedia order for 2 whole days while the sync works. Such
 an order can't be claimed meanwhile. A failed run is logged as `tiktok.sync.failed` and the
 next one starts from the same point, so nothing is missed.
 

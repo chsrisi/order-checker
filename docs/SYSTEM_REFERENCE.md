@@ -364,7 +364,8 @@ account's role; `src/permissions.py` maps each role to fixed permissions (`ROLE_
 code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`,
 `warehouse.import` (DQ19); `dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
 `admins.manage`, `audit.read` (T11.3), `logs.read` (T11.5: `services/log_service.py` reads
-`$LOG_DIR/backend.log*` backwards, masked). Imports (T11.6, `warehouse.import`, admins and devs):
+`$LOG_DIR/backend.log*` backwards, masked), `marketplace.alerts` (T18.8: the marketplace
+connections' technical warnings). Imports (T11.6, `warehouse.import`, admins and devs):
 `services/import_service.py`, Excel → warehouse tables, dry run = the apply rolled back;
 OPERATIONS "Importing warehouse data". An unknown
 role has none (fail closed). A dev is never the target of an admin's worker actions (list,
@@ -911,7 +912,21 @@ One TikTok Shop Partner API connection serves Tokopedia and TikTok Shop. Only th
   `not_found`, `unknown_platform`), with first and last seen. Opened or reopened issues are
   logged once at ERROR (`marketplace.order_issue`); when the order is read again without that
   reason, the issue is resolved. No buyer data: `detail` is a status, a field name or a source.
-  T18.8 shows them (`unknown_platform` to devs only).
+- **What needs attention** (T18.8; P-279, LQ1, LQ2, CD3). `GET /admin/order-issues` (console
+  accounts) answers `{issues, unmapped, warnings}`. `issues`: the open rows above, newest first,
+  with the stored order's platform (`stored` false for an order not stored, such as one without
+  a deadline); `unknown_platform` only with `marketplace.alerts`. `unmapped`
+  (`order_payload.unmapped_lines`): lines of orders not done and active or `NEEDS_ATTENTION`,
+  from every marketplace, that resolve to no item: no listing BOM with parts for their
+  `(source, model_id or item_id)`, and their SKU is neither an item nor a standard BOM. Ids are
+  text. `warnings` (`tiktok/alerts.py`), only with `marketplace.alerts` and never while
+  `TIKTOK_SYNC` is off: `tiktok_not_connected`; `tiktok_authorization_ending` (14 days or
+  fewer); `tiktok_sync_failing` (no good run for 3 intervals or 30 minutes, whichever is
+  longer); `no_tokopedia_orders`, only while the sync is healthy, after 2 whole business-time
+  calendar days without one, counted from the newest Tokopedia order's create time
+  (`tiktok:sync:last_tokopedia`) or, if none yet, the first good run (`tiktok:sync:since`).
+  The console shows them above Orders (`OrderAttention.vue`, reloaded after `orders_update`
+  frames at most every 10 s and on reconnect).
 
 ---
 

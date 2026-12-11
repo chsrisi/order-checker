@@ -49,6 +49,10 @@ KEY_CURSOR = "tiktok:sync:cursor:{mode}"
 KEY_REREAD = "tiktok:sync:reread:{mode}"
 KEY_LAST_GOOD = "tiktok:sync:last_good"
 KEY_TOKOPEDIA_SEEN = "tiktok:sync:tokopedia_seen"
+# The newest Tokopedia order seen (its create time) and the first good run: the
+# "no Tokopedia order" alarm (T18.8) counts from the later of the two.
+KEY_LAST_TOKOPEDIA = "tiktok:sync:last_tokopedia"
+KEY_SINCE = "tiktok:sync:since"
 
 # What a TikTok Shop order id looks like (findings F20, F29); Shopee's are 14 characters (P-281).
 ORDER_ID_SHAPE = re.compile(r"\d{18}")
@@ -152,6 +156,8 @@ class TikTokSync:
             await self.kv.set(KEY_REREAD.format(mode=mode), str(start))
 
         await self.kv.set(KEY_LAST_GOOD, json.dumps({"mode": mode, "at": start}))
+        if not await self.kv.get(KEY_SINCE):
+            await self.kv.set(KEY_SINCE, str(start))
         self._log(result)
         return result
 
@@ -204,6 +210,18 @@ class TikTokSync:
         return list(mapped.values())
 
     async def _handle(self, mode: str, mapped: list[MappedOrder], result: RunResult) -> None:
+        newest = max(
+            (
+                int(m.created_at.timestamp())
+                for m in mapped
+                if m.platform == TOKOPEDIA and m.created_at
+            ),
+            default=None,
+        )
+        if newest is not None:
+            stored = await self.kv.get(KEY_LAST_TOKOPEDIA)
+            if not stored or newest > int(stored):
+                await self.kv.set(KEY_LAST_TOKOPEDIA, str(newest))
         if any(m.platform == TOKOPEDIA for m in mapped) and not await self.kv.get(
             KEY_TOKOPEDIA_SEEN
         ):
@@ -299,8 +317,12 @@ async def sync_from_button() -> None:
     await sync_now(min_gap=BUTTON_MIN_GAP_SECONDS)
 
 
+def interval_seconds() -> int:
+    return get_config_int("TIKTOK_AUTO_SYNC_SECONDS", 300)
+
+
 async def auto_sync_task(interval: Optional[float] = None) -> None:
-    seconds = get_config_int("TIKTOK_AUTO_SYNC_SECONDS", 300) if interval is None else interval
+    seconds = interval_seconds() if interval is None else interval
     if seconds <= 0:
         return
     try:

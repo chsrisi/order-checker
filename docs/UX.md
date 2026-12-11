@@ -208,6 +208,13 @@ The account menu has Theme and Language.
 
 ### 3.4 Orders
 
+- **Needs attention** (T18.8), above the tabs at every width: devs first get red alerts about the
+  marketplace connections; then, for every console account while something blocks an order, one
+  amber banner (*Orders need attention: n orders can't go ahead as they are · sync problems ·
+  lines that match no item*) with *Show*. The list is cards in a wrapping grid (one column on a
+  phone): order number, marketplace, what is wrong, since when; for a line, its listing name,
+  quantity, SKU and listing id, and a hint on how to fix it.
+
 - **Desktop, Ongoing:** paired rows: each ongoing order beside the open scans that pack it; scans
   that match no order first (*⚠ Scans with no ongoing order*); empty slots say why. Inline filter
   chips; a footer with the counts. The old *two lists* layout and its switch are gone (removed

@@ -713,6 +713,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/order-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Orders that need attention
+         * @description Open issues of the marketplace syncs (an unfamiliar status, a bundle, no deadline, a number another marketplace owns, an open order the marketplace no longer returns) and the lines of open orders, from every marketplace, that resolve to no item. Ids are text. Accounts with `marketplace.alerts` (devs) also get the dev-only issues and the connection warnings.
+         */
+        get: operations["get_order_issues_admin_order_issues_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/order-tasks": {
         parameters: {
             query?: never;
@@ -2130,6 +2150,21 @@ export interface components {
              */
             next?: string | null;
         };
+        /**
+         * MarketplaceWarningResponse
+         * @description A technical warning about a marketplace connection, for devs (T18.8, LQ1).
+         */
+        MarketplaceWarningResponse: {
+            /**
+             * Code
+             * @description `tiktok_not_connected`, `tiktok_authorization_ending` (`days` left, `since` = when it ends), `tiktok_sync_failing` (`since` = the last good run), `no_tokopedia_orders` (`days` without one, `since` = the last one).
+             */
+            code: string;
+            /** Days */
+            days?: number | null;
+            /** Since */
+            since?: string | null;
+        };
         /** MessageResponse */
         MessageResponse: {
             /** Message */
@@ -2159,6 +2194,21 @@ export interface components {
             stock_location_mode: string;
         };
         /**
+         * OrderAttentionResponse
+         * @description What needs somebody's attention among the orders (T18.8).
+         */
+        OrderAttentionResponse: {
+            /** Issues */
+            issues: components["schemas"]["OrderIssueResponse"][];
+            /** Unmapped */
+            unmapped: components["schemas"]["UnmappedLineResponse"][];
+            /**
+             * Warnings
+             * @description Only for accounts with `marketplace.alerts` (devs); empty otherwise.
+             */
+            warnings: components["schemas"]["MarketplaceWarningResponse"][];
+        };
+        /**
          * OrderHolderResponse
          * @description Who holds an order after a takeover, release or reassign (T12.4).
          */
@@ -2169,6 +2219,52 @@ export interface components {
             owner_user?: string | null;
             /** Previous Owner */
             previous_owner?: string | null;
+        };
+        /**
+         * OrderIssueResponse
+         * @description One open issue of a marketplace sync (T18.8, P-279). Never buyer data.
+         */
+        OrderIssueResponse: {
+            /**
+             * Detail
+             * @description The status, field name or source the reason is about.
+             */
+            detail?: string | null;
+            /**
+             * First Seen
+             * Format: date-time
+             */
+            first_seen: string;
+            /**
+             * Last Seen
+             * Format: date-time
+             */
+            last_seen: string;
+            /**
+             * Order Sn
+             * @description The marketplace's order number, as text (TikTok: 18 digits).
+             */
+            order_sn: string;
+            /**
+             * Platform
+             * @description The stored order's platform, if stored.
+             */
+            platform?: string | null;
+            /**
+             * Reason
+             * @description `unknown_status`, `missing_deadline`, `missing_field`, `bundle`, `number_conflict`, `not_found`; for devs also `unknown_platform`.
+             */
+            reason: string;
+            /**
+             * Source
+             * @description The connection: `shopee` or `tiktok`.
+             */
+            source: string;
+            /**
+             * Stored
+             * @description False when the order couldn't be stored (no deadline).
+             */
+            stored: boolean;
         };
         /** OrderReassignRequest */
         OrderReassignRequest: {
@@ -2653,6 +2749,34 @@ export interface components {
              * @constant
              */
             token_type: "bearer";
+        };
+        /**
+         * UnmappedLineResponse
+         * @description A line of an open order that resolves to no item: no listing BOM, and its SKU is neither
+         *     an item nor a standard BOM (T18.8, CATALOG_DATA_DISCUSSION revision 2).
+         */
+        UnmappedLineResponse: {
+            /**
+             * Listing Id
+             * @description The variant (else listing) id, as text: TikTok's have 19 digits.
+             */
+            listing_id?: string | null;
+            /**
+             * Name
+             * @description The listing and variant name.
+             */
+            name?: string | null;
+            /** Order Sn */
+            order_sn: string;
+            /** Platform */
+            platform: string;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Sku
+             * @description The seller SKU the marketplace sent, if any.
+             */
+            sku?: string | null;
         };
         /**
          * UnrecordedPartResponse
@@ -4371,6 +4495,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_order_issues_admin_order_issues_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderAttentionResponse"];
+                };
+            };
+            /** @description Console account required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

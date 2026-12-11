@@ -1779,6 +1779,62 @@ class LocationCoverageResponse(BaseModel):
     )
 
 
+class OrderIssueResponse(BaseModel):
+    """One open issue of a marketplace sync (T18.8, P-279). Never buyer data."""
+
+    source: str = Field(description="The connection: `shopee` or `tiktok`.")
+    order_sn: str = Field(
+        description="The marketplace's order number, as text (TikTok: 18 digits)."
+    )
+    reason: str = Field(
+        description="`unknown_status`, `missing_deadline`, `missing_field`, `bundle`, "
+        "`number_conflict`, `not_found`; for devs also `unknown_platform`."
+    )
+    detail: Optional[str] = Field(
+        None, description="The status, field name or source the reason is about."
+    )
+    first_seen: UTCDateTime
+    last_seen: UTCDateTime
+    platform: Optional[str] = Field(None, description="The stored order's platform, if stored.")
+    stored: bool = Field(description="False when the order couldn't be stored (no deadline).")
+
+
+class UnmappedLineResponse(BaseModel):
+    """A line of an open order that resolves to no item: no listing BOM, and its SKU is neither
+    an item nor a standard BOM (T18.8, CATALOG_DATA_DISCUSSION revision 2)."""
+
+    order_sn: str
+    platform: str
+    listing_id: Optional[str] = Field(
+        None, description="The variant (else listing) id, as text: TikTok's have 19 digits."
+    )
+    sku: Optional[str] = Field(None, description="The seller SKU the marketplace sent, if any.")
+    name: Optional[str] = Field(None, description="The listing and variant name.")
+    quantity: int
+
+
+class MarketplaceWarningResponse(BaseModel):
+    """A technical warning about a marketplace connection, for devs (T18.8, LQ1)."""
+
+    code: str = Field(
+        description="`tiktok_not_connected`, `tiktok_authorization_ending` (`days` left, "
+        "`since` = when it ends), `tiktok_sync_failing` (`since` = the last good run), "
+        "`no_tokopedia_orders` (`days` without one, `since` = the last one)."
+    )
+    days: Optional[float] = None
+    since: Optional[UTCDateTime] = None
+
+
+class OrderAttentionResponse(BaseModel):
+    """What needs somebody's attention among the orders (T18.8)."""
+
+    issues: List[OrderIssueResponse]
+    unmapped: List[UnmappedLineResponse]
+    warnings: List[MarketplaceWarningResponse] = Field(
+        description="Only for accounts with `marketplace.alerts` (devs); empty otherwise."
+    )
+
+
 class StockChangeResponse(BaseModel):
     """One ``warehouse.stocks_log`` row for the console (T7.13). Rows from before T4.3 have only
     ``message``; the structured fields are then null."""

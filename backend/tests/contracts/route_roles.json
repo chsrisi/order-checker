@@ -143,6 +143,12 @@
     "admin": true,
     "dev": true
   },
+  "GET /admin/order-issues": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "GET /admin/order-tasks": {
     "login": true,
     "client": false,

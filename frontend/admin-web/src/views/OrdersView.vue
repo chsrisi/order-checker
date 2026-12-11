@@ -6,6 +6,7 @@ import OngoingOrders from '../components/orders/OngoingOrders.vue'
 import OutboundScans from '../components/orders/OutboundScans.vue'
 import OrderHistory from '../components/orders/OrderHistory.vue'
 import PairedBoard from '../components/orders/PairedBoard.vue'
+import OrderAttention from '../components/orders/OrderAttention.vue'
 import { useOrders } from '../stores/orders'
 import { useOrdersBoard } from '../stores/ordersBoard'
 import { useIsMobile } from '../lib/useIsMobile'
@@ -79,6 +80,7 @@ watch(
 </script>
 
 <template>
+  <OrderAttention />
   <NTabs v-model:value="tab" type="line" animated :style="jumpColor">
     <template v-if="mobile">
       <NTabPane name="ongoing" :tab="t('orders.tab.orders')"><OngoingOrders /></NTabPane>
