@@ -69,3 +69,27 @@ The sandbox tool does its part now: it prints `!!! UNKNOWN` on stderr for these 
 | SQ5 | First token pair by a manual script? | Yes, then the server refreshes | before planning | ❓ |
 | SQ6 | Where does the tracking number come from? | From the order itself; it's there at `AWAITING_COLLECTION` (findings §4) | before planning | ❓ |
 | – | Still in v3 (Delta 17)? | Yes, with the Shopee sync refactor | before planning | ❓ |
+
+## Round 2 (2026-12-11)
+
+### Decisions received
+
+| Ref | Decision | Status |
+|---|---|---|
+| MQ7 | The maintainer is checking whether the app can be authorized by the real shop | ❓ check ongoing |
+| MQ8 | The label photo and scan wait for another device day | ❓ waiting |
+| LQ1 | The "loudly" table and the 2 operating days are accepted, but **everything it shows in the console is for the `dev` role only**, so the admin view isn't cluttered with things that aren't operations | ✅ |
+
+### Consequences
+
+- The banners, the "needs attention" list and the stray-scan hint of Round 1 sit behind a
+  dev-only permission (`backend/src/permissions.py`), checked by the server and not only hidden
+  in the console.
+- An admin therefore isn't told that an order is stuck in "needs attention": the dev has to pass
+  it on, before the order's shipping deadline.
+- The `ERROR` / `WARNING` log lines need no change: the log viewer is dev-only already.
+
+### Open questions
+
+Every other Round 1 question (MQ1–MQ5, SQ1–SQ6, "still v3?") stays ❓ with its working default.
+Planning waits for MQ7, MQ8 and the ones marked "before planning".
