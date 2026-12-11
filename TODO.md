@@ -253,6 +253,27 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 - **Disable a worker** keeping their history (Q43).
 - **Translate CSV headers** (LQ7: English for now).
 
+### Console search (low priority)
+
+The word search and the hidden-matches line in Stock & finder cover the everyday misses. Take one
+of these up only when real use shows the need. Case numbers: `docs/CONSOLE_SEARCH_EDGE_CASES.md`.
+
+- **Word search in the Android Finder and the console's item picker** (P1, P2): both use
+  `/items/find`, which still needs the words in order. Opt-in only (an additive parameter):
+  Stockkeeping scans use the same route and take a single result as the item whose stock changes,
+  so they must stay exact. Rank before the 50-row limit (P4).
+- **A hyphenated search read as a barcode** (T13, existing behaviour): `/items/find` looks up
+  `ABC-203` as barcode `203`; if that exists it is returned alone and hides every name match.
+- **Hidden matches in Orders → Ongoing** (§6.2): courier, category and *Hide done* can hide an
+  order the search finds; the same line as in Stock & finder.
+- **Sizes and joined words** (N7, N8, T6): `1kg` / `1 kg`, `1,5` / `1.5`, `chocochip` /
+  `choco chip`. Needs a look at the production item names first.
+- **Typos, spelling variants and units** (N10, N11, T12): `coklat` / `cokelat`, `gr` / `gram`. On
+  names only, never on SKUs, barcodes or codes; not if many names differ by one character.
+- **Word and location in one search** (T4): `tepung 203`. Today: the location filter.
+- **Field chips with counts** (§6.3 C): `Name 9 · SKU 3 · Location 2`, only if searches return too
+  many unrelated matches.
+
 ### Backend, operations and infrastructure
 
 - **Shopee sync off the request path** (plan §5): auto-sync runs in the background; a requested

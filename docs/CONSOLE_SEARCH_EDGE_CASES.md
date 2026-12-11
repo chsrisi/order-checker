@@ -1,7 +1,11 @@
 # Console search: edge cases and the field dropdown
 
-Date: 2026-12-11. Checked against `dev` at `21513df`. Input for a search spec, not a plan:
-**nothing here is decided and no code has changed.** Scope: item-name matching in the console
+> **Status (2026-12-11, later the same day):** the maintainer chose a small fix instead of a
+> spec. Built in Stock & finder only: a name is found by its words in any order, and matches the
+> filters hide are counted (§6.3 rule 3). No dropdown, and no field chips for now. What is left
+> is in `TODO.md` §7, *Console search*. The text below is the state before that fix.
+
+Date: 2026-12-11. Checked against `dev` at `21513df`. Input for a search spec, not a plan. Scope: item-name matching in the console
 (Stock & finder most of all) and `/items/find`, which the scanner app also calls.
 
 Examples are illustrative. Real item names are still needed to settle the cases marked 📊.
