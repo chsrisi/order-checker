@@ -80,7 +80,7 @@ sections are the record of what was run.
 
 The release fills in its version number here and in the `/v2/meta` check (RELEASE.md).
 
-What changes: the server reads Tokopedia and TikTok Shop orders through one TikTok Shop
+What changes (also the fixed tunnel addresses below): the server reads Tokopedia and TikTok Shop orders through one TikTok Shop
 connection (IMPLEMENTATION_PLAN step 18), alongside Shopee's. The order tables leave the `shopee`
 schema, marketplace ids become text, and `warehouse.shopee_items` (unused) is dropped. Orders
 the server can't handle and order lines that match no item are listed above the console's Orders
@@ -110,7 +110,17 @@ undone as described at its end.
 
 #### Stage 1: deploy with the sync off (one window)
 
-§2, with the tunnel override as usual. The log shows the three migrations, then
+§2, with the tunnel override as usual, but **`down` before `up -d`**: this release also pins
+`server` (`.2`) and `admin-web` (`.3`) on the `tunnel` network next to cloudflared (`.6`), and the
+running containers hold `.2`/`.3` in either order:
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml down
+docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d --build
+docker network inspect backend_tunnel   # server .2, admin-web .3, cloudflared .6
+```
+
+(A brief reconnect for the scanners.) The log shows the three migrations, then
 `startup_config_accepted`. Nothing calls TikTok yet.
 
 **Smoke test,** in addition to §2:

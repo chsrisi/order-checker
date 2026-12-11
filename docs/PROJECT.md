@@ -9,7 +9,7 @@ This directory is the maintained technical reference for the project.
 | [API](API.md) | API/UI developers | Authentication, endpoints, WebSocket protocol, and errors |
 | [Operations](OPERATIONS.md) | Operators | Configuration, deployment, logging, backups, and troubleshooting |
 | [Testing](TESTING.md) | Contributors | Test layers, commands, fixtures, and coverage policy |
-| [Implementation plan](IMPLEMENTATION_PLAN.md) | Engineers / agents | Task breakdown, guardrails, definition of done, progress tracker |
+| [Implementation plan](IMPLEMENTATION_PLAN.md) | Engineers / agents | Open tasks only: how the plan works, the active tracker, the open tasks; done tasks in its dated archives (`archive/IMPLEMENTATION_PLAN_ARCHIVE_*.md`) |
 | [Release checklist](RELEASE.md) | Maintainers | From `dev` to production: prepare, release PR, tag, deploy, Android app releases, signing key |
 | [Deploy runbook](DEPLOY_RUNBOOK.md) | Maintainers | When to deploy (outside operating hours), the window, rollback, each release's own steps |
 | [TODO](../TODO.md) | Maintainer / agents | Everything not fully done: open tracker rows, acceptance waits, open questions, active and parked work, backlog (since v2 closed, 2026-12-05) |

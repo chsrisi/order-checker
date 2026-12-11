@@ -18,6 +18,9 @@ of a release (KNOWN_LIMITATIONS #8).
 - [ ] `backend/pyproject.toml` version bumped (SemVer) and `uv lock` run. The images and CI
       install with `uv sync --locked`, which fails on a `uv.lock` out of date with
       `pyproject.toml`.
+- [ ] Console version (`frontend/admin-web/package.json` and `package-lock.json`) bumped if the
+      console changed since the last release; it is bumped with the first such change
+      (CLAUDE.md), so this is a check.
 - [ ] New migrations since the last tag reviewed by hand: schema-qualified, with a working
       `downgrade()`. List them, each with its down revision.
 - [ ] A section for this release in [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md) §4: migrations and
@@ -81,6 +84,7 @@ V2_SPEC §12.2–12.3. Its SHA-256 certificate fingerprint is public:
 
 ## 6. After the release
 
-- [ ] Tracker rows (`docs/IMPLEMENTATION_PLAN.md` §7) and `TODO.md` updated: what shipped, and
-      the acceptance checks that can run now (TODO.md §3, "On the server").
+- [ ] Tracker rows (`docs/IMPLEMENTATION_PLAN.md` §2) and `TODO.md` updated: what shipped, and
+      the acceptance checks that can run now (TODO.md §3, "On the server"). Tasks that are now
+      done move to the dated plan archive (plan §1.4).
 - [ ] Old APK files deleted from `data/releases/client` once no device runs them (OPERATIONS).

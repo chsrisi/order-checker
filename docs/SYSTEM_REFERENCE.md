@@ -1322,7 +1322,7 @@ unchanged: its six-digit rule lets TikTok ids through, and the server decides by
   scans (gitleaks, Semgrep, pip-audit, npm audit, dependency review); actionlint. `ci-ok` sums
   them up and is the only required check. Flutter jobs run but don't count; a manual
   `integration` job runs API smoke tests against a live backend. Details: TESTING.md.
-- Commands: TESTING.md and IMPLEMENTATION_PLAN §1.4.
+- Commands: TESTING.md.
 
 ---
 

@@ -120,3 +120,11 @@ Tokopedia label, device day) and the items still unseen live are settled (TODO.m
 | [MARKETPLACE_REVIEW.md](MARKETPLACE_REVIEW.md) | First assessment of a Tokopedia / TikTok Shop integration: external facts, where the code assumed Shopee (§3), findings F1–F4, the questions before planning |
 | [MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md) | The sandbox plan: calls to try, checklist (§4), findings and answers (§6, §7); harness in `tools/marketplace-sandbox/` |
 | [MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md](MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md) | The template the findings file was copied from |
+
+## Archived 2026-12-12: implementation plan, steps 0–18
+
+The plan now keeps only open tasks; done ones move to dated archives (IMPLEMENTATION_PLAN §1.4).
+
+| File | What it was |
+|---|---|
+| [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md) | The whole plan as it stood: planning decisions P-1–P-286, steps 0–18, finding coverage, the full tracker. Rows open that day are marked *continued* and carried in the plan |
