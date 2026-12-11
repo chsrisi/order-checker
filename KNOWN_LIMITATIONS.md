@@ -302,3 +302,23 @@ This document tracks known architectural, library, and system limitations within
   `scripts.reconcile_packages` repairs the multi-package orders once (OPERATIONS.md).
 - **Code References**: `backend/src/services/shopee_service.py` (`sync_shopee_orders`),
   `backend/src/services/queries/orders.py` (`local_active_order_sns`, `ACTIVE_ORDER_STATUSES`)
+
+### 20. Tokopedia and TikTok Shop Orders: What the Sync Leaves Out (v3, step 18)
+- **Issue**: (a) With `TIKTOK_SYNC=off` after orders were stored, those orders no longer change
+  by themselves: a cancelled or shipped one stays open in the lists. (b) When the sync is
+  switched on, it reads the orders changed in the last 2 days; an open order unchanged for longer
+  is fetched only when its 18-digit id is scanned (SYSTEM_REFERENCE §7.2). (c) One order is one
+  parcel: a split or combined parcel is only logged (P-280), and a line cancelled inside an
+  order is simply left out of the quantity (MQ13). (d) Whether a Tokopedia label claims its
+  order by scan is not known yet (MQ8, device day): operators type the order id meanwhile.
+  (e) The authorization ends after about 90 days on a fixed date; only the seller approving
+  again extends it. (f) `GET /admin/bom/tree?shopee_id=` resolves Shopee listing BOMs only.
+- **Impact**: (a) is the way back after switch-on (DEPLOY_RUNBOOK "v3", stage 5), so the open
+  orders are checked against Seller Center by hand. (b) is rare: orders normally ship within 2
+  days. (c) has not happened in the real-shop runs except combined parcels (findings F34).
+  (e) is warned to devs from 14 days before. (f) nothing in the console uses it.
+- **Countermeasure (not applied)**: (b) a one-off wider first read; (c) with the Shopee sync
+  refactor (TODO.md); (d) claim by a stored tracking number (T18.11); (e) none possible, it is
+  TikTok's rule; (f) a `source` + `listing_id` selector, added to the route when something needs it.
+- **Code References**: `backend/src/services/tiktok/sync.py`, `tiktok/mapping.py`,
+  `tiktok/tokens.py`, `backend/src/routers/bom.py` (`get_bom_tree`)

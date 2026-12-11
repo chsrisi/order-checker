@@ -367,7 +367,10 @@ code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`,
 `$LOG_DIR/backend.log*` backwards, masked), `marketplace.alerts` (T18.8: the marketplace
 connections' technical warnings). Imports (T11.6, `warehouse.import`, admins and devs):
 `services/import_service.py`, Excel → warehouse tables, dry run = the apply rolled back;
-OPERATIONS "Importing warehouse data". An unknown
+OPERATIONS "Importing warehouse data". Listing BOMs take their marketplace from the workbook's
+`MarketPlace` column (`to_source`, blank = Shopee) and are keyed `(source, listing_id)`; the
+checks of T18.7 (ids Excel stored as numbers, SKUs with spaces or differing only in case, items
+without a name, bad quantities, an item twice) are errors with their row numbers. An unknown
 role has none (fail closed). A dev is never the target of an admin's worker actions (list,
 reset, delete, log out everywhere, language, switch, login requests: they all need
 `orders.work`), and the console's Dev → Accounts acts on `admin` rows only (create, reset,
@@ -1000,7 +1003,8 @@ user deletion/reset uses code 1008. A failed send drops that socket.
   on the close time (`closed_at` / `done_at`, inclusive), `day_from`/`day_to` on business days, and
   `q` (ILIKE with `%`/`_` escaped) over label, worker and tags, or SN, worker, tracking number,
   pickup code, courier and buyer name (V2_ORDERS_DELTA Q49; buyer names exist only within
-  `RECIPIENT_RETENTION_DAYS`).
+  `RECIPIENT_RETENTION_DAYS`). Orders only: `platform` keeps one marketplace's orders (T18.9;
+  `HistoryFilter.platform`); scans and days have no marketplace.
 - `GET /admin/history/days` and `/days/{day}` (V2_ORDERS_DELTA C2, R4.2): one row per business
   day, and all of one day unpaged. A closed scan belongs to the day it was **made**; a done order
   is on every day one of its closed scans was made, or on the day it was done when it has none.
@@ -1249,6 +1253,14 @@ on). The client does not read `GET /meta`.
   and sets `focus`; the view switches to Ongoing, scrolls to `[data-jump=sn]` (the paired row, or
   the card in the other layouts), outlines it (`.oc-jump`, 2 s fade) and drops `sn` from the
   URL. Not ongoing: History with that search.
+- **Marketplaces** (T18.8, T18.9): *Orders need attention* above Orders (§7.11).
+  `MarketplaceMark.vue` names an order's `platform` (`lib/orders.marketplaceName`: Shopee,
+  Tokopedia, TikTok Shop, else as it came) on cards, paired rows, History and day groups. The
+  marketplace filter (`ordersBoard.platform`) shows once the ongoing orders span two
+  marketplaces; History → Orders done sends its own as `platform`. `isInstant` reads
+  `delivery_option`, then `shipping_carrier`, for "instant", "same day" or "sameday", hyphens
+  and underscores read as spaces; the card tags such orders *Instant / same day* and shows the
+  delivery option after the courier. The Sync button says *Sync orders*.
 
 ### 12.4 Android operator app: server profile and address switch (`frontend/client-android`, `net/`)
 
@@ -1287,6 +1299,15 @@ server side is OPERATIONS "Domain access").
   one of its addresses with its own token).
 
 ---
+
+### 12.5 Android operator app: marketplace mark (T18.10)
+
+`ops/OrderLogic.marketplaceMark(platform)` gives the name and colour (the console's; an
+unfamiliar platform as it came, in grey; null or blank: no mark), drawn by
+`ui/ops/MarketplaceTag.kt` on Picking's order card and the Tasks order row, in a `FlowRow` after
+the progress line so an 18-digit id keeps the title's width on the MT67. The generated model
+defaults `platform` to `shopee`, so an older server's orders show *Shopee*. Scanning is
+unchanged: its six-digit rule lets TikTok ids through, and the server decides by shape (§7.2).
 
 ## 13. Tests and CI
 

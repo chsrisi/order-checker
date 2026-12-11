@@ -2,7 +2,7 @@
 
 A throwaway harness for testing the TikTok Shop Partner API (which serves Tokopedia since
 2025) against the calls our Shopee sync makes, and for checking whether its orders fit today's
-schema. Plan, checklist and findings: [`docs/MARKETPLACE_SANDBOX_SPEC.md`](../../docs/MARKETPLACE_SANDBOX_SPEC.md).
+schema. Plan, checklist and findings: [`docs/archive/MARKETPLACE_SANDBOX_SPEC.md`](../../docs/archive/MARKETPLACE_SANDBOX_SPEC.md).
 
 Standard library only (Python 3.12+). It is not backend code: nothing here is imported by the
 backend, and it adds no dependency.

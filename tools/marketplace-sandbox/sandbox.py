@@ -1,4 +1,4 @@
-"""TikTok Shop / Tokopedia sandbox probe (docs/MARKETPLACE_SANDBOX_SPEC.md).
+"""TikTok Shop / Tokopedia sandbox probe (docs/archive/MARKETPLACE_SANDBOX_SPEC.md).
 
 Each command mirrors one Shopee call the backend makes (spec §3), saves the full response
 under ``out/`` (git-ignored: it holds buyer data) and appends one redacted line per call to

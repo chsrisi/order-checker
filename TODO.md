@@ -142,17 +142,19 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 
 ## 5. Active work (not planned)
 
-- **Marketplace review and sandbox (resumed, Delta 18).** The TikTok Shop developer approval is
-  in; sandbox calls ran 2026-12-05 and 12-11 (`tools/marketplace-sandbox/`, results in
-  MARKETPLACE_SANDBOX_FINDINGS). Still ❓ there: dead refresh token behaviour,
-  `PARTIALLY_SHIPPING`, combined packages (split is deferred, findings F25), rate limits, sync timing.
-  Real-shop run done 2026-12-11 (F29–F34); still unseen: unpaid, bundles. **Planned as step 18**
-  (IMPLEMENTATION_PLAN, T18.1–T18.13; defaults P-271–P-286), T18.1–T18.10 done (branch `feat/marketplace-tables`, not pushed),
-  T18.12's runbook written (DEPLOY_RUNBOOK "v3"; its stages wait for the maintainer), T18.11
-  blocked on MQ8, T18.13 waiting for the go-ahead. The maintainer's dry run of the real workbook
-  with the import's new checks (T18.7) is still open. Also open: MQ13; clean-up of 6 Shopee listings without
-  a SKU or BOM and up to 34 TikTok Shop / Tokopedia listings without a SKU; MQ8 (can a Tokopedia
-  label be claimed), next device day.
+- **Tokopedia and TikTok Shop orders (v3, step 18): built, not live.** Closed out 2026-12-12
+  (T18.1–T18.10, T18.12's runbook, T18.13; branch `feat/marketplace-tables`, not pushed).
+  Pending:
+  - the release: version number (a major bump, 1.0.0 proposed), release branch and PR;
+  - the maintainer's dry run of the real workbook with the import's new checks (T18.7);
+  - SKUs: 6 Shopee listings without a SKU or BOM, up to 34 TikTok Shop / Tokopedia listings
+    without a SKU;
+  - the switch-on stages (DEPLOY_RUNBOOK "v3"), each on the maintainer's go-ahead;
+  - T18.11 and MQ8 (can a Tokopedia label be claimed), next device day; MQ13 (partly
+    cancelled lines), with the Shopee sync refactor;
+  - still unseen live (MARKETPLACE_SANDBOX_FINDINGS): dead refresh token behaviour,
+    `PARTIALLY_SHIPPING`, rate limits, unpaid and bundle orders. Once these and MQ8 are
+    settled, MARKETPLACE_DELTA and the findings move to `docs/archive/` too.
 
 - **Console Finder tray in Stock & finder** (built 2026-12-06, T17.1–T17.5; **waiting for the
   maintainer's UX acceptance** at both widths; on the server it **does not show up** (2026-12-07,
@@ -186,7 +188,6 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   `(order_sn, sku)`; remove the v1 `/pick-items` routes and `move_pick_quantity`; rename the table
   and `pick_item_entries_update`; remove admin order work on root routes (Q74); remove the release
   script and the v1 lock caveat.
-- **Marketplace integration** (Tokopedia / TikTok Shop; Delta 17): planned as step 18.
 - **Shopee sync refactor** (SHOPEE_SYNC_REVIEW S2–S12, SR1–SR7; RR4): measure first, incremental
   sync, KNOWN_LIMITATIONS #17, one sync loop shared with TikTok (S12). S5 is done (T12.1).
 - **Tasks BOM review** (V2_TASKS_DELTA T13): no BOM generalization pulled forward; review with

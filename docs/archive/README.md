@@ -83,7 +83,7 @@ address went live the same day: both scanners use the domain with the LAN as fal
 
 Step 15 closed with [CONSOLE_UX_DELTA](CONSOLE_UX_DELTA.md) round 2 (accepted after the v0.9.0
 deploy). What is built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) and
-[V2_UX.md](../V2_UX.md) §2.5, §2.12.
+[V2_UX.md](V2_UX.md) §2.5, §2.12.
 
 | File | What it was |
 |---|---|
@@ -105,3 +105,18 @@ accepted. What the screens do now and the rules they follow are in [UX.md](../UX
 | File | What it was |
 |---|---|
 | [ANDROID_CONNECTION_BANNER_SPEC.md](ANDROID_CONNECTION_BANNER_SPEC.md) | Spec for T6.15f, the Home connection banner: when it shows (5 s grace), wording, decisions (§8) and the MT67 check (§9) |
+
+## Archived 2026-12-12: marketplace review and sandbox (step 18)
+
+Tokopedia and TikTok Shop orders are built (IMPLEMENTATION_PLAN step 18, T18.1–T18.10 and the
+T18.12 runbook, branch `feat/marketplace-tables` at the close-out commit). What's built is in
+[SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) §7.11. The decision log
+[MARKETPLACE_DELTA.md](../MARKETPLACE_DELTA.md) and the findings
+[MARKETPLACE_SANDBOX_FINDINGS.md](../MARKETPLACE_SANDBOX_FINDINGS.md) stay active until MQ8 (the
+Tokopedia label, device day) and the items still unseen live are settled (TODO.md §5).
+
+| File | What it was |
+|---|---|
+| [MARKETPLACE_REVIEW.md](MARKETPLACE_REVIEW.md) | First assessment of a Tokopedia / TikTok Shop integration: external facts, where the code assumed Shopee (§3), findings F1–F4, the questions before planning |
+| [MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md) | The sandbox plan: calls to try, checklist (§4), findings and answers (§6, §7); harness in `tools/marketplace-sandbox/` |
+| [MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md](MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md) | The template the findings file was copied from |

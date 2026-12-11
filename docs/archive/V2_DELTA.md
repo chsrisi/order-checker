@@ -64,7 +64,7 @@ Legend:
 | Q16 | You own the devices: USB debugging and `adb` are available. Google Play services are present on the MT67 (see D2.2 on developer verification). | ✅ |
 | Q17 | Rehearse OTA on **both** the API 30 emulator and the spare handset. | ✅ |
 | Q18 | `applicationId` **`com.bakingholic.orderchecker`**. You generate and hold the keystore; the guide is spec §12. CI signing is tested later (spec §12.7). Sign locally until then. | ✅ (⚠️ CI later) |
-| Q6 | Analysis requested: [V2_SERVER_ADDRESS.md](../V2_SERVER_ADDRESS.md). It recommends option **C** (domain via Cloudflare Tunnel as primary, LAN as fallback, introduced in stages; LAN only on the device day). | ❓ awaiting decision |
+| Q6 | Analysis requested: [V2_SERVER_ADDRESS.md](V2_SERVER_ADDRESS.md). It recommends option **C** (domain via Cloudflare Tunnel as primary, LAN as fallback, introduced in stages; LAN only on the device day). | ❓ awaiting decision |
 
 ### D2.2 Consequences
 
@@ -177,7 +177,7 @@ refresh and the login screen (spec §10.6).
 | Q24 | `sid` is **required at once**, with one planned operator relogin in the v0.6.0 window. | ✅ |
 | Q10 | Instant revocation for v1 too: **yes, by design** of Q19 + Q24 (D4.2). | ✅ |
 | Q23 | **Skip** the v1 release-build fix; v1 stays as it is until it retires. | ✅ |
-| Q6 | **Option C** ([V2_SERVER_ADDRESS.md](../V2_SERVER_ADDRESS.md)). Focus on **stage 1** (LAN) now; stage 2 is a maintainer runbook for later (that file, §7). | ✅ |
+| Q6 | **Option C** ([V2_SERVER_ADDRESS.md](V2_SERVER_ADDRESS.md)). Focus on **stage 1** (LAN) now; stage 2 is a maintainer runbook for later (that file, §7). | ✅ |
 | Q6a / Q6b | Device hostname behind an **Access service token**; admin hostname behind **Access with e-mail one-time PIN**. | ✅ |
 | Q6c | You configure the hostnames. The docs use the template `api.<domain>` / `ops.<domain>`. | ✅ |
 | Q6d | Sync averages **4–5 s** (rarely more or less), far below Cloudflare's ~100 s. A review of the sync flow and its optimizations is pinned (Q25). | ✅ |
@@ -269,7 +269,7 @@ your go-ahead, beginning with T6.0.
 
 | Ref | Decision | Status |
 |---|---|---|
-| Q28 | The per-screen loop is accepted as proposed (D5.3): brief in [V2_UX.md](../V2_UX.md) → your approval → build → you try it → revision rounds in the same file. | ✅ |
+| Q28 | The per-screen loop is accepted as proposed (D5.3): brief in [V2_UX.md](V2_UX.md) → your approval → build → you try it → revision rounds in the same file. | ✅ |
 | Q29 | The order is accepted as proposed (D5.3): foundations first in parallel (T6.15a, T7.1–T7.2), then client screens by daily use, alternating with admin screens. | ✅ |
 | Q30 | Started: the draft problem list is in V2_UX.md §1. You correct it before the first screen brief (T6.15b Inbound). | ❓ (your review) |
 
@@ -284,7 +284,7 @@ your go-ahead, beginning with T6.0.
 | – | **Later, not near:** an optional interactive warehouse map in the client Finder and the admin stock info & finder (that is why stock info and finder are combined). | 📌 |
 | – | Operations: the scanners are set to the **Enter** suffix (v1 used Enter to jump fields); v2 keeps Enter as default and may reuse it. | ✅ |
 
-Briefs: [V2_UX.md](../V2_UX.md) §2.2 (client shell) and §2.3 (admin shell and dashboard), with
+Briefs: [V2_UX.md](V2_UX.md) §2.2 (client shell) and §2.3 (admin shell and dashboard), with
 questions Q31–Q38 in V2_UX §4. Their working defaults apply unless you change them.
 
 ## Delta 8 (2026-11-23)
@@ -302,7 +302,7 @@ questions Q31–Q38 in V2_UX §4. Their working defaults apply unless you change
 
 You asked for the console's **Workers** and **Orders** pages. Workers needed no decisions.
 For Orders, four v1 behaviours were asked about (Q39–Q42); every answer was the recommended
-default. Briefs: [V2_UX.md](../V2_UX.md) §2.4 (Workers) and §2.5 (Orders).
+default. Briefs: [V2_UX.md](V2_UX.md) §2.4 (Workers) and §2.5 (Orders).
 
 | Ref | Decision | Status |
 |---|---|---|
@@ -327,7 +327,7 @@ Consequences:
 |---|---|---|
 | D9 | Workers and Orders round 1 **accepted**. | ✅ |
 | Q43 | Deleting a worker keeps its v1 behaviour for now (the dialog warns). A **"disable worker"** that keeps history is pinned for later. | ✅ 📌 |
-| – | Next: the console's **Settings** page (Shopee connection), brief in [V2_UX.md](../V2_UX.md) §2.6. No backend change. | ✅ |
+| – | Next: the console's **Settings** page (Shopee connection), brief in [V2_UX.md](V2_UX.md) §2.6. No backend change. | ✅ |
 
 ## Delta 11 (2026-11-24)
 
@@ -348,7 +348,7 @@ A to-do review with the maintainer (device day and the 2.0.0 publish left out).
 | – | **T6.15b Inbound and T6.15c Outbound are superseded** by the picking simplification (T6.17–T6.20): Picking is the Orders view (Q32), and T6.20 built Picking and Outbound. No separate brief. | ✅ |
 | – | T6.20 (Android Picking and Outbound) and the login requests L1–L9 (T6.21–T6.23, T7.12) are **good on the emulator**. Final acceptance is pinned for the device day and operators' feedback; not a priority. | ✅ 📌 |
 | – | **Stockkeeping** (T6.15e) had **no brief**: only the v1 problems C11–C12 (V2_UX §1.1), the scaffold fixes (Q31) and the functional list in the plan. It needs a brief before its rebuild. | ✅ |
-| – | **Finder** (client T6.15d and the console's Stock & finder): v1's Finder is unfinished and **how operators should use it is still unclear**. Not now. A proposal for later is in [V2_UX.md](../V2_UX.md) §3.1. | 📌 |
+| – | **Finder** (client T6.15d and the console's Stock & finder): v1's Finder is unfinished and **how operators should use it is still unclear**. Not now. A proposal for later is in [V2_UX.md](V2_UX.md) §3.1. | 📌 |
 | – | Console **Stock & finder and BOM**: unfinished in v1 too, like the client. **BOM is to be planned for deprecation**, so it is not rebuilt in Vue now (Q85). | 📌 |
 | – | TH.3 (drop the Windows operator client) done. | ✅ |
 | – | Light/dark toggle and localization (V2_ORDERS_SPEC §12) are on the backlog (IMPLEMENTATION_PLAN §5). | 📌 |
@@ -396,7 +396,7 @@ Consequences:
 |---|---|---|
 | – | **UX accepted:** console Stock & finder (T7.13), Android guided stockkeeping (T6.15e), console Tasks (T9.3), Android Tasks (T9.4). Feedback from operations is still to come; it arrives as follow-up rounds, not as open acceptance. | ✅ |
 | – | **Device day 2 postponed again** (T6.14 MT67 part, T6.16). | 📌 |
-| – | **Marketplace sandbox runs in parallel**, before barcode rules: the maintainer tests the TikTok Shop Partner API (Tokopedia) endpoints, mirroring our Shopee calls, and checks the orders against today's schema, lightly. Spec and harness: [MARKETPLACE_SANDBOX_SPEC.md](../MARKETPLACE_SANDBOX_SPEC.md), `tools/marketplace-sandbox/`. No backend change. Its label findings feed the barcode rules spec. Order of building is unchanged (Delta 13): localization, barcode rules, then marketplaces and UOM. | ✅ |
+| – | **Marketplace sandbox runs in parallel**, before barcode rules: the maintainer tests the TikTok Shop Partner API (Tokopedia) endpoints, mirroring our Shopee calls, and checks the orders against today's schema, lightly. Spec and harness: [MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md), `tools/marketplace-sandbox/`. No backend change. Its label findings feed the barcode rules spec. Order of building is unchanged (Delta 13): localization, barcode rules, then marketplaces and UOM. | ✅ |
 | – | **Stock sync with marketplaces** (pushing our stock levels to Shopee and Tokopedia) is a future item: it needs the marketplaces' stock endpoints and the stock system used in full. Out of scope for the near future (backlog). | 📌 |
 | Q86 | ⚠️ Extended: localization is next, with **Indonesian as the default** language and English as the second. Spec: [V2_LOCALIZATION_SPEC.md](V2_LOCALIZATION_SPEC.md) (questions LQ2–LQ9). | ✅ |
 
@@ -418,7 +418,7 @@ Consequences:
 | Q87 | **v2 closes now**, without a further selection of features. Everything not fully done (open tracker rows, acceptance waits, open questions, parked work and the backlog) is carried in [TODO.md](../../TODO.md), which the maintainer reviews. Nothing in it counts as done unless it is explicitly marked done. | ✅ |
 | – | **After v2:** new features are normal features of the current version (v2): no `V2_` prefix, same planning flow (CLAUDE.md). | ✅ |
 | Q8 | ⚠️ Revisited: **v1 retires with the v3 release**, not after one observed operating week (Delta 15). The v1 clean-up (V2_PICKING_DELTA R1.4, KNOWN_LIMITATIONS #8 "Cleanup when v1 is sunset", T7.11, the console moving to `/`) goes with it. | ✅ |
-| – | ⚠️ Revisits Delta 17: **the marketplace review and sandbox continue now**, not parked: the TikTok Shop developer approval came through, so real sandbox calls can be made ([MARKETPLACE_SANDBOX_SPEC.md](../MARKETPLACE_SANDBOX_SPEC.md)). Building the integration is not decided by this round (Delta 17 put it in v3). | ✅ |
+| – | ⚠️ Revisits Delta 17: **the marketplace review and sandbox continue now**, not parked: the TikTok Shop developer approval came through, so real sandbox calls can be made ([MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md)). Building the integration is not decided by this round (Delta 17 put it in v3). | ✅ |
 | – | **Docs close-out:** the v2 specs, deltas and reviews whose work is built move to [archive/](README.md) with a dated banner; the active guides stay. The plan's backlog (§5) moves to TODO.md. | ✅ |
 
 ### Consequences
@@ -472,7 +472,7 @@ without it), **before device day** (it decides what the first APK must contain),
 | Q43 | "Disable worker" that keeps history (deleting erases a worker's outbound scans and their name on completed orders) | Kept as is for now (D10); disable needs an additive column and a contract check. | later | 📌 |
 | ~~Q44–Q50~~ | ~~Orders round 4: label case, courier fallback, picking states in Android, desktop layout, auto-sync, history search, housekeeping~~ | Decided in [V2_ORDERS_DELTA.md](V2_ORDERS_DELTA.md) Round 2 (with F4: the ship-by cutoff is removed) | – | ✅ |
 | ~~Q51–Q58~~ | ~~Orders: auto-close on SHIPPED, History by day, time zone, night pause of auto-sync~~ | Decided in [V2_ORDERS_DELTA.md](V2_ORDERS_DELTA.md) Round 4 (exact label matching replaces Q44) | – | ✅ |
-| Q84 | Finder: who uses it, when, and what should it answer? | Proposal in [V2_UX.md](../V2_UX.md) §3.1 (questions F1–F4 there). | before its brief | 📌 |
+| Q84 | Finder: who uses it, when, and what should it answer? | Proposal in [V2_UX.md](V2_UX.md) §3.1 (questions F1–F4 there). | before its brief | 📌 |
 | Q9 | ⚠️ Revisited for the worker switch: device calls use Keystore key signatures now; the device token waits for T8.2 | [V2_WORKER_SWITCH_DELTA.md](V2_WORKER_SWITCH_DELTA.md) W3 | – | ✅ ⚠️ |
 | ~~Q85~~ | ~~BOM deprecation scope~~ | The admin view only; the BOM backend stays (Delta 13). The v2 console has no BOM page (Delta 14) | – | ✅ |
 | ~~Q86~~ | ~~Localization scope~~ | Both apps, Android first (Delta 13) | – | ✅ |

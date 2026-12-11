@@ -1,8 +1,13 @@
 # Marketplace sandbox spec: TikTok Shop / Tokopedia API probe
 
-> **2026-12-05: active again** ([V2_DELTA](archive/V2_DELTA.md) Delta 18). The TikTok Shop
+> **Archived 2026-12-12**: step 18 (Tokopedia and TikTok Shop orders) is built; this was the sandbox plan and checklist; the harness stays in `tools/marketplace-sandbox/`.
+> A historical record, not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md);
+> the decisions still open (MQ8, MQ13) are in [MARKETPLACE_DELTA.md](../MARKETPLACE_DELTA.md), what was seen
+> in [MARKETPLACE_SANDBOX_FINDINGS.md](../MARKETPLACE_SANDBOX_FINDINGS.md), and pending work in [TODO.md](../../TODO.md).
+
+> **2026-12-05: active again** ([V2_DELTA](V2_DELTA.md) Delta 18). The TikTok Shop
 > developer approval came through, so real sandbox calls can be made. The "parked" notes
-> below are history; the integration itself stays v3 (Delta 17). Open items: [TODO.md](../TODO.md) §5.
+> below are history; the integration itself stays v3 (Delta 17). Open items: [TODO.md](../../TODO.md) §5.
 >
 > **2026-12-02: parked, v3 (V2_DELTA Delta 17).** The developer registration is more hassle than
 > expected; resume from here in v3. Nothing below is lost: harness, saved pages and findings stay.
@@ -14,7 +19,7 @@
 > **Status: ready for a sandbox session (2026-12-01).** Checked against `dev` @ `b8a6f3c`. Runs
 > in parallel with other work (V2_DELTA Delta 16). No backend, client or schema changes: the
 > output is findings that feed [MARKETPLACE_REVIEW.md](MARKETPLACE_REVIEW.md) and the barcode
-> rules spec. Harness: [`tools/marketplace-sandbox/`](../tools/marketplace-sandbox/README.md).
+> rules spec. Harness: [`tools/marketplace-sandbox/`](../../tools/marketplace-sandbox/README.md).
 
 ## 1. Goal and scope
 
@@ -141,7 +146,7 @@ blocker for **parallel tables** (F1b), a **generalised key** (F1a), or neither.
 ### 5.4 Labels (input for barcode rules)
 
 **2026-12-02:** no label API, as for Shopee: labels are printed by hand from each marketplace's
-seller dashboard. Headless printing is a separate feasibility test ([LABEL_PRINTING_FINDINGS.md](LABEL_PRINTING_FINDINGS.md)). The barcode
+seller dashboard. Headless printing is a separate feasibility test ([LABEL_PRINTING_FINDINGS.md](../LABEL_PRINTING_FINDINGS.md)). The barcode
 facts below come from a **printed label**, not from the API; `sandbox.py label` stays unused.
 
 - [ ] On a real Tokopedia / TikTok Shop label (photo, digits masked), for **each** barcode and
@@ -153,7 +158,7 @@ facts below come from a **printed label**, not from the API; `sandbox.py label` 
 ## 6. Findings
 
 Fill in during the session. Quote shapes, never buyer data. The maintainer's raw notes go in
-[MARKETPLACE_SANDBOX_FINDINGS.md](MARKETPLACE_SANDBOX_FINDINGS.md) (from the
+[MARKETPLACE_SANDBOX_FINDINGS.md](../MARKETPLACE_SANDBOX_FINDINGS.md) (from the
 [template](MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md)); the rows below and the §4 ticks are drawn
 from it. Official pages used as sources are saved in `docs/external/tiktok-shop/`.
 

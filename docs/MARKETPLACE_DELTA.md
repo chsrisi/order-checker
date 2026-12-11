@@ -1,7 +1,7 @@
 # Marketplace integration: decision delta
 
-Decisions on [MARKETPLACE_REVIEW.md](MARKETPLACE_REVIEW.md) and
-[MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md) §7. Evidence: "F" numbers are in
+Decisions on [MARKETPLACE_REVIEW.md](archive/MARKETPLACE_REVIEW.md) and
+[MARKETPLACE_SANDBOX_SPEC.md](archive/MARKETPLACE_SANDBOX_SPEC.md) §7. Evidence: "F" numbers are in
 [MARKETPLACE_SANDBOX_FINDINGS.md](MARKETPLACE_SANDBOX_FINDINGS.md). Code checked on the branch
 `docs/marketplace-sandbox-session`, with `dev` merged on 2026-12-11. One dated round per
 maintainer reply; later rounds win; this file wins over the review and the spec.
