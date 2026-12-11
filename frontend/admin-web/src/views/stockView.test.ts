@@ -382,6 +382,17 @@ describe('Stock & finder: matches hidden by the filters', () => {
     expect(shownSkus()).toEqual(['A1', 'B1', 'C1'])
   })
 
+  it('phone: in the sticky toolbar, since the map and the bottom panel can cover the count line', async () => {
+    width(true)
+    await mount()
+    ;[...q('[data-testid="stock-toolbar"]')!.querySelectorAll('button')].find((b) => /Tanpa lokasi|No location/.test(b.textContent ?? ''))!.click()
+    await search('beta')
+    expect(host.querySelectorAll('[data-testid="elsewhere"]')).toHaveLength(1)
+    q('[data-testid="stock-toolbar"] [data-testid="show-elsewhere"]')!.click()
+    await settle()
+    expect([...host.querySelectorAll('.mcard strong')].map((e) => e.textContent)).toEqual(['B1'])
+  })
+
   it('no line when the filters hide nothing', async () => {
     await mount()
     await search('alpha')

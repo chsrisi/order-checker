@@ -269,6 +269,11 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
               @update:value="onFilterLocations"
             />
             <NButton size="small" @click="exportCsv">{{ t('outbound.export') }}</NButton>
+            <!-- On a phone in the sticky toolbar: the count line can be under the map and the panel. -->
+            <div v-if="mobile && elsewhere" class="elsewhere-row" data-testid="elsewhere">
+              {{ t('stock.elsewhere', { n: elsewhere }) }} ·
+              <NButton text type="primary" data-testid="show-elsewhere" @click="showElsewhere">{{ t('stock.showAll') }}</NButton>
+            </div>
           </div>
           <FinderMap
             v-if="mobile && mapOn && layout.layout"
@@ -281,7 +286,7 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
           />
           <div>
             <NText depth="3">{{ t('stock.count', { shown: shown.length, total: stock.items.length }) }}</NText>
-            <span v-if="elsewhere" data-testid="elsewhere">
+            <span v-if="!mobile && elsewhere" data-testid="elsewhere">
               · {{ t('stock.elsewhere', { n: elsewhere }) }} ·
               <NButton text type="primary" data-testid="show-elsewhere" @click="showElsewhere">{{ t('stock.showAll') }}</NButton>
             </span>
@@ -467,6 +472,9 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
   gap: 8px;
   align-items: center;
   margin-bottom: 8px;
+}
+.elsewhere-row {
+  flex-basis: 100%;
 }
 .barcode {
   margin: 6px 0;
