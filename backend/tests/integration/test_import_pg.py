@@ -16,10 +16,9 @@ from scripts import import_warehouse as cli
 from src.models import (
     AuditLog,
     BOMDetail,
-    BOMDetailMarketplace,
+    ListingBOMPart,
     BOMHeader,
-    BOMHeaderMarketplace,
-    ShopeeItem,
+    ListingBOM,
     Stock,
     StocksLog,
     User,
@@ -232,7 +231,7 @@ def test_bom_details_without_a_header_or_item(db):
 def test_marketplace_bom_seed(db):
     with db() as s:
         add_item(s, "C1")
-        s.add(BOMHeaderMarketplace(shopee_id=5, item_name="gone"))
+        s.add(ListingBOM(listing_id="5", item_name="gone"))
         s.commit()
     data = workbook(
         Header=[
@@ -246,19 +245,15 @@ def test_marketplace_bom_seed(db):
     assert report["applied"], report["errors"]
     with db() as s:
         headers = (
-            s.execute(
-                select(BOMHeaderMarketplace.shopee_id).order_by(BOMHeaderMarketplace.shopee_id)
-            )
-            .scalars()
-            .all()
+            s.execute(select(ListingBOM.listing_id).order_by(ListingBOM.listing_id)).scalars().all()
         )
         details = s.execute(
-            select(BOMDetailMarketplace.shopee_id, BOMDetailMarketplace.quantity_standard).order_by(
-                BOMDetailMarketplace.id
+            select(ListingBOMPart.listing_id, ListingBOMPart.quantity_standard).order_by(
+                ListingBOMPart.id
             )
         ).all()
-    assert headers == [200, 900]
-    assert details == [(900, 2), (200, 1)]
+    assert headers == ["200", "900"]
+    assert details == [("900", 2), ("200", 1)]
 
     orphan = workbook(
         Header=[["IDParent", "Varian"], [100, None]], Detail=[["IDVarian", "IDBB"], [7, "C1"]]
@@ -268,28 +263,23 @@ def test_marketplace_bom_seed(db):
     ]
 
 
-def test_shopee_items_are_replaced_and_unknown_skus_cleared(db):
+def test_a_long_listing_id_is_kept_digit_for_digit(db):
+    """A float holds about 16 digits: TikTok's 19 used to come out changed (T18.1)."""
+    listing = "1729582718312380457"
     with db() as s:
-        add_item(s, "A1")
-        s.add(ShopeeItem(item_id="old"))
+        add_item(s, "C1")
         s.commit()
     data = workbook(
-        MsBarangShopee=[
-            ["IDshopee", "KodeVariasi", "IDbh", "AdaVarian?"],
-            [1, 11, "A1", "y"],
-            [2, 22, "GHOST", "n"],
-            [3, 33, "(discontinued)", None],
-        ]  # fmt: skip
+        Header=[["IDParent", "DescParent"], [listing, "Set"]],
+        Detail=[["IDParent", "IDBB", "QtyBBStdr"], [listing, "C1", 2]],
     )
-    report = run(data, "shopee_items", "update", apply=True, actor="maint")
-    assert report["applied"]
-    assert [(w["code"], w["values"]) for w in report["warnings"]] == [
-        ("shopee_sku_cleared", ["GHOST"])
-    ]
+    report = run(data, "bom_marketplace", "update", apply=True, actor="maint")
+    assert report["applied"], report["errors"]
     with db() as s:
-        rows = s.execute(select(ShopeeItem.item_id, ShopeeItem.sku).order_by(ShopeeItem.id)).all()
-    assert rows == [("1", "A1"), ("2", None), ("3", None)]
-    assert counts(report, "shopee_items")["deleted"] == 1
+        assert s.execute(select(ListingBOM.source, ListingBOM.listing_id)).all() == [
+            ("shopee", listing)
+        ]
+        assert s.execute(select(ListingBOMPart.listing_id)).scalars().all() == [listing]
 
 
 # --- all, atomicity ---

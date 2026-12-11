@@ -329,10 +329,10 @@ If the project no longer requires the mock order bypass mechanism and you wish t
 3. **Purge Seeded Database Mock Orders**:
    - Run the following SQL statements against PostgreSQL:
      ```sql
-     DELETE FROM shopee.order_recipient_address WHERE order_sn = '250801MOCK0001';
-     DELETE FROM shopee.order_info               WHERE order_sn = '250801MOCK0001';
-     DELETE FROM shopee.order_item_list          WHERE order_sn = '250801MOCK0001';
-     DELETE FROM shopee.orders                   WHERE order_sn = '250801MOCK0001';
+     DELETE FROM marketplace.recipients WHERE order_sn = '250801MOCK0001';
+     DELETE FROM marketplace.packages               WHERE order_sn = '250801MOCK0001';
+     DELETE FROM marketplace.order_lines          WHERE order_sn = '250801MOCK0001';
+     DELETE FROM marketplace.orders                   WHERE order_sn = '250801MOCK0001';
      ```
 4. **Remove the Mock Seed Script**:
    - Remove seeded rows with `python -m scripts.seed_dev --reset` (development only).
@@ -476,7 +476,7 @@ that ships it clears them once, without touching stock (`docs/DEPLOY_RUNBOOK.md`
 
 ## Importing warehouse data
 
-Items, stock, BOMs and Shopee items come from the shop's Excel master workbook (T11.6). This
+Items, stock and BOMs come from the shop's Excel master workbook (T11.6). This
 replaces the legacy `db_helper.py` (kept in `docs/archive/legacy/` for history). One service,
 two doors, same checks, same report, both audited (`warehouse.import.dry_run`,
 `warehouse.import`; actor `cli` for the script):
@@ -511,7 +511,6 @@ with a single sheet serves any one-sheet target whatever its name.
 | `stocks` | `Stocks`, `Stock`, `LocDef` | `IDBrng` (+ `LocDef`) |
 | `bom` | `BOM Header` (`bom_headers`, `BomHdr`) and `BOM Detail` (`bom_details`, `BomDtl`); details optional in update mode | `IDParent`; detail `IDParent` + `IDBB` |
 | `bom_marketplace` | `Header` (`bhm`, `mph`) and `Detail` (`bdm`, `mpd`), both required | see below |
-| `shopee_items` | `MsBarangShopee`, `Shopee`, `ShopeeItems` | none (always replaced) |
 | `all` | whichever of the above the workbook has | |
 
 Columns use the legacy names (`IDBrng`, `NmBrng`, `HargaJual`, `Stok`, `LocDef`, `QtyStdr`,
@@ -521,13 +520,15 @@ Rows marked `Discontinued?` are skipped (items, BOM headers, marketplace headers
 keep the order of their `ID` column.
 
 **Marketplace BOM key.** A header row with a `Varian` is keyed by `IDVarian`, one without by
-`IDParent` (each falls back to the other). Detail rows may point at a header by either id.
+`IDParent` (each falls back to the other). Detail rows may point at a header by either id. Ids are
+kept as text (T18.1): **format those columns as text in Excel**, which keeps only 15 digits of a
+number and TikTok's ids have 19. A `MsBarangShopee` sheet is ignored since T18.1.
 
 **Modes.**
 - `update`: upsert by key. Standard BOM details are replaced for the parents the detail sheet
   names; marketplace details for the headers in the sheet. Other rows stay.
 - `seed`: the tables the workbook has sheets for are replaced; the others stay. Items the sheet
-  no longer has are deleted, which is refused while stock, a BOM or a Shopee item still uses
+  no longer has are deleted, which is refused while stock or a BOM still uses
   them (unless that table is replaced in the same run). Stock the sheet doesn't name is set to
   0 through the stock log.
 - Stock goes through the same code as a count in the app: logged (`adjust_set`,
@@ -550,7 +551,7 @@ Policy allows keeping it for at most **90 days**; this deployment keeps it for *
 
 The purge task:
 
-- **deletes** `shopee.order_recipient_address` rows and **clears** `shopee.order_info.note`
+- **deletes** `marketplace.recipients` rows and **clears** `marketplace.packages.note`
 - covers orders completed (`done_at`) more than N days ago, and orders never completed whose
   `ship_by` is more than N days ago
 - **keeps** order numbers, items, status and tracking numbers (outbound matching and history

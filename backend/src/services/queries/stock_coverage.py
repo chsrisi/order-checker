@@ -17,26 +17,27 @@ from sqlalchemy import text
 
 from .engine import get_db
 
-# Matches _Catalog: shopee_id = model_id or item_id; sku = model_sku or item_sku (empty = none);
+# Matches _Catalog: listing_id = model_id or item_id; sku = model_sku or item_sku (empty = none);
 # an assembled item is a standard BOM header with at least one detail; a marketplace header
 # without details yields no part. UNION on (line, sku) ends BOM cycles.
 _PARTS_SOLD = text(
     """
 WITH RECURSIVE lines AS (
   SELECT l.id AS line_id,
-         coalesce(nullif(l.model_id, 0), l.item_id) AS shopee_id,
+         coalesce(l.model_id, l.item_id) AS listing_id,
          coalesce(nullif(l.model_sku, ''), nullif(l.item_sku, '')) AS sku
-  FROM shopee.order_item_list l
-  JOIN shopee.orders o ON o.order_sn = l.order_sn
+  FROM marketplace.order_lines l
+  JOIN marketplace.orders o ON o.order_sn = l.order_sn
   WHERE o.ship_by > now() - make_interval(days => :days)
 ), seeds(line_id, sku) AS (
   SELECT lines.line_id, d.component_sku
-  FROM lines JOIN warehouse.bom_details_marketplace d ON d.shopee_id = lines.shopee_id
+  FROM lines JOIN warehouse.listing_bom_parts d
+    ON d.source = 'shopee' AND d.listing_id = lines.listing_id
   UNION
   SELECT lines.line_id, lines.sku FROM lines
   WHERE lines.sku IS NOT NULL
-    AND NOT EXISTS (SELECT 1 FROM warehouse.bom_headers_marketplace m
-                    WHERE m.shopee_id = lines.shopee_id)
+    AND NOT EXISTS (SELECT 1 FROM warehouse.listing_boms m
+                    WHERE m.source = 'shopee' AND m.listing_id = lines.listing_id)
 ), parts(line_id, sku) AS (
   SELECT line_id, sku FROM seeds
   UNION

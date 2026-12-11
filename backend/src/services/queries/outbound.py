@@ -4,7 +4,7 @@ from typing import Any, List, Optional, Sequence
 from datetime import datetime, UTC
 from sqlalchemy import delete, func, or_, select, union, update
 
-from ...models import OutboundItem, ShopeeOrder, ShopeeOrderInfo
+from ...models import OutboundItem, MarketplaceOrder, MarketplacePackage
 from .engine import get_db
 from .history import NO_FILTER, HistoryFilter, outbound_conditions
 
@@ -81,12 +81,14 @@ def create_outbound_item(content: str, owner_username: str, tags_in: List[str]) 
 
         matched_order = (
             db.execute(
-                select(ShopeeOrder)
-                .outerjoin(ShopeeOrderInfo, ShopeeOrder.order_sn == ShopeeOrderInfo.order_sn)
+                select(MarketplaceOrder)
+                .outerjoin(
+                    MarketplacePackage, MarketplaceOrder.order_sn == MarketplacePackage.order_sn
+                )
                 .filter(
                     or_(
-                        ShopeeOrder.order_sn == content_clean,
-                        ShopeeOrderInfo.tracking_number == content_clean,
+                        MarketplaceOrder.order_sn == content_clean,
+                        MarketplacePackage.tracking_number == content_clean,
                     )
                 )
             )
@@ -141,7 +143,9 @@ def close_outbound_items(contents: List[str], admin_username: str) -> dict:
 
         matched_order_sns: set[str] = set(
             db.execute(
-                select(ShopeeOrder.order_sn).filter(ShopeeOrder.order_sn.in_(clean_contents))
+                select(MarketplaceOrder.order_sn).filter(
+                    MarketplaceOrder.order_sn.in_(clean_contents)
+                )
             )
             .scalars()
             .all()
@@ -151,9 +155,9 @@ def close_outbound_items(contents: List[str], admin_username: str) -> dict:
         if remaining:
             tracking_matches = (
                 db.execute(
-                    select(ShopeeOrderInfo.order_sn).filter(
-                        ShopeeOrderInfo.tracking_number.in_(remaining),
-                        ShopeeOrderInfo.tracking_number.isnot(None),
+                    select(MarketplacePackage.order_sn).filter(
+                        MarketplacePackage.tracking_number.in_(remaining),
+                        MarketplacePackage.tracking_number.isnot(None),
                     )
                 )
                 .scalars()
@@ -164,13 +168,13 @@ def close_outbound_items(contents: List[str], admin_username: str) -> dict:
         done: Sequence[Any] = []
         if matched_order_sns:
             done = db.execute(
-                update(ShopeeOrder)
+                update(MarketplaceOrder)
                 .where(
-                    ShopeeOrder.order_sn.in_(list(matched_order_sns)),
-                    ShopeeOrder.done == False,  # noqa: E712
+                    MarketplaceOrder.order_sn.in_(list(matched_order_sns)),
+                    MarketplaceOrder.done == False,  # noqa: E712
                 )
                 .values(done=True, done_at=now)
-                .returning(ShopeeOrder.order_sn, ShopeeOrder.owner_user)
+                .returning(MarketplaceOrder.order_sn, MarketplaceOrder.owner_user)
             ).all()
 
         db.commit()
@@ -193,15 +197,15 @@ def close_shipped_outbound() -> dict:
     Orders without an open scan are left alone, as are cancelled and returned ones."""
     now = datetime.now(UTC)
     open_scans = OutboundItem.closed == False  # noqa: E712
-    left = ShopeeOrder.status.in_(SHIPPED_ORDER_STATUSES)
-    pair = select(OutboundItem.id, ShopeeOrder.order_sn).select_from(OutboundItem)
+    left = MarketplaceOrder.status.in_(SHIPPED_ORDER_STATUSES)
+    pair = select(OutboundItem.id, MarketplaceOrder.order_sn).select_from(OutboundItem)
     # Two joins, not one OR: each uses its index, and this runs with every sync.
     shipped = union(
-        pair.join(ShopeeOrder, ShopeeOrder.order_sn == OutboundItem.content).where(
+        pair.join(MarketplaceOrder, MarketplaceOrder.order_sn == OutboundItem.content).where(
             open_scans, left
         ),
-        pair.join(ShopeeOrderInfo, ShopeeOrderInfo.tracking_number == OutboundItem.content)
-        .join(ShopeeOrder, ShopeeOrder.order_sn == ShopeeOrderInfo.order_sn)
+        pair.join(MarketplacePackage, MarketplacePackage.tracking_number == OutboundItem.content)
+        .join(MarketplaceOrder, MarketplaceOrder.order_sn == MarketplacePackage.order_sn)
         .where(open_scans, left),
     )
     with get_db() as db:
@@ -218,13 +222,13 @@ def close_shipped_outbound() -> dict:
             .returning(OutboundItem.id)
         ).all()
         done = db.execute(
-            update(ShopeeOrder)
+            update(MarketplaceOrder)
             .where(
-                ShopeeOrder.order_sn.in_({sn for _, sn in pairs}),
-                ShopeeOrder.done == False,  # noqa: E712
+                MarketplaceOrder.order_sn.in_({sn for _, sn in pairs}),
+                MarketplaceOrder.done == False,  # noqa: E712
             )
             .values(done=True, done_at=now)
-            .returning(ShopeeOrder.order_sn, ShopeeOrder.owner_user)
+            .returning(MarketplaceOrder.order_sn, MarketplaceOrder.owner_user)
         ).all()
         db.commit()
     result = {"outbound": len(closed), "orders_done": len(done)}

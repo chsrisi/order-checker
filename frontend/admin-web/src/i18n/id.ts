@@ -123,7 +123,6 @@ export const id = {
   'devImport.issue.duplicate_rows': "{count} kunci muncul lebih dari sekali di {part}; baris terakhir yang dipakai.",
   'devImport.issue.negative_stock': "{count} SKU punya stok negatif.",
   'devImport.issue.sheet_missing': "Sheet untuk {part} tidak ditemukan. Beri nama sheet seperti di panduan (OPERATIONS, Importing warehouse data).",
-  'devImport.issue.shopee_sku_cleared': "{count} SKU item Shopee tidak ada di warehouse.items; disimpan tanpa SKU.",
   'devImport.issue.skipped_discontinued': "{count} baris discontinued di {part} dilewati.",
   'devImport.issue.skipped_no_key': "{count} baris di {part} tanpa kunci dan dilewati.",
   'devImport.issue.still_referenced': "{count} SKU tidak ada di sheet tetapi masih dipakai tabel lain; seed akan menghapusnya.",

@@ -174,12 +174,12 @@ async def test_fetch_chunk_details_chunks_packages(monkeypatch):
 
 def test_marketplace_bom_quantity_multiplication():
     from src.services.queries.bom import get_marketplace_bom_node
-    from src.models import BOMHeaderMarketplace, BOMDetailMarketplace, WarehouseItem
+    from src.models import ListingBOM, ListingBOMPart, WarehouseItem
     from unittest.mock import MagicMock
 
-    mock_hdr = BOMHeaderMarketplace(shopee_id=123, item_name="Test Bundle", quantity_standard=1)
-    mock_dtl = BOMDetailMarketplace(
-        shopee_id=123, component_sku="SKU-A", quantity_standard=2, is_not_primary_child=False
+    mock_hdr = ListingBOM(listing_id="123", item_name="Test Bundle", quantity_standard=1)
+    mock_dtl = ListingBOMPart(
+        listing_id="123", component_sku="SKU-A", quantity_standard=2, is_not_primary_child=False
     )
     mock_item = WarehouseItem(sku="SKU-A", item_name="Item A")
 
@@ -188,9 +188,9 @@ def test_marketplace_bom_quantity_multiplication():
     def mock_execute(stmt):
         stmt_str = str(stmt).lower()
         mock_result = MagicMock()
-        if "bom_headers_marketplace" in stmt_str:
+        if "listing_boms" in stmt_str:
             mock_result.scalar_one_or_none.return_value = mock_hdr
-        elif "bom_details_marketplace" in stmt_str:
+        elif "listing_bom_parts" in stmt_str:
             mock_result.scalars.return_value.all.return_value = [mock_dtl]
         elif "warehouse.items" in stmt_str or "warehouse_items" in stmt_str:
             mock_result.scalar_one_or_none.return_value = mock_item

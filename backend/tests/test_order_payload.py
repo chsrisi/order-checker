@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace as N
 
-from src.models import ShopeeOrder, ShopeeOrderItemBOMResponse, ShopeeOrderItemList
+from src.models import MarketplaceOrder, ShopeeOrderItemBOMResponse, MarketplaceOrderLine
 from src.services import task_service
 from src.services.order_payload import _Catalog, _components
 
@@ -57,8 +57,8 @@ def test_a_catalog_item_name_still_wins_over_the_listing_name():
 
 def test_order_lines_load_in_id_order():
     # Q7: "first line" is deterministic: the relationship sorts by id.
-    order_by = ShopeeOrder.item_list.property.order_by
-    assert [str(c) for c in order_by] == [str(ShopeeOrderItemList.__table__.c.id)]
+    order_by = MarketplaceOrder.item_list.property.order_by
+    assert [str(c) for c in order_by] == [str(MarketplaceOrderLine.__table__.c.id)]
 
 
 def test_order_tasks_count_each_no_sku_line(monkeypatch):

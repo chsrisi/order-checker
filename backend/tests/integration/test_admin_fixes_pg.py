@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from sqlalchemy import select
 
-from src.models import OutboundItem, PickItemEntry, ShopeeOrder, Stock, StocksLog, User
+from src.models import OutboundItem, PickItemEntry, MarketplaceOrder, Stock, StocksLog, User
 from src.routers import stocks as stocks_router
 from src.services import queries
 
@@ -58,7 +58,7 @@ def test_deleting_a_user_restores_its_picked_stock(pg_session_factory, monkeypat
         assert {r.actor for r in restores} == {"boss"}
         assert sum(r.delta for r in restores) == 3 + 1 + 1 + 5
         assert db.execute(select(OutboundItem)).all() == []
-        assert db.get(ShopeeOrder, "ORD-1").owner_user is None
+        assert db.get(MarketplaceOrder, "ORD-1").owner_user is None
         assert db.get(User, "op") is None
 
 

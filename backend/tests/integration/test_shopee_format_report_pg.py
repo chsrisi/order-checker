@@ -8,10 +8,10 @@ from sqlalchemy.exc import InternalError
 
 from scripts import shopee_format_report as report
 from src.models import (
-    BOMDetailMarketplace,
-    BOMHeaderMarketplace,
+    ListingBOMPart,
+    ListingBOM,
     OutboundItem,
-    ShopeeOrderItemList,
+    MarketplaceOrderLine,
 )
 
 from .factories import add_item, add_order, add_stock, add_user
@@ -35,11 +35,11 @@ def db(pg_session_factory):
         add_stock(session)
         add_order(session, SN, tracking="SPXID0123456789", carrier="SPX")
         for listing in (1, 2):
-            session.add(BOMHeaderMarketplace(shopee_id=listing, marketplace="Shopee"))
+            session.add(ListingBOM(listing_id=str(listing)))
         session.flush()
-        session.add(BOMDetailMarketplace(id=1, shopee_id=1, component_sku="A01_001"))
+        session.add(ListingBOMPart(id=1, listing_id="1", component_sku="A01_001"))
         for listing, sku in LINES:
-            session.add(ShopeeOrderItemList(order_sn=SN, item_id=listing, model_sku=sku))
+            session.add(MarketplaceOrderLine(order_sn=SN, item_id=str(listing), model_sku=sku))
         for content in (SN, "SPXID0123456789", "576123456789012345", "JX1234567890"):
             session.add(
                 OutboundItem(content=content, owner_user="operator", created_at=datetime.now(UTC))

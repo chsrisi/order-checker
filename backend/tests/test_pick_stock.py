@@ -13,7 +13,7 @@ from src.models import (
     PickItemEntry,
     WSMessageType,
     PickItemEntryCreate,
-    ShopeeOrder,
+    MarketplaceOrder,
     User,
 )
 from src.services.queries import stocks as stock_queries
@@ -34,7 +34,7 @@ def sqlite_test_db(monkeypatch):
     @event.listens_for(test_engine, "connect")
     def do_connect(dbapi_connection, connection_record):
         cursor = dbapi_connection.cursor()
-        for schema in ["warehouse", "auth", "shopee", "orders"]:
+        for schema in ["warehouse", "auth", "marketplace", "orders"]:
             cursor.execute(f"ATTACH DATABASE ':memory:' AS {schema}")
         cursor.close()
 
@@ -93,7 +93,7 @@ def _seed_stock(db_factory, *bins):
 def _seed_order(db_factory, order_sn="240830123", owner="operator_1", done=False):
     with db_factory() as db:
         db.add(
-            ShopeeOrder(
+            MarketplaceOrder(
                 order_sn=order_sn,
                 owner_user=owner,
                 done=done,

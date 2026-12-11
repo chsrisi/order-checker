@@ -203,16 +203,16 @@ def ambiguous(values: Iterable[Any]) -> list[str]:
 _LINES = text(
     """
 WITH lines AS (
-  SELECT l.id, coalesce(nullif(l.model_id, 0), l.item_id) AS listing, l.item_id,
+  SELECT l.id, coalesce(l.model_id, l.item_id) AS listing, l.item_id,
          coalesce(nullif(l.model_sku, ''), nullif(l.item_sku, '')) AS sku
-  FROM shopee.order_item_list l JOIN shopee.orders o ON o.order_sn = l.order_sn
+  FROM marketplace.order_lines l JOIN marketplace.orders o ON o.order_sn = l.order_sn
   WHERE o.ship_by > :since
 ), marked AS (
   SELECT lines.*,
-    listing IN (SELECT shopee_id FROM warehouse.bom_headers_marketplace) AS bom,
-    listing IN (SELECT shopee_id FROM warehouse.bom_details_marketplace) AS parts,
+    listing IN (SELECT listing_id FROM warehouse.listing_boms) AS bom,
+    listing IN (SELECT listing_id FROM warehouse.listing_bom_parts) AS parts,
     item_id <> listing
-      AND item_id IN (SELECT shopee_id FROM warehouse.bom_headers_marketplace) AS item_bom,
+      AND item_id IN (SELECT listing_id FROM warehouse.listing_boms) AS item_bom,
     sku IN (SELECT i.sku FROM warehouse.items i) AS known,
     upper(trim(sku)) IN (SELECT upper(trim(i.sku)) FROM warehouse.items i) AS nearly
   FROM lines
@@ -249,27 +249,24 @@ _CATALOG = {
     "WHERE coalesce(quantity_standard, 1) <> 1",
     "assembled items that hold their own stock": "SELECT count(*) FROM warehouse.bom_headers h "
     "WHERE EXISTS (SELECT 1 FROM warehouse.stocks s WHERE s.sku = h.sku AND s.stock <> 0)",
-    "listing BOMs": "SELECT count(*) FROM warehouse.bom_headers_marketplace",
-    "listing BOMs without parts": "SELECT count(*) FROM warehouse.bom_headers_marketplace h "
-    "WHERE NOT EXISTS (SELECT 1 FROM warehouse.bom_details_marketplace d "
-    "WHERE d.shopee_id = h.shopee_id)",
+    "listing BOMs": "SELECT count(*) FROM warehouse.listing_boms",
+    "listing BOMs without parts": "SELECT count(*) FROM warehouse.listing_boms h "
+    "WHERE NOT EXISTS (SELECT 1 FROM warehouse.listing_bom_parts d "
+    "WHERE d.listing_id = h.listing_id)",
     "listing BOMs of one item, quantity 1 (only a rename)": "SELECT count(*) FROM (SELECT 1 "
-    "FROM warehouse.bom_details_marketplace GROUP BY shopee_id "
+    "FROM warehouse.listing_bom_parts GROUP BY listing_id "
     "HAVING count(*) = 1 AND max(coalesce(quantity_standard, 1)) = 1) x",
     "listing BOMs of one item, quantity over 1": "SELECT count(*) FROM (SELECT 1 "
-    "FROM warehouse.bom_details_marketplace GROUP BY shopee_id "
+    "FROM warehouse.listing_bom_parts GROUP BY listing_id "
     "HAVING count(*) = 1 AND max(coalesce(quantity_standard, 1)) > 1) x",
     "listing BOMs of several items": "SELECT count(*) FROM (SELECT 1 "
-    "FROM warehouse.bom_details_marketplace GROUP BY shopee_id HAVING count(*) > 1) x",
-    "listing BOMs naming one part twice": "SELECT count(DISTINCT shopee_id) FROM (SELECT shopee_id "
-    "FROM warehouse.bom_details_marketplace GROUP BY shopee_id, component_sku "
+    "FROM warehouse.listing_bom_parts GROUP BY listing_id HAVING count(*) > 1) x",
+    "listing BOMs naming one part twice": "SELECT count(DISTINCT listing_id) FROM (SELECT listing_id "
+    "FROM warehouse.listing_bom_parts GROUP BY listing_id, component_sku "
     "HAVING count(*) > 1) x",
     "BOM quantities that are zero or negative": "SELECT (SELECT count(*) "
     "FROM warehouse.bom_details WHERE quantity_standard <= 0) + (SELECT count(*) "
-    "FROM warehouse.bom_details_marketplace WHERE quantity_standard <= 0)",
-    "Shopee listings (reference table, not read)": "SELECT count(*) FROM warehouse.shopee_items",
-    "of those, without a SKU": "SELECT count(*) FROM warehouse.shopee_items "
-    "WHERE coalesce(trim(sku), '') = ''",
+    "FROM warehouse.listing_bom_parts WHERE quantity_standard <= 0)",
 }
 
 
@@ -283,27 +280,27 @@ def database_report(db: Session, days: int) -> list[str]:
     since = datetime.now(UTC) - timedelta(days=days)
     out = ["===== PART 1: our database (all stored orders) ====="]
 
-    sns = [str(v) for v in _column(db, "SELECT order_sn FROM shopee.orders")]
+    sns = [str(v) for v in _column(db, "SELECT order_sn FROM marketplace.orders")]
     out += ["", f"order numbers: {tally(shapes(sns))}", *_sn_facts(sns), *ambiguous(sns)]
 
-    packages = _column(db, "SELECT DISTINCT package_number FROM shopee.order_info")
+    packages = _column(db, "SELECT DISTINCT package_number FROM marketplace.packages")
     out += ["", f"package numbers: {tally(shapes(packages))}", *ambiguous(packages)]
     shared = _column(
         db,
-        "SELECT count(*) FROM (SELECT 1 FROM shopee.order_info WHERE package_number IS NOT NULL "
+        "SELECT count(*) FROM (SELECT 1 FROM marketplace.packages WHERE package_number IS NOT NULL "
         "GROUP BY package_number HAVING count(DISTINCT order_sn) > 1) x",
     )
     out.append(f"package numbers on more than one order: {shared[0]}")
     for what in ("item_id", "model_id"):
-        ids = _column(db, f"SELECT DISTINCT {what} FROM shopee.order_item_list")  # noqa: S608
+        ids = _column(db, f"SELECT DISTINCT {what} FROM marketplace.order_lines")  # noqa: S608
         out.append(f"{what}: {tally(shapes(ids))}")
 
     out += ["", "tracking numbers, by courier:"]
     by_courier: dict[str, list[str]] = defaultdict(list)
     rows = db.execute(
         text(
-            "SELECT o.shipping_carrier, i.tracking_number FROM shopee.order_info i "
-            "JOIN shopee.orders o ON o.order_sn = i.order_sn "
+            "SELECT o.shipping_carrier, i.tracking_number FROM marketplace.packages i "
+            "JOIN marketplace.orders o ON o.order_sn = i.order_sn "
             "WHERE coalesce(i.tracking_number, '') <> ''"
         )
     ).all()
@@ -317,7 +314,7 @@ def database_report(db: Session, days: int) -> list[str]:
         text(
             "SELECT o.split_up, count(i.id) FILTER (WHERE i.superseded_at IS NULL "
             "AND coalesce(i.logistics_status, '') <> ALL(:dead)) AS live "
-            "FROM shopee.orders o LEFT JOIN shopee.order_info i ON i.order_sn = o.order_sn "
+            "FROM marketplace.orders o LEFT JOIN marketplace.packages i ON i.order_sn = o.order_sn "
             "GROUP BY o.order_sn, o.split_up"
         ),
         {"dead": list(DEAD_PACKAGE)},
@@ -331,7 +328,7 @@ def database_report(db: Session, days: int) -> list[str]:
 
     out += ["", "item and BOM data:"]
     out += [f"  {name}: {_column(db, sql)[0]}" for name, sql in _CATALOG.items()]
-    kinds = _column(db, "SELECT marketplace FROM warehouse.bom_headers_marketplace")
+    kinds = _column(db, "SELECT source FROM warehouse.listing_boms")
     out.append(
         f"  listing BOMs by marketplace: {tally(Counter(safe_value(k or '(empty)') for k in kinds))}"
     )

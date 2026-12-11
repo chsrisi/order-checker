@@ -16,8 +16,9 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-APP_SCHEMAS = ("auth", "orders", "shopee", "warehouse")
-ALL_SCHEMAS = ("alembic", *APP_SCHEMAS)
+APP_SCHEMAS = ("auth", "marketplace", "orders", "warehouse")
+# "shopee" is where the older migrations put the orders; 8c1f5d3e7a92 moves them out.
+ALL_SCHEMAS = ("alembic", "shopee", *APP_SCHEMAS)
 SAFE_HOSTS = {"localhost", "127.0.0.1", "postgres", "test-postgres"}
 
 

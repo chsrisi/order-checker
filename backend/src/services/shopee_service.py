@@ -19,7 +19,7 @@ from ..models import (
     OrderListT,
     ShpMassTrackingNumber,
     ShpOrderDetails,
-    ShopeeOrder,
+    MarketplaceOrder,
     ShopeeOrderResponse,
     WSMessageType,
 )
@@ -455,13 +455,13 @@ async def fetch_chunk_details(
     return order_details_list, tracking_map, fail_pkgs
 
 
-def build_shopee_order_responses(orders: list[ShopeeOrder]) -> list[ShopeeOrderResponse]:
+def build_shopee_order_responses(orders: list[MarketplaceOrder]) -> list[ShopeeOrderResponse]:
     """Batched payloads for many orders (T4.5): bounded queries, independent of len(orders)."""
     with queries.get_db() as db:
         return build_order_responses(db, orders)
 
 
-def build_shopee_order_response(order: ShopeeOrder) -> ShopeeOrderResponse:
+def build_shopee_order_response(order: MarketplaceOrder) -> ShopeeOrderResponse:
     return build_shopee_order_responses([order])[0]
 
 

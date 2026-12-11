@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Boolean,
     BigInteger,
     Float,
@@ -138,7 +139,9 @@ class User(Base):
     scope: Mapped[str] = mapped_column(String)  # the role; permissions in src/permissions.py
     language: Mapped[Optional[str]] = mapped_column(String, nullable=True)
 
-    orders: Mapped[List["ShopeeOrder"]] = relationship("ShopeeOrder", back_populates="owner")
+    orders: Mapped[List["MarketplaceOrder"]] = relationship(
+        "MarketplaceOrder", back_populates="owner"
+    )
     pies: Mapped[List["PickItemEntry"]] = relationship("PickItemEntry", back_populates="owner")
     outbounds: Mapped[List["OutboundItem"]] = relationship("OutboundItem", back_populates="owner")
 
@@ -471,10 +474,10 @@ class RefreshToken(Base):
     agent: Mapped[Optional[str]] = mapped_column(String)
 
 
-# shopee
-class ShopeeOrder(Base):
+# marketplace
+class MarketplaceOrder(Base):
     __tablename__ = "orders"
-    __table_args__ = {"schema": "shopee"}
+    __table_args__ = {"schema": "marketplace"}
     order_sn: Mapped[str] = mapped_column(String, index=True, primary_key=True)
     split_up: Mapped[bool] = mapped_column(Boolean)
     ship_by: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -486,29 +489,27 @@ class ShopeeOrder(Base):
 
     owner: Mapped[Optional["User"]] = relationship("User", back_populates="orders")
     # Sorted, so "the first line" is the same on every read (BOM_RESOLUTION_TEST_REVIEW Q7).
-    item_list: Mapped[List["ShopeeOrderItemList"]] = relationship(
-        "ShopeeOrderItemList", back_populates="order", order_by="ShopeeOrderItemList.id"
+    item_list: Mapped[List["MarketplaceOrderLine"]] = relationship(
+        "MarketplaceOrderLine", back_populates="order", order_by="MarketplaceOrderLine.id"
     )
-    recipient_address: Mapped["ShopeeOrderRecipientAddress"] = relationship(
-        "ShopeeOrderRecipientAddress", back_populates="order"
+    recipient_address: Mapped["MarketplaceRecipient"] = relationship(
+        "MarketplaceRecipient", back_populates="order"
     )
     # One row per package; split orders have several (T4.5).
-    info: Mapped[List["ShopeeOrderInfo"]] = relationship(
-        "ShopeeOrderInfo", back_populates="order", order_by="ShopeeOrderInfo.id"
+    info: Mapped[List["MarketplacePackage"]] = relationship(
+        "MarketplacePackage", back_populates="order", order_by="MarketplacePackage.id"
     )
     pies: Mapped[List["PickItemEntry"]] = relationship("PickItemEntry", back_populates="order")
 
 
-class ShopeeOrderInfo(Base):
-    __tablename__ = "order_info"
+class MarketplacePackage(Base):
+    __tablename__ = "packages"
     __table_args__ = (
-        UniqueConstraint(
-            "order_sn", "package_number", name="uq_order_info_order_sn_package_number"
-        ),
-        {"schema": "shopee"},
+        UniqueConstraint("order_sn", "package_number", name="uq_packages_order_sn_package_number"),
+        {"schema": "marketplace"},
     )
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    order_sn: Mapped[str] = mapped_column(ForeignKey("shopee.orders.order_sn"))
+    order_sn: Mapped[str] = mapped_column(ForeignKey("marketplace.orders.order_sn"))
     package_number: Mapped[Optional[str]] = mapped_column(String)
     logistics_status: Mapped[Optional[str]] = mapped_column(String)
     tracking_number: Mapped[Optional[str]] = mapped_column(String, index=True)
@@ -518,7 +519,7 @@ class ShopeeOrderInfo(Base):
     # the row is kept as history (T16.2, P-257). Cleared if the package returns.
     superseded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
-    order: Mapped["ShopeeOrder"] = relationship("ShopeeOrder", back_populates="info")
+    order: Mapped["MarketplaceOrder"] = relationship("MarketplaceOrder", back_populates="info")
 
     @property
     def live(self) -> bool:
@@ -527,32 +528,35 @@ class ShopeeOrderInfo(Base):
         return self.superseded_at is None and self.logistics_status not in DEAD_LOGISTICS_STATUSES
 
 
-class ShopeeOrderRecipientAddress(Base):
-    __tablename__ = "order_recipient_address"
-    __table_args__ = {"schema": "shopee"}
+class MarketplaceRecipient(Base):
+    __tablename__ = "recipients"
+    __table_args__ = {"schema": "marketplace"}
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    order_sn: Mapped[str] = mapped_column(ForeignKey("shopee.orders.order_sn"))
+    order_sn: Mapped[str] = mapped_column(ForeignKey("marketplace.orders.order_sn"))
     name: Mapped[Optional[str]] = mapped_column(String)
     city: Mapped[Optional[str]] = mapped_column(String)
 
-    order: Mapped["ShopeeOrder"] = relationship("ShopeeOrder", back_populates="recipient_address")
+    order: Mapped["MarketplaceOrder"] = relationship(
+        "MarketplaceOrder", back_populates="recipient_address"
+    )
 
 
-class ShopeeOrderItemList(Base):
-    __tablename__ = "order_item_list"
-    __table_args__ = {"schema": "shopee"}
+class MarketplaceOrderLine(Base):
+    __tablename__ = "order_lines"
+    __table_args__ = {"schema": "marketplace"}
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    order_sn: Mapped[str] = mapped_column(ForeignKey("shopee.orders.order_sn"))
-    item_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    order_sn: Mapped[str] = mapped_column(ForeignKey("marketplace.orders.order_sn"))
+    # Ids the marketplace issued are text (P-285). No variant: model_id is NULL.
+    item_id: Mapped[Optional[str]] = mapped_column(String)
     item_name: Mapped[Optional[str]] = mapped_column(String)
     item_sku: Mapped[Optional[str]] = mapped_column(String)
-    model_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    model_id: Mapped[Optional[str]] = mapped_column(String)
     model_name: Mapped[Optional[str]] = mapped_column(String)
     model_sku: Mapped[Optional[str]] = mapped_column(String)
     model_quantity_purchased: Mapped[Optional[int]] = mapped_column(Integer)
     image_url: Mapped[Optional[str]] = mapped_column(String)
 
-    order: Mapped["ShopeeOrder"] = relationship("ShopeeOrder", back_populates="item_list")
+    order: Mapped["MarketplaceOrder"] = relationship("MarketplaceOrder", back_populates="item_list")
 
 
 # orders
@@ -610,7 +614,7 @@ class PickItemEntry(Base):
     sku: Mapped[str] = mapped_column(String, index=True)
     qty: Mapped[int] = mapped_column(Integer)
     order_sn: Mapped[Optional[str]] = mapped_column(
-        ForeignKey("shopee.orders.order_sn"), nullable=True
+        ForeignKey("marketplace.orders.order_sn"), nullable=True
     )
     timestamp: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
@@ -624,7 +628,9 @@ class PickItemEntry(Base):
     )
 
     owner: Mapped[Optional["User"]] = relationship("User", back_populates="pies")
-    order: Mapped[Optional["ShopeeOrder"]] = relationship("ShopeeOrder", back_populates="pies")
+    order: Mapped[Optional["MarketplaceOrder"]] = relationship(
+        "MarketplaceOrder", back_populates="pies"
+    )
     allocations: Mapped[List["PickStockAllocation"]] = relationship(
         "PickStockAllocation",
         back_populates="entry",
@@ -861,45 +867,41 @@ class BOMDetail(Base):
     is_not_primary_child: Mapped[Optional[bool]] = mapped_column(Boolean)
 
 
-class BOMHeaderMarketplace(Base):
-    __tablename__ = "bom_headers_marketplace"
+# The marketplace connection a listing comes from (P-286).
+SOURCE_SHOPEE = "shopee"
+
+
+class ListingBOM(Base):
+    """What one listing (a variant, or a listing without variants) sold on a marketplace is
+    made of. ``listing_id`` is the marketplace's own id, as text (P-285)."""
+
+    __tablename__ = "listing_boms"
     __table_args__ = {"schema": "warehouse"}
-    shopee_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    source: Mapped[str] = mapped_column(String, primary_key=True, default=SOURCE_SHOPEE)
+    listing_id: Mapped[str] = mapped_column(String, primary_key=True)
     item_name: Mapped[Optional[str]] = mapped_column(String)
     model_name: Mapped[Optional[str]] = mapped_column(String)
     quantity_standard: Mapped[Optional[int]] = mapped_column(Integer)
-    marketplace: Mapped[Optional[str]] = mapped_column(String)
     created_date: Mapped[Optional[datetime]] = mapped_column(DateTime)
 
 
-class BOMDetailMarketplace(Base):
-    __tablename__ = "bom_details_marketplace"
-    __table_args__ = {"schema": "warehouse"}
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    shopee_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("warehouse.bom_headers_marketplace.shopee_id"),
+class ListingBOMPart(Base):
+    __tablename__ = "listing_bom_parts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["source", "listing_id"],
+            ["warehouse.listing_boms.source", "warehouse.listing_boms.listing_id"],
+            name="fk_listing_bom_parts_listing",
+        ),
+        {"schema": "warehouse"},
     )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source: Mapped[str] = mapped_column(String, default=SOURCE_SHOPEE)
+    listing_id: Mapped[str] = mapped_column(String)
     component_sku: Mapped[str] = mapped_column(String, ForeignKey("warehouse.items.sku"))
     quantity_standard: Mapped[Optional[int]] = mapped_column(Integer)
     is_not_primary_child: Mapped[Optional[bool]] = mapped_column(Boolean)
     created_date: Mapped[Optional[datetime]] = mapped_column(DateTime)
-
-
-class ShopeeItem(Base):
-    __tablename__ = "shopee_items"
-    __table_args__ = {"schema": "warehouse"}
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    item_id: Mapped[Optional[str]] = mapped_column(String)
-    item_name: Mapped[Optional[str]] = mapped_column(String)
-    model_id: Mapped[Optional[str]] = mapped_column(String)
-    model_name: Mapped[Optional[str]] = mapped_column(String)
-    has_variant: Mapped[Optional[bool]] = mapped_column(Boolean)
-    sku: Mapped[Optional[str]] = mapped_column(String, ForeignKey("warehouse.items.sku"))
-    sell_price_factor: Mapped[Optional[int]] = mapped_column(Integer)
-    created_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    factor_x: Mapped[Optional[float]] = mapped_column(Float)
-    factor_plus: Mapped[Optional[float]] = mapped_column(Float)
 
 
 # Pydantic Models ----
@@ -1251,20 +1253,6 @@ class BOMNodeResponse(BaseModel):
     children: List["BOMNodeResponse"] = Field(default_factory=list)
 
 
-class ShopeeOrderItemResponse(BaseModel):
-    id: int
-    item_id: Optional[int] = None
-    item_name: Optional[str] = None
-    item_sku: Optional[str] = None
-    model_id: Optional[int] = None
-    model_name: Optional[str] = None
-    model_sku: Optional[str] = None
-    model_quantity_purchased: Optional[int] = None
-    image_url: Optional[str] = None
-
-    model_config = ConfigDict(from_attributes=True)
-
-
 class ShopeeOrderItemBOMResponse(BaseModel):
     component_sku: str
     component_name: Optional[str] = None
@@ -1366,7 +1354,7 @@ class ImportIssue(BaseModel):
     )
     part: Optional[str] = Field(
         description="`items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, "
-        "`mp_details`, `shopee_items`, `bom`, `bom_marketplace`, or null"
+        "`mp_details`, `bom`, `bom_marketplace`, or null"
     )
     count: int
     values: list[str] = Field(description="Up to 20 of the values concerned")

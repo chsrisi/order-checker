@@ -34,17 +34,17 @@ and the implementation plan.
 | **Operator / client** | A user with `scope = "client"`, using the operator app on Android: v1 Flutter (`frontend/client`) or v2 Kotlin (`frontend/client-android`). |
 | **Admin** | A user with `scope = "admin"`, using the console (`frontend/admin-web`) or the Flutter admin web app (`frontend/admin`). The startup seed creates `ADMIN_USERNAME`; a dev creates others (T11.3). |
 | **Dev** | A user with `scope = "dev"` (T11.3): everything an admin does plus managing admin accounts and the dev tools; never works orders. Created only by `scripts.create_account`. |
-| **Order** | A Shopee order, key `order_sn` (string, starts with `YYMMDD`). Table `shopee.orders`. |
-| **Package / info** | One Shopee package of an order (`shopee.order_info`). A real split has several *live* packages; a re-arranged shipment leaves a dead or superseded one beside the live one (T16.3). Carries tracking number, pickup code, logistics status and buyer note. |
+| **Order** | A Shopee order, key `order_sn` (string, starts with `YYMMDD`). Table `marketplace.orders`. |
+| **Package / info** | One Shopee package of an order (`marketplace.packages`). A real split has several *live* packages; a re-arranged shipment leaves a dead or superseded one beside the live one (T16.3). Carries tracking number, pickup code, logistics status and buyer note. |
 | **Active order** | `done = false` AND `status IN (READY_TO_SHIP, PROCESSED, RETRY_SHIP)` (`queries/orders.py: active_orders_query`). Only active orders appear in order lists. There is no ship-by cutoff (V2_ORDERS_DELTA F4): a late order stays active until the sync sees it leave those statuses. |
-| **Claim / acquire** | Setting `shopee.orders.owner_user` to an operator. Atomic; see §7.2. |
+| **Claim / acquire** | Setting `marketplace.orders.owner_user` to an operator. Atomic; see §7.2. |
 | **Pick entry (PIE)** | Row in `orders.pick_item_entries`: "user U picked `qty` of resolved SKU S, optionally for order O". One row per `(sku, order_sn, owner_user)` by construction (not by constraint). `order_sn = NULL` means a *general* (unassigned) pick, unless `task_line_id` is set: then it is a **task pick** (§7.10), which no order or unassigned path ever sees. |
 | **Allocation** | Row in `orders.pick_stock_allocations`: which bin a pick's deducted stock came from. Sum of allocations ≤ entry qty; the difference is a *shortfall*. |
 | **Bin / location** | `warehouse.stocks.location` (free text, may be `NULL` = "unlocated"). At most one row per `(sku, coalesce(location, ''))`. |
 | **Outbound scan** | Row in `orders.outbound_items`: a scanned shipping label (`content`), with tags. *Open* until closed by period closure. |
 | **Period closure** | Admin action `POST /outbound/close` with the list of label values physically handed over; closes matching scans and completes matching orders. |
 | **Standard BOM** | `warehouse.bom_headers` (+ `bom_details`): an internal SKU made of component SKUs. Recursive. |
-| **Marketplace BOM** | `warehouse.bom_headers_marketplace` (+ `bom_details_marketplace`): a Shopee listing (`shopee_id` = Shopee `model_id` or `item_id`) made of internal SKUs. Rendered with the pseudo-SKU `MP:<shopee_id>`. |
+| **Marketplace BOM** | `warehouse.listing_boms` (+ `listing_bom_parts`): a listing (`listing_id` = the marketplace's `model_id` or `item_id`, as text) made of internal SKUs. Rendered with the pseudo-SKU `MP:<listing_id>`. |
 | **Location mode** | `STOCK_LOCATION_MODE` = `multi` (default) or `single`; selects a `LocationPolicy` (§7.6). |
 | **Contract v1** | The frozen API surface the shipped operator client depends on (§10, KNOWN_LIMITATIONS #8). |
 
@@ -139,7 +139,7 @@ returns. Functions in `queries/stocks.py` that take `db` never commit.
 
 PostgreSQL, five schemas. Timestamps are `timestamptz` and every connection runs in
 UTC (`queries/engine.py`); the API serializes them as `...Z` (`models.UTCDateTime`). Exception:
-the imported dates on `warehouse.items`, the marketplace BOM tables and `shopee_items` are naive,
+the imported dates on `warehouse.items`, the listing BOM tables are naive,
 zone unknown, and unused. `src/timezone.py` holds the business clock: one fixed
 `BUSINESS_UTC_OFFSET` (default +07:00) for History days, the auto-sync pause and exports. Column types: `str` = `VARCHAR`, `float` = double precision.
 
@@ -184,12 +184,12 @@ an `active` device asks with `needs_token`, replaced on each new issue, cleared 
 (never set: revocation deletes rows); `ip_address`, `agent` nullable (never written; the
 session holds them).
 
-**`shopee.orders`**: `order_sn` PK; `split_up` bool; `ship_by` (from Shopee `ship_by_date`;
+**`marketplace.orders`** (schema `shopee` before `8c1f5d3e7a92`): `order_sn` PK; `split_up` bool; `ship_by` (from Shopee `ship_by_date`;
 column was `created_at` before migration `bcc1283662c5`); `owner_user` FK → users, nullable
 (claim); `status` (Shopee order status string); `shipping_carrier` nullable (carrier of the
 first package); `done` bool default false; `done_at` nullable.
 
-**`shopee.order_info`** (one row per package, unique `(order_sn, package_number)`): `id` PK; `order_sn` FK; `package_number`;
+**`marketplace.packages`** (one row per package, unique `(order_sn, package_number)`): `id` PK; `order_sn` FK; `package_number`;
 `logistics_status`; `superseded_at` (nullable: Shopee stopped returning the package, T16.2);
 `tracking_number` (indexed); `pickup_code`; `note` (buyer note, copied to
 every package row; cleared by retention).
@@ -199,13 +199,14 @@ every package row; cleared by retention).
 package, which is not a parcel to pack (step 16, P-259). `split_up` is not a split signal:
 Shopee also sets it on a re-arranged shipment.
 
-**`shopee.order_recipient_address`**: `id` PK; `order_sn` FK; `name`; `city`. One row per
+**`marketplace.recipients`**: `id` PK; `order_sn` FK; `name`; `city`. One row per
 order at most (relationship is scalar). Deleted by retention.
 
-**`shopee.order_item_list`**: `id` PK; `order_sn` FK; `item_id`, `model_id` (bigint; `model_id`
+**`marketplace.order_lines`**: `id` PK; `order_sn` FK; `item_id`, `model_id` (**text**, as every
+id a marketplace issues, P-285; `model_id`
 is stored `NULL` when Shopee sends `0`); `item_name`, `item_sku`, `model_name`, `model_sku`;
 `model_quantity_purchased`; `image_url`. Replaced wholesale on every sync of the order.
-`ShopeeOrder.item_list` loads in `id` order (Shopee's line order).
+`MarketplaceOrder.item_list` loads in `id` order (Shopee's line order).
 
 **`orders.outbound_items`**: `id` PK; `content` (indexed, stripped scan text); `created_at`;
 `owner_user` FK; `closed` default false; `closed_at`.
@@ -214,7 +215,7 @@ is stored `NULL` when Shopee sends `0`); `item_name`, `item_sku`, `model_name`, 
 Exposed as `OutboundItem.tags: list[str]` (association proxy, eager-joined).
 
 **`orders.pick_item_entries`**: `id` PK; `sku` (indexed; always a resolved warehouse SKU);
-`qty`; `order_sn` FK → shopee.orders, nullable; `timestamp` (bumped on every change);
+`qty`; `order_sn` FK → marketplace.orders, nullable; `timestamp` (bumped on every change);
 `owner_user` FK, nullable since T9.1 for task picks only (CHECK `ck_pick_item_entries_owner`:
 `owner_user IS NOT NULL OR task_line_id IS NOT NULL`); `task_line_id` FK → task_lines, nullable
 (indexed): set on a task pick.
@@ -253,19 +254,17 @@ structured since T4.3: `sku` (indexed), `location`, `delta`, `before`, `after`, 
 `factor_f5` (not used by expansion).
 **`warehouse.bom_details`**: `id`; `bom_header_id` FK; `component_sku` FK → items;
 `quantity_standard` NOT NULL (multiplier per parent unit); `is_not_primary_child`.
-**`warehouse.bom_headers_marketplace`**: `shopee_id` bigint PK; `item_name`, `model_name`;
-`quantity_standard` (listing multiplier, `NULL` → 1); `marketplace`; `created_date`.
-**`warehouse.bom_details_marketplace`**: `id`; `shopee_id` FK; `component_sku` FK → items;
+**`warehouse.listing_boms`**: PK `(source, listing_id)`, both text (`source`: `shopee`);
+`item_name`, `model_name`; `quantity_standard` (listing multiplier, `NULL` → 1); `created_date`.
+**`warehouse.listing_bom_parts`**: `id`; `(source, listing_id)` FK; `component_sku` FK → items;
 `quantity_standard` (`NULL` → 1); `is_not_primary_child`; `created_date`.
-**`warehouse.shopee_items`**: listing → SKU mapping with price factors. **Not read by any
-code path** (reference data).
 
 BOM, item and ERP tables are populated outside this application (no API writes them).
 
 ### 4.2 Relationships that matter
 
 - Deleting an order is never done by the app. Deleting a user (§7.8) unassigns its orders.
-- `ShopeeOrder.info` is a list ordered by `order_info.id` (creation order).
+- `MarketplaceOrder.info` is a list ordered by `order_info.id` (creation order).
 - Sync and packages (T16.3): `sync_shopee_orders_to_db` matches packages on
   `(order_sn, package_number)`. For an order whose `get_order_detail` answer has a non-empty
   `package_list`, stored packages missing from it get `superseded_at = now` (kept as history,
@@ -296,6 +295,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `a7d1c3e5f2b4` | `orders.tasks`, `orders.task_lines`, `pick_item_entries.task_line_id`; `owner_user` nullable for task picks only (CHECK). Downgrade deletes task picks without returning stock |
 | `d7e9a1c3b5f2` | `auth.devices.config` JSONB nullable (T8.5, additive; downgrade drops the pushed settings, the apps keep what they applied) |
 | `a8c2e4f6b1d3` | `shopee.order_info.superseded_at` (nullable) and unique `(order_sn, package_number)` (T16.2); the upgrade stops with a message if duplicates exist; downgrade drops both |
+| `8c1f5d3e7a92` | Order tables move from schema `shopee` to `marketplace` (`orders`, `packages`, `order_lines`, `recipients`); `warehouse.listing_boms`, `listing_bom_parts` (were `bom_*_marketplace`); marketplace ids as text; drops `warehouse.shopee_items` (T18.1). Code before it can't run on the result; downgrade first (recreates `shopee_items` empty) |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -650,11 +650,11 @@ sync is not marked complete.
 superseded and not `INVALID`/`REQUEST_CANCELED`; additive, never filtered, T16.4) + `recipient_address` +
 `item_list`, where `item_list` is **expanded to warehouse components**:
 
-1. For each sold item: `sku = model_sku or item_sku`, `shopee_id = model_id or item_id`,
+1. For each sold item: `sku = model_sku or item_sku`, `listing_id = model_id or item_id`,
    `qty = model_quantity_purchased or 1`.
-2. If a marketplace BOM exists for `shopee_id`: total = `qty × header.quantity_standard`;
+2. If a marketplace BOM exists for `listing_id`: total = `qty × header.quantity_standard`;
    each detail contributes `standard_leaves(component, detail.quantity_standard × total)`.
-   A marketplace BOM with no details yields one leaf `MP:<shopee_id>`.
+   A marketplace BOM with no details yields one leaf `MP:<listing_id>`.
 3. Else if a standard BOM exists for `sku`: `standard_leaves(sku, qty)`.
 4. Else the item itself is the leaf (name from warehouse item, else the Shopee listing name
    plus its variant, `item_name · model_name`, so two variants stay two lines).
@@ -1202,7 +1202,7 @@ plan says so.
 
 1. Process-local state (sockets, sync cache/lock, Shopee circuit): one worker only.
 2. ~~Access tokens stay valid until expiry after logout~~: fixed by sessions (T6.2).
-3. `warehouse.shopee_items` is unused; `refresh_tokens.revoked_at/ip_address/agent` are
+3. `refresh_tokens.revoked_at/ip_address/agent` are
    never written (sessions hold IP and agent since T6.2).
 4. `queries/engine.py` still falls back to SQLite when `DATABASE_URL` is missing; production
    rules refuse that at startup, development would fail on the multi-schema model.

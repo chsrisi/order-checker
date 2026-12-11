@@ -117,7 +117,6 @@ export const en: Dict = {
   'devImport.issue.duplicate_rows': { one: "{count} key appears more than once in {part}; the last row wins.", other: "{count} keys appear more than once in {part}; the last row wins." },
   'devImport.issue.negative_stock': { one: "{count} SKU has a negative stock.", other: "{count} SKUs have a negative stock." },
   'devImport.issue.sheet_missing': "No sheet found for {part}. Name the sheet as in the guide (OPERATIONS, Importing warehouse data).",
-  'devImport.issue.shopee_sku_cleared': { one: "{count} Shopee item SKU isn't in warehouse.items; it is saved without one.", other: "{count} Shopee item SKUs aren't in warehouse.items; they are saved without one." },
   'devImport.issue.skipped_discontinued': { one: "{count} discontinued row in {part} was skipped.", other: "{count} discontinued rows in {part} were skipped." },
   'devImport.issue.skipped_no_key': { one: "{count} row in {part} has no key and was skipped.", other: "{count} rows in {part} have no key and were skipped." },
   'devImport.issue.still_referenced': { one: "{count} SKU is missing from the sheet but still used by other tables; a seed would delete it.", other: "{count} SKUs are missing from the sheet but still used by other tables; a seed would delete them." },

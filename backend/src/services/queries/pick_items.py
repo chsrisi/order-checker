@@ -22,7 +22,7 @@ from typing import List, NamedTuple, Optional
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
-from ...models import PickItemEntry, PickStockAllocation, ShopeeOrder, StocksLog
+from ...models import PickItemEntry, PickStockAllocation, MarketplaceOrder, StocksLog
 from .engine import get_db
 from .orders import ACTIVE_ORDER_STATUSES
 from .stocks import deduct_for_pick, move_pick_quantity, restore_for_pick, restore_pick_quantity
@@ -51,11 +51,11 @@ class PickQuantityError(ValueError):
     """More than is picked was to be removed; nothing changes (HTTP 409)."""
 
 
-def _active_order(db: Session, order_sn: str, username: str) -> ShopeeOrder:
+def _active_order(db: Session, order_sn: str, username: str) -> MarketplaceOrder:
     """F-M8: picks may only target an existing, unfinished order owned by the caller."""
     order = db.execute(
-        select(ShopeeOrder).filter(
-            ShopeeOrder.order_sn == order_sn, ShopeeOrder.owner_user == username
+        select(MarketplaceOrder).filter(
+            MarketplaceOrder.order_sn == order_sn, MarketplaceOrder.owner_user == username
         )
     ).scalar_one_or_none()
     if order is None:
@@ -197,8 +197,8 @@ def _lock_claimed_order(db: Session, order_sn: str, username: str) -> str:
     picks, unassigns and closes of one order, so a first pick cannot race into two entries and
     nothing changes behind a close. ``NO KEY UPDATE`` does not block foreign-key checks."""
     order = db.execute(
-        select(ShopeeOrder.owner_user, ShopeeOrder.done, ShopeeOrder.status)
-        .where(ShopeeOrder.order_sn == order_sn)
+        select(MarketplaceOrder.owner_user, MarketplaceOrder.done, MarketplaceOrder.status)
+        .where(MarketplaceOrder.order_sn == order_sn)
         .with_for_update(key_share=True)
     ).first()
     if order is None or order.owner_user != username:

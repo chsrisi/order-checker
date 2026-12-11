@@ -6,8 +6,8 @@ from .conftest import alembic_config, reset_schemas
 EXPECTED_TABLES = {
     "auth": {"users", "refresh_tokens"},
     "orders": {"outbound_items", "tags", "pick_item_entries"},
-    "shopee": {"orders", "order_info", "order_recipient_address", "order_item_list"},
-    "warehouse": {"items", "stocks", "stocks_log", "bom_headers"},
+    "marketplace": {"orders", "packages", "recipients", "order_lines"},
+    "warehouse": {"items", "stocks", "stocks_log", "bom_headers", "listing_boms"},
 }
 
 
@@ -81,7 +81,7 @@ def test_timestamptz_migration_keeps_every_instant(pg_url):
                     " VALUES ('S', false, '2026-11-24 16:30:00', 'PROCESSED', false)"
                 )
             )
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "a8c2e4f6b1d3")  # the last one with these table names
         with zoned.connect() as conn:
             ship_by = conn.execute(text("SELECT ship_by FROM shopee.orders")).scalar_one()
         assert ship_by == datetime(2026, 11, 24, 16, 30, tzinfo=UTC)
@@ -179,7 +179,7 @@ def test_order_info_superseded_migration(pg_url):
                     )
                 )
         with pytest.raises(RuntimeError, match="S1 P1 x2"):
-            command.upgrade(cfg, "head")
+            command.upgrade(cfg, "a8c2e4f6b1d3")
         with engine.begin() as conn:
             conn.execute(
                 text(
@@ -187,7 +187,7 @@ def test_order_info_superseded_migration(pg_url):
                 )
             )
             conn.execute(text("INSERT INTO shopee.order_info (order_sn) VALUES ('S1'), ('S1')"))
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "a8c2e4f6b1d3")
         with engine.connect() as conn:
             superseded = conn.execute(
                 text("SELECT superseded_at FROM shopee.order_info WHERE package_number = 'P1'")
@@ -209,6 +209,129 @@ def test_order_info_superseded_migration(pg_url):
                 )
             }
         assert "superseded_at" not in columns
+    finally:
+        reset_schemas(engine)
+        command.upgrade(alembic_config(pg_url), "head")
+        engine.dispose()
+
+
+def _exec(engine, *statements):
+    from sqlalchemy import text
+
+    with engine.begin() as conn:
+        for statement in statements:
+            conn.execute(text(statement))
+
+
+def _rows(engine, query):
+    from sqlalchemy import text
+
+    with engine.connect() as conn:
+        return [tuple(r) for r in conn.execute(text(query))]
+
+
+OLD_LAYOUT = (
+    "INSERT INTO auth.users (username, password_hash, scope) VALUES ('w', 'x', 'client')",
+    "INSERT INTO shopee.orders (order_sn, split_up, ship_by, status, done, owner_user)"
+    " VALUES ('S1', false, now(), 'PROCESSED', false, 'w')",
+    "INSERT INTO shopee.order_info (order_sn, package_number, tracking_number)"
+    " VALUES ('S1', 'P1', 'T1')",
+    "INSERT INTO shopee.order_item_list (order_sn, item_id, model_id)"
+    " VALUES ('S1', 123456789012, 0), ('S1', 5, 987654321098)",
+    "INSERT INTO shopee.order_recipient_address (order_sn, name) VALUES ('S1', 'N')",
+    "INSERT INTO orders.pick_item_entries (sku, qty, order_sn, owner_user, timestamp)"
+    " VALUES ('A', 1, 'S1', 'w', now())",
+    "INSERT INTO warehouse.items (sku) VALUES ('A')",
+    "INSERT INTO warehouse.bom_headers_marketplace (shopee_id, marketplace)"
+    " VALUES (987654321098, 'SHOPEE'), (7, NULL)",
+    "INSERT INTO warehouse.bom_details_marketplace (id, shopee_id, component_sku)"
+    " VALUES (1, 987654321098, 'A')",
+    "INSERT INTO warehouse.shopee_items (item_id) VALUES ('1')",
+)
+OLD_LINES = [(1, 123456789012, 0), (2, 5, 987654321098)]
+
+
+def test_marketplace_schema_migration(pg_url):
+    """T18.1: the order tables move and their ids become text; every row and link survives, both
+    ways."""
+    from alembic import command
+    from sqlalchemy.exc import IntegrityError
+
+    engine = create_engine(pg_url)
+    try:
+        reset_schemas(engine)
+        cfg = alembic_config(pg_url)
+        command.upgrade(cfg, "a8c2e4f6b1d3")
+        _exec(engine, *OLD_LAYOUT)
+        assert _rows(
+            engine, "SELECT id, item_id, model_id FROM shopee.order_item_list ORDER BY id"
+        ) == (OLD_LINES)
+
+        command.upgrade(cfg, "8c1f5d3e7a92")
+        assert _rows(
+            engine, "SELECT id, item_id, model_id FROM marketplace.order_lines ORDER BY id"
+        ) == [(1, "123456789012", None), (2, "5", "987654321098")]
+        assert _rows(engine, "SELECT order_sn, owner_user FROM marketplace.orders") == [("S1", "w")]
+        assert _rows(
+            engine, "SELECT package_number, tracking_number FROM marketplace.packages"
+        ) == [("P1", "T1")]
+        assert _rows(engine, "SELECT name FROM marketplace.recipients") == [("N",)]
+        assert _rows(
+            engine, "SELECT source, listing_id FROM warehouse.listing_boms ORDER BY listing_id"
+        ) == [("shopee", "7"), ("shopee", "987654321098")]
+        assert _rows(engine, "SELECT source, listing_id FROM warehouse.listing_bom_parts") == [
+            ("shopee", "987654321098")
+        ]
+        schemas = inspect(engine).get_schema_names()
+        assert "shopee" not in schemas
+        for broken in (  # the links still hold
+            "DELETE FROM marketplace.orders",
+            "DELETE FROM warehouse.listing_boms",
+            "INSERT INTO marketplace.packages (order_sn, package_number) VALUES ('S1', 'P1')",
+            "INSERT INTO orders.pick_item_entries (sku, qty, order_sn, owner_user, timestamp)"
+            " VALUES ('A', 1, 'NOPE', 'w', now())",
+        ):
+            with pytest.raises(IntegrityError):
+                _exec(engine, broken)
+        # ids keep counting from where they were
+        _exec(engine, "INSERT INTO marketplace.order_lines (order_sn) VALUES ('S1')")
+        assert _rows(engine, "SELECT max(id) FROM marketplace.order_lines") == [(3,)]
+        _exec(engine, "DELETE FROM marketplace.order_lines WHERE id = 3")
+
+        command.downgrade(cfg, "a8c2e4f6b1d3")
+        assert _rows(
+            engine, "SELECT id, item_id, model_id FROM shopee.order_item_list ORDER BY id"
+        ) == [(1, 123456789012, None), (2, 5, 987654321098)]
+        assert _rows(engine, "SELECT order_sn FROM orders.pick_item_entries") == [("S1",)]
+        assert _rows(
+            engine,
+            "SELECT shopee_id, marketplace FROM warehouse.bom_headers_marketplace ORDER BY 1",
+        ) == [(7, "SHOPEE"), (987654321098, "SHOPEE")]
+        assert _rows(engine, "SELECT count(*) FROM warehouse.shopee_items") == [(0,)]
+        assert "marketplace" not in inspect(engine).get_schema_names()
+        command.upgrade(cfg, "8c1f5d3e7a92")  # and forward again
+    finally:
+        reset_schemas(engine)
+        command.upgrade(alembic_config(pg_url), "head")
+        engine.dispose()
+
+
+def test_marketplace_schema_migration_refuses_another_marketplaces_bom(pg_url):
+    from alembic import command
+
+    engine = create_engine(pg_url)
+    try:
+        reset_schemas(engine)
+        cfg = alembic_config(pg_url)
+        command.upgrade(cfg, "a8c2e4f6b1d3")
+        _exec(
+            engine,
+            "INSERT INTO warehouse.bom_headers_marketplace (shopee_id, marketplace)"
+            " VALUES (1, 'Lazada')",
+        )
+        with pytest.raises(RuntimeError, match="Lazada"):
+            command.upgrade(cfg, "head")
+        assert "order_info" in inspect(engine).get_table_names(schema="shopee")  # nothing moved
     finally:
         reset_schemas(engine)
         command.upgrade(alembic_config(pg_url), "head")

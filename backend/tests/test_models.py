@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from src.models import (
     DEAD_LOGISTICS_STATUSES,
     ShopeeLogisticsStatus,
-    ShopeeOrderInfo,
+    MarketplacePackage,
     ShopeeOrderInfoResponse,
     OutboundCreate,
     PickItemEntryAssign,
@@ -135,5 +135,5 @@ def test_dead_logistics_statuses_are_invalid_and_canceled_only():
     ],
 )
 def test_order_info_response_live_flag(status, superseded, live):
-    info = ShopeeOrderInfo(id=1, order_sn="S", logistics_status=status, superseded_at=superseded)
+    info = MarketplacePackage(id=1, order_sn="S", logistics_status=status, superseded_at=superseded)
     assert ShopeeOrderInfoResponse.model_validate(info).live is live

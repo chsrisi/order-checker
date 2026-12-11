@@ -5,7 +5,7 @@ import threading
 import pytest
 from sqlalchemy import func, select
 
-from src.models import PickItemEntry, PickStockAllocation, ShopeeOrder, Stock, StocksLog, User
+from src.models import PickItemEntry, PickStockAllocation, MarketplaceOrder, Stock, StocksLog, User
 from src.services import queries
 
 from .factories import add_item, add_order, add_stock, add_user
@@ -52,7 +52,7 @@ def _lines(factory):
 
 def _set_order(factory, **values):
     with factory() as db:
-        order = db.get(ShopeeOrder, ORDER)
+        order = db.get(MarketplaceOrder, ORDER)
         for key, value in values.items():
             setattr(order, key, value)
         db.commit()
@@ -249,7 +249,7 @@ def test_pick_waits_for_a_close_in_progress(pg_session_factory, mode):
             errors.append(exc)
 
     with pg_session_factory() as db:
-        db.get(ShopeeOrder, ORDER).done = True
+        db.get(MarketplaceOrder, ORDER).done = True
         db.flush()  # row locked, not committed
         t = threading.Thread(target=pick)
         t.start()
@@ -268,8 +268,8 @@ def test_worker_deletion_locks_orders_first(pg_session_factory, mode):
     queries.pick_for_order(ORDER, SKU, 2, "op")
     with pg_session_factory() as db:
         db.execute(
-            select(ShopeeOrder.order_sn)
-            .where(ShopeeOrder.order_sn == ORDER)
+            select(MarketplaceOrder.order_sn)
+            .where(MarketplaceOrder.order_sn == ORDER)
             .with_for_update(key_share=True)
         )
         t = threading.Thread(target=lambda: queries.delete_user_by_username("op", actor="boss"))

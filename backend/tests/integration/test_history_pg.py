@@ -95,14 +95,14 @@ def test_days_group_by_scan_time_in_the_business_zone(pg_session_factory):
 
 
 def test_an_order_scanned_over_two_days_is_on_both(pg_session_factory):
-    from src.models import ShopeeOrderInfo
+    from src.models import MarketplacePackage
 
     from .factories import add_user
 
     with pg_session_factory() as db:
         add_user(db, "op")
         add_order(db, "SPLIT", tracking="PKG-A")
-        db.add(ShopeeOrderInfo(order_sn="SPLIT", package_number="P2", tracking_number="PKG-B"))
+        db.add(MarketplacePackage(order_sn="SPLIT", package_number="P2", tracking_number="PKG-B"))
         add_order(db, "NOSCAN", done=True, done_at=datetime.fromisoformat("2026-11-25T06:00+07:00"))
         db.commit()
     _close(["PKG-A", "PKG-B"])

@@ -10,7 +10,7 @@ from ...models import (
     RefreshToken,
     OutboundItem,
     PickItemEntry,
-    ShopeeOrder,
+    MarketplaceOrder,
     Task,
 )
 from ...permissions import Perm, has, roles_with
@@ -87,9 +87,9 @@ def delete_user_by_username(
         # Lock order as in queries/pick_items.py: orders, entries, allocations, then stock rows
         # (by sku, so concurrent picks on several SKUs cannot deadlock against this).
         db.execute(
-            select(ShopeeOrder.order_sn)
-            .where(ShopeeOrder.owner_user == username)
-            .order_by(ShopeeOrder.order_sn)
+            select(MarketplaceOrder.order_sn)
+            .where(MarketplaceOrder.owner_user == username)
+            .order_by(MarketplaceOrder.order_sn)
             .with_for_update(key_share=True)
         ).all()
         # Tasks before their entries, as in queries/tasks.py.
@@ -120,7 +120,9 @@ def delete_user_by_username(
         db.execute(delete(RefreshToken).where(RefreshToken.username == username))
         db.execute(delete(AuthSession).where(AuthSession.username == username))
         db.execute(
-            update(ShopeeOrder).where(ShopeeOrder.owner_user == username).values(owner_user=None)
+            update(MarketplaceOrder)
+            .where(MarketplaceOrder.owner_user == username)
+            .values(owner_user=None)
         )
         db.delete(user)
         db.commit()

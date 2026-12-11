@@ -43,7 +43,6 @@ def test_sheets_are_found_by_name_without_case_or_spaces():
         "bom_details": "Bom_Detail",
         "mp_headers": "Header",
         "mp_details": "details",
-        "shopee_items": "MsBarangShopee",
     }
     assert find_sheets(["Sheet1"], "items") == {"items": "Sheet1"}  # the only sheet
     assert find_sheets(["Sheet1"], "all") == {}
@@ -113,12 +112,12 @@ def test_marketplace_key_follows_varian(varian, expected):
         ],
     )
     result, report = parsed(data, "bom_marketplace")
-    assert [h["shopee_id"] for h in result.mp_headers] == [expected]
+    assert [h["listing_id"] for h in result.mp_headers] == [str(expected)]
     details = result.mp_details
     assert [d["component_sku"] for d in details] == ["C2", "C1"]  # by the sheet's ID
     assert details[1]["quantity_standard"] == 3 and details[0]["quantity_standard"] == 1
     # a header without a variant also answers to its parent id; with one, only the variant
-    assert details[0]["shopee_id"] == (expected if varian is None else 100)
+    assert details[0]["listing_id"] == str(expected if varian is None else 100)
 
 
 @pytest.mark.parametrize("single", [False, True])
@@ -151,3 +150,23 @@ def test_cli_targets_take_the_legacy_aliases():
     assert cli._target("bh") == "bom"
     with pytest.raises(Exception, match="unknown target"):
         cli._target("everything")
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (100, "100"),
+        (100.0, "100"),
+        (" 100 ", "100"),
+        ("100.0", "100"),
+        ("1.5E+11", "150000000000"),
+        ("1729582718312380457", "1729582718312380457"),
+        (0, "0"),
+        (None, None),
+        ("", None),
+        ("abc", None),
+        ("1.7E+18", None),  # the digits are already lost
+    ],
+)
+def test_marketplace_ids_are_read_as_text(value, expected):
+    assert imp.to_id(value) == expected

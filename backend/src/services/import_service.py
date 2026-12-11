@@ -4,7 +4,7 @@ The legacy ``docs/archive/legacy/db_helper.py`` ported to today's models; one fu
 for the console (``/admin/imports``) and ``scripts.import_warehouse``.
 
 - **Targets** ``items``, ``stocks``, ``bom`` (standard BOM headers, details optional in update
-  mode), ``bom_marketplace`` (headers and details), ``shopee_items``, ``all`` (every sheet the
+  mode), ``bom_marketplace`` (headers and details), ``all`` (every sheet the
   workbook has). Sheets are found by name (or the only sheet, for a one-part target); columns
   by the legacy synonyms.
 - **Modes.** ``update`` upserts (BOM details are replaced per parent present in the sheet);
@@ -43,11 +43,11 @@ from .. import config
 from ..config import get_config_value
 from ..exceptions import DomainException
 from ..models import (
+    SOURCE_SHOPEE,
     BOMDetail,
-    BOMDetailMarketplace,
+    ListingBOMPart,
     BOMHeader,
-    BOMHeaderMarketplace,
-    ShopeeItem,
+    ListingBOM,
     Stock,
     WarehouseItem,
 )
@@ -58,7 +58,7 @@ from .redis_service import redis_mgr
 
 logger = logging.getLogger("backend.services.imports")
 
-TARGETS = ("items", "stocks", "bom", "bom_marketplace", "shopee_items", "all")
+TARGETS = ("items", "stocks", "bom", "bom_marketplace", "all")
 MODES = ("update", "seed")
 PARTS = (
     "items",
@@ -67,14 +67,12 @@ PARTS = (
     "bom_details",
     "mp_headers",
     "mp_details",
-    "shopee_items",
 )
 TARGET_PARTS = {
     "items": ("items",),
     "stocks": ("stocks",),
     "bom": ("bom_headers", "bom_details"),
     "bom_marketplace": ("mp_headers", "mp_details"),
-    "shopee_items": ("shopee_items",),
     "all": PARTS,
 }
 TABLE_OF = {
@@ -82,9 +80,8 @@ TABLE_OF = {
     "stocks": "warehouse.stocks",
     "bom_headers": "warehouse.bom_headers",
     "bom_details": "warehouse.bom_details",
-    "mp_headers": "warehouse.bom_headers_marketplace",
-    "mp_details": "warehouse.bom_details_marketplace",
-    "shopee_items": "warehouse.shopee_items",
+    "mp_headers": "warehouse.listing_boms",
+    "mp_details": "warehouse.listing_bom_parts",
 }
 
 # The CLI's names for a target (the legacy helper's aliases, collapsed onto today's targets).
@@ -100,10 +97,6 @@ ALIASES = {
         a: "bom_marketplace"
         for a in ("bom_marketplace", "marketplace_bom", "mp_bom", "mpbom", "mp", "marketplace")
         + ("bhm", "bdm", "mph", "mpd")
-    },
-    **{
-        a: "shopee_items"
-        for a in ("shopee_items", "shopee_item", "shopee", "ms_shopee", "msshopee", "si", "mbs")
     },
     **{a: "all" for a in ("all", "full", "a")},
 }
@@ -132,7 +125,6 @@ SHEET_NAMES = {
         "msdetail",
         "mpd",
     ),  # fmt: skip
-    "shopee_items": ("msbarangshopee", "shopeeitems", "shopee", "msshopee", "si", "mbs"),
 }
 
 # Column synonyms (legacy), first match with a value wins.
@@ -215,34 +207,37 @@ BOM_DETAIL_COLUMNS = {
     "is_not_primary_child": ["NOTPrimaryChild", "is_not_primary_child", "NotPrimaryChild"],
 }
 MP_HEADER_COLUMNS = {
-    "shopee_id": ["IDVarian", "IDParent", "shopee_id", "IDshopee", "model_id", "KodeVariasi"],
+    "listing_id": [
+        "IDVarian",
+        "IDParent",
+        "listing_id",
+        "shopee_id",
+        "IDshopee",
+        "model_id",
+        "KodeVariasi",
+    ],
     "id_parent": ["IDParent", "item_id", "IDshopee", "IDItem"],
     "id_varian": ["IDVarian", "model_id", "KodeVariasi"],
     "item_name": ["DescParent", "item_name", "Deskripsi", "NmBrng", "DESCshopee", "ItemName"],
     "model_name": ["Varian", "model_name", "NmVariasi", "Variasi", "ModelName"],
     "quantity_standard": ["QtyStdr", "quantity_standard", "Qty", "Jumlah"],
-    "marketplace": ["MarketPlace", "marketplace", "Marketplace"],
     "created_date": ["CreatedDate", "created_date", "TglCreate", "CreatedAt"],
 }
 MP_DETAIL_COLUMNS = {
     "id": ["ID", "id", "Id"],
-    "shopee_id": ["IDVarian", "IDParent", "shopee_id", "model_id", "KodeVariasi", "IDshopee"],
+    "listing_id": [
+        "IDVarian",
+        "IDParent",
+        "listing_id",
+        "shopee_id",
+        "model_id",
+        "KodeVariasi",
+        "IDshopee",
+    ],
     "component_sku": ["IDBB", "component_sku", "IDBrng", "sku", "SKU", "ComponentSKU"],
     "quantity_standard": ["QtyBBStdr", "quantity_standard", "QtyStdr", "Qty", "Jumlah"],
     "is_not_primary_child": ["NOTPrimaryChild", "is_not_primary_child", "NotPrimaryChild"],
     "created_date": ["CreatedDate", "created_date", "TglCreate", "CreatedAt"],
-}
-SHOPEE_ITEM_COLUMNS = {
-    "item_id": ["IDshopee", "item_id", "ItemID", "IDItem"],
-    "item_name": ["DESCshopee", "item_name", "ItemName", "Deskripsi"],
-    "model_id": ["KodeVariasi", "model_id", "ModelID", "IDVarian"],
-    "model_name": ["NmVariasi", "model_name", "ModelName", "Varian"],
-    "has_variant": ["AdaVarian?", "has_variant", "AdaVarian"],
-    "sku": ["IDbh", "sku", "SKU", "IDBrng"],
-    "sell_price_factor": ["FaktorKaliHargaJual", "sell_price_factor"],
-    "created_at": ["TglCreate", "created_at", "CreatedAt", "CreatedDate"],
-    "factor_x": ["FaktorX", "factor_x"],
-    "factor_plus": ["Faktor+", "factor_plus", "FaktorPlus"],
 }
 # Shopee item SKUs the legacy sheets use for "no item"; cleared without a warning.
 NO_SKU = {"(discontinued)", "nan"}
@@ -278,6 +273,19 @@ def to_int(value: Any) -> Optional[int]:
         return int(float(value))
     except TypeError, ValueError:
         return None
+
+
+def to_id(value: Any) -> Optional[str]:
+    """An id a marketplace issued, as text (P-285). Digits are kept exactly: a float holds only
+    about 16 of them, and TikTok's ids have 19. Anything that isn't a whole number is no id."""
+    text = to_str(value)
+    if text is None:
+        return None
+    text = text.removesuffix(".0")
+    if text.isascii() and text.isdigit():
+        return text
+    number = to_int(text)  # "1.23E+11"
+    return str(number) if number is not None and abs(number) < 2**53 else None
 
 
 def to_float(value: Any) -> Optional[float]:
@@ -466,9 +474,8 @@ class Parsed:
     bom_headers: Optional[list[dict]] = None
     bom_details: Optional[list[dict]] = None
     mp_headers: Optional[list[dict]] = None
-    mp_aliases: dict[int, int] = field(default_factory=dict)
+    mp_aliases: dict[str, str] = field(default_factory=dict)
     mp_details: Optional[list[dict]] = None
-    shopee_items: Optional[list[dict]] = None
 
 
 def _dedupe(part: str, rows: list[dict], key: str, report: Report) -> list[dict]:
@@ -583,19 +590,19 @@ def _parse_bom_details(sheet: Sheet, report: Report) -> list[dict]:
     return _ordered(rows)
 
 
-def marketplace_id(sheet: Sheet, row: dict) -> tuple[Optional[int], list[int]]:
+def marketplace_id(sheet: Sheet, row: dict) -> tuple[Optional[str], list[str]]:
     """The legacy rule: a header with a ``Varian`` is keyed by ``IDVarian``, one without by
     ``IDParent`` (each falling back to the other). Returns the key and the ids detail rows may
     use to point at it."""
     has_variant = to_str(sheet.get(row, MP_HEADER_COLUMNS["model_name"])) is not None
-    parent = to_int(sheet.get(row, MP_HEADER_COLUMNS["id_parent"]))
-    variant = to_int(sheet.get(row, MP_HEADER_COLUMNS["id_varian"]))
+    parent = to_id(sheet.get(row, MP_HEADER_COLUMNS["id_parent"]))
+    variant = to_id(sheet.get(row, MP_HEADER_COLUMNS["id_varian"]))
     if has_variant:
         key = variant if variant is not None else parent
     else:
         key = parent if parent is not None else variant
     if key is None:
-        key = to_int(sheet.get(row, MP_HEADER_COLUMNS["shopee_id"]))
+        key = to_id(sheet.get(row, MP_HEADER_COLUMNS["listing_id"]))
     aliases = [variant] if variant is not None else []
     if parent is not None and not has_variant:
         aliases.append(parent)
@@ -614,11 +621,11 @@ def _parse_mp_headers(sheet: Sheet, report: Report, parsed: Parsed) -> list[dict
             continue
         rows.append(
             {
-                "shopee_id": key,
+                "source": SOURCE_SHOPEE,
+                "listing_id": key,
                 "item_name": to_str(sheet.get(row, MP_HEADER_COLUMNS["item_name"])),
                 "model_name": to_str(sheet.get(row, MP_HEADER_COLUMNS["model_name"])),
                 "quantity_standard": to_int(sheet.get(row, MP_HEADER_COLUMNS["quantity_standard"])),
-                "marketplace": to_str(sheet.get(row, MP_HEADER_COLUMNS["marketplace"])),
                 "created_date": to_date(sheet.get(row, MP_HEADER_COLUMNS["created_date"])),
             }
         )
@@ -627,13 +634,13 @@ def _parse_mp_headers(sheet: Sheet, report: Report, parsed: Parsed) -> list[dict
             parsed.mp_aliases[alias] = key
     report.skipped("mp_headers", "no_key", no_key)
     report.skipped("mp_headers", "discontinued", discontinued)
-    return _dedupe("mp_headers", rows, "shopee_id", report)
+    return _dedupe("mp_headers", rows, "listing_id", report)
 
 
-def _parse_mp_details(sheet: Sheet, report: Report, aliases: dict[int, int]) -> list[dict]:
+def _parse_mp_details(sheet: Sheet, report: Report, aliases: dict[str, str]) -> list[dict]:
     rows, no_key = [], 0
     for row in sheet.rows:
-        raw = to_int(sheet.get(row, MP_DETAIL_COLUMNS["shopee_id"]))
+        raw = to_id(sheet.get(row, MP_DETAIL_COLUMNS["listing_id"]))
         component = to_str(sheet.get(row, MP_DETAIL_COLUMNS["component_sku"]))
         if raw is None or not component:
             no_key += 1
@@ -642,7 +649,8 @@ def _parse_mp_details(sheet: Sheet, report: Report, aliases: dict[int, int]) -> 
             {
                 "order": to_int(sheet.get(row, MP_DETAIL_COLUMNS["id"])),
                 "raw_id": raw,
-                "shopee_id": aliases.get(raw, raw),
+                "source": SOURCE_SHOPEE,
+                "listing_id": aliases.get(raw, raw),
                 "component_sku": component,
                 "quantity_standard": to_int(sheet.get(row, MP_DETAIL_COLUMNS["quantity_standard"]))
                 or 1,
@@ -654,25 +662,6 @@ def _parse_mp_details(sheet: Sheet, report: Report, aliases: dict[int, int]) -> 
         )
     report.skipped("mp_details", "no_key", no_key)
     return _ordered(rows)
-
-
-def _parse_shopee_items(sheet: Sheet) -> list[dict]:
-    c = SHOPEE_ITEM_COLUMNS
-    return [
-        {
-            "item_id": to_str(sheet.get(row, c["item_id"])),
-            "item_name": to_str(sheet.get(row, c["item_name"])),
-            "model_id": to_str(sheet.get(row, c["model_id"])),
-            "model_name": to_str(sheet.get(row, c["model_name"])),
-            "has_variant": to_bool(sheet.get(row, c["has_variant"])),
-            "sku": to_str(sheet.get(row, c["sku"])),
-            "sell_price_factor": to_int(sheet.get(row, c["sell_price_factor"])),
-            "created_at": to_date(sheet.get(row, c["created_at"])),
-            "factor_x": to_float(sheet.get(row, c["factor_x"])),
-            "factor_plus": to_float(sheet.get(row, c["factor_plus"])),
-        }
-        for row in sheet.rows
-    ]
 
 
 def parse(
@@ -712,8 +701,6 @@ def parse(
             parsed.bom_headers = _parse_bom_headers(sheet, report)
         elif part == "bom_details":
             parsed.bom_details = _parse_bom_details(sheet, report)
-        elif part == "shopee_items":
-            parsed.shopee_items = _parse_shopee_items(sheet)
     if "mp_headers" in found:
         parsed.mp_headers = _parse_mp_headers(sheets[found["mp_headers"]], report, parsed)
     if "mp_details" in found:
@@ -730,8 +717,7 @@ def _referenced_skus(db: Session, replaced: set[str]) -> set[str]:
         "stocks": select(Stock.sku),
         "bom_headers": select(BOMHeader.sku),
         "bom_details": select(BOMDetail.component_sku),
-        "mp_details": select(BOMDetailMarketplace.component_sku),
-        "shopee_items": select(ShopeeItem.sku).where(ShopeeItem.sku.is_not(None)),
+        "mp_details": select(ListingBOMPart.component_sku),
     }
     found: set[str] = set()
     for part, query in sources.items():
@@ -776,18 +762,10 @@ def preflight(db: Session, parsed: Parsed, mode: str, report: Report) -> set[str
         report_unknown(
             report, "mp_details", {r["component_sku"] for r in parsed.mp_details} - known
         )
-        headers = {r["shopee_id"] for r in parsed.mp_headers or []}
-        orphans = {r["raw_id"] for r in parsed.mp_details if r["shopee_id"] not in headers}
+        headers = {r["listing_id"] for r in parsed.mp_headers or []}
+        orphans = {r["raw_id"] for r in parsed.mp_details if r["listing_id"] not in headers}
         if orphans:
             report.issue("error", "unmatched_detail", "mp_details", orphans)
-    if parsed.shopee_items is not None:
-        unknown = {r["sku"] for r in parsed.shopee_items if r["sku"] and r["sku"] not in known}
-        unknown -= NO_SKU
-        if unknown:
-            report.issue("warning", "shopee_sku_cleared", "shopee_items", unknown)
-        for row in parsed.shopee_items:
-            if row["sku"] and row["sku"] not in known:
-                row["sku"] = None
     return known
 
 
@@ -807,16 +785,19 @@ def _count_upsert(db: Session, column, keys: list, count: Count) -> None:
     count.inserted += len(keys) - len(existing)
 
 
-def _upsert(db: Session, model, rows: list[dict], key: str, columns: Iterable[str]) -> None:
+def _upsert(
+    db: Session, model, rows: list[dict], key: str | list[str], columns: Iterable[str]
+) -> None:
+    index = [key] if isinstance(key, str) else key
     columns = list(columns)
     for start in range(0, len(rows), 500):
         stmt = pg_insert(model).values(rows[start : start + 500])
         if columns:
             stmt = stmt.on_conflict_do_update(
-                index_elements=[key], set_={c: stmt.excluded[c] for c in columns}
+                index_elements=index, set_={c: stmt.excluded[c] for c in columns}
             )
         else:
-            stmt = stmt.on_conflict_do_nothing(index_elements=[key])
+            stmt = stmt.on_conflict_do_nothing(index_elements=index)
         db.execute(stmt)
 
 
@@ -863,12 +844,10 @@ def _stocks(db: Session, rows: list[dict], mode: str, report: Report, actor: str
 
 def execute(db: Session, parsed: Parsed, mode: str, report: Report, actor: str, ref: str):
     seed = mode == "seed"
-    # 1. what a seed (or the Shopee items, always) replace, dependants first
-    if parsed.shopee_items is not None:
-        report.count("shopee_items").deleted = _delete(db, delete(ShopeeItem))
+    # 1. what a seed replaces, dependants first
     if parsed.mp_headers is not None and seed:
-        report.count("mp_details").deleted = _delete(db, delete(BOMDetailMarketplace))
-        report.count("mp_headers").deleted = _delete(db, delete(BOMHeaderMarketplace))
+        report.count("mp_details").deleted = _delete(db, delete(ListingBOMPart))
+        report.count("mp_headers").deleted = _delete(db, delete(ListingBOM))
     if parsed.bom_headers is not None and seed:
         report.count("bom_details").deleted = _delete(db, delete(BOMDetail))
         report.count("bom_headers").deleted = _delete(db, delete(BOMHeader))
@@ -926,27 +905,21 @@ def execute(db: Session, parsed: Parsed, mode: str, report: Report, actor: str, 
 
     # 6. marketplace BOM
     if parsed.mp_headers is not None:
-        keys = [r["shopee_id"] for r in parsed.mp_headers]
-        _count_upsert(db, BOMHeaderMarketplace.shopee_id, keys, report.count("mp_headers"))
-        columns = ["item_name", "model_name", "quantity_standard", "marketplace", "created_date"]
-        _upsert(db, BOMHeaderMarketplace, parsed.mp_headers, "shopee_id", columns)
+        keys = [r["listing_id"] for r in parsed.mp_headers]
+        _count_upsert(db, ListingBOM.listing_id, keys, report.count("mp_headers"))
+        columns = ["item_name", "model_name", "quantity_standard", "created_date"]
+        _upsert(db, ListingBOM, parsed.mp_headers, ["source", "listing_id"], columns)
         db.flush()
     if parsed.mp_details is not None:
         if not seed:
-            ids = [r["shopee_id"] for r in parsed.mp_headers or []]
+            ids = [r["listing_id"] for r in parsed.mp_headers or []]
             report.count("mp_details").deleted = _delete(
-                db, delete(BOMDetailMarketplace).where(BOMDetailMarketplace.shopee_id.in_(ids))
+                db, delete(ListingBOMPart).where(ListingBOMPart.listing_id.in_(ids))
             )
         rows = [{k: r[k] for k in r if k not in ("order", "raw_id")} for r in parsed.mp_details]
         if rows:
-            db.execute(insert(BOMDetailMarketplace), rows)
+            db.execute(insert(ListingBOMPart), rows)
         report.count("mp_details").inserted = len(rows)
-        db.flush()
-
-    # 7. Shopee items (emptied in step 1)
-    if parsed.shopee_items:
-        db.execute(insert(ShopeeItem), parsed.shopee_items)
-        report.count("shopee_items").inserted = len(parsed.shopee_items)
         db.flush()
 
 

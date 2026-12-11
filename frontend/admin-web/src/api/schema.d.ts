@@ -543,7 +543,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a warehouse workbook (dry run)
-         * @description Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `shopee_items`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.
+         * @description Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.
          */
         post: operations["upload_import_admin_imports_post"];
         delete?: never;
@@ -1833,7 +1833,7 @@ export interface components {
              * Target
              * @enum {string}
              */
-            target: "items" | "stocks" | "bom" | "bom_marketplace" | "shopee_items" | "all";
+            target: "items" | "stocks" | "bom" | "bom_marketplace" | "all";
         };
         /** ContractRange */
         ContractRange: {
@@ -1953,7 +1953,7 @@ export interface components {
             count: number;
             /**
              * Part
-             * @description `items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, `mp_details`, `shopee_items`, `bom`, `bom_marketplace`, or null
+             * @description `items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, `mp_details`, `bom`, `bom_marketplace`, or null
              */
             part: string | null;
             /**
