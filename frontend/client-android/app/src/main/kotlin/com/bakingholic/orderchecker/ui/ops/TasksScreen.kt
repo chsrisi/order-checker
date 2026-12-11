@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -153,7 +154,10 @@ private fun OrderTaskRow(entry: TaskEntry.Order, onClick: () -> Unit) {
             Text(stringResource(R.string.label_order), style = MaterialTheme.typography.labelMedium)
             Text(displayCode(entry.order), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.ship_by, entry.order.orderSn, entry.order.shipBy.take(10)), style = MaterialTheme.typography.bodySmall)
-            Text(progressLabel(entry.progress).asString(), color = color, fontWeight = FontWeight.SemiBold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(progressLabel(entry.progress).asString(), color = color, fontWeight = FontWeight.SemiBold)
+                MarketplaceTag(entry.order.platform)
+            }
         }
     }
 }

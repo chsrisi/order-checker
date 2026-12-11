@@ -121,6 +121,11 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   at the bottom. A search bar on top takes typing and scans (SN, pickup code, tracking number,
   SKU, name) and never picks. A tap on any line selects its order; a line with picks offers
   **Remove** → unassign, which returns the stock at once.
+- **Marketplace** (T18.10): every order card here and every order row in Tasks names where the
+  buyer ordered (*Shopee*, *Tokopedia*, *TikTok Shop*, outlined in its colour as in the console;
+  an unfamiliar one in grey as it came) after the progress line, dropping below it when the line
+  is full: an 18-digit TikTok id needs the title's whole width on the MT67. An older server
+  that doesn't send `platform` shows *Shopee*.
 
 ### 2.4 Outbound
 
