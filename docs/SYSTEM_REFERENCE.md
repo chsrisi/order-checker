@@ -835,9 +835,9 @@ their picks as history; task picks never reach `get_pie_data`, v1 pick payloads,
 
 ### 7.11 TikTok Shop connection (`services/tiktok/`, T18.4)
 
-One TikTok Shop Partner API connection serves Tokopedia and TikTok Shop. Nothing calls it yet:
-the sync comes with T18.5, and with `TIKTOK_APP_KEY`/`TIKTOK_APP_SECRET` unset the client
-refuses to start (`TikTokNotConfigured`).
+One TikTok Shop Partner API connection serves Tokopedia and TikTok Shop. Only the order sync
+(below) calls it, and only when `TIKTOK_SYNC` isn't `off`; with `TIKTOK_APP_KEY`/
+`TIKTOK_APP_SECRET` unset the client refuses to start (`TikTokNotConfigured`).
 
 - **Client** (`client.py`). Calls to the API host are signed (202309: sorted query without
   `sign`/`access_token`, path in front, body after, wrapped in the app secret, HMAC-SHA256);
@@ -864,6 +864,46 @@ refuses to start (`TikTokNotConfigured`).
   `state`, reads the redirect address without echo, refuses another `state`, exchanges the
   code, refuses a non-seller authorization, reads the shops (one, or `--shop-id`) and stores
   everything at once. Audited as `tiktok.connect` (the shop id; never the code or a token).
+- **Sync** (`sync.py`, T18.5). `TIKTOK_SYNC` = `off` (default: no call), `shadow` (reads and
+  maps, logs `tiktok.sync.done` with counts per status, platform and issue; writes nothing to
+  the database) or `on`. A run searches the orders whose `update_time` lies between the last
+  good run's start minus 10 minutes (the first run of a mode: 2 days back) and now, every page;
+  the cursor (`tiktok:sync:cursor:<mode>` in Redis, one per mode so shadow never makes `on`
+  skip anything) moves only after every page was read and stored. Once an hour (`on` only) the
+  open TikTok orders we have (`open_tiktok_order_ids`: not done, active or `NEEDS_ATTENTION`)
+  that the search didn't return are read by id, 50 per call; ones TikTok doesn't return get a
+  `not_found` issue. Runs every `TIKTOK_AUTO_SYNC_SECONDS` (300) outside the Shopee sync's
+  nightly pause, and from the Sync button (`GET /orders?refresh=true`, before the Shopee sync,
+  skipped if a run finished in the last 30 s or one is running). A failed run is logged
+  (`tiktok.sync.failed`) and moves nothing; it never fails the request. The first Tokopedia
+  order ever is logged at WARNING (`tiktok.tokopedia.first`); `tiktok:sync:last_good` holds the
+  last good run for T18.8's alarms.
+- **Mapping** (`mapping.py`, pure). `status` holds the Shopee twin (P-277:
+  `AWAITING_SHIPMENT` → `READY_TO_SHIP`, `AWAITING_COLLECTION` → `PROCESSED`, `IN_TRANSIT` →
+  `SHIPPED`, `DELIVERED` → `TO_CONFIRM_RECEIVE`, `COMPLETED`, `CANCELLED`), `marketplace_status`
+  TikTok's own; `platform` is `tokopedia` or `tiktok_shop` from `commerce_platform`, anything
+  else as it came. `UNPAID` and `ON_HOLD` are skipped quietly. An unfamiliar status, a virtual
+  bundle line or an open order without lines becomes `NEEDS_ATTENTION`: stored, not in
+  `active_orders_query`, never closed by itself. `ship_by` is `rts_sla_time`, else
+  `shipping_due_time`; without either an open order is not stored. Lines are folded per
+  `sku_id` (TikTok sends one line per unit), cancelled lines (`display_status`) left out;
+  `product_id`/`sku_id`/`seller_sku` go where Shopee's item id, variant id and SKU go, so a
+  listing BOM is keyed `(tiktok, sku_id)` or `(tiktok, product_id)` like Shopee's. One package
+  row per `packages[].id`, tracking and status from its lines; `split_up` is always false
+  (P-280) and `split_or_combine_tag` is only logged (a split at WARNING).
+- **Storing** (`queries/tiktok_orders.store_tiktok_orders`). Shopee's rules: the
+  `SYNC_UPSERT_LOCK_KEY` advisory lock, retention for the recipient and note, superseded
+  packages (T16.3), owners of an order that left the active list told. Also: an order first
+  seen already delivered, completed or cancelled isn't stored; a missing tracking number keeps
+  the stored one; a number another source owns is a `number_conflict` issue and is never
+  touched (P-286). The run then calls `close_shipped_outbound` and sends the same frames as the
+  Shopee sync.
+- **Issues** (`marketplace.order_issues`, P-279): one row per source, order and reason
+  (`unknown_status`, `missing_deadline`, `missing_field`, `bundle`, `number_conflict`,
+  `not_found`, `unknown_platform`), with first and last seen. Opened or reopened issues are
+  logged once at ERROR (`marketplace.order_issue`); when the order is read again without that
+  reason, the issue is resolved. No buyer data: `detail` is a status, a field name or a source.
+  T18.8 shows them (`unknown_platform` to devs only).
 
 ---
 

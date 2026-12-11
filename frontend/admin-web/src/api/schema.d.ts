@@ -1316,7 +1316,7 @@ export interface paths {
         };
         /**
          * Synchronize active orders
-         * @description Synchronizes with Shopee, then returns active orders: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization.
+         * @description Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.
          */
         get: operations["get_orders_orders_get"];
         put?: never;
@@ -1357,7 +1357,7 @@ export interface paths {
         /**
          * Synchronize active orders
          * @deprecated
-         * @description Old name of `/orders`. Synchronizes with Shopee, then returns active orders: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization.
+         * @description Old name of `/orders`. Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.
          */
         get: operations["old_get_orders_shopee_orders_get"];
         put?: never;

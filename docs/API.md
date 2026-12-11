@@ -97,7 +97,7 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | GET | `/items/find` | User | Search SKU, name, or barcode (uses barcode resolution pipeline) |
 | GET | `/stocks` | User | List inventory; `?join_warehouse=true` adds `item_name` |
 | POST | `/stocks/update` | User | Set/add/transfer inventory |
-| GET | `/orders` (old name `/shopee/orders`) | User | Synchronize active orders; returns all for admins, only the caller's claimed orders for operators |
+| GET | `/orders` (old name `/shopee/orders`) | User | Synchronize active orders; returns all for admins, only the caller's claimed orders for operators. `refresh=true` also runs the TikTok Shop sync first when it is on (skipped within 30 s of a run; its failure never fails the request) |
 | POST | `/orders/acquire` | User | Atomically claim an order. An order the database lacks is fetched from Shopee by its number first (T12.1). 404 if neither has it, or Shopee couldn't be asked; 409 if another operator owns it or it is already completed |
 | POST | `/shopee/reset-cache-state` | Admin | Reset sync circuit/cache |
 | GET/POST | `/pick-items` | User | List/create pick entries (POST deducts stock bin by bin; a shortfall never fails the pick; `order_sn` must be claimed by the caller and not done: 404/409) |

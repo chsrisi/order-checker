@@ -626,7 +626,7 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
 ## TikTok Shop connection (Tokopedia and TikTok Shop)
 
 One TikTok Shop Partner API app reads both Tokopedia and TikTok Shop orders (step 18 of the
-plan; the order sync itself comes with T18.5). Settings, all from the app page in Partner
+plan). Settings, all from the app page in Partner
 Center: `TIKTOK_APP_KEY`, `TIKTOK_SERVICE_ID` in `.env`; the app secret in
 `.secrets/tiktok_app_secret` (production) or `TIKTOK_APP_SECRET` (development).
 `TIKTOK_API_URL` and `TIKTOK_AUTH_URL` stay empty unless TikTok moves its hosts.
@@ -656,6 +656,23 @@ why the script has to be run again before then. The server may call TikTok for f
 (tokens, shops, order search, order detail); anything else is refused before it leaves the
 server, whatever the app's permissions in Partner Center allow. To cut the connection off
 completely, cancel the app's access in Seller Center.
+
+**The order sync.** `TIKTOK_SYNC` in `.env` decides what the server does with the connection,
+read at each run (a restart applies a change):
+
+| Value | What happens |
+|---|---|
+| `off` (default) | Nothing: TikTok isn't called. Orders already stored stay. |
+| `shadow` | Every 5 minutes the server reads the orders and logs what it would store (`tiktok.sync.done`: counts per status, marketplace and problem), but stores nothing. Use it to compare with Seller Center before going live. |
+| `on` | Orders are stored and change by themselves: they appear for claiming, close when shipped, and the Sync button reads TikTok too. |
+
+`TIKTOK_AUTO_SYNC_SECONDS` (300) sets the interval; the sync rests in `SHOPEE_AUTO_SYNC_PAUSE`
+like Shopee's. Unpaid and on-hold orders are left out until they can be shipped. An order the
+server can't handle (an unfamiliar status, a bundle, no deadline, a number Shopee already
+uses) is never dropped silently: it is logged as `marketplace.order_issue` and kept in
+`marketplace.order_issues` until it is understood (the console list comes with T18.8). Such
+an order can't be claimed meanwhile. A failed run is logged as `tiktok.sync.failed` and the
+next one starts from the same point, so nothing is missed.
 
 ---
 

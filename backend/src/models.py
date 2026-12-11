@@ -110,7 +110,11 @@ class ShopeeLogisticsStatus(str, PyEnum):
 # A package in one of these states was replaced (a re-arranged shipment gets a new
 # `package_number`) or never will ship: it is not a parcel on the shelf (T16.1, P-259).
 DEAD_LOGISTICS_STATUSES = frozenset(
-    {ShopeeLogisticsStatus.INVALID.value, ShopeeLogisticsStatus.REQUEST_CANCELED.value}
+    {
+        ShopeeLogisticsStatus.INVALID.value,
+        ShopeeLogisticsStatus.REQUEST_CANCELED.value,
+        "CANCELLED",  # a TikTok Shop package (findings F26)
+    }
 )
 
 
@@ -477,6 +481,8 @@ class RefreshToken(Base):
 # The marketplace connection an order or a listing comes from (P-286). A sync only ever touches
 # its own source's orders.
 SOURCE_SHOPEE = "shopee"
+# One TikTok Shop connection brings Tokopedia and TikTok Shop orders (IMPLEMENTATION_PLAN step 18).
+SOURCE_TIKTOK = "tiktok"
 
 
 # marketplace
@@ -569,6 +575,28 @@ class MarketplaceOrderLine(Base):
     image_url: Mapped[Optional[str]] = mapped_column(String)
 
     order: Mapped["MarketplaceOrder"] = relationship("MarketplaceOrder", back_populates="item_list")
+
+
+class MarketplaceOrderIssue(Base):
+    """Something a sync could not handle for one order (IMPLEMENTATION_PLAN T18.5, P-279).
+
+    One row per order and reason; seen again, it is reopened rather than duplicated. Never
+    buyer data: ``detail`` holds a status, a field name or the like."""
+
+    __tablename__ = "order_issues"
+    __table_args__ = (
+        UniqueConstraint("source", "order_id", "reason", name="uq_order_issues_order_reason"),
+        {"schema": "marketplace"},
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String)
+    # Not a foreign key: the order may never have been stored (no deadline, say).
+    order_id: Mapped[str] = mapped_column(String)
+    reason: Mapped[str] = mapped_column(String)
+    detail: Mapped[Optional[str]] = mapped_column(String)
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), index=True)
 
 
 # orders

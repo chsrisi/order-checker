@@ -33,6 +33,7 @@ from .services import (
     shopee_service,
 )
 from .services.shopee_service import shopee_client_session
+from .services.tiktok import sync as tiktok_sync
 from .routers import (
     auth,
     admin,
@@ -87,12 +88,14 @@ async def lifespan(_app: FastAPI):
     bg_tasks.append(asyncio.create_task(auth_service.remove_outdated_refresh_task()))
     bg_tasks.append(asyncio.create_task(retention_service.recipient_retention_task()))
     bg_tasks.append(asyncio.create_task(shopee_service.auto_sync_task()))
+    bg_tasks.append(asyncio.create_task(tiktok_sync.auto_sync_task()))
     bg_tasks.append(asyncio.create_task(device_assignment_service.assignment_expiry_task()))
 
     # Initialize Persistent aiohttp Session
     session = aiohttp.ClientSession()
     _app.state.aiohttp_session = session
     shopee_client_session.session = session
+    tiktok_sync.http.session = session
     logger.info("Persistent aiohttp session initialized in app.state and shopee_service")
 
     # Seed admin user via queries service

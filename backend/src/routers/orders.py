@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from ..models import ShopeeAcquireResponse, ShopeeOrderResponse, User
 from ..dependencies import get_current_user
 from ..services import shopee_service
+from ..services.tiktok import sync as tiktok_sync
 from .old_names import old_names
 
 logger = logging.getLogger("backend.routers.orders")
@@ -20,9 +21,10 @@ router = APIRouter(prefix="/orders", tags=["Orders"])
     response_model=List[ShopeeOrderResponse],
     summary="Synchronize active orders",
     description=(
-        "Synchronizes with Shopee, then returns active orders: all of them for admins, only "
-        "the caller's claimed orders for operators. `refresh=true` invalidates the two-minute "
-        "in-process cache before synchronization."
+        "Synchronizes with Shopee, then returns active orders of every marketplace: all of them "
+        "for admins, only the caller's claimed orders for operators. `refresh=true` invalidates "
+        "the two-minute in-process cache before synchronization and, when the TikTok Shop sync "
+        "is on, runs it first unless it ran in the last 30 seconds."
     ),
     responses={
         401: {"description": "Invalid bearer token"},
@@ -34,6 +36,8 @@ async def get_orders(
     current_user: User = Depends(get_current_user),
 ):
     logger.info(f"User {current_user.username} requested Shopee synchronization.")
+    if refresh:
+        await tiktok_sync.sync_from_button()  # never raises; off unless TIKTOK_SYNC is set
 
     return await shopee_service.sync_shopee_orders(
         refresh=refresh, username=current_user.username, scope=current_user.scope or "client"
