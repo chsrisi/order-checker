@@ -5172,7 +5172,7 @@
     },
     "/admin/history/orders": {
       "get": {
-        "description": "Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, and `q` over order SN, worker, tracking number and pickup code.",
+        "description": "Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).",
         "operationId": "get_orders_history_admin_history_orders_get",
         "parameters": [
           {
@@ -5295,6 +5295,25 @@
               ],
               "description": "Case-insensitive substring search.",
               "title": "Q"
+            }
+          },
+          {
+            "description": "Only orders from this platform (T18.9).",
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only orders from this platform (T18.9).",
+              "title": "Platform"
             }
           }
         ],
@@ -5646,6 +5665,25 @@
               ],
               "description": "Case-insensitive substring search.",
               "title": "Q"
+            }
+          },
+          {
+            "description": "Only orders from this platform (T18.9).",
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only orders from this platform (T18.9).",
+              "title": "Platform"
             }
           }
         ],

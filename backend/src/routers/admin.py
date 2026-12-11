@@ -1,4 +1,5 @@
 import logging
+from dataclasses import replace
 from datetime import date, datetime
 from typing import Any, List, Optional
 from fastapi import APIRouter, Depends, Path, Query, Response
@@ -637,8 +638,9 @@ def get_unrecorded_parts(
     summary="Get completed order history",
     description=(
         "Returns only orders marked complete by outbound period closure. Optional filters: "
-        "completion (close) time range, day range, and `q` over order SN, worker, "
-        "tracking number and pickup code."
+        "completion (close) time range, day range, `q` over order SN, worker, "
+        "tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, "
+        "`tokopedia`, `tiktok_shop`)."
     ),
     responses={403: {"description": "Admin scope required"}},
 )
@@ -652,11 +654,15 @@ def get_orders_history(
     day_from: Optional[date] = DAY_FROM,
     day_to: Optional[date] = DAY_TO,
     q: Optional[str] = SEARCH,
+    platform: Optional[str] = Query(
+        None, max_length=40, description="Only orders from this platform (T18.9)."
+    ),
 ):
+    f = _history_filter(closed_from, closed_to, day_from, day_to, q)
     orders, total = queries.get_shopee_orders_history(
         limit=limit,
         offset=offset,
-        f=_history_filter(closed_from, closed_to, day_from, day_to, q),
+        f=replace(f, platform=platform),
     )
     response.headers["X-Total-Count"] = str(total)
     return shopee_service.build_shopee_order_responses(orders)

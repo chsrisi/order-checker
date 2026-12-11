@@ -222,3 +222,46 @@ def test_history_day_routes_over_http(pg_session_factory):
         assert client.get("/admin/history/closes").status_code == 404
     finally:
         app.dependency_overrides.pop(require_admin)
+
+
+def test_order_history_filters_by_platform(pg_session_factory):
+    """T18.9: the console's marketplace filter on History → Orders."""
+    from datetime import UTC, datetime
+
+    from fastapi.testclient import TestClient
+
+    from src.dependencies import require_admin
+    from src.main import app
+    from src.models import User
+
+    from .factories import add_order
+
+    with pg_session_factory() as db:
+        done = datetime(2026, 12, 1, 3, tzinfo=UTC)
+        add_order(db, "261201SHOPEE01", done=True, done_at=done)
+        add_order(
+            db, "579000000000000001", done=True, done_at=done, source="tiktok", platform="tokopedia"
+        )
+        add_order(
+            db,
+            "579000000000000002",
+            done=True,
+            done_at=done,
+            source="tiktok",
+            platform="tiktok_shop",
+        )
+        db.commit()
+    app.dependency_overrides[require_admin] = lambda: User(username="a", scope="admin")
+    try:
+        client = TestClient(app)
+
+        def sns(**params):
+            response = client.get("/admin/history/orders", params=params)
+            return sorted(o["order_sn"] for o in response.json()), response.headers["X-Total-Count"]
+
+        assert sns(platform="tokopedia") == (["579000000000000001"], "1")
+        assert sns(platform="shopee") == (["261201SHOPEE01"], "1")
+        assert sns()[1] == "3"
+        assert sns(platform="lazada") == ([], "0")
+    finally:
+        app.dependency_overrides.pop(require_admin)

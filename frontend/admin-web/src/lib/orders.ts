@@ -224,15 +224,33 @@ export function isLate(order: Order, now: Date = new Date()): boolean {
 
 export type Category = 'all' | 'instant' | 'regular'
 
-/** v1 category filter: "Instant / Sameday" by carrier name, everything else is regular. */
+function soundsUrgent(text: string | null | undefined): boolean {
+  const words = (text ?? '').toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ')
+  return words.includes('instant') || words.includes('same day') || words.includes('sameday')
+}
+
+/**
+ * "Instant / same day": the delivery option says so (Tokopedia, TikTok Shop: "Instant", "Same
+ * day economy", "Same-day delivery", "Same Day 8 hours"), else the courier name does (Shopee:
+ * "SPX Instant", "Anteraja Sameday"). Hyphens count as spaces (T18.9, MARKETPLACE_DELTA
+ * round 8). Shopee orders have no delivery option, so they are classified as before.
+ */
 export function isInstant(order: Order): boolean {
-  const carrier = (order.shipping_carrier ?? '').toLowerCase()
-  return carrier.includes('instant') || carrier.includes('same day') || carrier.includes('sameday')
+  return soundsUrgent(order.delivery_option) || soundsUrgent(order.shipping_carrier)
+}
+
+/** The marketplaces people know, by the order's `platform`; anything else as it came. */
+export const MARKETPLACE_NAMES: Record<string, string> = { shopee: 'Shopee', tokopedia: 'Tokopedia', tiktok_shop: 'TikTok Shop' }
+
+export function marketplaceName(platform: string | null | undefined): string {
+  return MARKETPLACE_NAMES[platform ?? ''] ?? platform ?? ''
 }
 
 export interface OrderFilter {
   category: Category
   courier: string | null
+  /** Where the buyer ordered (`platform`); null = every marketplace. */
+  platform?: string | null
   hideDone: boolean
   query: string
 }
@@ -245,6 +263,7 @@ export function matchesFilter(
   if (f.category === 'instant' && !isInstant(order)) return false
   if (f.category === 'regular' && isInstant(order)) return false
   if (f.courier && order.shipping_carrier !== f.courier) return false
+  if (f.platform && order.platform !== f.platform) return false
   if (f.hideDone && (ctx.packed.has(order.order_sn) || ctx.ticked.has(order.order_sn))) return false
   const q = f.query.trim().toLowerCase()
   if (!q) return true

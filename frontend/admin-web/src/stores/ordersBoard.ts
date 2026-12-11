@@ -28,6 +28,7 @@ export const useOrdersBoard = defineStore('ordersBoard', () => {
 
   const category = ref<Category>('all')
   const courier = ref<string | null>(null)
+  const platform = ref<string | null>(null)
   const hideDone = ref(false)
   const query = ref('')
   const collapsed = ref(new Set<string>())
@@ -41,16 +42,19 @@ export const useOrdersBoard = defineStore('ordersBoard', () => {
 
   // ---- orders ----
   const partly = computed(() => partlyPackedOrders(data.orders, data.scans))
-  const filters = computed(() => ({ category: category.value, courier: courier.value, hideDone: hideDone.value, query: query.value }))
+  const filters = computed(() => ({ category: category.value, courier: courier.value, platform: platform.value, hideDone: hideDone.value, query: query.value }))
   const filtered = computed(() =>
     data.orders.filter((o) => matchesFilter(o, filters.value, { packed: data.packed, ticked: data.ticked, picks: data.picks })),
   )
-  const filtersActive = computed(() => category.value !== 'all' || !!courier.value || hideDone.value || !!query.value.trim() || !!tag.value)
+  const filtersActive = computed(() => category.value !== 'all' || !!courier.value || !!platform.value || hideDone.value || !!query.value.trim() || !!tag.value)
   const couriers = computed(() => [...new Set(data.orders.map((o) => o.shipping_carrier).filter((c): c is string => !!c))].sort())
+  /** The marketplaces among the ongoing orders (T18.9): the filter shows once there are two. */
+  const platforms = computed(() => [...new Set(data.orders.map((o) => o.platform).filter((p): p is string => !!p))].sort())
 
   function clearFilters() {
     category.value = 'all'
     courier.value = null
+    platform.value = null
     hideDone.value = false
     query.value = ''
     tag.value = null
@@ -96,6 +100,10 @@ export const useOrdersBoard = defineStore('ordersBoard', () => {
     }
     if (!matchesFilter(order, { ...base, courier: courier.value }, ctx)) {
       courier.value = null
+      cleared = true
+    }
+    if (!matchesFilter(order, { ...base, platform: platform.value }, ctx)) {
+      platform.value = null
       cleared = true
     }
     if (!matchesFilter(order, { ...base, hideDone: hideDone.value }, ctx)) {
@@ -209,6 +217,7 @@ export const useOrdersBoard = defineStore('ordersBoard', () => {
   return {
     category,
     courier,
+    platform,
     hideDone,
     query,
     collapsed,
@@ -220,6 +229,7 @@ export const useOrdersBoard = defineStore('ordersBoard', () => {
     filtered,
     filtersActive,
     couriers,
+    platforms,
     clearFilters,
     toggleGroup,
     isOpen,

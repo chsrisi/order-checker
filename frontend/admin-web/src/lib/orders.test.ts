@@ -3,7 +3,9 @@ import {
   countByTag,
   effectiveTags,
   groupByStatus,
+  isInstant,
   isLate,
+  marketplaceName,
   livePackages,
   ordersByLabel,
   packageCoverage,
@@ -228,5 +230,71 @@ describe('orders', () => {
     const now = new Date('2026-11-24T10:00:00Z')
     expect(isLate(order('L', { ship_by: '2026-11-24T09:59:00Z' }), now)).toBe(true)
     expect(isLate(order('F', { ship_by: '2026-11-24T10:01:00Z' }), now)).toBe(false)
+  })
+})
+
+describe('instant and same-day orders (T18.9, MARKETPLACE_DELTA round 8)', () => {
+  /** The rule before T18.9: the courier name, hyphens not understood. */
+  const before = (o: Order) => {
+    const carrier = (o.shipping_carrier ?? '').toLowerCase()
+    return carrier.includes('instant') || carrier.includes('same day') || carrier.includes('sameday')
+  }
+
+  it.each(['Instant', 'Same day economy', 'Same-day delivery', 'Same Day 8 hours'])('Tokopedia\'s "%s" is urgent, whatever the courier', (option) => {
+    for (const courier of ['Gojek', 'Anteraja', 'Grab', 'Paxel', null]) {
+      expect(isInstant(order('T', { platform: 'tokopedia', delivery_option: option, shipping_carrier: courier }))).toBe(true)
+    }
+  })
+
+  it.each(['Standard Shipping', 'Economy', 'Reguler', 'Cargo', null])('"%s" with a plain courier is regular', (option) => {
+    expect(isInstant(order('T', { platform: 'tokopedia', delivery_option: option, shipping_carrier: 'J&T Express' }))).toBe(false)
+  })
+
+  // Shopee's courier names on the server and in the docs and seeds (findings F35, F37).
+  const SHOPEE = [
+    'SPX Instant',
+    'SPX Sameday',
+    'SPX Hemat',
+    'SPX Standard',
+    'SPX Express',
+    'SPX',
+    'Anteraja Sameday',
+    'Anteraja Reguler',
+    'GrabExpress Instant',
+    'GrabExpress Sameday',
+    'GoSend Instant',
+    'GoSend Same Day',
+    'Paxel Sameday',
+    'J&T Express',
+    'J&T Cargo',
+    'J&T',
+    'JNE',
+    'SiCepat REG',
+    'Ninja Xpress',
+    'ID Express',
+    'Kurir Rekomendasi',
+    null,
+  ]
+  it.each(SHOPEE)('Shopee\'s "%s" is classified as before', (courier) => {
+    const o = order('S', { shipping_carrier: courier, delivery_option: null })
+    expect(isInstant(o)).toBe(before(o))
+  })
+
+  it('filters by marketplace', () => {
+    const ctx = { packed: new Set<string>(), ticked: new Set<string>(), picks: [] }
+    const f = { category: 'all' as const, courier: null, hideDone: false, query: '' }
+    const toko = order('T', { platform: 'tokopedia' })
+    expect(matchesFilter(toko, { ...f, platform: 'tokopedia' }, ctx)).toBe(true)
+    expect(matchesFilter(toko, { ...f, platform: 'shopee' }, ctx)).toBe(false)
+    expect(matchesFilter(toko, { ...f, platform: null }, ctx)).toBe(true)
+  })
+
+  it('names the marketplaces', () => {
+    expect([marketplaceName('shopee'), marketplaceName('tokopedia'), marketplaceName('tiktok_shop'), marketplaceName('TIKTOK_SHOP_APP')]).toEqual([
+      'Shopee',
+      'Tokopedia',
+      'TikTok Shop',
+      'TIKTOK_SHOP_APP',
+    ])
   })
 })

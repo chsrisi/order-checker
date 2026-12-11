@@ -501,7 +501,7 @@ export interface paths {
         };
         /**
          * Get completed order history
-         * @description Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, and `q` over order SN, worker, tracking number and pickup code.
+         * @description Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).
          */
         get: operations["get_orders_history_admin_history_orders_get"];
         put?: never;
@@ -4005,6 +4005,8 @@ export interface operations {
                 day_to?: string | null;
                 /** @description Case-insensitive substring search. */
                 q?: string | null;
+                /** @description Only orders from this platform (T18.9). */
+                platform?: string | null;
             };
             header?: never;
             path?: never;
@@ -4111,6 +4113,8 @@ export interface operations {
                 day_to?: string | null;
                 /** @description Case-insensitive substring search. */
                 q?: string | null;
+                /** @description Only orders from this platform (T18.9). */
+                platform?: string | null;
             };
             header?: never;
             path?: never;

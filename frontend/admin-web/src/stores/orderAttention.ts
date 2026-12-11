@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { api, type Schemas } from '../api'
 import { useLive } from './live'
+import { marketplaceName } from '../lib/orders'
 
 export type OrderAttention = Schemas['OrderAttentionResponse']
 export type OrderIssue = Schemas['OrderIssueResponse']
@@ -68,7 +69,6 @@ export const useOrderAttention = defineStore('orderAttention', () => {
 
 /** How people know the marketplaces (the stored platform, or the connection). */
 export function platformName(platform: string | null | undefined, source?: string): string {
-  const known: Record<string, string> = { shopee: 'Shopee', tokopedia: 'Tokopedia', tiktok_shop: 'TikTok Shop', tiktok: 'TikTok Shop / Tokopedia' }
-  const key = platform ?? source ?? ''
-  return known[key] ?? key
+  if (!platform && source === 'tiktok') return 'TikTok Shop / Tokopedia'
+  return marketplaceName(platform ?? source)
 }

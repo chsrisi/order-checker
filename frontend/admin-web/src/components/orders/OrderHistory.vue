@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { NAlert, NButton, NDatePicker, NEmpty, NInput, NRadioButton, NRadioGroup, NSpin, NTag, NText } from 'naive-ui'
+import { NAlert, NButton, NDatePicker, NEmpty, NInput, NRadioButton, NRadioGroup, NSelect, NSpin, NTag, NText } from 'naive-ui'
 import DayGroup from './DayGroup.vue'
 import HighlightText from './HighlightText.vue'
+import MarketplaceMark from './MarketplaceMark.vue'
 import { api, type Schemas } from '../../api'
 import { withQuery } from '../../api/http'
 import { usePaged } from '../../lib/usePaged'
 import { dayOf, formatDay, formatShort } from '../../lib/time'
-import { packState, pickupCode, statusLabel, type Order, type Outbound } from '../../lib/orders'
+import { MARKETPLACE_NAMES, packState, pickupCode, statusLabel, type Order, type Outbound } from '../../lib/orders'
 import { useOrders } from '../../stores/orders'
 import { t } from '../../i18n'
 
@@ -26,6 +27,9 @@ const live = useOrders()
 const view = ref<View>('days')
 const range = ref<[number, number] | null>(null)
 const query = ref('')
+// Orders view only (T18.9): scans and days have no marketplace.
+const platform = ref<string | null>(null)
+const platformOptions = Object.entries(MARKETPLACE_NAMES).map(([value, label]) => ({ value, label }))
 const applied = ref('')
 const input = ref<InstanceType<typeof NInput> | null>(null)
 
@@ -45,7 +49,8 @@ const paths = {
 }
 
 const days = usePaged<Schemas['AdminDayResponse']>((o) => withQuery(paths.days, params(o, q.value ? 20 : 50)))
-const orders = usePaged<Order>((o) => withQuery(paths.orders, params(o, 100)))
+const orderParams = (offset: number, limit: number, ranged = true) => ({ ...params(offset, limit, ranged), platform: platform.value })
+const orders = usePaged<Order>((o) => withQuery(paths.orders, orderParams(o, 100)))
 const scans = usePaged<Outbound>((o) => withQuery(paths.scans, params(o, 100)))
 const current = computed(() => ({ days, orders, scans })[view.value])
 
@@ -56,7 +61,7 @@ async function countOutside() {
   if (!q.value || !range.value) return
   const v = view.value
   try {
-    const all = await api().page(withQuery(paths[v], params(0, 1, false)))
+    const all = await api().page(withQuery(paths[v], v === 'orders' ? orderParams(0, 1, false) : params(0, 1, false)))
     if (v === view.value) outside.value = Math.max(0, all.total - current.value.total.value)
   } catch {
     // the count line just leaves it out
@@ -86,7 +91,7 @@ watch(
   { immediate: true },
 )
 watch(
-  [view, range, q],
+  [view, range, q, platform],
   async () => {
     await current.value.reload()
     await countOutside()
@@ -206,6 +211,16 @@ const countText = computed(() => {
       <NDatePicker v-model:value="range" type="daterange" size="small" clearable :start-placeholder="t('history.from')" :end-placeholder="t('history.to')" style="max-width: 280px" />
       <NButton size="small" text type="primary" @click="lastSevenDays">{{ t('history.last7') }}</NButton>
       <NButton v-if="range" size="small" text type="primary" @click="range = null">{{ t('history.allDates') }}</NButton>
+      <NSelect
+        v-if="view === 'orders'"
+        v-model:value="platform"
+        size="small"
+        :options="platformOptions"
+        :placeholder="t('orders.filter.allMarketplaces')"
+        clearable
+        style="width: 180px"
+        data-test="history-marketplace"
+      />
     </div>
 
     <NAlert v-if="answer" :type="answer.done ? 'success' : 'info'" :show-icon="false" class="answer">
@@ -236,6 +251,7 @@ const countText = computed(() => {
         <div>
           <span class="mono"><HighlightText :text="o.order_sn" :q="q" /></span>
           <NText v-if="pickupCode(o)" type="error"> · <HighlightText :text="pickupCode(o)" :q="q" /></NText>
+          <MarketplaceMark :platform="o.platform" class="row-mark" />
           <NText depth="3" class="meta" tag="div">
             <HighlightText :text="o.shipping_carrier ?? '—'" :q="q" /> · <HighlightText :text="o.owner_user ?? t('history.unclaimed')" :q="q" /> ·
             <HighlightText :text="o.recipient_address?.name ?? '—'" :q="q" />
@@ -261,6 +277,9 @@ const countText = computed(() => {
 </template>
 
 <style scoped>
+.row-mark {
+  margin-left: 6px;
+}
 .search {
   margin-bottom: 10px;
 }

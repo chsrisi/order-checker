@@ -36,6 +36,8 @@ class HistoryFilter:
     day_from: Optional[date] = None
     day_to: Optional[date] = None
     q: Optional[str] = None
+    # Orders only (T18.9): where the buyer ordered. Scans have no marketplace.
+    platform: Optional[str] = None
 
     def time_conditions(self, column) -> list:
         conditions = []
@@ -78,6 +80,8 @@ def order_conditions(f: HistoryFilter) -> list:
         conditions.append(
             MarketplaceOrder.order_sn.in_(select(days.c.order_sn).where(*_in_days(days.c.day, f)))
         )
+    if f.platform:
+        conditions.append(MarketplaceOrder.platform == f.platform)
     if f.pattern:
         conditions.append(
             or_(
