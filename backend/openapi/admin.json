@@ -2157,6 +2157,18 @@
       },
       "ShopeeOrderResponse": {
         "properties": {
+          "delivery_option": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The delivery speed the buyer chose, when the marketplace names it.",
+            "title": "Delivery Option"
+          },
           "done": {
             "default": false,
             "title": "Done",
@@ -2202,6 +2214,12 @@
               }
             ],
             "title": "Owner User"
+          },
+          "platform": {
+            "default": "shopee",
+            "description": "Where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`. Show an unfamiliar value as it is.",
+            "title": "Platform",
+            "type": "string"
           },
           "recipient_address": {
             "anyOf": [

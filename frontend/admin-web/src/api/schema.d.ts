@@ -2283,6 +2283,11 @@ export interface components {
         /** ShopeeOrderResponse */
         ShopeeOrderResponse: {
             /**
+             * Delivery Option
+             * @description The delivery speed the buyer chose, when the marketplace names it.
+             */
+            delivery_option?: string | null;
+            /**
              * Done
              * @default false
              */
@@ -2297,6 +2302,12 @@ export interface components {
             order_sn: string;
             /** Owner User */
             owner_user?: string | null;
+            /**
+             * Platform
+             * @description Where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`. Show an unfamiliar value as it is.
+             * @default shopee
+             */
+            platform: string;
             recipient_address?: components["schemas"]["ShopeeOrderRecipientResponse"] | null;
             /**
              * Ship By

@@ -29,7 +29,7 @@ def _catalog(items=None):
 
 
 def _rows(lines, catalog=None):
-    got = _components(N(item_list=lines), catalog or _catalog())
+    got = _components(N(item_list=lines, source="shopee"), catalog or _catalog())
     return [(c.component_sku, c.component_name, c.quantity) for c in got]
 
 

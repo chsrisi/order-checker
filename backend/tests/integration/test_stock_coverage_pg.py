@@ -15,7 +15,7 @@ from src.models import (
     MarketplaceOrderLine,
 )
 from src.services import queries
-from src.services.order_payload import _Catalog, _components
+from src.services.order_payload import _Catalog, _components, listing_key
 
 from .factories import add_item, add_order, add_stock
 
@@ -110,7 +110,9 @@ def test_same_parts_as_the_order_payload_on_the_dev_seed(pg_session_factory):
         orders = db.execute(select(MarketplaceOrder)).scalars().all()
         catalog = _Catalog(db)
         lines = [line for o in orders for line in o.item_list or []]
-        catalog.load_marketplace(r.model_id or r.item_id for r in lines)
+        catalog.load_marketplace(
+            listing_key(o.source, r) for o in orders for r in o.item_list or []
+        )
         catalog.load_standard_closure(
             {r.model_sku or r.item_sku for r in lines}
             | {c for bom in catalog.marketplace.values() if bom for c, _ in bom[2]}

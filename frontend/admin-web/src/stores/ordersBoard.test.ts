@@ -32,7 +32,7 @@ describe('orders board close review', () => {
   })
 })
 
-const order = (sn: string, extra: Partial<Order> = {}): Order => ({ order_sn: sn, ship_by: '2026-11-25T00:00:00Z', status: 'READY_TO_SHIP', done: false, ...extra })
+const order = (sn: string, extra: Partial<Order> = {}): Order => ({ order_sn: sn, platform: 'shopee', ship_by: '2026-11-25T00:00:00Z', status: 'READY_TO_SHIP', done: false, ...extra })
 
 describe('orders board jump to an order (T15.2)', () => {
   beforeEach(() => {

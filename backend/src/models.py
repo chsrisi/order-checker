@@ -474,11 +474,23 @@ class RefreshToken(Base):
     agent: Mapped[Optional[str]] = mapped_column(String)
 
 
+# The marketplace connection an order or a listing comes from (P-286). A sync only ever touches
+# its own source's orders.
+SOURCE_SHOPEE = "shopee"
+
+
 # marketplace
 class MarketplaceOrder(Base):
     __tablename__ = "orders"
     __table_args__ = {"schema": "marketplace"}
+    # One number, one order, whatever the marketplace: a scan holds nothing else (P-286).
     order_sn: Mapped[str] = mapped_column(String, index=True, primary_key=True)
+    source: Mapped[str] = mapped_column(String, default=SOURCE_SHOPEE)
+    # Where the buyer ordered, for people: shopee, tokopedia, tiktok_shop, ...
+    platform: Mapped[str] = mapped_column(String, default="shopee")
+    # The marketplace's own status, where ``status`` holds its Shopee equivalent.
+    marketplace_status: Mapped[Optional[str]] = mapped_column(String)
+    delivery_option: Mapped[Optional[str]] = mapped_column(String)
     split_up: Mapped[bool] = mapped_column(Boolean)
     ship_by: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     owner_user: Mapped[Optional[str]] = mapped_column(ForeignKey("auth.users.username"))
@@ -865,10 +877,6 @@ class BOMDetail(Base):
     component_sku: Mapped[str] = mapped_column(String, ForeignKey("warehouse.items.sku"))
     quantity_standard: Mapped[int] = mapped_column(Integer)
     is_not_primary_child: Mapped[Optional[bool]] = mapped_column(Boolean)
-
-
-# The marketplace connection a listing comes from (P-286).
-SOURCE_SHOPEE = "shopee"
 
 
 class ListingBOM(Base):
@@ -1286,6 +1294,14 @@ class ShopeeOrderInfoResponse(BaseModel):
 
 class ShopeeOrderResponse(BaseModel):
     order_sn: str
+    platform: str = Field(
+        "shopee",
+        description="Where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`. Show an "
+        "unfamiliar value as it is.",
+    )
+    delivery_option: Optional[str] = Field(
+        None, description="The delivery speed the buyer chose, when the marketplace names it."
+    )
     split_up: Optional[bool] = None
     status: str
     ship_by: UTCDateTime

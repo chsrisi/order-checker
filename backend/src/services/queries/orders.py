@@ -6,6 +6,7 @@ from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import selectinload
 
 from ...models import (
+    SOURCE_SHOPEE,
     PickItemEntry,
     User,
     MarketplaceOrder,
@@ -291,6 +292,18 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
         for order_details_list, tracking_map, fail_pkgs in chunk_results:
             for order_detail in order_details_list:
                 db_order = existing_orders.get(order_detail.order_sn)
+                if db_order is not None and db_order.source != SOURCE_SHOPEE:
+                    # Two marketplaces with one number (P-286): keep the order we have.
+                    logger.error(
+                        "marketplace_order_conflict",
+                        extra={
+                            "event": "marketplace.order_conflict",
+                            "order_sn": order_detail.order_sn,
+                            "source": SOURCE_SHOPEE,
+                            "kept": db_order.source,
+                        },
+                    )
+                    continue
                 carrier = (
                     order_detail.package_list[0].shipping_carrier
                     if order_detail.package_list
@@ -299,7 +312,12 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
                 keep_buyer_data = True
 
                 if not db_order:
-                    db_order = MarketplaceOrder(order_sn=order_detail.order_sn, owner_user=None)
+                    db_order = MarketplaceOrder(
+                        order_sn=order_detail.order_sn,
+                        source=SOURCE_SHOPEE,
+                        platform="shopee",
+                        owner_user=None,
+                    )
                     db.add(db_order)
                     if order_detail.recipient_address:
                         db.add(
@@ -393,11 +411,13 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
 
 def local_active_order_sns(exclude: Iterable[str] = ()) -> list[str]:
     """Orders the database still treats as open, whatever their age (T4.8 / F-M2), so a
-    sync can refresh them even when they fall outside the Shopee list window."""
+    sync can refresh them even when they fall outside the Shopee list window. Shopee's own
+    orders only: another marketplace's number must never reach Shopee (P-272)."""
     excluded = set(exclude)
     with get_db() as db:
         sns = db.execute(
             select(MarketplaceOrder.order_sn).filter(
+                MarketplaceOrder.source == SOURCE_SHOPEE,
                 MarketplaceOrder.done == False,  # noqa: E712
                 MarketplaceOrder.status.in_(ACTIVE_ORDER_STATUSES),
             )
@@ -406,12 +426,14 @@ def local_active_order_sns(exclude: Iterable[str] = ()) -> list[str]:
 
 
 def multi_package_order_sns() -> list[str]:
-    """Orders with more than one stored package row: the ones a re-arranged shipment may have
+    """Shopee orders with more than one stored package row: the ones a re-arranged shipment may have
     left a stale row on (T16.5). Read by `scripts.reconcile_packages`."""
     with get_db() as db:
         return list(
             db.execute(
                 select(MarketplacePackage.order_sn)
+                .join(MarketplaceOrder, MarketplaceOrder.order_sn == MarketplacePackage.order_sn)
+                .where(MarketplaceOrder.source == SOURCE_SHOPEE)
                 .group_by(MarketplacePackage.order_sn)
                 .having(func.count(MarketplacePackage.id) > 1)
                 .order_by(MarketplacePackage.order_sn)

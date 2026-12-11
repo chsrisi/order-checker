@@ -184,7 +184,11 @@ an `active` device asks with `needs_token`, replaced on each new issue, cleared 
 (never set: revocation deletes rows); `ip_address`, `agent` nullable (never written; the
 session holds them).
 
-**`marketplace.orders`** (schema `shopee` before `8c1f5d3e7a92`): `order_sn` PK; `split_up` bool; `ship_by` (from Shopee `ship_by_date`;
+**`marketplace.orders`** (schema `shopee` before `8c1f5d3e7a92`): `order_sn` PK, one number across
+all marketplaces; `source` (the connection: `shopee`; a sync touches only its own source's
+orders); `platform` (where the buyer ordered, for people: `shopee`, `tokopedia`, `tiktok_shop`);
+`marketplace_status` nullable (the marketplace's own status where `status` holds its Shopee
+equivalent); `delivery_option` nullable; `split_up` bool; `ship_by` (from Shopee `ship_by_date`;
 column was `created_at` before migration `bcc1283662c5`); `owner_user` FK → users, nullable
 (claim); `status` (Shopee order status string); `shipping_carrier` nullable (carrier of the
 first package); `done` bool default false; `done_at` nullable.
@@ -296,6 +300,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `d7e9a1c3b5f2` | `auth.devices.config` JSONB nullable (T8.5, additive; downgrade drops the pushed settings, the apps keep what they applied) |
 | `a8c2e4f6b1d3` | `shopee.order_info.superseded_at` (nullable) and unique `(order_sn, package_number)` (T16.2); the upgrade stops with a message if duplicates exist; downgrade drops both |
 | `8c1f5d3e7a92` | Order tables move from schema `shopee` to `marketplace` (`orders`, `packages`, `order_lines`, `recipients`); `warehouse.listing_boms`, `listing_bom_parts` (were `bom_*_marketplace`); marketplace ids as text; drops `warehouse.shopee_items` (T18.1). Code before it can't run on the result; downgrade first (recreates `shopee_items` empty) |
+| `9d2e6f4a8b13` | `marketplace.orders`: `source`, `platform` (existing orders: `shopee`), `marketplace_status`, `delivery_option` (T18.2); the downgrade stops while another marketplace's order is stored |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -560,6 +565,10 @@ only reads the database.
    `SHOPEE_SYNC_WINDOW_DAYS` (2) days, `SHOPEE_PAGE_SIZE` 100). Any failed page → 502 `shopee_fetch_failed`.
 4. Add every locally open order (`done = false`, status active) not in that list, whatever its
    age, so cancellations/shipments of old orders reach the database.
+   Only `source = shopee` orders are ever asked for. A number of 15 or more digits (another
+   marketplace's) is dropped from the request and logged as `shopee.foreign_order_sn`; a Shopee
+   answer for a number another source holds is skipped and logged as `marketplace.order_conflict`
+   (T18.2).
 5. Fetch details in chunks of `SHOPEE_ORDER_CHUNK_SIZE` (50) via `get_order_detail`
    (recipient, note, items, split_up, carrier, packages). For orders **not** in
    `READY_TO_SHIP`, fetch tracking numbers via `logistics/get_mass_tracking_number` in chunks
@@ -651,7 +660,7 @@ superseded and not `INVALID`/`REQUEST_CANCELED`; additive, never filtered, T16.4
 `item_list`, where `item_list` is **expanded to warehouse components**:
 
 1. For each sold item: `sku = model_sku or item_sku`, `listing_id = model_id or item_id`,
-   `qty = model_quantity_purchased or 1`.
+   `qty = model_quantity_purchased or 1`. BOMs are looked up by the order's `source` too.
 2. If a marketplace BOM exists for `listing_id`: total = `qty × header.quantity_standard`;
    each detail contributes `standard_leaves(component, detail.quantity_standard × total)`.
    A marketplace BOM with no details yields one leaf `MP:<listing_id>`.

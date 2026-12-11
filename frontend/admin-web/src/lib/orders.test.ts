@@ -25,6 +25,7 @@ import {
 
 const order = (sn: string, extra: Partial<Order> = {}): Order => ({
   order_sn: sn,
+  platform: 'shopee',
   ship_by: '2026-11-25T00:00:00Z',
   status: 'READY_TO_SHIP',
   done: false,

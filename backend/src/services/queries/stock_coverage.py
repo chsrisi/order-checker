@@ -23,7 +23,7 @@ from .engine import get_db
 _PARTS_SOLD = text(
     """
 WITH RECURSIVE lines AS (
-  SELECT l.id AS line_id,
+  SELECT l.id AS line_id, o.source,
          coalesce(l.model_id, l.item_id) AS listing_id,
          coalesce(nullif(l.model_sku, ''), nullif(l.item_sku, '')) AS sku
   FROM marketplace.order_lines l
@@ -32,12 +32,12 @@ WITH RECURSIVE lines AS (
 ), seeds(line_id, sku) AS (
   SELECT lines.line_id, d.component_sku
   FROM lines JOIN warehouse.listing_bom_parts d
-    ON d.source = 'shopee' AND d.listing_id = lines.listing_id
+    ON d.source = lines.source AND d.listing_id = lines.listing_id
   UNION
   SELECT lines.line_id, lines.sku FROM lines
   WHERE lines.sku IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM warehouse.listing_boms m
-                    WHERE m.source = 'shopee' AND m.listing_id = lines.listing_id)
+                    WHERE m.source = lines.source AND m.listing_id = lines.listing_id)
 ), parts(line_id, sku) AS (
   SELECT line_id, sku FROM seeds
   UNION

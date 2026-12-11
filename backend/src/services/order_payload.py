@@ -22,11 +22,10 @@ from __future__ import annotations
 
 from typing import Iterable, Optional
 
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
 from ..models import (
-    SOURCE_SHOPEE,
     BOMDetail,
     ListingBOMPart,
     BOMHeader,
@@ -41,6 +40,14 @@ from ..models import (
 
 Leaf = tuple[str, str, int, Optional[str]]  # sku, name, quantity, location
 
+ListingKey = tuple[str, str]  # source, listing id
+
+
+def listing_key(source: str, line) -> Optional[ListingKey]:
+    """What a sold line's BOM is stored under: its variant, or the listing without variants."""
+    listing_id = line.model_id or line.item_id
+    return (source, listing_id) if listing_id else None
+
 
 class _Catalog:
     """Per-request cache of BOMs and warehouse items."""
@@ -50,20 +57,18 @@ class _Catalog:
         self.items: dict[str, Optional[WarehouseItem]] = {}
         # sku -> [(component_sku, quantity_standard)], [] for an empty BOM, None for no BOM
         self.standard: dict[str, Optional[list[tuple[str, int]]]] = {}
-        # listing id -> (name, multiplier, [(component_sku, qty)]), None for no BOM
-        self.marketplace: dict[str, Optional[tuple[str, int, list[tuple[str, int]]]]] = {}
+        # (source, listing id) -> (name, multiplier, [(component_sku, qty)]), None for no BOM
+        self.marketplace: dict[ListingKey, Optional[tuple[str, int, list[tuple[str, int]]]]] = {}
 
-    def load_marketplace(self, ids: Iterable[str | None]) -> None:
-        missing = {i for i in ids if i and i not in self.marketplace}
+    def load_marketplace(self, keys: Iterable[ListingKey | None]) -> None:
+        missing = {k for k in keys if k and k not in self.marketplace}
         if not missing:
             return
         headers = self.db.execute(
-            select(ListingBOM).filter(
-                ListingBOM.source == SOURCE_SHOPEE, ListingBOM.listing_id.in_(missing)
-            )
+            select(ListingBOM).filter(tuple_(ListingBOM.source, ListingBOM.listing_id).in_(missing))
         ).scalars()
-        found: dict[str, tuple[str, int, list[tuple[str, int]]]] = {
-            h.listing_id: (
+        found: dict[ListingKey, tuple[str, int, list[tuple[str, int]]]] = {
+            (h.source, h.listing_id): (
                 h.item_name or f"Marketplace Item {h.listing_id}",
                 h.quantity_standard or 1,
                 [],
@@ -73,16 +78,15 @@ class _Catalog:
         if found:
             details = self.db.execute(
                 select(ListingBOMPart)
-                .filter(
-                    ListingBOMPart.source == SOURCE_SHOPEE,
-                    ListingBOMPart.listing_id.in_(list(found)),
-                )
+                .filter(tuple_(ListingBOMPart.source, ListingBOMPart.listing_id).in_(list(found)))
                 .order_by(ListingBOMPart.id)
             ).scalars()
             for d in details:
-                found[d.listing_id][2].append((d.component_sku, d.quantity_standard or 1))
-        for i in missing:
-            self.marketplace[i] = found.get(i)
+                found[(d.source, d.listing_id)][2].append(
+                    (d.component_sku, d.quantity_standard or 1)
+                )
+        for key in missing:
+            self.marketplace[key] = found.get(key)
 
     def load_standard_closure(self, skus: Iterable[str]) -> None:
         """Load standard BOMs for ``skus`` and, level by level, for all their components."""
@@ -152,14 +156,14 @@ class _Catalog:
         name = (item.item_name if item else None) or fallback_name or sku
         return [(sku, name, qty, self._item_location(sku))]
 
-    def marketplace_leaves(self, listing_id: str, qty: int) -> Optional[list[Leaf]]:
-        bom = self.marketplace.get(listing_id)
+    def marketplace_leaves(self, key: ListingKey, qty: int) -> Optional[list[Leaf]]:
+        bom = self.marketplace.get(key)
         if bom is None:
             return None
         name, multiplier, children = bom
         total = qty * multiplier
         if not children:
-            mp_sku = f"MP:{listing_id}"
+            mp_sku = f"MP:{key[1]}"
             return [(mp_sku, name, total, None)]
         leaves: list[Leaf] = []
         for child, quantity in children:
@@ -179,9 +183,9 @@ def _components(order: MarketplaceOrder, catalog: _Catalog) -> list[ShopeeOrderI
     totals: dict[tuple[str, str, Optional[str]], int] = {}
     for raw in order.item_list or []:
         sku = raw.model_sku or raw.item_sku or ""
-        listing_id = raw.model_id or raw.item_id
+        listing = listing_key(order.source, raw)
         qty = raw.model_quantity_purchased or 1
-        leaves = catalog.marketplace_leaves(listing_id, qty) if listing_id else None
+        leaves = catalog.marketplace_leaves(listing, qty) if listing else None
         if leaves is None:
             leaves = catalog.expand_line(sku, qty, _listing_name(raw))
         for leaf_sku, name, quantity, location in leaves:
@@ -231,7 +235,9 @@ def item_parts(
 def build_order_responses(db: Session, orders: list[MarketplaceOrder]) -> list[ShopeeOrderResponse]:
     catalog = _Catalog(db)
     raws = [raw for order in orders for raw in order.item_list or []]
-    catalog.load_marketplace(raw.model_id or raw.item_id for raw in raws)
+    catalog.load_marketplace(
+        listing_key(order.source, raw) for order in orders for raw in order.item_list or []
+    )
     mp_children = [c for bom in catalog.marketplace.values() if bom for c, _ in bom[2]]
     raw_skus = [raw.model_sku or raw.item_sku or "" for raw in raws]
     catalog.load_standard_closure([*mp_children, *raw_skus])
@@ -243,6 +249,8 @@ def build_order_responses(db: Session, orders: list[MarketplaceOrder]) -> list[S
         responses.append(
             ShopeeOrderResponse(
                 order_sn=order.order_sn,
+                platform=order.platform,
+                delivery_option=order.delivery_option,
                 split_up=order.split_up,
                 status=order.status,
                 ship_by=order.ship_by,

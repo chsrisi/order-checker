@@ -32,10 +32,14 @@ def add_order(
     recipient=False,
     note=None,
     carrier=None,
+    source="shopee",
+    platform=None,
 ):
     db.add(
         MarketplaceOrder(
             order_sn=order_sn,
+            source=source,
+            platform=platform or source,
             split_up=False,
             ship_by=ship_by or datetime.now(UTC) + timedelta(days=1),
             owner_user=owner,

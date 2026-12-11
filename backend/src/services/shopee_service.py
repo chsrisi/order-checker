@@ -33,6 +33,8 @@ logger = logging.getLogger("backend.services.shopee")
 # What a Shopee order number looks like (YYMMDD + letters and digits). A scan that doesn't
 # match is never sent to Shopee by the claim lookup (P-57).
 ORDER_SN_SHAPE = re.compile(r"\d{6}[0-9A-Z]{2,26}")
+# Another marketplace's order number: TikTok Shop's are 18 digits, Shopee's 14 characters (F35).
+FOREIGN_ORDER_SN = re.compile(r"\d{15,}")
 # Shopee's answer for an order number it doesn't know (SHOPEE_CLAIM_DELTA CQ8).
 SHOPEE_NOT_FOUND_ERRORS = frozenset({"error_not_found"})
 
@@ -380,7 +382,20 @@ async def fetch_sns_for_status(status: str, time_from: int, now: int) -> list[st
 async def fetch_chunk_details(
     chunk: list[str],
 ) -> tuple[list[ShpOrderDetails], dict[str, tuple[str, str | None]], set[str]]:
-    """Worker to fetch details and tracking numbers for a chunk of 50 orders."""
+    """Worker to fetch details and tracking numbers for a chunk of 50 orders.
+
+    A number that can't be Shopee's is left out (P-272): one unknown number may fail the request
+    for the whole chunk. The callers already ask for Shopee's orders only; this is the last guard.
+    """
+    foreign = [sn for sn in chunk if FOREIGN_ORDER_SN.fullmatch(sn)]
+    if foreign:
+        logger.error(
+            "shopee_foreign_order_sn",
+            extra={"event": "shopee.foreign_order_sn", "order_sns": foreign},
+        )
+        chunk = [sn for sn in chunk if sn not in foreign]
+    if not chunk:
+        return [], {}, set()
     sn_str = ",".join(chunk)
 
     async with SHOPEE_SEMAPHORE:
@@ -646,7 +661,7 @@ async def _claim_after_lookup(order_sn: str, username: str) -> bool:
     Runs under the sync lock, so it never races a sync storing the same order. Any Shopee
     failure leaves the answer at 404 (logged), never a new status on ``acquire``.
     """
-    if not ORDER_SN_SHAPE.fullmatch(order_sn):
+    if not ORDER_SN_SHAPE.fullmatch(order_sn) or FOREIGN_ORDER_SN.fullmatch(order_sn):
         return False
     if cache_mgr.is_token_fatal():
         logger.warning(
