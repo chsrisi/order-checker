@@ -257,3 +257,42 @@ def test_shopee_orders_are_not_read_again_from_tiktok(pg_session_factory):
         db.commit()
     store(tt(), tt("IN_TRANSIT", order_id="579000000000000002"))
     assert queries.open_tiktok_order_ids() == [TT]
+
+
+async def test_a_scanned_tiktok_order_is_fetched_stored_and_claimed(
+    pg_session_factory, monkeypatch
+):
+    """T18.6: the whole claim path with the real store, TikTok answered by a stub."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from src.services import shopee_service
+    from src.services.managers.shopee_cache_manager import ShopeeOrderCacheManager
+    from src.services.tiktok import sync as sy
+    from src.services.tiktok.tokens import TikTokAuth
+
+    with pg_session_factory() as db:
+        add_user(db, "alice")
+        db.commit()
+
+    class Tokens:
+        async def current(self, client):
+            return TikTokAuth("AT", "RT", 2_000_000_000, 2_000_000_000, "7", "c")
+
+    class Client:
+        async def get_orders(self, token, cipher, ids):
+            return [tt()] if ids == [TT] else []
+
+    monkeypatch.setattr(sy, "sync_mode", lambda: sy.ON)
+    monkeypatch.setattr(sy, "_app_sync", lambda: SimpleNamespace(tokens=Tokens(), client=Client()))
+    monkeypatch.setattr(sy.conn_mgr, "broadcast", AsyncMock())
+    monkeypatch.setattr(sy.conn_mgr, "send_to_user", AsyncMock())
+    monkeypatch.setattr(shopee_service, "cache_mgr", ShopeeOrderCacheManager())
+    monkeypatch.setattr(
+        shopee_service, "fetch_chunk_details", AsyncMock(side_effect=AssertionError)
+    )
+
+    await shopee_service.acquire_order(TT, "alice")
+    with pg_session_factory() as db:
+        order = db.get(MarketplaceOrder, TT)
+        assert (order.owner_user, order.source, order.platform) == ("alice", "tiktok", "tokopedia")

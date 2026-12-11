@@ -621,8 +621,16 @@ sync is not marked complete.
   holder's username, T12.3; v1's body is unchanged). Claiming ignores `status` and `ship_by`.
   On success the sync cache is invalidated and the caller plus admins get
   `orders_update`.
-- **One-order lookup** (T12.1, P-57): when the claim finds no row, the SN looks like a Shopee
-  order number (`\d{6}[0-9A-Z]{2,26}`) and the token circuit is closed, the server takes
+- **One-order lookup** (T12.1, P-57; T18.6, P-281): when the claim finds no row, the code's
+  shape picks the marketplace to ask, and nobody else is asked: 14 characters starting with six
+  digits (`\d{6}[0-9A-Z]{8}`) → Shopee; 18 digits → TikTok Shop; anything else (a 12-digit
+  J&T Cargo number, a 19-digit package id, a SKU) → nobody, 404. **TikTok:** only while
+  `TIKTOK_SYNC` is `on`, under the TikTok sync's lock: claim again, `tiktok.sync.lookup_order`
+  reads that order by id, stores it with `store_tiktok_orders` (same rules and frames as a
+  run), and the claim succeeds only if the order is now stored and active; a stub, a
+  cancelled or shipped order, `NEEDS_ATTENTION` or any failure answers 404 (logs
+  `tiktok.claim_lookup` with `found`, or `tiktok.claim_lookup.failed`). **Shopee:** if the
+  token circuit is closed, the server takes
   `cache_mgr.lock`, claims again (a sync may have stored it meanwhile), then asks Shopee for
   that order alone (`fetch_chunk_details([sn])`, tracking numbers included) and stores it with
   `sync_shopee_orders_to_db` (claimers of orders it took off the active list get

@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from collections import Counter
 from dataclasses import dataclass, field
@@ -48,6 +49,9 @@ KEY_CURSOR = "tiktok:sync:cursor:{mode}"
 KEY_REREAD = "tiktok:sync:reread:{mode}"
 KEY_LAST_GOOD = "tiktok:sync:last_good"
 KEY_TOKOPEDIA_SEEN = "tiktok:sync:tokopedia_seen"
+
+# What a TikTok Shop order id looks like (findings F20, F29); Shopee's are 14 characters (P-281).
+ORDER_ID_SHAPE = re.compile(r"\d{18}")
 
 
 def sync_mode() -> str:
@@ -307,3 +311,62 @@ async def auto_sync_task(interval: Optional[float] = None) -> None:
             await sync_now()
     except asyncio.CancelledError:
         logger.info("TikTok auto-sync task cancelled")
+
+
+# --- one order, for a claim the database missed (T18.6, P-281) ------------------------------
+
+
+@dataclass(frozen=True)
+class Lookup:
+    found: bool
+    status: Optional[str] = None
+
+
+def lookup_lock() -> asyncio.Lock:
+    """The sync's lock: a lookup never races a run storing the same order."""
+    return _lock
+
+
+async def lookup_order(order_id: str) -> Optional[Lookup]:
+    """Ask TikTok for one order and store it like the sync would. Call it holding
+    ``lookup_lock()``. ``None`` when TikTok wasn't asked (the sync isn't ``on``, the code isn't
+    an order id) or the call failed (logged); the claim then stays "not found"."""
+    if not ORDER_ID_SHAPE.fullmatch(order_id) or sync_mode() != ON:
+        return None
+    try:
+        sync = _app_sync()
+        auth = await sync.tokens.current(sync.client)
+        found = await sync.client.get_orders(auth.access_token, auth.shop_cipher, [order_id])
+    except Exception as exc:
+        logger.warning(
+            "tiktok_claim_lookup_failed",
+            extra={
+                "event": "tiktok.claim_lookup.failed",
+                "order_sn": order_id,
+                "error": type(exc).__name__,
+                "detail": str(exc)[:200] if isinstance(exc, TikTokError) else None,
+            },
+        )
+        return None
+    mapped = [m for m in (map_order(o) for o in found) if m is not None and m.order_id == order_id]
+    if not mapped:
+        logger.info(
+            "tiktok_claim_lookup",
+            extra={"event": "tiktok.claim_lookup", "order_sn": order_id, "found": False},
+        )
+        return Lookup(found=False)
+    stored = await _store_in_db(mapped)
+    await _after_store(stored)
+    stored_now = stored.inserted + stored.updated > 0
+    status = mapped[0].status if stored_now else None
+    logger.info(
+        "tiktok_claim_lookup",
+        extra={
+            "event": "tiktok.claim_lookup",
+            "order_sn": order_id,
+            "found": True,
+            "order_status": mapped[0].marketplace_status,
+            "stored": stored_now,
+        },
+    )
+    return Lookup(found=True, status=status)

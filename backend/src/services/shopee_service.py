@@ -27,12 +27,13 @@ from ..timezone import SHOPEE_AUTO_SYNC_PAUSE, in_daily_window
 from ..permissions import Perm, has
 from . import queries, shopee_ip
 from .order_payload import build_order_responses
+from .tiktok import sync as tiktok_sync
 
 logger = logging.getLogger("backend.services.shopee")
 
-# What a Shopee order number looks like (YYMMDD + letters and digits). A scan that doesn't
-# match is never sent to Shopee by the claim lookup (P-57).
-ORDER_SN_SHAPE = re.compile(r"\d{6}[0-9A-Z]{2,26}")
+# What a Shopee order number looks like: YYMMDD + 8 letters and digits, 14 characters (F35,
+# P-281). A scan that doesn't match is never sent to Shopee by the claim lookup (P-57).
+ORDER_SN_SHAPE = re.compile(r"\d{6}[0-9A-Z]{8}")
 # Another marketplace's order number: TikTok Shop's are 18 digits, Shopee's 14 characters (F35).
 FOREIGN_ORDER_SN = re.compile(r"\d{15,}")
 # Shopee's answer for an order number it doesn't know (SHOPEE_CLAIM_DELTA CQ8).
@@ -656,12 +657,16 @@ def _log_lookup(order_sn: str, found: bool, **extra: Any) -> None:
 
 
 async def _claim_after_lookup(order_sn: str, username: str) -> bool:
-    """P-57: the database lacks the order; ask Shopee for it alone, store it, claim it.
+    """P-57: the database lacks the order; ask its marketplace for it alone, store it, claim it.
 
-    Runs under the sync lock, so it never races a sync storing the same order. Any Shopee
-    failure leaves the answer at 404 (logged), never a new status on ``acquire``.
+    The code's shape picks the marketplace (P-281): 14 characters starting with six digits
+    asks Shopee, 18 digits asks TikTok Shop, anything else asks nobody. Runs under that sync's
+    lock, so it never races a sync storing the same order. Any failure leaves the answer at
+    404 (logged), never a new status on ``acquire``.
     """
-    if not ORDER_SN_SHAPE.fullmatch(order_sn) or FOREIGN_ORDER_SN.fullmatch(order_sn):
+    if tiktok_sync.ORDER_ID_SHAPE.fullmatch(order_sn):
+        return await _claim_after_tiktok_lookup(order_sn, username)
+    if not ORDER_SN_SHAPE.fullmatch(order_sn):
         return False
     if cache_mgr.is_token_fatal():
         logger.warning(
@@ -713,6 +718,21 @@ async def _claim_after_lookup(order_sn: str, username: str) -> bool:
     for owner in stale:
         await conn_mgr.send_to_user(WSMessageType.ORDERS, username=owner)
     return claimed
+
+
+async def _claim_after_tiktok_lookup(order_id: str, username: str) -> bool:
+    """T18.6: the same for a TikTok Shop order, while its sync is on."""
+    async with tiktok_sync.lookup_lock():
+        if await _claim(order_id, username):  # a sync stored it while we waited
+            return True
+        found = await tiktok_sync.lookup_order(order_id)
+        # Only an order stored now and open is claimed; a shipped or cancelled one would be on
+        # nobody's list, so the worker sees "not found" as before.
+        return bool(
+            found
+            and found.status in queries.ACTIVE_ORDER_STATUSES
+            and await _claim(order_id, username)
+        )
 
 
 async def acquire_order(order_sn: str, username: str) -> None:
