@@ -336,3 +336,52 @@ def test_marketplace_schema_migration_refuses_another_marketplaces_bom(pg_url):
         reset_schemas(engine)
         command.upgrade(alembic_config(pg_url), "head")
         engine.dispose()
+
+
+def test_marketplace_schema_round_trip_keeps_tiktok_listing_boms(pg_url):
+    """T18.12: a rollback after TikTok listing BOMs were imported must not block the next deploy.
+    The downgrade tags them `v3:tiktok`, which the old version never reads, and the upgrade takes
+    exactly that tag back; free text other than Shopee still stops it."""
+    from alembic import command
+
+    engine = create_engine(pg_url)
+    try:
+        reset_schemas(engine)
+        cfg = alembic_config(pg_url)
+        command.upgrade(cfg, "9d2e6f4a8b13")
+        _exec(
+            engine,
+            "INSERT INTO warehouse.items (sku) VALUES ('A'), ('B')",
+            "INSERT INTO warehouse.listing_boms (source, listing_id) VALUES"
+            " ('shopee', '987654321098'), ('tiktok', '1729000000000000001')",
+            "INSERT INTO warehouse.listing_bom_parts (source, listing_id, component_sku) VALUES"
+            " ('shopee', '987654321098', 'A'), ('tiktok', '1729000000000000001', 'B')",
+        )
+        command.downgrade(cfg, "a8c2e4f6b1d3")
+        assert _rows(
+            engine,
+            "SELECT shopee_id, marketplace FROM warehouse.bom_headers_marketplace ORDER BY 1",
+        ) == [(987654321098, "SHOPEE"), (1729000000000000001, "v3:tiktok")]
+
+        command.upgrade(cfg, "9d2e6f4a8b13")
+        assert _rows(
+            engine, "SELECT source, listing_id FROM warehouse.listing_boms ORDER BY listing_id"
+        ) == [("tiktok", "1729000000000000001"), ("shopee", "987654321098")]
+        assert _rows(
+            engine,
+            "SELECT source, listing_id, component_sku FROM warehouse.listing_bom_parts"
+            " ORDER BY component_sku",
+        ) == [("shopee", "987654321098", "A"), ("tiktok", "1729000000000000001", "B")]
+
+        command.downgrade(cfg, "a8c2e4f6b1d3")
+        _exec(
+            engine,
+            "UPDATE warehouse.bom_headers_marketplace SET marketplace = 'v3:Tik Tok'"
+            " WHERE marketplace = 'v3:tiktok'",
+        )
+        with pytest.raises(RuntimeError, match="v3:Tik Tok"):
+            command.upgrade(cfg, "head")
+    finally:
+        reset_schemas(engine)
+        command.upgrade(alembic_config(pg_url), "head")
+        engine.dispose()

@@ -12,7 +12,8 @@ Renames only (P-271): no row is copied, every key and link is kept.
 - warehouse.shopee_items, which nothing read, is dropped. The workbook can recreate its data.
 
 The code before this revision can't run on the result: downgrade before rolling back. The
-downgrade recreates shopee_items empty and loses nothing else.
+downgrade recreates shopee_items empty and loses nothing else: a listing BOM of another
+marketplace is tagged ``v3:<source>`` and comes back as it was (BACK_TAG).
 
 Revision ID: 8c1f5d3e7a92
 Revises: a8c2e4f6b1d3
@@ -78,6 +79,12 @@ def _drop_schema_if_ours(schema: str) -> None:
         op.execute(f'DROP SCHEMA "{schema}"')
 
 
+# The old version never reads `marketplace`. A downgrade writes `v3:<source>` there for a listing
+# BOM of another marketplace (imported for TikTok, T18.7), and the upgrade takes exactly that
+# back, so a rollback doesn't block the next deploy (T18.12). Other free text still stops it.
+BACK_TAG = "^v3:[a-z_]+$"
+
+
 def upgrade() -> None:
     bind = op.get_bind()
     odd = (
@@ -85,6 +92,7 @@ def upgrade() -> None:
             sa.text(
                 "SELECT DISTINCT marketplace FROM warehouse.bom_headers_marketplace"
                 " WHERE lower(trim(coalesce(marketplace, ''))) NOT IN ('', 'shopee')"
+                f" AND marketplace !~ '{BACK_TAG}'"
                 " ORDER BY 1 LIMIT 10"
             )
         )
@@ -122,7 +130,15 @@ def upgrade() -> None:
         op.execute(f"ALTER TABLE {table} RENAME shopee_id TO listing_id")
         op.execute(f"ALTER TABLE {table} ALTER listing_id TYPE varchar USING listing_id::text")
         op.execute(f"ALTER TABLE {table} ADD source varchar")
-        op.execute(f"UPDATE {table} SET source = 'shopee'")
+    # A row a downgrade tagged keeps its source (see BACK_TAG); every other row was Shopee's.
+    op.execute(
+        f"UPDATE {BOMS} SET source = CASE WHEN marketplace ~ '{BACK_TAG}'"
+        " THEN substr(marketplace, 4) ELSE 'shopee' END"
+    )
+    op.execute(
+        f"UPDATE {PARTS} p SET source = b.source FROM {BOMS} b WHERE b.listing_id = p.listing_id"
+    )
+    for table in (BOMS, PARTS):
         op.execute(f"ALTER TABLE {table} ALTER source SET NOT NULL")
     op.execute(f"ALTER TABLE {BOMS} DROP CONSTRAINT bom_headers_marketplace_pkey")
     op.execute(
@@ -160,7 +176,10 @@ def downgrade() -> None:
 
     op.execute(f"ALTER TABLE {PARTS} DROP CONSTRAINT {NEW_FK}")
     op.execute(f"ALTER TABLE {BOMS} ADD marketplace varchar")
-    op.execute(f"UPDATE {BOMS} SET marketplace = upper(source)")
+    op.execute(
+        f"UPDATE {BOMS} SET marketplace = CASE WHEN source = 'shopee' THEN 'SHOPEE'"
+        " ELSE 'v3:' || source END"
+    )
     op.execute(f"ALTER TABLE {BOMS} DROP CONSTRAINT listing_boms_pkey")
     for table in (BOMS, PARTS):
         op.execute(f"ALTER TABLE {table} DROP COLUMN source")

@@ -76,6 +76,124 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
+### v3: Tokopedia and TikTok Shop orders (three migrations, no relogin, scanner app afterwards)
+
+The release fills in its version number here and in the `/v2/meta` check (RELEASE.md).
+
+What changes: the server reads Tokopedia and TikTok Shop orders through one TikTok Shop
+connection (IMPLEMENTATION_PLAN step 18), alongside Shopee's. The order tables leave the `shopee`
+schema, marketplace ids become text, and `warehouse.shopee_items` (unused) is dropped. Orders
+the server can't handle and order lines that match no item are listed above the console's Orders
+page. Orders carry their marketplace (console and scanner marks, filters), and Tokopedia's
+instant and same-day orders are tagged as urgent. The workbook import takes a `MarketPlace`
+column. Old route, command and frame names keep working beside the new ones (P-283), so the
+installed scanner app keeps working. Nobody logs in again.
+
+**Migrations:** `8c1f5d3e7a92` (schema, text ids), `9d2e6f4a8b13` (`source`, `platform`,
+`marketplace_status`, `delivery_option`), `ae3f7b5c9d24` (`marketplace.order_issues`). The
+rollback revision is **`a8c2e4f6b1d3`**. The old version can't run on the new schema, so a
+rollback always downgrades first (§3).
+
+It goes live in stages, each on the maintainer's go-ahead, over several days. Every stage can be
+undone as described at its end.
+
+#### Stage 0: before the window
+
+- **Fill in the missing SKUs in Seller Center** (at most 34 TikTok listings, step 18 findings).
+  Their lines would otherwise match no item.
+- **Dry-run the workbook import** on the server (OPERATIONS "Importing warehouse data": *Upload and check*, or the script without `--apply`), with the
+  TikTok listings in the `MarketPlace` column. Fix what it reports.
+- Create **`backend/.secrets/tiktok_app_secret`**, empty for now, with the same owner and mode as
+  the other secrets. `compose.prod.yaml` names it, so the server won't start without the file.
+- In `.env`: `TIKTOK_APP_KEY` and `TIKTOK_SERVICE_ID` from Partner Center, and **`TIKTOK_SYNC=off`**.
+  `TIKTOK_APP_SECRET` stays out of `.env` in production.
+
+#### Stage 1: deploy with the sync off (one window)
+
+§2, with the tunnel override as usual. The log shows the three migrations, then
+`startup_config_accepted`. Nothing calls TikTok yet.
+
+**Smoke test,** in addition to §2:
+
+- `curl -s http://192.168.1.50:8000/v2/meta` shows the new `server_version`.
+- Console, Orders: Shopee orders as before, each with a *Shopee* mark. History → Orders done
+  loads, and its marketplace filter keeps only Shopee orders.
+- The installed scanner app claims, picks and unassigns as before.
+- Apply the workbook import (*Apply*, or the script with `--apply`). Order lines that match no item now show in
+  *Orders need attention* (Shopee ones too, for example the 6 Shopee listings without a SKU).
+
+Rollback: `alembic downgrade a8c2e4f6b1d3`, then check out `v0.11.1` and rebuild (§3).
+`warehouse.shopee_items` comes back empty. TikTok listing BOMs the import added stay, tagged
+`v3:tiktok`: the old version ignores them, and the next upgrade takes them back.
+
+#### Stage 2: connect
+
+1. Put the app secret from Partner Center in `.secrets/tiktok_app_secret` (one line). The server
+   reads it at each call, so no restart is needed.
+2. Run `python -m scripts.tiktok_connect` in the server container and approve in Seller Center
+   (OPERATIONS "TikTok Shop connection").
+3. `python -m scripts.tiktok_connect --status` shows the shop and about 90 days left.
+
+Nothing is read yet while `TIKTOK_SYNC=off`. Undo: cancel the app's access in Seller Center.
+
+#### Stage 3: shadow, at least one day
+
+Set `TIKTOK_SYNC=shadow` in `.env`, then `docker compose -f compose.yaml -f compose.prod.yaml
+up -d` (it recreates `server` with the new setting). Every 5 minutes the server reads and maps
+orders and stores nothing. Each run logs one line:
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml logs --since 1h server | grep '"tiktok.sync.done"'
+```
+
+- The **first** run reads the last 2 days. Its `statuses` count TikTok's own statuses:
+  `AWAITING_SHIPMENT` should match Seller Center's *To ship* (orders unchanged for more than 2
+  days are left out), and `platforms` splits Tokopedia from TikTok Shop. Later runs count only
+  the orders that changed since.
+- `issues` should be empty, or each reason understood. Any `unknown_status` or `bundle` is
+  reported before going on; it names no buyer.
+- No `tiktok.sync.failed` lines. Logged in as dev, the console's Orders page shows no red
+  TikTok alert.
+- `tiktok.tokopedia.first` appears once Tokopedia orders arrive.
+
+Undo: `TIKTOK_SYNC=off`, then `up -d`. Nothing was stored.
+
+#### Stage 4: tell the operators
+
+Before going live, tell the operators:
+
+- From now on, Tokopedia and TikTok Shop orders appear in their list with a marketplace mark,
+  and they're picked like Shopee's.
+- **Stop picking these orders loose:** the order's picks deduct the stock (P-282).
+- Claim by scanning the label. Until device day settles what a Tokopedia label carries (MQ8),
+  if a scan doesn't claim, type the 18-digit order id instead (*Ketik*).
+
+#### Stage 5: on
+
+Set `TIKTOK_SYNC=on`, then `up -d`. The first run reads the last 2 days again, with its own
+cursor; an older open order is fetched when its id is scanned.
+
+- The `tiktok.sync.done` line shows `inserted`; Console Orders shows them with *Tokopedia* /
+  *TikTok Shop* marks, and the same-day ones tagged *Instant / same day*.
+- *Orders need attention*: give each unmatched TikTok line a listing BOM or a SKU (workbook).
+- A test claim with one real order. Then unassign it, or pick it and pack it as usual.
+
+**From here on, rollback is no longer a downgrade:** the downgrade refuses while TikTok orders
+are stored. To stop, set `TIKTOK_SYNC=off` and `up -d`. New orders stop coming; orders already
+stored stay, but no longer change by themselves, so check the open ones against Seller Center.
+A server fix goes forward as a new release.
+
+#### Stage 6: the scanner app, once the server has settled
+
+After some days on `on` with no rollback, publish the new scanner app (RELEASE.md, Android). It
+calls the new route names, which an older server doesn't have, and Android can't go back to an
+earlier version. So it waits until the server is no longer going to roll back.
+
+**Release notes:** Tokopedia and TikTok Shop orders arrive by themselves and are picked like
+Shopee's, each with a marketplace mark. In the console, a marketplace filter, an urgent tag on
+instant and same-day orders, and *Orders need attention* above Orders. The Sync button now says
+*Sync orders*. Operators stop picking these orders loose.
+
 ### v0.11.1: console Finder tray map and tunnel address fixes (no migration, no relogin)
 
 What changes: v0.11.0 shipped two defects. The console's Finder tray never showed its map,
