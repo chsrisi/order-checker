@@ -164,6 +164,7 @@ def report(orders: list[dict[str, Any]]) -> str:
                 codes = {f"mapping failed: {type(e).__name__}"}
             findings.update(codes)
         out.append(f"order lines: {lines}; without a SKU: {missing_sku}; bundles: {bundles}")
+        out.append(listing_summary(members))
         out.append(f"packages per order: {_tally(per_order)}")
         out += [f"{p}: {_tally(c)}" for p, c in sorted(values.items())]
         out.append("orders that don't fit today's tables:")
@@ -177,6 +178,35 @@ def report(orders: list[dict[str, Any]]) -> str:
         share = " | ".join(f"{n}/{len(groups[g])}" for n, g in zip(counts, names, strict=True))
         out.append(f"{path}: {share}{mark}")
     return "\n".join(out)
+
+
+def listing_summary(orders: list[dict[str, Any]]) -> str:
+    """How many listings (variants) the missing SKUs come down to: the size of the clean-up.
+    Order lines are one per unit, so counting lines alone overstates a bulk order."""
+    sold: set[str] = set()
+    missing: Counter[str] = Counter()
+    blocked = live = 0
+    for order in orders:
+        cancelled = order.get("status") == "CANCELLED"
+        lacking = False
+        for line in order.get("line_items") or []:
+            variant = str(line.get("sku_id"))
+            sold.add(variant)
+            if not str(line.get("seller_sku") or "").strip():
+                missing[variant] += 1
+                lacking = True
+        live += not cancelled
+        blocked += lacking and not cancelled
+    total, seen, enough = sum(missing.values()), 0, 0
+    for _, n in missing.most_common():
+        if seen >= 0.8 * total:
+            break
+        seen, enough = seen + n, enough + 1
+    return (
+        f"listings sold: {len(sold)}; without a SKU: {len(missing)} "
+        f"({enough} of them make 80% of those lines); "
+        f"orders not cancelled that have one: {blocked} of {live}"
+    )
 
 
 def _tally(counts: Counter[str]) -> str:

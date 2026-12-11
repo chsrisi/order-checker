@@ -181,3 +181,34 @@ The other open questions of Round 1 stand.
 ### Open questions
 
 CD1–CD4; MQ8 (after the report); MQ1–MQ4, SQ1–SQ5 and "still v3?" as before.
+
+## Round 7 (2026-12-11): the Shopee report
+
+### Received
+
+| Ref | Result | Status |
+|---|---|---|
+| – | The maintainer ran `shopee_format_report.py` on the server: findings F35–F40 | ✅ |
+| MQ11 | Confirmed: `split_up` never meant a real split (F38) | ✅ |
+| MQ8 | Half answered: outbound scans are plain tracking numbers (F36). Left: can an operator **claim** from a Tokopedia label, that is, does it carry the order number as a barcode? | ⚠️ |
+
+### Recommendations changed
+
+- **MQ4: no configurable barcode rules first.** A small fixed rule is enough: 14 characters
+  starting with a date is a Shopee order, 18 digits a TikTok Shop / Tokopedia order, anything
+  else is looked up as a tracking number in both. `ORDER_SN_SHAPE` and the app's `^\d{6}` then
+  stop sending tracking numbers to Shopee.
+- **MQ9: no new tables.** The data is cleaner than assumed, and TikTok's ids can't clash with
+  Shopee's, so the listing BOM tables we have can hold both
+  ([CATALOG_DATA_DISCUSSION.md](CATALOG_DATA_DISCUSSION.md) revision 2).
+- **MQ3:** the cutover for loose picks matters little while only 55 items have stock.
+
+### Open questions
+
+| Ref | Question | Recommendation (working default) | When | Status |
+|---|---|---|---|---|
+| MQ12 | **New.** Do instant and same-day parcels skip the outbound scan on purpose (F37)? | Keep it: the marketplace's status closes them | before planning | ❓ |
+| MQ13 | **New.** Should the sync respect partly cancelled lines (F40)? | Yes, with the Shopee sync refactor; first check whether it ever happens | later | ❓ |
+| MQ9 | How many TikTok Shop / Tokopedia listings lack a SKU? | Run `real_shop.py` once more: it counts them now | before planning | ❓ |
+
+CD1–CD3 (revision 2), MQ1–MQ4, SQ1–SQ5 and "still v3?" stand.

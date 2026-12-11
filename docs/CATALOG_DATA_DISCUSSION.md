@@ -1,7 +1,8 @@
 # Items, BOMs and listings: proposed data form
 
 Side discussion of [MARKETPLACE_DELTA.md](MARKETPLACE_DELTA.md) (MQ2, MQ9). **Proposal
-(2026-12-11), not decided, no code changed.** Code checked on `docs/marketplace-sandbox-session`.
+(2026-12-11), not decided, no code changed. [Revision 2](#6-revision-2-2026-12-11) wins over
+§2–§5.** Code checked on `docs/marketplace-sandbox-session`.
 
 ## 1. The problem
 
@@ -83,3 +84,28 @@ twice.
 | CD2 | Is the form in §2 right? | Yes | ❓ |
 | CD3 | Who sees the unmapped list? | Admins too, unlike the other loud warnings (LQ1): it stops orders being picked, and they know the products | ❓ |
 | CD4 | Drop `shopee_items`, which nothing reads? | Yes, in step 5 | ❓ |
+
+## 6. Revision 2 (2026-12-11)
+
+The report (findings F35–F39) shows less to fix than §1 assumed: no duplicate SKUs, no broken
+BOMs, and 6 Shopee listings to repair. New tables aren't worth a migration, so **keep the tables
+we have and add these rules**:
+
+| What was sold | Where it is defined |
+|---|---|
+| A single item | Its SKU, in Seller Center (TikTok Shop / Tokopedia) or Shopee's console |
+| A set of several items | A listing BOM in the workbook, as for Shopee's 443 today, under TikTok's `sku_id` |
+| Anything else | Unmapped: shown by name, not pickable, listed for fixing |
+
+TikTok's 19-digit ids fit the existing key and can't clash with Shopee's 9 to 12 digits. The
+column is still called `shopee_id`; renaming it can wait for MQ2.
+
+The only code this needs, besides the unmapped list: **fix the import so it keeps 19-digit ids**
+(read them as text, refuse a number over 15 digits). The checks of §3 become import errors.
+
+A set sold on both marketplaces is entered twice, once per listing. If that turns out to be many,
+give sets their own SKU with a standard BOM instead, which both marketplaces can share.
+
+Order of work: fix the 6 Shopee listings; count TikTok's (`real_shop.py`); fix the import; fill
+in SKUs and sets. Questions: CD1 and CD3 stand, CD2 is now "is this revision right?", and CD4 can
+wait.

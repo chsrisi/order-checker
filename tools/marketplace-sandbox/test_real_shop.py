@@ -259,3 +259,19 @@ def test_a_dropped_connection_keeps_what_was_read(monkeypatch, tmp_path, capsys,
     else:
         assert "page 1, 1 orders so far" in said.err
         assert "the result is incomplete" in said.out and "TOKOPEDIA: 1 orders" in said.out
+
+
+def test_the_missing_skus_are_counted_as_listings():
+    def line(variant, sku=""):
+        return {"sku_id": variant, "seller_sku": sku}
+
+    orders = [
+        order(line_items=[line("1")] * 9 + [line("2"), line("3", "SKU")]),
+        order(status="CANCELLED", line_items=[line("2")]),
+        order(line_items=[line("3", "SKU")]),
+    ]
+    said = real_shop.listing_summary(orders)
+    assert said.startswith("listings sold: 3; without a SKU: 2 (1 of them make 80%")
+    assert said.endswith("not cancelled that have one: 1 of 2")
+    assert real_shop.listing_summary(orders) in real_shop.report(orders)
+    assert "without a SKU: 0 (0 of them" in real_shop.listing_summary([])
