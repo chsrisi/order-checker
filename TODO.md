@@ -98,7 +98,7 @@ A look in the console or on the emulator.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T7.11 | todo | Retire the Flutter admin: waits for the v1 retirement, now with v3 (Delta 18). |
+| T7.11 | todo | Retire the Flutter admin: waits for the v1 clean-up, after v3 (MARKETPLACE_DELTA Round 10). |
 
 ## 3. Acceptance waits
 
@@ -147,8 +147,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   MARKETPLACE_SANDBOX_FINDINGS). Still ❓ there: dead refresh token behaviour,
   `PARTIALLY_SHIPPING`, combined packages (split is deferred, findings F25), rate limits, sync timing.
   Real-shop run done 2026-12-11 (F29–F34); still unseen: unpaid, bundles. **Planned as step 18**
-  (IMPLEMENTATION_PLAN, T18.1–T18.11), waiting for the maintainer's review of its defaults
-  (P-271–P-284) and the go-ahead per task. Also open: MQ13; clean-up of 6 Shopee listings without
+  (IMPLEMENTATION_PLAN, T18.1–T18.13; defaults P-271–P-286), waiting for the go-ahead per task. Also open: MQ13; clean-up of 6 Shopee listings without
   a SKU or BOM and up to 34 TikTok Shop / Tokopedia listings without a SKU; MQ8 (can a Tokopedia
   label be claimed), next device day.
 
@@ -170,9 +169,10 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 
 ## 6. Parked
 
-### v3 (with the v1 retirement, Delta 18)
+### v3, and the v1 clean-up after it
 
-- **Retire v1** at the v3 release: the root operator routes and their contract tests, the Flutter
+- **Retire v1** after the v3 release (MARKETPLACE_DELTA Round 10; operations already use only
+  v2): the old order route, command and frame names kept in v3 (P-283), the root operator routes and their contract tests, the Flutter
   operator client (`frontend/client/`), the Flutter admin (T7.11, `frontend/admin/`), the console
   moving from `/console/` to `/` (Delta 15), and the versioning leftovers (KNOWN_LIMITATIONS #8
   "Cleanup when v1 is sunset": `api_version`, `config.API_VERSION`, `API_VERSION`).

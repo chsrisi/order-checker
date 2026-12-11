@@ -264,3 +264,23 @@ can keep claiming as its own task. MQ1–MQ4, SQ1–SQ5 and "still v3?" keep the
 - **The Shopee sync refactor is left out of it** (P-284): still v3, but nothing depends on it.
 - Planning found a trap: an open TikTok order in the shared table would be sent to Shopee by
   today's sync, and might fail a whole request. T18.1 closes it first.
+
+## Round 10 (2026-12-11)
+
+### Decisions received
+
+| Ref | Decision | Status |
+|---|---|---|
+| MQ2 | v3 is a major backend version: migrations and renaming are accepted. The renames proposed (P-271), without `order_sn` | ✅ |
+| – | Ids issued by somebody else are strings, our own row numbers ints (P-285) | ✅ |
+| – | `source` (the connection) and `platform` (where the buyer ordered) as two fields (P-286) | ✅ |
+| CD4 | Drop `warehouse.shopee_items` | ✅ |
+| MQ1 | Operations left v1 two weeks ago and use only v2. **v1 is officially removed and cleaned up after the v3 release** (was: with it) | ✅ |
+
+### Consequences
+
+- Step 18 is rewritten (13 tasks): the rename comes first and changes no behaviour. This replaces
+  Round 9's "nothing migrated or dropped".
+- Because v1 goes after v3, the old API names keep working in v3 beside the new ones, and no app
+  has to be updated at the moment of release. The clean-up removes them.
+- CATALOG_DATA_DISCUSSION revision 2 still stands; its key becomes `(source, listing_id)`, text.

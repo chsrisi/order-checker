@@ -2237,22 +2237,43 @@ Dependencies: T17.1 → T17.2 → T17.3 → T17.4 → T17.5. T17.6 last.
 
 ### Step 18: Tokopedia and TikTok Shop orders (MARKETPLACE_DELTA, CATALOG_DATA_DISCUSSION)
 
-Planned 2026-12-11 from delta rounds 1–9 and findings F1–F40, checked against
+Planned 2026-12-11 from delta rounds 1–10 and findings F1–F40, checked against
 `docs/marketplace-sandbox-session` with `dev` merged. **Not started: each task needs the
-maintainer's go-ahead.** Ships in v3, with v1's retirement. `client_v1.json` only grows additively.
-Nothing is dropped or renamed. Anything below not marked ✅ is a default the maintainer can veto.
+maintainer's go-ahead.** Ships in v3. v1 is already out of use and is removed **after** v3, so
+`client_v1.json` only grows additively here. Anything below not marked ✅ is a default the
+maintainer can veto.
 
-**The shape.** One TikTok Shop connection brings both platforms' orders. They are stored in the
-tables Shopee's orders use, with a marketplace column, so claiming, picking, outbound, history and
-retention work on them unchanged. A TikTok order id (18 digits) can't equal a Shopee order number
-(14 characters), so the key needs no change (F35).
+**The shape.** Three moves, each reviewable alone: rename the database without changing behaviour
+(T18.1), make room for a second marketplace and give the API neutral names (T18.2, T18.3), then
+add Tokopedia. One TikTok Shop connection brings both platforms' orders. They share the orders
+table with Shopee's, so claiming, picking, outbound, history and retention work on them.
 
-- **P-271** (refines MQ2) `shopee.orders` gains `marketplace` (`shopee`, `tokopedia`,
-  `tiktok_shop`; NOT NULL, default `shopee`), `marketplace_status` and `delivery_option` (both
-  nullable). `order_sn` stays the key and holds TikTok's order id. No foreign key changes.
-  Renaming the `shopee` schema is left for later, if ever.
-- **P-272** A Shopee call never carries another marketplace's order id: Shopee's queries filter
-  on `marketplace`, and the fetch itself drops anything that isn't 14 characters.
+- **P-271 ✅** (MQ2, Round 10) Renames; data and keys are kept:
+
+  | Now | Becomes |
+  |---|---|
+  | `shopee.orders` | `marketplace.orders` |
+  | `shopee.order_info` | `marketplace.packages` |
+  | `shopee.order_item_list` | `marketplace.order_lines` |
+  | `shopee.order_recipient_address` | `marketplace.recipients` |
+  | `warehouse.bom_headers_marketplace`, `bom_details_marketplace` | `warehouse.listing_boms`, `listing_bom_parts` |
+  | their `shopee_id` | `source` + `listing_id` |
+  | `/shopee/orders…`, `shopee_orders_update`, `get_shopee_orders` | `/orders…`, `orders_update`, `get_orders` |
+
+  `warehouse.shopee_items` is dropped. Kept: `order_sn` (already a general order number, in over
+  400 places and in the client contract) and everything that is really Shopee's (its service,
+  tokens, IP check, permissions).
+- **P-285 ✅** (Round 10) **An id somebody else issued is a string; our own row numbers are ints.**
+  `item_id` and `model_id` on order lines and `listing_id` become text. Shopee's numbers are
+  turned into text where they arrive; its variant `0` ("no variant") stays NULL.
+- **P-286 ✅** (Round 10) `marketplace.orders` gains `source` (the connection: `shopee`, `tiktok`)
+  and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`, or an unfamiliar
+  one as it came), plus `marketplace_status` and `delivery_option`. Syncs filter on `source`;
+  people see `platform`. `order_sn` stays the only key, because a scan holds nothing but the
+  number: if a sync meets a number that another source owns, it raises an issue and never
+  overwrites.
+- **P-272** A Shopee call never carries another source's order number: Shopee's queries filter on
+  `source`, and the fetch itself drops anything that isn't 14 characters.
 - **P-273** The TikTok client may make five calls: token get, token refresh, shops, order search,
   order detail. The published app has permissions that may allow more (Round 4), so the server
   refuses every other call.
@@ -2271,7 +2292,7 @@ retention work on them unchanged. A TikTok order id (18 digits) can't equal a Sh
 - **P-278** Quantity = the order's lines with the same `sku_id`, leaving out cancelled lines.
   `product_id`, `sku_id` and `seller_sku` go where Shopee's item id, variant id and SKU go, so the
   listing BOMs work as they are.
-- **P-279 ✅** (D2, LQ1, LQ2) New table `orders.order_issues`: marketplace, order id, reason, first
+- **P-279 ✅** (D2, LQ1, LQ2) New table `marketplace.order_issues`: source, order id, reason, first
   and last seen, resolved. Unknown status, missing deadline or missing field; never buyer data.
   Admins see open issues and unmapped lines. Only devs see an unfamiliar platform, the
   authorization's end and "no Tokopedia order for 2 days" (calendar days, business time).
@@ -2282,27 +2303,52 @@ retention work on them unchanged. A TikTok order id (18 digits) can't equal a Sh
   No configurable barcode rules.
 - **P-282** (MQ3) Picks deduct stock like Shopee's. At switch-on operators stop picking these
   orders loose, so nothing is deducted twice.
-- **P-283** (MQ1) No special handling for v1: the payload keeps its shape, and v1 retires in the
-  same release.
+- **P-283** (MQ1, Round 10) In v3 the old route, command and frame names keep working beside the
+  new ones, so no app build breaks. They go with the v1 clean-up after v3 (TODO.md §6).
 - **P-284** The Shopee sync refactor stays its own v3 step. Nothing here needs it.
 
-Dependencies: T18.1 → T18.2 → T18.3 → (T18.4, T18.6, T18.7, T18.8) → T18.10 → T18.11. T18.5 any
-time. T18.9 waits for MQ8 and blocks nothing.
+Dependencies: T18.1 → T18.2 → T18.3 → T18.4 → T18.5 → (T18.6, T18.8, T18.9, T18.10) → T18.12 →
+T18.13. T18.7 after T18.1. T18.11 waits for MQ8 and blocks nothing.
 
-**T18.1 Room for a second marketplace**
+**T18.1 Rename the database, ids as text**
+- Goal: neutral names and safe ids, with no change anyone can see.
+- Refs: P-271 (tables), P-285.
+- Change: one migration: create schema `marketplace`; `SET SCHEMA` and `RENAME` (no data copied);
+  the four id columns to text (`USING id::text`; the BOM foreign key dropped and re-added);
+  listing BOM key `(source, listing_id)`, with `source` from today's `marketplace` text (all
+  `SHOPEE`; anything else stops the upgrade); drop `warehouse.shopee_items` and the empty
+  `shopee` schema. Models, queries (`stock_coverage` has raw SQL), scripts, `seed_dev`; the import
+  reads listing ids as text (T18.7 adds its checks) and ignores a `shopee_items` sheet, whose
+  target goes from the API, console and script. `init.sql` stays: older migrations need
+  `shopee` to exist on an empty database. Test schema lists and the migration gate.
+- Tests (PostgreSQL): upgrade keeps every row and link; downgrade restores it, with
+  `shopee_items` empty; a Shopee order resolves to the same items before and after; a 19-digit
+  listing id is kept exactly through the import. **The last one fails today.**
+- Accept: the full suite, the migration gate and `client_v1.json` unchanged.
+
+**T18.2 Room for a second marketplace**
 - Goal: other marketplaces' orders can be in the table without harming the Shopee sync.
-- Refs: P-271, P-272. **Risk: today `local_active_order_sns` sends every open order's number to
+- Refs: P-286, P-272. **Risk: today `local_active_order_sns` sends every open order's number to
   Shopee. One TikTok id among them may fail the whole 50-order request (CQ9 is unanswered), which
   would stop open Shopee orders updating.**
-- Change: migration (three columns); `models.py`; `marketplace` filter in
+- Change: migration (four columns; existing orders are `shopee`); the `source` filter in
   `local_active_order_sns` and `multi_package_order_sns`; the 14-character guard in
-  `fetch_chunk_details`; `marketplace` and `delivery_option` in `ShopeeOrderResponse`; OpenAPI
-  exports and `schema.d.ts`.
+  `fetch_chunk_details`; `platform` and `delivery_option` in the order payload; OpenAPI exports
+  and `schema.d.ts`. The downgrade stops with a message if any other source's order is stored.
 - Tests (PostgreSQL): a stored TikTok order never reaches a Shopee request, by sync, claim or
-  `reconcile_packages`; migration up and down; `client_v1.json` test.
+  `reconcile_packages`; a Shopee order with a number TikTok owns is refused, not overwritten.
 - Accept: the migration gate; the Shopee sync behaves as before.
 
-**T18.2 TikTok connection**
+**T18.3 Neutral API names**
+- Goal: the API stops saying "Shopee" where it means any order.
+- Refs: P-271 (routes), P-283.
+- Change: new routes and the `get_orders` command beside the old; order frames sent under both
+  names; the console and Android use the new ones; `API.md`.
+- Tests: both names give the same answer; `client_v1.json` unchanged; an app that knows only the
+  old names still gets its orders.
+- Accept: console at both widths; Android on the MT67 AVD.
+
+**T18.4 TikTok connection**
 - Goal: the server can read the shop and keep itself authorized.
 - Refs: P-273, P-275; findings F2, F16–F19; `tools/marketplace-sandbox/` as the reference.
 - Change: `services/tiktok/client.py` (signing, the allow-list, success only on `code` 0, 429
@@ -2313,18 +2359,18 @@ time. T18.9 waits for MQ8 and blocks nothing.
   HTTP 200; a failed refresh keeps the working token; nothing secret in logs.
 - Accept: connects to the Development Shop.
 
-**T18.3 The sync**
+**T18.5 The sync**
 - Goal: orders arrive, change and close by themselves.
 - Refs: P-274, P-276–P-280; F18, F23, F26, F27, F33.
 - Change: `services/tiktok/mapping.py` (pure) and `sync.py`; upsert under the existing
-  `SYNC_UPSERT_LOCK_KEY`; superseded packages as in T16.3; `close_shipped_outbound` and the same
-  broadcasts after it; migration for `orders.order_issues`.
+  `SYNC_UPSERT_LOCK_KEY` (a number another source owns is an issue, P-286); superseded packages as in T16.3; `close_shipped_outbound` and the same
+  broadcasts after it; migration for `marketplace.order_issues`.
 - Tests: one per status; a bulk order's units; cancelled lines; no deadline; id-less stub; unknown
   platform still stored, with the warning; unknown status is an issue and not pickable; a failed
   page moves no cursor; shadow stores no order; an open scan closes when its order ships.
 - Accept: shadow, then on, against the Development Shop.
 
-**T18.4 Claiming a new order**
+**T18.6 Claiming a new order**
 - Goal: an order scanned before the sync saw it can be claimed.
 - Refs: P-281; T12.1.
 - Change: `_claim_after_lookup` picks the marketplace by the code's shape; `ORDER_SN_SHAPE` is
@@ -2333,16 +2379,16 @@ time. T18.9 waits for MQ8 and blocks nothing.
   a TikTok failure is still a 404.
 - Accept: `client_v1.json` unchanged.
 
-**T18.5 Import that keeps TikTok's ids**
-- Goal: 19-digit ids survive the workbook.
-- Refs: CATALOG_DATA_DISCUSSION §1 and revision 2.
-- Change: marketplace ids in `import_service` are read as text, never through a float; a number
-  above 15 digits is an error that blocks, naming the row; §3's checks on SKUs and quantities.
-- Tests: a 19-digit id typed as text is kept exactly; as a number it is refused; Shopee's numeric
-  ids import as before. **The first one fails today.**
+**T18.7 Import checks**
+- Goal: the workbook can't bring in damaged ids or untidy data.
+- Refs: CATALOG_DATA_DISCUSSION revision 2.
+- Change: an id that Excel stored as a number over 15 digits is an error that blocks, naming the
+  row; the `MarketPlace` column gives the source (Shopee; TikTok or Tokopedia → `tiktok`; empty →
+  Shopee; anything else is an error); §3's checks on SKUs and quantities.
+- Tests: each error; Shopee's numeric ids import as before.
 - Accept: a dry run of the real workbook on the server gives the same counts as before.
 
-**T18.6 What needs attention**
+**T18.8 What needs attention**
 - Goal: nothing is dropped without somebody seeing it.
 - Refs: P-279, CD3.
 - Change: `GET /admin/order-issues` (console accounts): open issues, and unmapped lines of open
@@ -2353,7 +2399,7 @@ time. T18.9 waits for MQ8 and blocks nothing.
   stays quiet while the sync is off or failing.
 - Accept: both widths (UX.md §1.3); EN and ID.
 
-**T18.7 Console orders**
+**T18.9 Console orders**
 - Goal: the marketplace is visible, and urgent orders look urgent.
 - Refs: P-280; Round 8.
 - Change: a marketplace mark and filter on cards, pairs and history; `isInstant` reads
@@ -2361,27 +2407,29 @@ time. T18.9 waits for MQ8 and blocks nothing.
 - Tests: each of the four Tokopedia urgent options; every Shopee courier classified as today.
 - Accept: both widths; EN and ID.
 
-**T18.8 Android**
+**T18.10 Android**
 - Goal: operators see which marketplace an order is from.
 - Change: the mark on the order card; wording that says "Shopee" where it now means any
   marketplace. No change to scanning: its six-digit rule already lets TikTok ids through.
 - Tests: an order with and without the new field.
-- Accept: at the MT67's size; `flutter` apps untouched.
+- Accept: at the MT67's size; the Flutter apps untouched.
 
-**T18.9 Claiming from a Tokopedia label** (blocked: MQ8, device day)
+**T18.11 Claiming from a Tokopedia label** (blocked: MQ8, device day)
 - Goal: one scan of the label claims the order.
 - Change: none if the label carries the order id as a barcode. Otherwise claiming also accepts a
   tracking number we have stored.
 
-**T18.10 Switch-on**
+**T18.12 Switch-on**
 - Goal: live without surprises.
 - Refs: P-274, P-282.
-- Change: a DEPLOY_RUNBOOK section for the maintainer: migrate, connect, `shadow` for a day,
-  compare its counts with Seller Center, tell operators, `on`. Turning it off again: `off` stops
-  new orders; those already stored stay.
+- Change: a DEPLOY_RUNBOOK section for the maintainer: back up, migrate (the old version can't run
+  on the renamed database, so **rolling back means `alembic downgrade` first**, and only before
+  TikTok orders are stored; after that, turn the sync off instead), connect, `shadow` for a day,
+  compare its counts with Seller Center, tell operators, `on`. `off` again stops new orders; those
+  already stored stay.
 - Accept: the maintainer's go-ahead at each stage; SKUs filled in first (at most 34 listings).
 
-**T18.11 Close out**
+**T18.13 Close out**
 - Goal: docs match the build.
 - Change: SYSTEM_REFERENCE, API, OPERATIONS, KNOWN_LIMITATIONS; the marketplace files moved to
   `docs/archive/` with banners; TODO.md.
@@ -2602,10 +2650,12 @@ same change as the task.
 | T18.2 | todo |  |
 | T18.3 | todo |  |
 | T18.4 | todo |  |
-| T18.5 | todo | Can go first; the Shopee import has the same code. |
+| T18.5 | todo |  |
 | T18.6 | todo |  |
 | T18.7 | todo |  |
 | T18.8 | todo |  |
-| T18.9 | blocked | MQ8: a real Tokopedia label, on the next device day. |
+| T18.9 | todo |  |
 | T18.10 | todo |  |
-| T18.11 | todo |  |
+| T18.11 | blocked | MQ8: a real Tokopedia label, on the next device day. |
+| T18.12 | todo |  |
+| T18.13 | todo |  |
