@@ -833,6 +833,38 @@ Claimed orders show as tasks too, derived, never stored (P-30). Done and cancell
 their picks as history; task picks never reach `get_pie_data`, v1 pick payloads,
 `count_unassigned_picks`, `release_unassigned_picks` or `clear_open_pick_entries`.
 
+### 7.11 TikTok Shop connection (`services/tiktok/`, T18.4)
+
+One TikTok Shop Partner API connection serves Tokopedia and TikTok Shop. Nothing calls it yet:
+the sync comes with T18.5, and with `TIKTOK_APP_KEY`/`TIKTOK_APP_SECRET` unset the client
+refuses to start (`TikTokNotConfigured`).
+
+- **Client** (`client.py`). Calls to the API host are signed (202309: sorted query without
+  `sign`/`access_token`, path in front, body after, wrapped in the app secret, HMAC-SHA256);
+  the access token goes in the `x-tts-access-token` header. Token calls go unsigned to the auth
+  host with the app key and secret in the query. **Success is HTTP 200 with `code` 0 only**;
+  several errors come with HTTP 200 (`TikTokApiError` carries status, code, request id). HTTP
+  429 or code 36009002 is retried after `Retry-After` (at most 30 s, 3 attempts, signed
+  afresh). Only five calls are allowed (`ALLOWED_CALLS`: token get, token refresh, shops, order
+  search, order detail); anything else raises `TikTokCallRefused` before it is sent, whatever
+  the app's permissions allow (P-273). Order detail takes at most 50 digit-only ids and returns
+  only orders whose `id` was asked for: TikTok answers unknown ids with id-less stubs and
+  `code` 0. URLs, tokens and the secret are never logged; a network error is re-raised without
+  its cause, whose text may hold the URL.
+- **Tokens** (`tokens.py`). One JSON value in Redis, `tiktok:auth`: both tokens, their expiry
+  (Unix timestamps from TikTok), the shop id, cipher, name and region, the granted scopes.
+  `TikTokTokens.current()` refreshes the access token (7 days) once less than 2 days are
+  left, under a lock and after re-reading Redis. A refresh rotates both tokens but the old ones
+  keep working, so a failed refresh keeps the stored pair, logs `tiktok.token.refresh_failed`
+  and is tried again after 10 minutes; only an access token that has actually run out raises
+  `TikTokNotConnected`. The authorization ends on a fixed date (about 90 days) that refreshing
+  doesn't move; from 14 days before, `tiktok.authorization.ending` is logged once a day (T18.8
+  shows it to devs).
+- **Connecting** (`scripts/tiktok_connect.py`): prints the authorization link with a random
+  `state`, reads the redirect address without echo, refuses another `state`, exchanges the
+  code, refuses a non-seller authorization, reads the shops (one, or `--shop-id`) and stores
+  everything at once. Audited as `tiktok.connect` (the shop id; never the code or a token).
+
 ---
 
 ## 8. WebSocket protocol in detail

@@ -65,6 +65,7 @@ Docker Compose supports supplying secrets either as **Environment-Backed Secrets
 | `app_password` | **Super Sensitive** | **File-backed** (`.secrets/app_password`) | `file: ./.secrets/app_password` | same | Application role (`bh_backend`) database password used by `init.sql`. |
 | `database_url` | **Super Sensitive** | **File-backed** (`.secrets/database_url`) | `environment: DATABASE_URL` | `file: ./.secrets/database_url` | Full connection URI containing credentials, database name, and port. |
 | `partner_key` | **Super Sensitive** | **File-backed** (`.secrets/partner_key`) | `environment: PARTNER_KEY` | `file: ./.secrets/partner_key` | Shopee OpenAPI HMAC cryptographic signing secret key. |
+| `tiktok_app_secret` | **Super Sensitive** | **File-backed** (`.secrets/tiktok_app_secret`) | `environment: TIKTOK_APP_SECRET` | `file: ./.secrets/tiktok_app_secret` | TikTok Shop app secret: signs every call and, with a refresh token, mints new tokens. The file must exist in production even before TikTok is connected (empty is fine). |
 | `admin_password` | **Super Sensitive** | **File-backed** (`.secrets/admin_password`) | `environment: ADMIN_PASSWORD` | `file: ./.secrets/admin_password` | Initial admin password seeded into the database on first startup. |
 | `device_access_client_secret` | **Super Sensitive** | **File-backed** (`.secrets/device_access_client_secret`) | not used | `compose.tunnel.yaml`: `file: ./.secrets/device_access_client_secret` | Cloudflare Access service-token secret pushed to devices (T8.5, stage 2); with it anyone reaches the device API through Access. Its Client ID (`DEVICE_ACCESS_CLIENT_ID`) stays in `.env`. |
 | RSA Key Pairs (`.key`) | **Super Sensitive** | **Volume Mount** (`KEYS_VOLUME`) | Mounted `./data/keys` -> `/app/data/keys` | same | Asymmetric RS256 private keys generated/rotated by `KeyManager`. |
@@ -621,6 +622,40 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
 | `SHOPEE_ACCESS_TOKEN` | `ACCESS_TOKEN` | Redis `shopee:access_token` | Optional initial access token seed value for cold startup |
 | `SHOPEE_REFRESH_TOKEN` | `REFRESH_TOKEN` | Redis `shopee:refresh_token` | Optional initial refresh token seed value for cold startup |
 
+
+## TikTok Shop connection (Tokopedia and TikTok Shop)
+
+One TikTok Shop Partner API app reads both Tokopedia and TikTok Shop orders (step 18 of the
+plan; the order sync itself comes with T18.5). Settings, all from the app page in Partner
+Center: `TIKTOK_APP_KEY`, `TIKTOK_SERVICE_ID` in `.env`; the app secret in
+`.secrets/tiktok_app_secret` (production) or `TIKTOK_APP_SECRET` (development).
+`TIKTOK_API_URL` and `TIKTOK_AUTH_URL` stay empty unless TikTok moves its hosts.
+
+**Connecting, or renewing before the authorization ends** (every ~90 days; the server warns
+from 14 days before):
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.tiktok_connect
+```
+
+1. Open the printed link in a browser signed in to the shop's Seller Center and approve.
+2. TikTok sends the browser to the app's redirect address. Copy that whole address from the
+   address bar and paste it when the script asks; it isn't shown while you type. The code in
+   it works once and only for 30 minutes.
+3. The script prints the shop and how many days the authorization lasts. It never prints a
+   token. If several shops are authorized, run it again with `--shop-id`.
+
+`--status` shows the stored shop and the days left. A Development Shop (testing) is authorized
+from the link its own console generates: run with `--dev-shop`, which skips our link and its
+`state` check.
+
+The server refreshes the 7-day access token by itself. A failed refresh is retried every 10
+minutes and changes nothing while the current token works; the log shows
+`tiktok.token.refresh_failed`. Only the seller authorizing again extends the ~90 days, which is
+why the script has to be run again before then. The server may call TikTok for five things only
+(tokens, shops, order search, order detail); anything else is refused before it leaves the
+server, whatever the app's permissions in Partner Center allow. To cut the connection off
+completely, cancel the app's access in Seller Center.
 
 ---
 
