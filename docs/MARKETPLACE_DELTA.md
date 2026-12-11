@@ -212,3 +212,36 @@ CD1–CD4; MQ8 (after the report); MQ1–MQ4, SQ1–SQ5 and "still v3?" as befor
 | MQ9 | How many TikTok Shop / Tokopedia listings lack a SKU? | Run `real_shop.py` once more: it counts them now | before planning | ❓ |
 
 CD1–CD3 (revision 2), MQ1–MQ4, SQ1–SQ5 and "still v3?" stand.
+
+## Round 8 (2026-12-11)
+
+### Decisions received
+
+| Ref | Decision | Status |
+|---|---|---|
+| MQ12 | Instant and same-day parcels should be scanned at outbound, but in practice aren't. Outbound exists to find parcels that went missing after a closing day's drop-off at the courier. A missing instant parcel is noticed at once, when the rider asks for it; a missing regular one used to show only as a hanging order in the marketplace's console | ✅ |
+| CD1, CD2 | The simpler data form (revision 2), with the Excel workbook as the master | ✅ |
+| CD3 | Admins see unmapped listings. The dev-only rule (LQ1) is only there to keep clutter out of the admin view | ✅ |
+| MQ9 | Second `real_shop.py` run: 12 TikTok Shop and 22 Tokopedia listings sold in 30 days have no SKU (one listing may be in both counts). 6 and 5 of them make 80% of the units without a SKU. Leaving out cancelled orders, 44% of TikTok Shop's and 20% of Tokopedia's orders have at least one | ✅ counted |
+
+### Consequences
+
+- **Outbound's job is finding missing regular parcels.** For Tokopedia that is mainly J&T
+  Express and J&T Cargo, whose labels are scanned already (F36). An unscanned instant or
+  same-day order is normal and must not be reported as missing; scanning one still works.
+- **The console can't recognise Tokopedia's instant orders yet**: `isInstant`
+  (`frontend/admin-web/src/lib/orders.ts`) reads the courier name, which on TikTok is only
+  "Gojek" or "Anteraja". The delivery option says it instead ("Instant", "Same day economy",
+  "Same-day delivery", "Same Day 8 hours"; the hyphen doesn't match today's rule either). The
+  plan stores the delivery option and reads the category from it.
+- **The clean-up is small**: at most 34 listings, the worst 11 first. Set the seller SKU in
+  Seller Center, or add a listing BOM for a set.
+
+### Open questions
+
+| Ref | Question | Recommendation (working default) | When | Status |
+|---|---|---|---|---|
+| LQ2 | **New.** Should admins also see orders that "need attention" (LQ1)? CD3's reason fits them too: such an order won't ship until somebody acts | Yes: the list for admins, the technical banners and logs for dev only | before planning | ❓ |
+
+MQ8 (claiming from a Tokopedia label) waits for device day and doesn't block planning: the plan
+can keep claiming as its own task. MQ1–MQ4, SQ1–SQ5 and "still v3?" keep their working defaults.
