@@ -145,7 +145,8 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 - **Tokopedia and TikTok Shop orders (v3, step 18): built, not live.** Closed out 2026-12-12
   (T18.1–T18.10, T18.12's runbook, T18.13; branch `feat/marketplace-tables`, not pushed).
   Pending:
-  - the release: version number (a major bump, 1.0.0 proposed), release branch and PR;
+  - the release: backend version number (a major bump, 1.0.0 proposed), release branch and PR;
+    the scanner app is set to 3.0.0 (versionCode 11), published at switch-on stage 6;
   - the maintainer's dry run of the real workbook with the import's new checks (T18.7);
   - SKUs: 6 Shopee listings without a SKU or BOM, up to 34 TikTok Shop / Tokopedia listings
     without a SKU;

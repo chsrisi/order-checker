@@ -185,7 +185,7 @@ A server fix goes forward as a new release.
 
 #### Stage 6: the scanner app, once the server has settled
 
-After some days on `on` with no rollback, publish the new scanner app (RELEASE.md, Android). It
+After some days on `on` with no rollback, publish the scanner app **3.0.0 (versionCode 11)** (RELEASE.md §5; `--min-supported` unchanged: older apps keep working on v3). It
 calls the new route names, which an older server doesn't have, and Android can't go back to an
 earlier version. So it waits until the server is no longer going to roll back.
 
