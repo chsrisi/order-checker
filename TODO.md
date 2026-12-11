@@ -139,7 +139,6 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 | Q43 | "Disable worker" that keeps history | Kept as is; needs an additive column | V2_DELTA |
 | Q84 | Finder: who uses it and for what (F1) | The tray answered most of it; ask operators | V2_DELTA, V2_UX §3.1 |
 | UX-T6, T7 | Count screen: skip the location scan? Task screens iterated once used | No for now; revisit after use | V2_UX §2.9, V2_TASKS_DELTA |
-| Marketplace | Is the integration still v3 (Delta 17), now that the review and sandbox continue (Delta 18)? | v3 | V2_DELTA Delta 18 |
 
 ## 5. Active work (not planned)
 
@@ -147,12 +146,11 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   in; sandbox calls ran 2026-12-05 and 12-11 (`tools/marketplace-sandbox/`, results in
   MARKETPLACE_SANDBOX_FINDINGS). Still ❓ there: dead refresh token behaviour,
   `PARTIALLY_SHIPPING`, combined packages (split is deferred, findings F25), rate limits, sync timing.
-  Real-shop run done 2026-12-11 (F29–F34); still unseen: unpaid, bundles. **Waiting for the
-  maintainer** (MARKETPLACE_DELTA Round 8): the go-ahead to write the plan, with the working
-  defaults of MQ1–MQ4, SQ1–SQ5 and "still v3?"; LQ2; MQ13. Clean-up: 6 Shopee listings without a
-  SKU or BOM, up to 34 TikTok Shop / Tokopedia listings without a SKU. MQ8 (can a Tokopedia label
-  be claimed): next device day.
-  Label findings feed the barcode-rules spec.
+  Real-shop run done 2026-12-11 (F29–F34); still unseen: unpaid, bundles. **Planned as step 18**
+  (IMPLEMENTATION_PLAN, T18.1–T18.11), waiting for the maintainer's review of its defaults
+  (P-271–P-284) and the go-ahead per task. Also open: MQ13; clean-up of 6 Shopee listings without
+  a SKU or BOM and up to 34 TikTok Shop / Tokopedia listings without a SKU; MQ8 (can a Tokopedia
+  label be claimed), next device day.
 
 - **Console Finder tray in Stock & finder** (built 2026-12-06, T17.1–T17.5; **waiting for the
   maintainer's UX acceptance** at both widths; on the server it **does not show up** (2026-12-07,
@@ -183,7 +181,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   `(order_sn, sku)`; remove the v1 `/pick-items` routes and `move_pick_quantity`; rename the table
   and `pick_item_entries_update`; remove admin order work on root routes (Q74); remove the release
   script and the v1 lock caveat.
-- **Marketplace integration** (Tokopedia / TikTok Shop; Delta 17, see §4 "Marketplace").
+- **Marketplace integration** (Tokopedia / TikTok Shop; Delta 17): planned as step 18.
 - **Shopee sync refactor** (SHOPEE_SYNC_REVIEW S2–S12, SR1–SR7; RR4): measure first, incremental
   sync, KNOWN_LIMITATIONS #17, one sync loop shared with TikTok (S12). S5 is done (T12.1).
 - **Tasks BOM review** (V2_TASKS_DELTA T13): no BOM generalization pulled forward; review with

@@ -3,7 +3,7 @@
 Status (2026-12-05): **v2 is closed** ([V2_DELTA](archive/V2_DELTA.md) Delta 18). Steps 0–13
 are written below; the §7 tracker says which tasks are done. Every task that is not fully done,
 and the backlog that was §5, is carried in [TODO.md](../TODO.md) for the maintainer's review. New
-work is planned as step 14 onwards, without a `V2_` prefix. Step 14: CI hardening. Step 15: console worker colours and order jump. Work begins only when the maintainer
+work is planned as step 14 onwards, without a `V2_` prefix. Step 14: CI hardening. Step 15: console worker colours and order jump. Step 18: Tokopedia and TikTok Shop orders. Work begins only when the maintainer
 says so, either one step at a time or one task at a time.
 
 This plan turns the decisions in these files into tasks:
@@ -2235,6 +2235,157 @@ Dependencies: T17.1 → T17.2 → T17.3 → T17.4 → T17.5. T17.6 last.
 - Accept: ruff untouched, `npm run typecheck`, lint, Vitest, build and `check:api` green;
   both widths checked; the maintainer's UX acceptance.
 
+### Step 18: Tokopedia and TikTok Shop orders (MARKETPLACE_DELTA, CATALOG_DATA_DISCUSSION)
+
+Planned 2026-12-11 from delta rounds 1–9 and findings F1–F40, checked against
+`docs/marketplace-sandbox-session` with `dev` merged. **Not started: each task needs the
+maintainer's go-ahead.** Ships in v3, with v1's retirement. `client_v1.json` only grows additively.
+Nothing is dropped or renamed. Anything below not marked ✅ is a default the maintainer can veto.
+
+**The shape.** One TikTok Shop connection brings both platforms' orders. They are stored in the
+tables Shopee's orders use, with a marketplace column, so claiming, picking, outbound, history and
+retention work on them unchanged. A TikTok order id (18 digits) can't equal a Shopee order number
+(14 characters), so the key needs no change (F35).
+
+- **P-271** (refines MQ2) `shopee.orders` gains `marketplace` (`shopee`, `tokopedia`,
+  `tiktok_shop`; NOT NULL, default `shopee`), `marketplace_status` and `delivery_option` (both
+  nullable). `order_sn` stays the key and holds TikTok's order id. No foreign key changes.
+  Renaming the `shopee` schema is left for later, if ever.
+- **P-272** A Shopee call never carries another marketplace's order id: Shopee's queries filter
+  on `marketplace`, and the fetch itself drops anything that isn't 14 characters.
+- **P-273** The TikTok client may make five calls: token get, token refresh, shops, order search,
+  order detail. The published app has permissions that may allow more (Round 4), so the server
+  refuses every other call.
+- **P-274** `TIKTOK_SYNC` = `off` (default), `shadow` (reads and maps, logs counts and issues,
+  stores no order) or `on`.
+- **P-275** Tokens live in Redis beside Shopee's. The access token (7 days) is refreshed when less
+  than 2 days are left; a failed refresh is retried and stops nothing while the token still works.
+  The authorization (about 90 days) warns devs from 14 days before its end.
+- **P-276 ✅** Every 5 minutes (MQ10), sharing the Shopee pause. Reads orders by `update_time`
+  since the last good run minus 10 minutes; the first run reads 2 days. Hourly, our open orders are
+  read again by id. The cursor is kept in Redis and moves only after a fully good run.
+- **P-277** Status map: `AWAITING_SHIPMENT` → `READY_TO_SHIP`; `AWAITING_COLLECTION` →
+  `PROCESSED`; `IN_TRANSIT` → `SHIPPED`; `DELIVERED` → `TO_CONFIRM_RECEIVE`; `COMPLETED` and
+  `CANCELLED` as they are. `UNPAID` and `ON_HOLD` are skipped. Anything else is an issue
+  (P-279). An order we never stored that is already delivered, completed or cancelled is skipped.
+- **P-278** Quantity = the order's lines with the same `sku_id`, leaving out cancelled lines.
+  `product_id`, `sku_id` and `seller_sku` go where Shopee's item id, variant id and SKU go, so the
+  listing BOMs work as they are.
+- **P-279 ✅** (D2, LQ1, LQ2) New table `orders.order_issues`: marketplace, order id, reason, first
+  and last seen, resolved. Unknown status, missing deadline or missing field; never buyer data.
+  Admins see open issues and unmapped lines. Only devs see an unfamiliar platform, the
+  authorization's end and "no Tokopedia order for 2 days" (calendar days, business time).
+- **P-280 ✅** (MQ11, MQ12) One order is one parcel; a `split` or `combined` tag is only logged. An
+  unscanned instant or same-day order is never reported as missing.
+- **P-281** (MQ4) The server decides what a scanned code is: 14 characters starting with six digits
+  → ask Shopee; 18 digits → ask TikTok; anything else is never sent to a marketplace as an order.
+  No configurable barcode rules.
+- **P-282** (MQ3) Picks deduct stock like Shopee's. At switch-on operators stop picking these
+  orders loose, so nothing is deducted twice.
+- **P-283** (MQ1) No special handling for v1: the payload keeps its shape, and v1 retires in the
+  same release.
+- **P-284** The Shopee sync refactor stays its own v3 step. Nothing here needs it.
+
+Dependencies: T18.1 → T18.2 → T18.3 → (T18.4, T18.6, T18.7, T18.8) → T18.10 → T18.11. T18.5 any
+time. T18.9 waits for MQ8 and blocks nothing.
+
+**T18.1 Room for a second marketplace**
+- Goal: other marketplaces' orders can be in the table without harming the Shopee sync.
+- Refs: P-271, P-272. **Risk: today `local_active_order_sns` sends every open order's number to
+  Shopee. One TikTok id among them may fail the whole 50-order request (CQ9 is unanswered), which
+  would stop open Shopee orders updating.**
+- Change: migration (three columns); `models.py`; `marketplace` filter in
+  `local_active_order_sns` and `multi_package_order_sns`; the 14-character guard in
+  `fetch_chunk_details`; `marketplace` and `delivery_option` in `ShopeeOrderResponse`; OpenAPI
+  exports and `schema.d.ts`.
+- Tests (PostgreSQL): a stored TikTok order never reaches a Shopee request, by sync, claim or
+  `reconcile_packages`; migration up and down; `client_v1.json` test.
+- Accept: the migration gate; the Shopee sync behaves as before.
+
+**T18.2 TikTok connection**
+- Goal: the server can read the shop and keep itself authorized.
+- Refs: P-273, P-275; findings F2, F16–F19; `tools/marketplace-sandbox/` as the reference.
+- Change: `services/tiktok/client.py` (signing, the allow-list, success only on `code` 0, 429
+  with `Retry-After`) and `tokens.py`; `scripts.tiktok_connect` (prints the link, asks for the
+  redirect address hidden, checks `state`, stores tokens and the shop); settings in
+  `.env.example`, the app secret as a Docker secret; OPERATIONS.
+- Tests: the documented signature example; any other call refused before it is sent; errors with
+  HTTP 200; a failed refresh keeps the working token; nothing secret in logs.
+- Accept: connects to the Development Shop.
+
+**T18.3 The sync**
+- Goal: orders arrive, change and close by themselves.
+- Refs: P-274, P-276–P-280; F18, F23, F26, F27, F33.
+- Change: `services/tiktok/mapping.py` (pure) and `sync.py`; upsert under the existing
+  `SYNC_UPSERT_LOCK_KEY`; superseded packages as in T16.3; `close_shipped_outbound` and the same
+  broadcasts after it; migration for `orders.order_issues`.
+- Tests: one per status; a bulk order's units; cancelled lines; no deadline; id-less stub; unknown
+  platform still stored, with the warning; unknown status is an issue and not pickable; a failed
+  page moves no cursor; shadow stores no order; an open scan closes when its order ships.
+- Accept: shadow, then on, against the Development Shop.
+
+**T18.4 Claiming a new order**
+- Goal: an order scanned before the sync saw it can be claimed.
+- Refs: P-281; T12.1.
+- Change: `_claim_after_lookup` picks the marketplace by the code's shape; `ORDER_SN_SHAPE` is
+  narrowed to 14 characters.
+- Tests: 18 digits asks TikTok only; 14 characters asks Shopee only; 12 and 19 digits ask nobody;
+  a TikTok failure is still a 404.
+- Accept: `client_v1.json` unchanged.
+
+**T18.5 Import that keeps TikTok's ids**
+- Goal: 19-digit ids survive the workbook.
+- Refs: CATALOG_DATA_DISCUSSION §1 and revision 2.
+- Change: marketplace ids in `import_service` are read as text, never through a float; a number
+  above 15 digits is an error that blocks, naming the row; §3's checks on SKUs and quantities.
+- Tests: a 19-digit id typed as text is kept exactly; as a number it is refused; Shopee's numeric
+  ids import as before. **The first one fails today.**
+- Accept: a dry run of the real workbook on the server gives the same counts as before.
+
+**T18.6 What needs attention**
+- Goal: nothing is dropped without somebody seeing it.
+- Refs: P-279, CD3.
+- Change: `GET /admin/order-issues` (console accounts): open issues, and unmapped lines of open
+  orders from **every** marketplace, ids as strings (19 digits don't fit a JavaScript number);
+  a list and banner on the Orders page for admins; the technical warnings behind a new dev-only
+  permission, checked by the server.
+- Tests: admin against dev access; an issue resolves when its order becomes readable; the alarm
+  stays quiet while the sync is off or failing.
+- Accept: both widths (UX.md §1.3); EN and ID.
+
+**T18.7 Console orders**
+- Goal: the marketplace is visible, and urgent orders look urgent.
+- Refs: P-280; Round 8.
+- Change: a marketplace mark and filter on cards, pairs and history; `isInstant` reads
+  `delivery_option` first, then the courier name, with hyphens treated as spaces.
+- Tests: each of the four Tokopedia urgent options; every Shopee courier classified as today.
+- Accept: both widths; EN and ID.
+
+**T18.8 Android**
+- Goal: operators see which marketplace an order is from.
+- Change: the mark on the order card; wording that says "Shopee" where it now means any
+  marketplace. No change to scanning: its six-digit rule already lets TikTok ids through.
+- Tests: an order with and without the new field.
+- Accept: at the MT67's size; `flutter` apps untouched.
+
+**T18.9 Claiming from a Tokopedia label** (blocked: MQ8, device day)
+- Goal: one scan of the label claims the order.
+- Change: none if the label carries the order id as a barcode. Otherwise claiming also accepts a
+  tracking number we have stored.
+
+**T18.10 Switch-on**
+- Goal: live without surprises.
+- Refs: P-274, P-282.
+- Change: a DEPLOY_RUNBOOK section for the maintainer: migrate, connect, `shadow` for a day,
+  compare its counts with Seller Center, tell operators, `on`. Turning it off again: `off` stops
+  new orders; those already stored stay.
+- Accept: the maintainer's go-ahead at each stage; SKUs filled in first (at most 34 listings).
+
+**T18.11 Close out**
+- Goal: docs match the build.
+- Change: SYSTEM_REFERENCE, API, OPERATIONS, KNOWN_LIMITATIONS; the marketplace files moved to
+  `docs/archive/` with banners; TODO.md.
+
 ---
 
 ## 5. Backlog (not scheduled)
@@ -2447,3 +2598,14 @@ same change as the task.
 | T17.4 | done | 2026-12-06: `stores/finderTray.ts` (selection, open, manual collapse, `mapEnabled`), `StockView` (left column tables over map, sticky sidebar, bin row, row highlight), `LocationItems.vue`. Tests: `stockView.test.ts` (desktop, fallbacks: flag off, no layout, layout without a drawing). Strings `finder.*` (EN, ID). |
 | T17.5 | done | 2026-12-06: phone: head under the toolbar with the map inline, bottom panel (`Perbesar` collapses the map without a manual choice), drawer kept for To record and Changes. Tests in `stockView.test.ts` (2). Checked in Firefox at 390 px and 1280 px, not on a real phone and not against a real backend. **2026-12-07 (delta round 4):** desktop Stock tab fills the window (`lib/useFillHeight.ts`): tabs, toolbar and table header frozen, pagination pinned, only the table body scrolls (`NDataTable` `flex-height`); the open map is 25 vh (`FinderMap`/`FloorMap` `fill`, letterbox-aware zoom and drag via `fitScale`/`boxToDrawing`, label floor at the phone's sizes); phone toolbar sticky. Fixed with it: the page took the bottom panel's `panel` class and became a fixed box over the app bar; the Vite dev proxy lacked `/v2`. Tests: `floorMap.test.ts` (+3), `useFillHeight.test.ts` (2), `stockView.test.ts` (+2). Checked in Firefox (Playwright) at 1280×800 and 390×844 against a local backend with the seed and the real layout: toolbar and header stay on scroll, the map strip 201 px of 800. **2026-12-07 (delta round 5):** a location selection is the location filter: cluster click, bin row (clears the search) and the now multi-select dropdown set both; ✕, the same cluster or the filter's × clear both; an item from the filtered table keeps it (`selectLocations`/`clearLocations` in `StockView`; `StockFilter.locations`, compared like the map). Tests: `stock.test.ts` (+2 cases), `stockView.test.ts` (+3; fail without it). Checked in Firefox at both widths. Map strip 25 vh vs 33 vh: compared; **30 vh** decided (delta round 6). Clearing a selection keeps the floor that was showing (round 6 Q22; `FinderMap` keeps `chosen` when the plan empties; `stockView.test.ts` +1, fails without it). |
 | T17.6 | in progress | Docs done (UX.md §3.6, TODO.md §5 item updated). **Open:** the maintainer's UX acceptance, then archive the spec and delta, remove the TODO item and the backlog row, SYSTEM_REFERENCE if it lists the page. |
+| T18.1 | todo |  |
+| T18.2 | todo |  |
+| T18.3 | todo |  |
+| T18.4 | todo |  |
+| T18.5 | todo | Can go first; the Shopee import has the same code. |
+| T18.6 | todo |  |
+| T18.7 | todo |  |
+| T18.8 | todo |  |
+| T18.9 | blocked | MQ8: a real Tokopedia label, on the next device day. |
+| T18.10 | todo |  |
+| T18.11 | todo |  |

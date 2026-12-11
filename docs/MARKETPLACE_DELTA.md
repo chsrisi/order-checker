@@ -245,3 +245,22 @@ CD1–CD3 (revision 2), MQ1–MQ4, SQ1–SQ5 and "still v3?" stand.
 
 MQ8 (claiming from a Tokopedia label) waits for device day and doesn't block planning: the plan
 can keep claiming as its own task. MQ1–MQ4, SQ1–SQ5 and "still v3?" keep their working defaults.
+
+## Round 9 (2026-12-11)
+
+### Decisions received
+
+| Ref | Decision | Status |
+|---|---|---|
+| LQ2 | Admins also see orders that need attention; technical warnings stay dev-only | ✅ |
+| – | Go-ahead to write the plan with the working defaults of Round 8 | ✅ |
+
+### Consequences
+
+- The plan is step 18 of [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (P-271 to P-284,
+  T18.1–T18.11). No code until a go-ahead, task by task.
+- **MQ2 turned out smaller than its default**: order ids can't clash (F35), so the orders share
+  the existing tables, with added columns and nothing migrated or dropped (P-271).
+- **The Shopee sync refactor is left out of it** (P-284): still v3, but nothing depends on it.
+- Planning found a trap: an open TikTok order in the shared table would be sent to Shopee by
+  today's sync, and might fail a whole request. T18.1 closes it first.
