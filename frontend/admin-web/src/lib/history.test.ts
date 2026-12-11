@@ -19,7 +19,7 @@ describe('history', () => {
     shipping_carrier: 'J&T Express',
     owner_user: 'dewi',
     recipient_address: { id: 1, name: 'Rina S.' },
-    info: [{ id: 1, tracking_number: 'JX123', pickup_code: 'B664' }],
+    info: [{ id: 1, tracking_number: 'JX123', pickup_code: 'B664', live: true }],
   })
 
   it('searches the same order and scan fields as the server', () => {

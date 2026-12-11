@@ -95,7 +95,7 @@ class Principal:
 
 def get_current_principal(
     token: HTTPAuthorizationCredentials = Depends(HTTPBearer()),
-    request: Request = None,  # type: ignore[assignment]  # injected by FastAPI
+    request: Request = None,  # ty: ignore[invalid-parameter-default]  # injected by FastAPI; `Request | None` would make it a query parameter
 ) -> Principal:
     # Plain def: FastAPI runs it in the threadpool, so the DB lookup and RSA verification
     # never block the event loop (F-H1).

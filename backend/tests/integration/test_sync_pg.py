@@ -125,3 +125,141 @@ def test_sync_names_the_owners_of_orders_that_left_the_active_list(pg_session_fa
     assert queries.sync_shopee_orders_to_db([(details, {}, set())]) == ["alice", "bob"]
     # A second sync finds nothing new to tell.
     assert queries.sync_shopee_orders_to_db([(details, {}, set())]) == []
+
+
+def _packages(*pairs):
+    return [
+        ODPackageList(package_number=n, logistics_status=s, shipping_carrier="X") for n, s in pairs
+    ]
+
+
+def _infos(pg_session_factory, sn):
+    with pg_session_factory() as db:
+        rows = db.execute(
+            select(ShopeeOrderInfo)
+            .where(ShopeeOrderInfo.order_sn == sn)
+            .order_by(ShopeeOrderInfo.id)
+        ).scalars()
+        return {r.package_number: r for r in rows}
+
+
+def test_rearranged_shipment_supersedes_the_old_package(pg_session_factory):
+    """T16.3: Shopee issues a new package number and stops returning the old one."""
+    first = _detail("REARR")
+    first.package_list = _packages(("OLD", "LOGISTICS_READY"))
+    queries.sync_shopee_orders_to_db([([first], {}, set())])
+    again = _detail("REARR")
+    again.package_list = _packages(("OLD", "LOGISTICS_INVALID"), ("NEW", "LOGISTICS_PICKUP_DONE"))
+    queries.sync_shopee_orders_to_db([([again], {}, set())])
+    # Shopee now stops returning OLD altogether
+    last = _detail("REARR")
+    last.package_list = _packages(("NEW", "LOGISTICS_DELIVERY_DONE"))
+    queries.sync_shopee_orders_to_db([([last], {}, set())])
+
+    infos = _infos(pg_session_factory, "REARR")
+    assert set(infos) == {"OLD", "NEW"}  # nothing deleted
+    assert infos["OLD"].superseded_at is not None
+    assert infos["OLD"].logistics_status == "LOGISTICS_INVALID"  # kept as it was last seen
+    assert infos["NEW"].superseded_at is None
+    assert infos["NEW"].logistics_status == "LOGISTICS_DELIVERY_DONE"
+
+
+def test_dead_package_that_shopee_still_returns_is_not_superseded(pg_session_factory):
+    detail = _detail("DEAD")
+    detail.package_list = _packages(("A", "LOGISTICS_INVALID"), ("B", "LOGISTICS_PICKUP_DONE"))
+    queries.sync_shopee_orders_to_db([([detail], {}, set())])
+    queries.sync_shopee_orders_to_db([([detail], {}, set())])
+    infos = _infos(pg_session_factory, "DEAD")
+    assert infos["A"].superseded_at is None and infos["A"].logistics_status == "LOGISTICS_INVALID"
+
+
+def test_package_that_comes_back_is_no_longer_superseded(pg_session_factory):
+    one = _detail("BACK")
+    one.package_list = _packages(("A", "LOGISTICS_READY"))
+    two = _detail("BACK")
+    two.package_list = _packages(("B", "LOGISTICS_READY"))
+    queries.sync_shopee_orders_to_db([([one], {}, set())])
+    queries.sync_shopee_orders_to_db([([two], {}, set())])
+    assert _infos(pg_session_factory, "BACK")["A"].superseded_at is not None
+    queries.sync_shopee_orders_to_db([([one], {}, set())])
+    infos = _infos(pg_session_factory, "BACK")
+    assert infos["A"].superseded_at is None and infos["B"].superseded_at is not None
+
+
+def test_empty_package_list_supersedes_nothing(pg_session_factory):
+    detail = _detail("EMPTY")
+    queries.sync_shopee_orders_to_db([([detail], {}, set())])
+    emptied = _detail("EMPTY")
+    emptied.package_list = []
+    queries.sync_shopee_orders_to_db([([emptied], {}, set())])
+    assert _infos(pg_session_factory, "EMPTY")["PKG-EMPTY"].superseded_at is None
+
+
+def test_order_missing_from_the_sync_is_left_alone(pg_session_factory):
+    """A failed chunk never reaches the upsert: its orders' packages must not change."""
+    queries.sync_shopee_orders_to_db([([_detail("KEPT")], {}, set())])
+    queries.sync_shopee_orders_to_db([([_detail("OTHER")], {}, set())])
+    assert _infos(pg_session_factory, "KEPT")["PKG-KEPT"].superseded_at is None
+
+
+def test_failed_tracking_package_is_still_a_returned_package(pg_session_factory):
+    detail = _detail("FAILTRK")
+    queries.sync_shopee_orders_to_db([([detail], {}, set())])
+    queries.sync_shopee_orders_to_db([([detail], {}, {"PKG-FAILTRK"})])
+    assert _infos(pg_session_factory, "FAILTRK")["PKG-FAILTRK"].superseded_at is None
+
+
+def test_same_package_number_on_two_orders_stays_separate(pg_session_factory):
+    a, b = _detail("TWIN-A"), _detail("TWIN-B")
+    a.package_list = _packages(("SHARED", "LOGISTICS_READY"))
+    b.package_list = _packages(("SHARED", "LOGISTICS_PICKUP_DONE"))
+    queries.sync_shopee_orders_to_db([([a, b], {}, set())])
+    queries.sync_shopee_orders_to_db([([a, b], {}, set())])
+    assert _infos(pg_session_factory, "TWIN-A")["SHARED"].logistics_status == "LOGISTICS_READY"
+    assert (
+        _infos(pg_session_factory, "TWIN-B")["SHARED"].logistics_status == "LOGISTICS_PICKUP_DONE"
+    )
+
+
+def test_upsert_waits_for_another_writer_holding_the_sync_lock(pg_session_factory):
+    """Writers in other processes (scripts.reconcile_packages, a second worker) take turns: the
+    upsert waits on the advisory lock, then sees the other writer's rows (no duplicate insert)."""
+    import threading
+
+    from sqlalchemy import func
+
+    from src.services.queries.orders import SYNC_UPSERT_LOCK_KEY
+
+    other = pg_session_factory()
+    other.execute(select(func.pg_advisory_xact_lock(SYNC_UPSERT_LOCK_KEY)))
+    detail = _detail("LOCKED")
+    done = threading.Event()
+    errors: list[BaseException] = []
+
+    def run():
+        try:
+            queries.sync_shopee_orders_to_db([([detail], {}, set())])
+        except BaseException as exc:  # surfaced below
+            errors.append(exc)
+        finally:
+            done.set()
+
+    worker = threading.Thread(target=run)
+    worker.start()
+    try:
+        assert not done.wait(0.5)  # blocked while the other writer holds the lock
+        # The other writer stores the same order and package, then commits (releases the lock).
+        add_order(other, "LOCKED")
+        other.flush()
+        other.add(
+            ShopeeOrderInfo(order_sn="LOCKED", package_number="PKG-LOCKED", logistics_status="X")
+        )
+        other.commit()
+        assert done.wait(10)
+    finally:
+        other.close()
+        worker.join(10)
+    assert not errors, errors
+    infos = _infos(pg_session_factory, "LOCKED")
+    assert list(infos) == ["PKG-LOCKED"]
+    assert infos["PKG-LOCKED"].logistics_status == "LOGISTICS_READY"

@@ -38,7 +38,7 @@ Scalar = Union[str, int, float, bool, None]
 class ClientEvent(BaseModel):
     """One trial event (S6): a name from a fixed list and a few plain values."""
 
-    name: Literal[EVENT_NAMES]  # type: ignore[valid-type]
+    name: Literal[EVENT_NAMES]  # ty: ignore[invalid-type-form]  # Literal built from the EVENT_NAMES tuple
     props: dict[Annotated[str, Field(max_length=40)], Scalar] = Field(default_factory=dict)
 
     @field_validator("props")

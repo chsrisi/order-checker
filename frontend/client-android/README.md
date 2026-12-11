@@ -57,8 +57,8 @@ Then publish it with the backend script (`docs/OPERATIONS.md` "Publishing a clie
 ## Server profile and hidden settings
 
 The app talks to the backend through a **server profile**: `primary`, optional `fallback`,
-optional Cloudflare Access service token (`docs/V2_SERVER_ADDRESS.md` §4.2). The build default
-is the stage-1 LAN server `http://192.168.1.50:8000`; override it per build with
+optional Cloudflare Access service token (`docs/SYSTEM_REFERENCE.md` §12.4). The build default
+is the LAN server `http://192.168.1.50:8000`; override it per build with
 `-Poc.defaultServer=...` (for example `http://10.0.2.2:8000` for the emulator and a local
 backend). A connection failure (DNS, TCP, TLS, timeout, Cloudflare 52x, Access block page)
 moves to the other address; any HTTP answer, even 4xx, does not. On the fallback, a "LAN" chip
@@ -129,6 +129,11 @@ The device's system language is ignored.
   is rejected the app logs out (this is how "log out everywhere" reaches a device).
 - `/v2/ws` reconnects forever with backoff (1 s doubling to 30 s, ±20 %) and at once when the
   network comes back. Close 4401 or 1008 → one fresh ticket, then a session check.
+- **Connection banner** (`ui/ConnectionBanner.kt`): on Home, once live updates have been down
+  for 5 s (timer keyed on "not connected", so retry cycles do not restart it), a slim amber
+  strip says the data may be out of date and the app is reconnecting. It reflects live updates
+  only, not HTTP failures (a failed scan shows its own message), has no button, and is not
+  shown on Login, Settings or the update screens.
 
 ## Over-the-air updates
 

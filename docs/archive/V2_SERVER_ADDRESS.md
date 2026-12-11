@@ -1,8 +1,14 @@
 # v2 discussion: how devices reach the server (LAN IP vs domain)
 
-Status: **decided: option C** ([V2_DELTA.md](archive/V2_DELTA.md) D4, 2026-11-22). Stage 1 (LAN) is
-what v0.6.0 builds. Stage 2 is the maintainer's runbook in §7, to do later. Q6a–Q6e are
-answered in D4. Nothing here is implemented yet.
+> **Archived 2026-12-06**: stage 2 is live (both scanners on the domain, LAN as fallback). A
+> historical record, not maintained. Current reference: the app's address switch in
+> [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) §12.4; the tunnel, Access, client IPs, rollback
+> and token rotation in [OPERATIONS.md](../OPERATIONS.md) "Domain access (Cloudflare Tunnel)".
+
+Status: **decided: option C** ([V2_DELTA.md](V2_DELTA.md) D4, 2026-11-22). Stage 1 (LAN) is
+what v0.6.0 builds. Stage 2 (the maintainer's runbook in §7): **tested by the maintainer and
+working as intended (2026-12-06)**. Q6a–Q6e are answered in D4. Client IPs behind the tunnel: done
+(2026-12-06, §3.2).
 
 ---
 
@@ -82,9 +88,16 @@ Service-token notes:
 - A `cloudflared` service in `compose.prod.yaml`, outbound only. Its tunnel token is a file
   secret in `.secrets/`. The LAN port `8000` stays published for v1 (and the fallback).
 - Client IPs: behind the tunnel every request comes from the cloudflared container. Logs lose
-  the real IP unless Uvicorn runs with `--proxy-headers --forwarded-allow-ips=<cloudflared>` and
-  the app reads `CF-Connecting-IP`. The login throttle is per username, so shared IPs cannot
-  lock everyone out (P-4).
+  the real IP unless Uvicorn trusts that container's `X-Forwarded-For`. The login throttle is
+  per username, so shared IPs cannot lock everyone out (P-4).
+  **Done (2026-12-06):** Uvicorn's proxy headers are on by default; `compose.tunnel.yaml` sets
+  `FORWARDED_ALLOW_IPS` to cloudflared's fixed address on a pinned `tunnel` network (default
+  `10.254.254.0/29`, cloudflared `10.254.254.2`), and cloudflared is on that network only. So
+  `request.client.host` (request log, login and device records) is the visitor's IP from
+  Cloudflare's `X-Forwarded-For`; no app change, `CF-Connecting-IP` is not needed. Never trust
+  the subnet or `*`: LAN requests to the published ports can arrive from a Docker gateway
+  address. Limit: requests through admin-web (nginx, the Flutter admin's `/api`) log nginx's
+  address, as on the LAN.
 - No change to tokens, CORS (still same-origin for the admin), or contract v1.
 - Bonus: HTTPS gives the admin browser a secure context, so the Flutter admin uses secure
   storage instead of its `localStorage` fallback (SYSTEM_REFERENCE §12.2).
@@ -222,8 +235,8 @@ admin. Values marked **VERIFY** must be checked against the Cloudflare dashboard
 - **Backend:**
   - ~~an opt-in `backend/compose.tunnel.yaml` override with the `cloudflared` service~~ done
     (2026-11-23), so stage 1 deployments are unaffected;
-  - Uvicorn `--proxy-headers --forwarded-allow-ips=<cloudflared network>`, and the request log
-    taking `CF-Connecting-IP`.
+  - ~~Uvicorn `--proxy-headers --forwarded-allow-ips=<cloudflared network>`, and the request log
+    taking `CF-Connecting-IP`~~ done (2026-12-06): `FORWARDED_ALLOW_IPS` in the override (§3.2).
 
 ### A. Tunnel
 
@@ -232,7 +245,7 @@ admin. Values marked **VERIFY** must be checked against the Cloudflare dashboard
 2. **Networks → Tunnels → Create a tunnel** → type *Cloudflared*, name `order-checker`. Copy the
    tunnel token into `backend/.secrets/cloudflared_token` (one line), like the other file
    secrets. Do not install a connector on the host: the container below is the connector.
-3. The override is in [`backend/compose.tunnel.yaml`](../backend/compose.tunnel.yaml) (image pinned to
+3. The override is in [`backend/compose.tunnel.yaml`](../../backend/compose.tunnel.yaml) (image pinned to
    2026.10.7, `--token-file` checked). The image runs as UID 65532 and Compose bind-mounts file
    secrets with their host owner, so give the token file to that UID:
    `sudo chown 65532:65532 .secrets/cloudflared_token && sudo chmod 400 .secrets/cloudflared_token`.
@@ -267,7 +280,11 @@ admin. Values marked **VERIFY** must be checked against the Cloudflare dashboard
 1. **Access → Service credentials → Service tokens → Create:** name `order-checker-devices`,
    duration **Non-expiring** (VERIFY it is offered; otherwise the longest available, plus an
    expiry alert). Copy the **Client ID** and **Client Secret** into your password manager. The
-   secret is shown only once.
+   secret is shown only once. For the profiles the console pushes (T8.5): the Client ID goes in
+   `.env` as `DEVICE_ACCESS_CLIENT_ID`, the Client Secret in
+   `backend/.secrets/device_access_client_secret` (one line, the same owner and mode as the
+   other `.secrets/` files), which `compose.tunnel.yaml` mounts into the server. Never put the
+   secret in `.env`.
 2. **Access → Applications → Add → Self-hosted:**
    - Name: *Order Checker device API*. Domain: `api.<domain>`, all paths.
    - Policy *Devices*: Action **Service Auth** (not *Allow*, which would redirect to a login

@@ -5,6 +5,7 @@ import { useOrdersBoard } from '../../stores/ordersBoard'
 import { formatShort } from '../../lib/time'
 import type { Outbound } from '../../lib/orders'
 import { t } from '../../i18n'
+import WorkerDot from '../WorkerDot.vue'
 
 /**
  * One open scan; the whole row toggles selection. [packs]: undefined = don't say (paired
@@ -37,7 +38,7 @@ const tags = computed(() => board.tagsOf(props.scan))
         </span>
       </div>
       <NText depth="3" class="meta">
-        {{ scan.owner_user ?? t('scan.unknownWorker') }} · {{ formatShort(scan.created_at) }}
+        <WorkerDot :name="scan.owner_user" />{{ scan.owner_user ?? t('scan.unknownWorker') }} · {{ formatShort(scan.created_at) }}
         <template v-if="packs">{{ t('scan.packs', { sn: packs }) }}</template>
         <template v-else-if="packs === null"> · <NTag size="tiny" type="warning" :bordered="false">{{ t('scan.noOngoing') }}</NTag></template>
       </NText>

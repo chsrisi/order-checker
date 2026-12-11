@@ -81,7 +81,7 @@ const applyReady = computed(
           {{ t('devImport.sheets') }}
           <span v-for="(sheet, part) in store.report.sheets" :key="part"> <code>{{ part }}</code> ← “{{ sheet }}”</span>
         </NText>
-        <NDataTable v-if="rows.length" :columns="columns" :data="rows" :bordered="false" size="small" />
+        <NDataTable v-if="rows.length" :columns="columns" :data="rows" :bordered="false" size="small" :scroll-x="600" />
         <NAlert v-for="(issue, n) in issues" :key="n" :type="issue.kind" :show-icon="false">
           {{ issueText(issue.code, issue.count, issue.part) }}
           <NSpace v-if="issue.values.length" :size="4" style="margin-top: 6px">

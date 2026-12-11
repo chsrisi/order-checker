@@ -4,7 +4,9 @@ import {
   effectiveTags,
   groupByStatus,
   isLate,
+  livePackages,
   ordersByLabel,
+  packageCoverage,
   packState,
   scansFor,
   strayScans,
@@ -54,7 +56,7 @@ const cake = order('A', {
     { component_sku: 'CAKE-1', quantity: 2, component_name: 'Choco cake', location: 'A1' },
     { component_sku: '', quantity: 1 },
   ],
-  info: [{ id: 1, pickup_code: 'PK-7', tracking_number: ' SPX-9 ' }],
+  info: [{ id: 1, pickup_code: 'PK-7', tracking_number: ' SPX-9 ', live: true }],
 })
 
 describe('orders', () => {
@@ -166,7 +168,7 @@ describe('orders', () => {
   })
 
   it('R4.1: a split order is packed only when every package tracking number is scanned', () => {
-    const split = order('S', { info: [{ id: 1, tracking_number: 'T1' }, { id: 2, tracking_number: 'T2' }] })
+    const split = order('S', { info: [{ id: 1, tracking_number: 'T1', live: true }, { id: 2, tracking_number: 'T2', live: true }] })
     expect(packState(split, [])).toBe('none')
     expect(packState(split, [scan('T1')])).toBe('partial')
     expect(packState(split, [scan('S')])).toBe('partial') // an SN scan can't say which package
@@ -176,8 +178,37 @@ describe('orders', () => {
     expect(ordersClosedBy([split], [scan('T1')])).toBe(1)
   })
 
+  it('T16.4: a dead package beside the live one is not a split', () => {
+    const rearranged = order('R', {
+      split_up: true, // Shopee sets it on a re-arranged shipment too
+      info: [
+        { id: 1, tracking_number: 'OLD', live: false },
+        { id: 2, tracking_number: 'NEW', live: true },
+      ],
+    })
+    expect(livePackages(rearranged).map((i) => i.id)).toEqual([2])
+    expect(packState(rearranged, [scan('NEW')])).toBe('packed')
+    expect(packState(rearranged, [scan('OLD')])).toBe('packed') // the old label still finds the order
+    expect(packState(rearranged, [])).toBe('none')
+    expect(packageCoverage(rearranged, [scan('NEW')])).toEqual({ bySn: false, scanned: 1, total: 1 })
+    // a real split of two live packages, one dead one besides, still needs both live labels
+    const real = order('S', {
+      info: [
+        { id: 1, tracking_number: 'D', live: false },
+        { id: 2, tracking_number: 'T1', live: true },
+        { id: 3, tracking_number: 'T2', live: true },
+      ],
+    })
+    expect(packState(real, [scan('T1')])).toBe('partial')
+    expect(packState(real, [scan('T1'), scan('T2')])).toBe('packed')
+    expect(packageCoverage(real, [scan('T1')])).toMatchObject({ scanned: 1, total: 2 })
+    // a server without the flag counts every package, as before
+    const old = order('O', { info: [{ id: 1, tracking_number: 'A' }, { id: 2, tracking_number: 'B' }] as Order['info'] })
+    expect(livePackages(old)).toHaveLength(2)
+  })
+
   it('pairs scans with orders, finds strays, and borrows the courier for untagged scans (Q45)', () => {
-    const jt = order('J', { shipping_carrier: 'J&T Express', info: [{ id: 1, tracking_number: 'JX1' }] })
+    const jt = order('J', { shipping_carrier: 'J&T Express', info: [{ id: 1, tracking_number: 'JX1', live: true }] })
     const both = [scan('J'), scan('JX1', ['Morning']), scan('TOKO-1')]
     expect(scansFor(jt, both).map((s) => s.content)).toEqual(['J', 'JX1'])
     expect(strayScans([jt], both).map((s) => s.content)).toEqual(['TOKO-1'])

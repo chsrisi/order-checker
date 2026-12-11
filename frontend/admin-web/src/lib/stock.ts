@@ -1,6 +1,7 @@
 import type { Schemas } from '../api'
 import type { Order } from './orders'
 import { t as tr } from '../i18n'
+import { norm } from './locations'
 
 /** A row of the live `stocks_update` frame, one per item and location (WS payloads are not in
  * the OpenAPI export; backend `StockResponse`). */
@@ -40,16 +41,18 @@ export interface StockFilter {
   q: string
   zero: boolean
   noLocation: boolean
-  location: string | null
+  /** Items with stock rows at any of these (none: no filter); compared like the map's locations. */
+  locations: string[]
 }
 
 /** Search over SKU, name, location and its label (case-insensitive) plus the filter chips. */
 export function filterStock(items: ItemStock[], f: StockFilter, labelOf: (location: string) => string | null = () => null): ItemStock[] {
   const q = f.q.trim().toLowerCase()
+  const at = new Set(f.locations.map(norm))
   return items.filter((item) => {
     if (f.zero && item.total > 0) return false
     if (f.noLocation && !item.locations.some((l) => l.location === null)) return false
-    if (f.location && !item.locations.some((l) => l.location === f.location)) return false
+    if (at.size && !item.locations.some((l) => l.location !== null && at.has(norm(l.location)))) return false
     if (!q) return true
     return (
       item.sku.toLowerCase().includes(q) ||
@@ -152,4 +155,35 @@ export function changeText(c: StockChange): string {
 /** The start of the default Changes range: 7 days ago (F6). */
 export function defaultSince(now: Date = new Date()): number {
   return now.getTime() - 7 * 24 * 3600 * 1000
+}
+
+/**
+ * Bin lookup (P-83): the location on record that [query] names exactly (trimmed, spaces
+ * collapsed, case ignored), in its recorded spelling; null when no stock row has it.
+ */
+export function matchLocation(rows: StockRow[], query: string): string | null {
+  const q = norm(query)
+  if (!q) return null
+  return rows.find((r) => r.location && norm(r.location) === q)?.location ?? null
+}
+
+export interface LocationLine {
+  sku: string
+  name: string | null
+  qty: number
+}
+
+/** What is kept at these locations: one line per item, by SKU; rows at 0 left out. */
+export function itemsAt(rows: StockRow[], locations: string[]): LocationLine[] {
+  const wanted = new Set(locations.map(norm))
+  const bySku = new Map<string, LocationLine>()
+  for (const r of rows) {
+    if (r.stock === 0 || !r.location || !wanted.has(norm(r.location))) continue
+    const key = r.sku.toUpperCase()
+    const line = bySku.get(key) ?? { sku: r.sku, name: r.item_name ?? null, qty: 0 }
+    line.qty += r.stock
+    line.name ??= r.item_name ?? null
+    bySku.set(key, line)
+  }
+  return [...bySku.values()].sort((a, b) => a.sku.localeCompare(b.sku))
 }

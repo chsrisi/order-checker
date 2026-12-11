@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { NAlert, NButton, NModal, NSpace, NTable, NText } from 'naive-ui'
-import { countByTag, ordersClosedBy, packageCoverage, scansFor, strayScans, type Order, type Outbound } from '../../lib/orders'
+import { countByTag, livePackages, ordersClosedBy, packageCoverage, scansFor, strayScans, type Order, type Outbound } from '../../lib/orders'
 import type { CloseResult } from '../../stores/orders'
 import { t } from '../../i18n'
 import { errorText } from '../../lib/errors'
@@ -31,7 +31,7 @@ const ordersDone = computed(() => ordersClosedBy(props.orders, props.scans))
 const labels = computed(() => [...new Set(props.scans.map((s) => s.content))])
 const partial = computed(() =>
   props.orders
-    .filter((o) => (o.info ?? []).length > 1 && scansFor(o, props.scans).length > 0)
+    .filter((o) => livePackages(o).length > 1 && scansFor(o, props.scans).length > 0)
     .map((o) => ({ sn: o.order_sn, c: packageCoverage(o, props.scans) }))
     .filter((x) => x.c.scanned < x.c.total),
 )
@@ -71,8 +71,9 @@ async function confirm() {
     @update:show="emit('update:show', $event)"
     @after-leave="error = null"
   >
-    <!-- Our own text with <strong>; the scope (a tag) is escaped. -->
-    <NText tag="p" style="margin-top: 0"><span v-html="summary" /></NText>
+    <!-- Our own text with <strong>; the scope (a tag) is escaped (escapeHtml). -->
+    <!-- nosemgrep: javascript.vue.security.audit.xss.templates.avoid-v-html.avoid-v-html -->
+    <NText tag="p" style="margin-top: 0"><span v-html="summary" /></NText><!-- eslint-disable-line vue/no-v-html -- escaped, see above -->
     <NAlert v-for="p in partial" :key="p.sn" type="warning" :show-icon="false" style="margin-bottom: 8px">
       <span class="mono">{{ p.sn }}</span>{{ t('close.partial', { scanned: p.c.scanned, total: p.c.total }) }}
     </NAlert>

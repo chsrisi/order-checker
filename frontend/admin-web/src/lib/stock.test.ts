@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeText, defaultSince, describeChange, filterStock, ordersNeeding, reasonText, stockByItem, type StockChange, type StockFilter, type StockRow } from './stock'
+import { changeText, defaultSince, describeChange, filterStock, itemsAt, matchLocation, ordersNeeding, reasonText, stockByItem, type StockChange, type StockFilter, type StockRow } from './stock'
 import type { Order } from './orders'
 
 const rows: StockRow[] = [
@@ -34,7 +34,7 @@ describe('stock by item', () => {
 
 describe('stock filter', () => {
   const items = stockByItem(rows)
-  const none: StockFilter = { q: '', zero: false, noLocation: false, location: null }
+  const none: StockFilter = { q: '', zero: false, noLocation: false, locations: [] }
   const skus = (f: Partial<typeof none>) => filterStock(items, { ...none, ...f }).map((i) => i.sku)
 
   it('searches SKU, name and location', () => {
@@ -46,7 +46,9 @@ describe('stock filter', () => {
   it('applies the chips', () => {
     expect(skus({ zero: true })).toEqual(['SKU-C'])
     expect(skus({ noLocation: true })).toEqual(['SKU-A'])
-    expect(skus({ location: '203' })).toEqual(['SKU-B'])
+    expect(skus({ locations: ['203'] })).toEqual(['SKU-B'])
+    expect(skus({ locations: ['203', '201'] })).toEqual(['SKU-A', 'SKU-B']) // any of them (a cluster)
+    expect(skus({ locations: [' 203 '] })).toEqual(['SKU-B']) // compared like the map's locations
   })
 })
 
@@ -99,7 +101,7 @@ describe('location labels in stock (T13.7)', () => {
 
   it('finds an item by its location label', () => {
     const items = stockByItem(rows)
-    const none: StockFilter = { q: '', zero: false, noLocation: false, location: null }
+    const none: StockFilter = { q: '', zero: false, noLocation: false, locations: [] }
     expect(filterStock(items, { ...none, q: 'cluster 1' }, labelOf).map((i) => i.sku)).toEqual(['SKU-B'])
     expect(filterStock(items, { ...none, q: 'cluster 1' }).map((i) => i.sku)).toEqual([]) // no layout
   })
@@ -108,5 +110,25 @@ describe('location labels in stock (T13.7)', () => {
     expect(describeChange(change({ reason: 'adjust_set', location: '203' }), show)).toBe('counted at L2 Cluster 1 · 203')
     expect(reasonText(change({ reason: 'transfer_out', location: '201', ref_id: '203' }), show)).toBe('moved from 201 to L2 Cluster 1 · 203')
     expect(describeChange(change({ reason: 'adjust_set', location: '203' }))).toBe('counted at 203')
+  })
+})
+
+describe('bin lookup and items at a location (T17.4, P-83)', () => {
+  const rows = [
+    { id: 1, sku: 'A', stock: 3, location: '203', item_name: 'Alpha' },
+    { id: 2, sku: 'a', stock: 2, location: ' 203 ' },
+    { id: 3, sku: 'B', stock: 0, location: '203' },
+    { id: 4, sku: 'C', stock: 5, location: '210', item_name: 'Charlie' },
+    { id: 5, sku: 'D', stock: 1, location: null },
+  ]
+  it('matchLocation names a location on record exactly, in its recorded spelling', () => {
+    expect(matchLocation(rows, ' 203 ')).toBe('203')
+    expect(matchLocation(rows, '20')).toBeNull()
+    expect(matchLocation(rows, '')).toBeNull()
+  })
+  it('itemsAt sums per SKU across spellings, leaves rows at 0 out and takes several locations', () => {
+    expect(itemsAt(rows, ['203'])).toEqual([{ sku: 'A', name: 'Alpha', qty: 5 }])
+    expect(itemsAt(rows, ['203', '210']).map((l) => l.sku)).toEqual(['A', 'C'])
+    expect(itemsAt(rows, ['999'])).toEqual([])
   })
 })

@@ -9,29 +9,19 @@ import {
   partlyPackedOrders,
   progress,
   scansFor,
+  statusGroup,
   strayScans,
   type Category,
   type Order,
   type Outbound,
 } from '../lib/orders'
 
-export type Layout = 'paired' | 'split'
-const LAYOUT_KEY = 'oc.console.ordersLayout'
 export const STRAY_GROUP = '__stray'
 
-function readLayout(): Layout {
-  try {
-    return localStorage.getItem(LAYOUT_KEY) === 'split' ? 'split' : 'paired'
-  } catch {
-    return 'paired'
-  }
-}
-
 /**
- * What the Ongoing tab shows and acts on, shared by its three layouts (V2_ORDERS_SPEC §9–§13):
- * desktop paired rows (default), the deprecated two lists (Q47), and the mobile tabs.
- * Filters, the tag chip, the scan selection and which cards are open live here so that a
- * layout switch keeps them.
+ * What the Ongoing tab shows and acts on, shared by its two layouts (V2_ORDERS_SPEC §9–§13):
+ * desktop paired rows and the mobile tabs. Filters, the tag chip, the scan selection and which
+ * cards are open live here so that a switch between them keeps them.
  */
 export const useOrdersBoard = defineStore('ordersBoard', () => {
   const data = useOrders()
@@ -43,21 +33,11 @@ export const useOrdersBoard = defineStore('ordersBoard', () => {
   const collapsed = ref(new Set<string>())
   const tag = ref<string | null>(null)
   const selected = ref(new Set<number>())
-  const layout = ref<Layout>(readLayout())
   const mobile = ref(false)
   /** Manual open/closed per order, with the default it overrode (9.1). */
   const expand = ref(new Map<string, { open: boolean; base: boolean }>())
 
-  const paired = computed(() => !mobile.value && layout.value === 'paired')
-
-  function setLayout(next: Layout) {
-    layout.value = next
-    try {
-      localStorage.setItem(LAYOUT_KEY, next)
-    } catch {
-      // blocked storage: the choice lasts for this page only
-    }
-  }
+  const paired = computed(() => !mobile.value)
 
   // ---- orders ----
   const partly = computed(() => partlyPackedOrders(data.orders, data.scans))
@@ -94,6 +74,48 @@ export const useOrdersBoard = defineStore('ordersBoard', () => {
     const next = new Map(expand.value)
     next.set(order.order_sn, { open: !isOpen(order), base })
     expand.value = next
+  }
+
+  // ---- order jump (T15.2, CONSOLE_UX_DELTA OJ1-OJ3) ----
+  /** The order a link jumped to, highlighted for a moment. */
+  const focus = ref<string | null>(null)
+
+  /**
+   * Makes an ongoing order visible: clears only the filters that hide it (OJ1), opens its status
+   * group and its card, and marks it as the focus. `found: false`: not an ongoing order (OJ3).
+   */
+  function reveal(sn: string): { found: boolean; cleared: boolean } {
+    const order = data.orders.find((o) => o.order_sn === sn)
+    if (!order) return { found: false, cleared: false }
+    let cleared = false
+    const ctx = { packed: data.packed, ticked: data.ticked, picks: data.picks }
+    const base = { category: 'all' as Category, courier: null, hideDone: false, query: '' }
+    if (!matchesFilter(order, { ...base, category: category.value }, ctx)) {
+      category.value = 'all'
+      cleared = true
+    }
+    if (!matchesFilter(order, { ...base, courier: courier.value }, ctx)) {
+      courier.value = null
+      cleared = true
+    }
+    if (!matchesFilter(order, { ...base, hideDone: hideDone.value }, ctx)) {
+      hideDone.value = false
+      cleared = true
+    }
+    if (!matchesFilter(order, { ...base, query: query.value }, ctx)) {
+      query.value = ''
+      cleared = true
+    }
+    // The tag chip hides a paired row only when none of its scans carries the tag.
+    if (paired.value && tag.value && !scansFor(order, data.scans).some((s) => tagsOf(s).tags.includes(tag.value!))) {
+      tag.value = null
+      cleared = true
+    }
+    const group = statusGroup(order)
+    if (collapsed.value.has(group)) toggleGroup(group)
+    if (!isOpen(order)) toggleOpen(order)
+    focus.value = sn
+    return { found: true, cleared }
   }
 
   // ---- scans ----
@@ -192,10 +214,8 @@ export const useOrdersBoard = defineStore('ordersBoard', () => {
     collapsed,
     tag,
     selected,
-    layout,
     mobile,
     paired,
-    setLayout,
     partly,
     filtered,
     filtersActive,
@@ -204,6 +224,8 @@ export const useOrdersBoard = defineStore('ordersBoard', () => {
     toggleGroup,
     isOpen,
     toggleOpen,
+    focus,
+    reveal,
     tagsOf,
     tags,
     strays,

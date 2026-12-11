@@ -76,6 +76,192 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
+### v0.11.1: console Finder tray map and tunnel address fixes (no migration, no relogin)
+
+What changes: v0.11.0 shipped two defects. The console's Finder tray never showed its map,
+because the admin image's nginx did not proxy `/v2` and `GET /v2/layout` returned the Flutter
+admin's `index.html` (#70). The `ip_range` on the `tunnel` network failed on the server with
+"no available IPv4 addresses on this network's address pools"; `cloudflared` is now fixed at
+`10.254.254.6` with no `ip_range`, and `TUNNEL_IP_RANGE` is gone (#71).
+
+Contracts v1 and v2 unchanged. **Migration: none** (head stays `a8c2e4f6b1d3`). Secrets: none.
+Nobody logs in again. No Android release.
+
+**Before the window, on the server:** remove any `TUNNEL_IP_RANGE` line from `.env`. Keep
+`TUNNEL_CLOUDFLARED_IP=10.254.254.6` or drop it (`.6` is the default).
+
+**In the window:** §2, with the tunnel override, rebuilding the console image:
+`docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d --build`.
+If `up -d` fails with "no available IPv4 addresses" for `backend_tunnel`, the network still has
+the old `ip_range`: `docker compose ... down`, `docker network rm backend_tunnel` if it is left,
+then `up -d` again (brief reconnect).
+
+**Smoke test,** in addition to §2:
+
+- `curl -s http://192.168.1.50:8000/v2/meta` shows `"server_version":"0.11.1"`.
+- `curl -s -o /dev/null -w '%{content_type}' http://192.168.1.50:3000/v2/layout` is not
+  `text/html` (JSON error without a token).
+- `docker compose ps` shows `cloudflared` up; its logs have no "Address already in use". The
+  domain `curl` checks pass (OPERATIONS "Domain access").
+- Console, Stock & finder: tap an item that has a bin; the tray shows the map with the cluster
+  highlighted. Check at desktop width **and** below 768 px (a phone); that is the pending UX
+  acceptance of step 17 (TODO.md §5). The map needs `WAREHOUSE_MAP=true`, which is already set
+  on the server (it also drives the console map; OPERATIONS).
+
+Rollback: no schema change, so check out `v0.11.0` and rebuild (DEPLOY_RUNBOOK §3). v0.11.0's
+`compose.tunnel.yaml` applies its `ip_range` even with `TUNNEL_IP_RANGE` unset (it has a
+default), and that range does not start on the server. So keep v0.11.1's file:
+`git checkout v0.11.0 && git checkout v0.11.1 -- backend/compose.tunnel.yaml` (only the tunnel
+network differs), with `.6` for cloudflared. (Corrected 2026-12-07: this said to leave
+`TUNNEL_IP_RANGE` unset, which does not remove the range.)
+
+Release notes: the Finder tray in Stock & finder now shows the warehouse map. Nothing else
+changes for operators.
+
+### v0.11.0: console Finder tray with the warehouse map, tunnel address fix (no migration, no relogin)
+
+What changes: Stock & finder in the console gets the Finder tray (step 17): picking an item, a
+bin or a cluster shows where it is, with the floor map (`WAREHOUSE_MAP=true`, same layout files
+as the app) and the items stored there; on a phone the tray is a bottom panel. The Android app
+shows a connection banner while the server is unreachable (T6.15f, app 2.6.0). `compose.tunnel.yaml`
+gets `TUNNEL_IP_RANGE` so `cloudflared` can no longer lose its fixed address to `server` or
+`admin-web`.
+
+Contracts v1 and v2 unchanged. **Migration: none** (head stays `a8c2e4f6b1d3`, the rollback
+point is the same). `.env` and secrets: **none required**. Nobody logs in again. Android: 2.6.0
+(versionCode 10) is a separate over-the-air release (RELEASE.md §5), published **after** this
+deploy and not in the same window.
+
+**Before the window, on the server:** nothing is mandatory. If the v0.10.0 workaround
+`TUNNEL_CLOUDFLARED_IP=10.254.254.6` is still in `.env`, it may stay or go: with `TUNNEL_IP_RANGE`
+(default `10.254.254.4/30`) the fixed address `10.254.254.2` is outside Docker's dynamic pool.
+If you drop it, the `tunnel` network is recreated (it changes `ip_range`), so expect a brief
+reconnect. On a subnet clash set `TUNNEL_SUBNET`, `TUNNEL_CLOUDFLARED_IP` and `TUNNEL_IP_RANGE`
+together (OPERATIONS).
+
+**In the window:** §2, with the tunnel override:
+`docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d --build`.
+
+**Smoke test,** in addition to §2:
+
+- `curl -s http://192.168.1.50:8000/v2/meta` shows `"server_version":"0.11.0"`.
+- `docker compose ps` shows **`cloudflared` up** (not restarting); `docker compose logs cloudflared`
+  has no "Address already in use". The domain `curl` checks pass (OPERATIONS "Domain access").
+- Console, Stock & finder: tap an item that has a bin, the tray shows its bins and (with
+  `WAREHOUSE_MAP=true`) the map expands with the cluster highlighted; collapsing the head bar
+  keeps it collapsed. Check at desktop width and below 768 px.
+
+**Not tested:** the `ip_range` fix has only been checked by the compose-override tests and a
+config render, never on a real Docker daemon. If `cloudflared` is down after the window, put the
+`.env` workaround back (`TUNNEL_CLOUDFLARED_IP=10.254.254.6`) and run `up -d` again.
+
+**Found in the window (recorded 2026-12-07):** the `ip_range` failed on the server with "no
+available IPv4 addresses on this network's address pools" (`backend_tunnel`); the tunnel runs
+with cloudflared at `10.254.254.6`. Fixed in v0.11.1 (fixed `.6`, no `ip_range`, #71). Note: the
+`v0.11.0` tag still carries the `ip_range` and the `.2` default; see the v0.11.1 rollback for
+running v0.11.0 with v0.11.1's `compose.tunnel.yaml`. (Between
+2026-12-07 and this note, this section described the v0.11.1 fix as if v0.11.0 had shipped it.)
+
+Rollback: no schema change, so check out `v0.10.0` and rebuild (DEPLOY_RUNBOOK §3).
+
+Release notes: Stock & finder has a Finder tray: select an item, a bin or a cluster to see where
+it is and what else is stored there, with the warehouse map when it is turned on. It works on
+phones too. The scanner app (2.6.0, rolled out separately) shows a banner when the connection
+drops. Nothing else changes for operators.
+
+### v0.10.0: Shopee package reconciliation, Access secret as a file, tunnel network (one migration, no relogin, no client change)
+
+What changes: orders whose shipment Shopee re-arranged no longer look split (step 16): the sync
+marks packages Shopee stops returning as superseded, the console counts only live packages, and
+the logistics status enum matches Shopee. The Cloudflare Access service-token secret moves from
+`.env` to a file secret, and `compose.tunnel.yaml` pins a `tunnel` network so the logs show real
+client IPs. Backend libraries: certifi, brotlicffi, Mako and jose (Dependabot alerts). The UX
+guide replaces V2_UX (docs only). The console's old *two lists* layout on Orders and its
+switch are removed (#60, T7.3–T7.9); desktop Orders is paired rows only.
+
+Contracts v1 and v2 unchanged (`info` entries gain an additive `live` flag; `client_v1.json`
+unchanged). **Migration:** `a8c2e4f6b1d3` (`shopee.order_info.superseded_at`, unique
+`(order_sn, package_number)`), down revision `d7e9a1c3b5f2`, which is the rollback revision. It
+stops with a message if a duplicate `(order_sn, package_number)` exists; the maintainer's check
+on 2026-12-06 found none. `.env` and secrets: **yes**, see below. Nobody logs in again. No
+Android release: 2.5.0 (versionCode 9) keeps working.
+
+**Before the window, on the server:**
+
+- Create `backend/.secrets/device_access_client_secret` (one line, the service token's Client
+  Secret; same owner and mode as the other server secrets), then **remove
+  `DEVICE_ACCESS_CLIENT_SECRET` from `.env`**. `DEVICE_ACCESS_CLIENT_ID` stays in `.env`.
+- `ip route` shows nothing in `10.254.254.0/29`. On a clash set `TUNNEL_SUBNET` and
+  `TUNNEL_CLOUDFLARED_IP` in `.env`.
+
+**In the window:** §2, with the tunnel override:
+`docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d --build`. The
+log shows the migration to `a8c2e4f6b1d3`, then `startup_config_accepted`. Then run
+`python -m scripts.reconcile_packages` (it only counts), and once the count looks right
+`python -m scripts.reconcile_packages --confirm` (OPERATIONS).
+
+**Smoke test,** in addition to §2:
+
+- `curl -s http://192.168.1.50:8000/v2/meta` shows `"server_version":"0.10.0"`.
+- A scanner fetches its config without a change in the console (same Access token, so the config
+  version stays the same); the domain `curl` checks pass (OPERATIONS "Domain access", Checks);
+  the request log shows visitors' real IPs for `api.<domain>`.
+- Console, Orders: the two orders `261118KK30D48K` and `261116EXJ78SWM` (re-arranged, not split)
+  show one parcel and are not "partly packed"; an order with two live packages still needs both.
+
+**Known issue found in the window (2026-12-06):** `cloudflared` failed with "Address already in
+use": Docker gave `server` or `admin-web` the address `10.254.254.2`, which is cloudflared's
+fixed one. Workaround used: `TUNNEL_CLOUDFLARED_IP=10.254.254.6` in `.env`, then `up -d` again.
+The next release adds `TUNNEL_IP_RANGE` to `compose.tunnel.yaml` so it cannot happen.
+(Recorded later: that `ip_range` failed on the server in the v0.11.0 window; v0.11.1 fixes
+cloudflared at `.6` with no `ip_range`.)
+
+Rollback: `alembic downgrade d7e9a1c3b5f2` drops both additions, then check out `v0.9.0` and
+rebuild (DEPLOY_RUNBOOK §3). Without the downgrade the old code runs fine on the new schema, but
+a duplicate package insert would then fail on the unique constraint.
+
+Release notes: in the console, the *Two lists* switch on Orders is gone (paired rows only on
+desktop; the phone is unchanged). An order whose parcel Shopee re-arranged shows one parcel and
+can be closed normally; only a real split shows several. The server's logs show real client IPs
+and the device access secret is kept in a file. Nothing changes on the scanners.
+
+### v0.9.0: console worker colours and order jump, library updates (no relogin, no client change)
+
+What changes: the console (worker colours T15.1, jump from Tasks to the order T15.2, the
+favicon and the `(dev)` title outside production, the Dev pages on a phone) and the backend's
+libraries (Dependabot #37, #41, #42): FastAPI 0.139 → 0.165, SQLAlchemy 2.0 → 2.1, Alembic
+1.18 → 1.20, pycryptodome 3.23 → 4.6, python-dotenv 1.2.4; FastAPI now pulls in
+`opentelemetry-api` (accepted 2026-12-05; nothing uses or exports it) and SQLAlchemy 2.1 drops
+`greenlet`. Backend code: type-only fixes (step 14, T14.3), no behaviour change. CI hardening
+(step 14) changes nothing on the server.
+
+Contracts v1 and v2 unchanged. Migrations: none (head stays `d7e9a1c3b5f2`). `.env` and
+secrets: none. Scripts: none. Nobody logs in again. The JWT signing keys on disk stay valid:
+pycryptodome 4 reads and writes unencrypted PEM keys as before (PKCS#1), and the next rotation
+makes its key with the new version (checked by the manual integration job on #42). No Android
+release: 2.5.0 (versionCode 9) keeps working.
+
+**In the window:** §2, an image rebuild (`up -d --build`, backend and admin web image). The
+log shows no migration, then `startup_config_accepted`.
+
+**Smoke test,** in addition to §2:
+
+- `curl -s http://192.168.1.50:8000/v2/meta` shows `"server_version":"0.9.0"`.
+- A scanner logged in before the deploy keeps working without logging in again (tokens checked
+  by the new libraries).
+- A Shopee sync from the console succeeds (FastAPI, SQLAlchemy 2.1 on the order tables).
+- Console: the browser tab says *Order Checker Console* **without** `(dev)` and shows the new
+  icon (reload with Ctrl+Shift+R if the old icon is cached); on Orders → Ongoing, a claimed
+  order has a thin colour line on its left for its worker; on Tasks, an order number opens
+  that order on Ongoing.
+
+Rollback: check out `v0.8.1` and rebuild; no database step.
+
+Release notes: in the console, each worker has a colour, shown as a thin line on the left of the
+orders they hold; an order number on Tasks opens that order on Ongoing; the browser tab has the
+app's icon; the Dev pages work on a phone. Server libraries updated. Nothing changes on the
+scanners.
+
 ### v0.8.1: security updates of backend dependencies (no relogin, no client change)
 
 Only `backend/pyproject.toml` and `uv.lock` change (CI hardening CQ1, #30): aiohttp 3.14.5,

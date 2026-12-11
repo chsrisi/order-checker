@@ -2244,6 +2244,11 @@ export interface components {
         ShopeeOrderInfoResponse: {
             /** Id */
             id: number;
+            /**
+             * Live
+             * @default true
+             */
+            live: boolean;
             /** Logistics Status */
             logistics_status?: string | null;
             /** Note */

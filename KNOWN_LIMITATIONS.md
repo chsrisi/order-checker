@@ -285,3 +285,19 @@ This document tracks known architectural, library, and system limitations within
   to 15 days per list call).
 - **Code References**: `backend/src/services/shopee_service.py` (`sync_shopee_orders`,
   `fetch_sns_for_status`), `backend/src/services/queries/orders.py` (`local_active_order_sns`)
+
+### 19. Orders Stop Refreshing Once They Are SHIPPED
+- **Issue**: A sync refreshes the orders listed by `create_time` in the last
+  `SHOPEE_SYNC_WINDOW_DAYS` (2) days, plus every order the database still treats as open
+  (`done = false` and `READY_TO_SHIP`, `PROCESSED` or `RETRY_SHIP`). Once an order is stored as
+  `SHIPPED` and is older than the window, nothing fetches it again.
+- **Impact**: Its later statuses never arrive: it stays `SHIPPED` instead of `COMPLETED`, and its
+  packages stay at `LOGISTICS_PICKUP_DONE` instead of `DELIVERY_DONE`. A package change after
+  that (a re-arranged shipment) is not reconciled either, so a stale package row can survive on
+  such an order. Nothing in the app depends on `COMPLETED`; packing and the outbound close use
+  the shipped state. Found 2026-12-06 on two live orders (IMPLEMENTATION_PLAN step 16).
+- **Countermeasure (not applied)**: the incremental sync by `update_time` (SHOPEE_SYNC_REVIEW
+  Step C), or keep `SHIPPED` / `TO_CONFIRM_RECEIVE` orders in the refresh set for a few days.
+  `scripts.reconcile_packages` repairs the multi-package orders once (OPERATIONS.md).
+- **Code References**: `backend/src/services/shopee_service.py` (`sync_shopee_orders`),
+  `backend/src/services/queries/orders.py` (`local_active_order_sns`, `ACTIVE_ORDER_STATUSES`)

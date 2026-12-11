@@ -136,6 +136,7 @@ class KeyManager:
         self._rotating = True
         # YYYYMMDD_HHMMSS ensures collision resistance and perfect alphabetical sorting
         self._new_kid = datetime.now(UTC).strftime(KID_FORMAT)
+        # nosemgrep: python.pycryptodome.security.insufficient-rsa-key-size.insufficient-rsa-key-size -- TODO(ci-hardening): 2048-bit JWT signing keys are acceptable to 2030 (NIST); a 3072 move is a separate decision (TODO.md backlog)
         self._rkey = RSA.generate(2048)
 
         pub_path = os.path.join(self.keys_dir, f"{self._new_kid}.pub")

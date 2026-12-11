@@ -1,5 +1,9 @@
 # v2 UX: problem list and screen briefs
 
+> **Archived 2026-12-06**: the screens are built and accepted. A historical record, not maintained:
+> how the screens behave now and the rules they follow are in [UX.md](../UX.md). Code comments
+> cite this file's sections ("V2_UX §2.10"); they stay as they are.
+
 Side discussion for V2_DELTA Delta 5–6 (Q26, Q28–Q30). The v2 operator client
 (`frontend/client-android`) and the Vue admin (`frontend/admin-web`) are **rebuilt, not ported**.
 This file holds:
@@ -165,6 +169,16 @@ settings (Scanner: suffix setting and a live log of what the scanner sends).
 - **Mobile (my choice for round 1):** the same menu in a slide-in drawer from a ☰ button in
   the header, so both layouts share one menu definition. A bottom tab bar can come in a later
   round if the drawer feels slow.
+- **Every page works on both (rule, 2026-12-05):** admins and devs use the console on desktops
+  and phones, so each page, the Dev section included, has a phone layout below 768 px
+  (`useIsMobile`): a table on desktop becomes cards (as Workers, Devices, Stock), or scrolls
+  sideways (`scroll-x`) when it is a secondary detail table; filters stack full width. A new page
+  is checked at 390 px and at desktop width. Dev → Accounts, Audit log and Logs got their cards
+  at the DQ14 acceptance (2026-12-05): their tables squeezed columns to a letter wide or ran off
+  the screen; a Logs card opens to the full JSON line on a tap. Layout accepted 2026-12-05
+  (DQ14 closed).
+- **A page's main action** (New worker, New task, Enroll a device, New admin) is a solid
+  `type="primary"` button; `secondary` tints are for row actions and toggles (2026-12-05).
 - **Language (T10.5, T10.9):** Indonesian by default, English in the account menu next to
   Theme. Since T10.9 the choice is saved to the admin's account (not the browser) and shown on
   every login and reload; the login page and after logout are Indonesian. Workers has a Language
@@ -214,7 +228,7 @@ classic admin. Notes for you to try:
 Picking has **Input** (Order: the scan box; Item: SKU, quantity, Submit Scan, the order's card)
 and **List** (scan or search; expanded cards; *Picked · n* collapsed at the bottom). A tap on a
 line selects its order and shows Remove → Unassign, which returns stock at once. Replaces the
-unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md](archive/V2_PICKING_DELTA.md).
+unassigned-picks part of round 1 (C6, C8). Rules and mock: [V2_PICKING_DELTA.md](V2_PICKING_DELTA.md).
 
 **Scan queue: built (2026-12-04, T12.2, SHOPEE_CLAIM_DELTA CQ2).** The Picking order scan and
 Outbound no longer drop or refuse a scan while the previous one saves. Each scan gets a line
@@ -303,7 +317,7 @@ picks) and **Lepas** (release, with a confirm; disabled while the order has pick
 - Scans and orders closed before v0.4 have no close time and do not appear in *By close*.
 
 **Round 2: Ongoing rebuilt from the round 4 prototype (2026-11-24).** Spec and edge cases:
-[V2_ORDERS_SPEC.md](archive/V2_ORDERS_SPEC.md) §9–§13; decisions: [V2_ORDERS_DELTA.md](archive/V2_ORDERS_DELTA.md).
+[V2_ORDERS_SPEC.md](V2_ORDERS_SPEC.md) §9–§13; decisions: [V2_ORDERS_DELTA.md](V2_ORDERS_DELTA.md).
 
 - **Desktop paired rows** (Q47): each ongoing order beside the open scans that pack it, one
   shared scroll. Scans that match no ongoing order come first, under *⚠ Scans with no ongoing
@@ -338,6 +352,19 @@ picks) and **Lepas** (release, with a confirm; disabled while the order has pick
 - Labels match exactly after trimming (Q57).
 - Hovering a paired row highlights its card, scans or empty slot (C4).
 - The close review is frozen when it opens (F7).
+
+**Worker colours (T15.1, CONSOLE_UX_DELTA round 1, 2026-12-05).** Each worker has a colour from
+their username (12 colours, a light and a dark set; no clash up to 12 workers, P-92). A claimed
+order card has a 4 px line in its owner's colour on the left edge and a dot before the owner's
+name; unclaimed cards stay grey without a line. The same dot stands before the worker's name on
+outbound scan rows, in History, on Tasks and on Workers. Built; UX acceptance pinned for later.
+
+**Order jump (T15.2, CONSOLE_UX_DELTA round 1, 2026-12-05).** `/orders?sn=<order>` opens Ongoing
+(on mobile the Orders tab), scrolls to that order and outlines it for about 2 s (paired rows:
+the whole row; no motion with reduced motion). Filters that hide it are cleared, only those,
+with a message; its status group and card open. An order that is no longer ongoing opens History
+with that search and a message. The parameter is dropped from the address afterwards. Built; UX
+acceptance pinned for later.
 
 ### 2.6 Admin Settings: Shopee connection (D10)
 
@@ -787,6 +814,13 @@ accepted.** **Accepted 2026-12-01** (V2_DELTA Delta 16); operations feedback com
 
 **Round 1: brief and recommendations UX-T1–T3 accepted (2026-11-27); built (2026-11-27), not yet
 accepted.** **Accepted 2026-12-01** (V2_DELTA Delta 16); operations feedback comes as follow-up rounds. Bundle components show as one small line under the entry ("Bundle, picked as: …").
+
+**Worker colours (T15.1, 2026-12-05):** each worker section header starts with the worker's
+colour dot (§2.5).
+
+**Order jump (T15.2, 2026-12-05):** a claimed order's number (desktop) or its whole card
+(mobile) links to `/orders?sn=…`, which lands on that order (§2.5). Before, the desktop link
+opened Orders without the order and the mobile card had no link.
 
 ## 3. Later (not scheduled)
 

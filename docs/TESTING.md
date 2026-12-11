@@ -49,6 +49,10 @@ PYTHONPATH=. uv run python tests/test_openapi_exports.py --write
   migrated schema (no autogenerate drift).
 - Each test starts from truncated tables (`pg_session_factory` fixture), and every
   `get_db()` in the app is routed to the test database.
+- Operational scripts that write are tested here against a faked Shopee: for example
+  `test_reconcile_packages_pg.py` (`scripts.reconcile_packages`: selection, dry run, failed
+  chunk, supersede and counts) and `test_sync_pg.py` (the package reconcile and the advisory
+  lock that makes concurrent writers take turns).
 
 The Docker test stack starts a throwaway `test-postgres` service automatically. For a
 host-side loop, any container engine works:
@@ -83,7 +87,19 @@ For a faster host-side loop (using `uv` or Python 3.14):
 
 ```bash
 cd backend
+uv run ruff check src tests alembic scripts
+uv run ruff format --check src tests alembic scripts
+uv run ty check                 # type check of src/ (T14.3)
 uv run python -m pytest
+```
+
+The smoke tests (`tests/smoke/`, marker `smoke`) are deselected by default. They need a running
+backend: create the five schemas (`init-scripts/init.sql`), `alembic upgrade head`, start
+Uvicorn with `SHOPEE_AUTO_SYNC_SECONDS=0` and `ADMIN_USERNAME`/`ADMIN_PASSWORD`, then:
+
+```bash
+SMOKE_BASE_URL=http://127.0.0.1:8000 SMOKE_ADMIN_USERNAME=<admin> SMOKE_ADMIN_PASSWORD=<password> \
+  uv run python -m pytest -m smoke --no-cov
 ```
 
 When running `pytest` directly on the host, use `python -m pytest` or `uv run python -m pytest` to ensure `PYTHONPATH` includes `backend` so imports from `src` resolve properly.
@@ -129,10 +145,23 @@ session store (token placement, shared refresh, revocation) and the WS client.
 
 The API models are generated from `backend/openapi/v2.json` at build time, so a contract
 change shows up as a compile error or a failing model test. Emulator checks use an API 30
-image (Android 11, like the MT67). Small_Phone (360×640 dp) is taller than the scanner: check
-layouts also on a short AVD, 480×854 at 240 dpi with `hw.mainKeys=no` (320×569 dp with the
-3-button bar), which reproduced the device-day cut of the Home menu (V2_DEVICE_DAY_TODO
-findings).
+image (Android 11, like the MT67).
+
+**Target device: the Newland MT67** (recorded on device day 2, 2026-12-06):
+
+| Property | Value |
+|---|---|
+| Model (`ro.product.model`) | `NLS-MT67` |
+| Build (`ro.build.display.id`) | `MT67-GL_V3.02.013_111012` |
+| Android | 11 (API 30), Play services present |
+| Screen (`wm size`, `wm density`) | 480×800 px at 240 dpi (hdpi) = 320×533 dp, before the status bar and the 3-button bar |
+| Input | hardware scanner as a keyboard wedge; no soft keyboard while scanning |
+
+Every Android screen is checked at this size before it is done: an AVD with 480×800 at 240 dpi
+and `hw.mainKeys=no`, on the API 30 image. Small_Phone (360×640 dp) and the older 480×854
+short AVD are both taller than the scanner, so a screen that fits there can still be cut on the
+MT67 (device day 1 finding 3, archive/V2_DEVICE_DAY_TODO). Record new device facts here when the
+fleet changes.
 
 ## Test conventions
 
@@ -146,6 +175,13 @@ findings).
 Ruff currently enforces syntax/name correctness and deterministic formatting.
 Modern typing/import rules are intentionally not enabled until the inherited
 cleanup can be reviewed as a separate mechanical change.
+
+`ty` ([CI_HARDENING_DELTA](archive/CI_HARDENING_DELTA.md) CD1; `[tool.ty.src] include = ["src"]`) type-checks `src/`. Fix a
+finding where the fix is type-only or clearly behaviour-neutral. Where ty can't see an
+invariant (a CHECK constraint behind a `Literal`, a query that excludes NULLs, redis-py's
+stubs), suppress that one line with `# ty: ignore[<rule>]` followed by the reason. mypy-style
+`# type: ignore[...]` codes are not honoured by ty. `ty` is pre-1.0: a new version can bring new
+diagnostics, which is why Dependabot proposes it in a PR of its own.
 
 ## Release gate
 
@@ -171,12 +207,18 @@ add security scans, `ty`, the format check, console lint and a manual integratio
 |---|---|
 | `changes` | Path filter (PRs only): `backend` (`backend/**`, `tools/warehouse-layout/**`), `android` (`frontend/client-android/**`, `backend/openapi/**`), `admin-web` (`frontend/admin-web/**`, `backend/openapi/**`); a change under `.github/workflows/` runs them all |
 | `workflow-lint` | `actionlint` on `.github/workflows/` (locally: `podman run --rm -v "$PWD:/repo:ro,Z" -w /repo docker.io/rhysd/actionlint:1.7.12`) |
-| `backend` | `uv sync --locked` (fails when `uv.lock` is out of date with `pyproject.toml`), Ruff, the full pytest suite (unit + contract v1 + PostgreSQL integration) |
+| `backend` | `uv sync --locked` (fails when `uv.lock` is out of date with `pyproject.toml`), Ruff lint and `ruff format --check`, `ty check`, the full pytest suite (unit + contract v1 + PostgreSQL integration) |
 | `migrations` | `backend/scripts/ci_migration_gate.sh`: empty → head, and previous `v*` tag → head |
 | `android (client-android)` | Gradle `lint`, unit tests, debug build, unsigned release build |
-| `admin-web (Vue console)` | API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |
+| `admin-web (Vue console)` | ESLint (`npm run lint`), API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |
 | `flutter (client/admin)` | `flutter analyze` and `flutter test` (with `.env` copied from `.env.example`). Frozen v1 apps: not path-filtered, **not part of `ci-ok`** (CI_HARDENING_DELTA CQ4) |
-| `ci-ok` | Passes when every job above except `flutter` passed or was skipped by the filter, and `changes` itself passed. The one check to require (CQ5) |
+| `security (gitleaks)` | Secret scan, redacted: a PR's own commits; pushes and manual runs the full history. Config `.gitleaks.toml` (default rules; `docs/external/` allowlisted: vendor doc examples) |
+| `security (semgrep)` | SAST, `p/default`. Ignored paths in `.semgrepignore` (generated code, tests, archive, vendor docs, the v1 Flutter code). A false positive gets an inline `nosemgrep: <rule-id>` comment with the reason; in HTML/XML/Vue templates the comment must start with `nosemgrep`. Markdown in `docs/` is scanned too: a literal WebSocket URL scheme without TLS (`ws` followed by `://`) fails `detect-insecure-websocket`, so write it as "`http` → `ws`" |
+| `security (pip-audit)` | Backend runtime dependencies from `uv.lock` (`uv export`, then `pip-audit --disable-pip --no-deps`) |
+| `security (npm audit)` | Console runtime dependencies, fails on high or critical |
+| `security (dependency review)` | PRs only: dependencies the PR adds or changes, fails on high (needs the dependency graph, on since 2026-12-05) |
+| `integration (API smoke)` | **Manual only:** *Run workflow* on the Actions tab, or the label `run-integration` on a PR. PostgreSQL + Redis services, migrations, Uvicorn from the checkout (random admin password per run, auto-sync off, no Shopee credentials), then `pytest -m smoke` (`backend/tests/smoke/`): `/meta`, `/v2/meta`, JWKS, 401 without a token and with a wrong password, one admin read per console area. Not part of `ci-ok` |
+| `ci-ok` | Passes when every job above except `flutter` and `integration` passed or was skipped (path filter, or dependency review outside PRs), and `changes` itself passed. The one check to require (CQ5) |
 
 Run the migration gate locally against a disposable database:
 
@@ -185,6 +227,67 @@ TEST_DATABASE_URL=postgresql+psycopg://postgres:test@127.0.0.1:55432/bakingholic
   backend/scripts/ci_migration_gate.sh          # PREV_TAG=<ref> to test another base
 ```
 
-Making `ci-ok` the required check and protecting `dev`/`master` are GitHub repository settings
-(maintainer task; guide: T14.6). Actions are pinned to commit SHAs with the version in a
-trailing comment; update both together.
+The security jobs are never path-filtered, so a newly published advisory in a locked package
+fails every PR until the package is updated (Dependabot, `.github/dependabot.yml`, opens weekly
+update PRs to `dev`: Actions, uv, npm, Gradle; no pub). The scans locally:
+
+```bash
+podman run --rm -v "$PWD/.git:/repo/.git:ro,Z" -v "$PWD/.gitleaks.toml:/cfg/g.toml:ro,Z" \
+  docker.io/zricethezav/gitleaks:v8.30.1 git /repo --config /cfg/g.toml --redact --log-opts=--all
+podman run --rm -v "$PWD:/src:Z" -w /src docker.io/semgrep/semgrep:1.188.0 \
+  semgrep scan --config p/default --error --metrics=off
+(cd backend && uv export --locked --no-dev --no-hashes --no-emit-project \
+  --format requirements-txt -o /tmp/req.txt && uvx pip-audit@2.10.1 -r /tmp/req.txt --disable-pip --no-deps)
+```
+
+(From the main checkout: in a `git worktree`, `.git` is a file and gitleaks needs the main
+checkout's `.git` directory.) If the Semgrep run stops with "failed to change selinux label" (a
+file under `backend/data/` owned by another user), scan a copy of the changed files instead:
+copy them into an empty directory and mount that. Actions are pinned to commit SHAs with the version in a trailing
+comment; update both together (Dependabot does).
+
+### Repository settings (maintainer; T14.6)
+
+GitHub settings are the maintainer's (CQ5). **Applied 2026-12-05:** the ruleset **"Protect dev
+and master"** (targets `dev` and `master`: no deletion, no force push, PR required) requires
+only `ci-ok`; the dependency graph and Dependabot alerts are on. The steps below are kept for
+the record, and for redoing them. Before, the ruleset required four checks:
+`backend (lint, unit, contract, PostgreSQL)`, `migration gate (previous release -> head)`,
+`flutter (admin)`, `flutter (client)`. Replacing them with `ci-ok` alone:
+
+1. GitHub → the repository → **Settings** → **Rules** → **Rulesets** → **Protect dev and
+   master**.
+2. Under **Require status checks to pass**, click **Add checks**, type `ci-ok` and pick the
+   one from **GitHub Actions** (it appears once it has run, as it has since T14.1).
+3. Remove the four old checks with their **×**: `backend (…)`, `migration gate (…)`,
+   `flutter (admin)`, `flutter (client)`. Leave **Require branches to be up to date** off, as
+   today.
+4. **Save changes**.
+5. Check: open any PR (or the next one). Its checks list shows `ci-ok` as **Required**, and no
+   other check is marked required.
+
+The same from the command line (does steps 1–4; needs `jq`):
+
+```bash
+gh api repos/chsrisi/order-checker/rulesets/27740283 \
+  | jq '{name, target, enforcement, conditions, bypass_actors,
+         rules: [.rules[] | if .type == "required_status_checks"
+           then .parameters.required_status_checks = [{"context": "ci-ok", "integration_id": 15368}]
+           else . end]}' > /tmp/ruleset.json
+gh api -X PUT repos/chsrisi/order-checker/rulesets/27740283 --input /tmp/ruleset.json
+```
+
+(`15368` is the GitHub Actions app, as on the current checks.) Why only `ci-ok`: with the path
+filter, a job a PR doesn't need is skipped. `ci-ok` knows which skips are fine, and a new job
+only has to be added to its `needs` instead of to the ruleset. Flutter results stop blocking
+merges (CQ4).
+
+For the security jobs (T14.2), **Settings** → **Advanced Security** (or **Code security**):
+
+1. Turn on the **Dependency graph**. Without it the API answers 404 and `security (dependency
+   review)` gets 403 (it ran with `continue-on-error` until then; removed in T14.3).
+2. Turn on **Dependabot alerts** (they need the dependency graph).
+3. **Dependabot security updates** may stay off: the weekly version updates and the
+   `pip-audit`/`npm audit` jobs cover it.
+
+Secret scanning and push protection are already on.

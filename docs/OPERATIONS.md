@@ -66,6 +66,7 @@ Docker Compose supports supplying secrets either as **Environment-Backed Secrets
 | `database_url` | **Super Sensitive** | **File-backed** (`.secrets/database_url`) | `environment: DATABASE_URL` | `file: ./.secrets/database_url` | Full connection URI containing credentials, database name, and port. |
 | `partner_key` | **Super Sensitive** | **File-backed** (`.secrets/partner_key`) | `environment: PARTNER_KEY` | `file: ./.secrets/partner_key` | Shopee OpenAPI HMAC cryptographic signing secret key. |
 | `admin_password` | **Super Sensitive** | **File-backed** (`.secrets/admin_password`) | `environment: ADMIN_PASSWORD` | `file: ./.secrets/admin_password` | Initial admin password seeded into the database on first startup. |
+| `device_access_client_secret` | **Super Sensitive** | **File-backed** (`.secrets/device_access_client_secret`) | not used | `compose.tunnel.yaml`: `file: ./.secrets/device_access_client_secret` | Cloudflare Access service-token secret pushed to devices (T8.5, stage 2); with it anyone reaches the device API through Access. Its Client ID (`DEVICE_ACCESS_CLIENT_ID`) stays in `.env`. |
 | RSA Key Pairs (`.key`) | **Super Sensitive** | **Volume Mount** (`KEYS_VOLUME`) | Mounted `./data/keys` -> `/app/data/keys` | same | Asymmetric RS256 private keys generated/rotated by `KeyManager`. |
 | `partner_id` | Medium | Env-backed / Secret | `environment: PARTNER_ID` | same | Shopee partner account identifier. |
 | `shop_id` | Medium | Env-backed / Secret | `environment: SHOP_ID` | same | Shopee shop identifier. |
@@ -220,8 +221,9 @@ line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false`
 | `LOGIN_REQUEST_RATE_WINDOW_SECONDS` | int | `600` | No | Window of the limit above. |
 | `LOGIN_REQUEST_MAX_PENDING` | int | `20` | No | Pending login requests overall. Audit: log events `auth.login_request.*`. |
 | `CLIENT_UPDATES_REQUIRE_DEVICE_TOKEN` | bool | `false` | No | When true, the update endpoints answer only to an approved device's update token (T8.2, V2_DEVICE_CONTROL_DELTA DC2). Turn it on only after every device in use shows "Update token: yes" (see "Closing public update access"). |
-| `DEVICE_ACCESS_CLIENT_ID` | string | — | No | Cloudflare Access service-token id added to a server profile pushed to a device (T8.5, P-74). Set with the secret at stage 2 (V2_SERVER_ADDRESS §7); empty: the devices keep the token typed in their hidden settings. |
-| `DEVICE_ACCESS_CLIENT_SECRET` | string | — | No | Its secret. Never stored per device; sent only in `GET /v2/device/config` to a device with a valid update token. |
+| `DEVICE_ACCESS_CLIENT_ID` | string | — | No | Cloudflare Access service-token id added to a server profile pushed to a device (T8.5, P-74). Set with the secret for the domain ("Domain access"); empty: the devices keep the token typed in their hidden settings. |
+| `DEVICE_ACCESS_CLIENT_SECRET` | string | — | No | Its secret, **as a file secret only**: `.secrets/device_access_client_secret`, mounted by `compose.tunnel.yaml` (never in `.env`). Never stored per device; sent only in `GET /v2/device/config` to a device with a valid update token. |
+| `TUNNEL_SUBNET`, `TUNNEL_SERVER_IP`, `TUNNEL_ADMIN_WEB_IP`, `TUNNEL_CLOUDFLARED_IP` | string | `10.254.254.0/29`, `10.254.254.2`, `10.254.254.3`, `10.254.254.6` | No | Compose only, `compose.tunnel.yaml` (stage 2): the pinned `tunnel` network and the fixed address of each member on it. The server's `FORWARDED_ALLOW_IPS` is set to cloudflared's address, so logs show the visitor's IP ("Domain access"). Every member is pinned so nothing is left to Docker's allocator: a dynamic member gets the lowest free address and once took cloudflared's ("Address already in use", v0.10.0); an `ip_range` pool failed with "no available IPv4 addresses on this network's address pools" (v0.11.0). Change all four together, only if the subnet clashes with a host network; the addresses stay inside the subnet, distinct, never `.1`. Don't set `FORWARDED_ALLOW_IPS` yourself. |
 | `DEVICE_ASSIGNMENT_TTL_SECONDS` | int | `600` | No | How long a worker switch from the console waits for the scanner to collect it (V2_WORKER_SWITCH_DELTA W4). Audit: log events `device.logout`, `device.assignment.*`, `device.approved`, `device.revoked`; since T8.4b also rows in `auth.audit_log` (`device.*`, the console's Dev → Audit log). |
 | `DEVICE_ENROLL_ADDRESS` | string | — | No | The server address put into the console's enrollment QR (T8.3), one a new scanner reaches first: the LAN address, e.g. `http://192.168.1.50:8000`. Unset: *Enroll a device* says so and makes no code. |
 | `DEVICE_COMMAND_TTL_SECONDS` | int | `86400` | No | How long an *Update now* / *Reload settings* command waits for its device (T8.4b). |
@@ -234,7 +236,7 @@ line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false`
 | `JWT_LEEWAY_SECONDS` | float | `30.0` | No | Clock-skew leeway in seconds for JWT verification (`nbf`/`exp`). |
 | `WS_TICKET_TTL_SECONDS` | int | `30` | No | Validity duration in seconds for one-time WebSocket connection tickets generated via `/auth/ws-token`. |
 | `WAREHOUSE_DATA_DIR` | string | `data/warehouse` | No | Where the server reads `warehouse-layout.json` and `cluster-locations.json` (T13.6). Mounted read-only from `WAREHOUSE_VOLUME` (default `./data/warehouse`). See "Warehouse layout". |
-| `WAREHOUSE_MAP` | bool | `false` | No | The operator app draws the floor map in the Finder tray (`features.warehouse_map` in `/meta`). The layout is served either way, for the location labels. |
+| `WAREHOUSE_MAP` | bool | `false` | No | The floor map (`features.warehouse_map` in `/meta`): the operator app draws it in the Finder tray (a device also needs its own *Peta gudang* switch on), and the console draws it in Stock & finder (step 17, no other switch). The layout is served either way, for the location labels. On in production. |
 | `SHOPEE_CONFIG_UNLOCK_TTL_SECONDS` | int | `120` | No | Validity duration in seconds for temporary admin configuration unlock tokens (`cfg_token:*`). |
 
 **Key rotation lifecycle.** Every 24 hours the rotation task works in two stages:
@@ -434,6 +436,16 @@ index `uq_stocks_sku_location`). A row that reaches 0 is deleted, and a restore 
 The v2 app has no picks without an order and does not show v1's. `python -m
 scripts.release_unassigned_picks` counts them; `--confirm` deletes them and returns their stock
 (`pick_restore`). Unlike the cutover script below, it leaves order picks alone.
+
+### Reconciling stale packages (after the step 16 migration)
+A re-arranged Shopee shipment gets a new package number; before T16.3 the old row stayed.
+`python -m scripts.reconcile_packages` counts the orders with more than one package row (no
+Shopee call); `--confirm` refetches them through the sync's own fetch and upsert, which marks
+the stale rows `superseded_at` and refreshes those orders' status and items. Nothing is
+deleted, it prints counts only and is safe to repeat. It can run while the server syncs: the
+upsert waits for the server's (a PostgreSQL advisory lock), so the two never insert the same
+package twice. Exit code 1 means some chunks Shopee did
+not answer: run it again. Run it once after deploying the `a8c2e4f6b1d3` migration.
 
 ### Asking Shopee about one order (read-only)
 `python -m scripts.shopee_order_probe [ORDER_SN ...]` calls `get_order_detail` the way the sync
@@ -721,6 +733,113 @@ points at the container.
 
 ---
 
+## Domain access (Cloudflare Tunnel)
+
+Checked **2026-12-06**. Live since stage 2 (2026-12-06): both scanners use the domain, with the LAN as
+fallback. The design and its decisions are in
+[archive/V2_SERVER_ADDRESS.md](archive/V2_SERVER_ADDRESS.md) (option C, V2_DELTA D4, Q6a–Q6e).
+
+### How it is set up
+
+| Path | Address | Protected by |
+|---|---|---|
+| Device API | `https://api.<domain>` → `http://server:8000` | Cloudflare Access, **Service Auth** policy with the service token `order-checker-devices` (non-expiring) |
+| Admin | `https://ops.<domain>` → `http://admin-web:80` | Cloudflare Access, e-mail one-time PIN for the allow-listed addresses, 24 h session |
+| LAN (v1, fallback) | `http://192.168.1.50:8000` (admin `:3000`) | the warehouse network; `192.168.1.50` is outside the DHCP range |
+
+- **Device profile** (both scanners): primary `https://api.<domain>`, fallback
+  `http://192.168.1.50:8000`, plus the service token. How the app switches: SYSTEM_REFERENCE
+  §12.4. v1 can't send the token, so it stays on the LAN until it retires.
+- **The tunnel** is remotely managed: its routes are set in the Cloudflare dashboard (Zero Trust
+  → Networks → Tunnels → `order-checker` → Public hostnames, also called *Published application
+  routes*). No host port is published for it; it only connects out.
+- **Deploy** with the tunnel override on top of production:
+
+  ```bash
+  docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d
+  ```
+
+- **Files** in `backend/.secrets/` (never committed):
+  - `cloudflared_token`: the tunnel token, one line. The `cloudflared` image runs as UID 65532
+    and Compose mounts file secrets with their host owner and mode, so:
+    `sudo chown 65532:65532 .secrets/cloudflared_token && sudo chmod 400 .secrets/cloudflared_token`.
+  - `device_access_client_secret`: the service token's Client Secret, mounted into the server
+    and pushed to devices in their profile (SYSTEM_REFERENCE §10A "Device config"). Same owner
+    and mode as the other server secrets. Its Client ID is `DEVICE_ACCESS_CLIENT_ID` in `.env`.
+    Never put the secret in `.env`.
+- **Client IPs:** the override pins a `tunnel` network (`TUNNEL_SUBNET`, default
+  `10.254.254.0/29`) with a fixed address for each member (`server` `.2`, `admin-web` `.3`,
+  `cloudflared` `.6`, `TUNNEL_*_IP`), puts `cloudflared` on it alone and sets the server's `FORWARDED_ALLOW_IPS` to that address. Uvicorn then
+  takes the visitor's IP from Cloudflare's `X-Forwarded-For`, and the request log, login and
+  device records show it. Trust only that address, never the subnet or `*`: LAN requests to the
+  published ports can arrive from a Docker gateway address. Requests through `admin-web`
+  (nginx) log nginx's address. Change the four variables together, only if the subnet clashes
+  with a host network (`ip route`). Moving a member's address needs `docker compose ... down`
+  first: a running container may still hold it.
+- **Cloudflare limits:**
+  - ~100 s to the first response byte, else **524**. The only long call is a requested Shopee
+    sync (`GET /shopee/orders?refresh=true`, 4–5 s on average when measured); watch
+    `duration_ms` in the request log.
+  - WebSocket idle timeout ~100 s. Uvicorn pings every 20 s, and the app reconnects without a
+    limit after an edge restart.
+
+### Checks
+
+```bash
+curl -i https://api.<domain>/meta                                          # 403 from Access
+curl -i https://api.<domain>/meta \
+  -H "CF-Access-Client-Id: <id>" -H "CF-Access-Client-Secret: <secret>"   # 200, JSON
+```
+
+`https://ops.<domain>` in a private window asks for the e-mail PIN first. On a scanner, the
+**LAN** chip in the top bar means it is on the fallback.
+
+### Rollback and outages
+
+- **Tunnel or internet down:** nothing to do. The scanners move to the LAN address on their
+  own (chip **LAN**) and back once the domain answers again.
+- **Back to LAN only:** stop `cloudflared` (or deploy without `compose.tunnel.yaml`), and push
+  a LAN-only profile in the console (Devices → *Device settings…*) if it should stay that way.
+  No relogin: tokens don't depend on the address.
+
+### Service token rotation
+
+The token is in every device's profile, so rotate after a lost device or a suspected leak:
+
+1. Zero Trust → Access → Service credentials → create a second service token and add it to the
+   *Devices* policy (keep the old one in it for now).
+2. Put the new Client ID in `.env` and the new secret in `.secrets/device_access_client_secret`,
+   then restart the server. The device config version changes, so each device fetches the new
+   profile and applies it once the new token reaches the server.
+3. When every device in the console shows the new config, remove the old token from the policy
+   and delete it.
+
+**Lost device:** revoke it in the console (Devices), then rotate the token. A QR carrying the
+token is shown on screen only: never print or keep it.
+
+Optional, as a second layer: a Cloudflare rate-limiting rule on `api.<domain>/auth/*`.
+
+### Setting it up again (new server or new zone)
+
+1. The domain is an active Cloudflare zone; open **Zero Trust** (the free plan is enough).
+2. **Access first**, so neither hostname is ever public:
+   - Settings → Authentication → Login methods → add **One-time PIN**.
+   - Access → Applications → Self-hosted *Order Checker admin*: `ops.<domain>`, all paths, 24 h
+     session; policy *Admins*: **Allow**, Include **Emails**.
+   - Access → Service credentials → service token `order-checker-devices`, **Non-expiring**
+     (otherwise the longest offered, plus an expiry alert). The secret is shown once.
+   - Access → Applications → Self-hosted *Order Checker device API*: `api.<domain>`, all paths;
+     policy *Devices*: **Service Auth** (not *Allow*, which redirects to a login page), Include
+     **Service Token**.
+3. Networks → Tunnels → create a *Cloudflared* tunnel `order-checker`; put its token in
+   `.secrets/cloudflared_token`. Don't install a connector on the host: the container is it.
+4. Add the two public hostnames (table above), deploy with the override, and wait for
+   **Healthy** in the dashboard.
+5. Fill `DEVICE_ACCESS_CLIENT_ID` and `.secrets/device_access_client_secret`, restart, run the
+   checks, then set the profile of a spare device first (Wi-Fi off: pick, outbound scan, stock
+   change, live updates; Wi-Fi on with the uplink unplugged: the **LAN** chip), then the
+   others.
+
 ## Frontend Admin Web Hosting & Deployment
 
 The Frontend Admin application (`frontend/admin`) can be hosted as a containerized web application using Nginx on Alpine Linux.
@@ -836,8 +955,8 @@ to edit and regenerate them).
    `GET /v2/layout` (any login): 200 with an `ETag`. A 503 `layout_invalid` means a rule is
    broken; the log line `warehouse layout refused:` names each problem, and nothing is served
    until it is fixed. 404 `layout_missing`: a file is not there.
-3. The map shows in the app only with `WAREHOUSE_MAP=true` (restart to change it). Labels
-   show without it.
+3. The map shows in the app and in the console's Stock & finder only with
+   `WAREHOUSE_MAP=true` (restart to change it). Labels show without it.
 
 Trial events (`POST /v2/events`) are INFO log lines whose message starts with `client_event`,
 followed by one JSON object (`name`, `user`, `sid`, `props`); nothing is stored in the

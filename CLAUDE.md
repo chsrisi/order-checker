@@ -62,24 +62,41 @@ one-line pointer here.
 
 **v2 is closed** (2026-12-05, `docs/archive/V2_DELTA.md` Delta 18). Everything not fully done
 is in `TODO.md` at the root: open tracker rows, acceptance waits, open questions, parked work
-and the backlog. Never treat a TODO item as done unless the maintainer said so. Next: the
-release to `master` (TODO.md §1), then device day 2 on Android 2.5.0 / versionCode 9
-(`docs/V2_DEVICE_DAY_TODO.md`). The marketplace review and sandbox are active again; v1 retires
+and the backlog. Never treat a TODO item as done unless the maintainer said so. v0.9.0 is
+released and deployed; device day 2 ran on 2026-12-06 and is closed. The Shopee package
+reconciliation (step 16) went out in v0.10.0 and the console Finder tray (step 17) in v0.11.0;
+v0.11.1 (merged and tagged 2026-12-07, deploy in TODO.md §1) fixes its nginx `/v2` proxy and
+the tunnel address. The tray's UX acceptance is open (TODO.md §5). The marketplace review and sandbox are active again; v1 retires
 with the v3 release. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
 
-- Branches: feature branch off `dev` → PR to `dev` → release PR to `master` + tag
-  (`docs/RELEASE.md`). Commit locally; push, tag, open PRs or change GitHub settings only when
-  the maintainer says so.
+- Branches: feature branch off `dev` → PR to `dev`; releases as in `docs/RELEASE.md` (release
+  branch → `dev` first, then a `dev` → `master` PR and the tag). Commit locally; push, tag, open
+  PRs or change GitHub settings only when the maintainer says so.
+- Worktrees are created under `.claude/worktrees/` (for example
+  `git worktree add .claude/worktrees/<name> -b <branch> dev`), not beside the checkout.
+- Remove the worktree (`git worktree remove`) and its local branch once its PR is merged and the
+  work is done. Before removing, check `git status --ignored` in it and ask peer sessions, since
+  ignored files (`.env`, `node_modules`, local data) are lost with it.
 - Ask before adding a runtime dependency, dropping a table or column, or changing anything the
   operator client calls (`backend/tests/contracts/client_v1.json` must stay unchanged or grow
   additively).
+- The console (`frontend/admin-web`) is used on desktop **and** on phones: every console screen
+  needs both layouts (below 768 px: cards and stacked controls, not a squeezed table) and is
+  checked at both widths before it is done (`docs/UX.md` §1.3).
+- Every Android screen is checked at the MT67's size (480×800 at 240 dpi, an AVD with
+  `hw.mainKeys=no`; `docs/TESTING.md`) before it is done.
 - Every fix comes with a test that fails without it. Stock logic is tested in both
   `STOCK_LOCATION_MODE`s.
-- Definition of done: Ruff clean, full pytest including PostgreSQL integration tests, the
+- Definition of done: Ruff clean (lint and format), `ty check` clean, full pytest including PostgreSQL integration tests, the
   migration gate when migrations change, `flutter analyze && flutter test` in each touched app,
   docs updated in the same change (`docs/TESTING.md` has the commands).
+- `TODO.md` holds only pending work (not done, not accepted, or not decided). When a task adds
+  or touches an item there: once it is done, ticked and decided, remove it from `TODO.md`
+  instead of leaving it ticked, and close it out where it was decided (tracker row, delta
+  round; for a spec, plan or review, the close step of the planning flow below). Server
+  checks that remain move to `TODO.md` §1 or §3.
 - When a planned task list exists (`docs/IMPLEMENTATION_PLAN.md`: steps 0–13, the last v2 step
   being 13; new steps continue from 14), update its §7 tracker in the same change as the task,
   and `TODO.md` when an item there is planned or closed.

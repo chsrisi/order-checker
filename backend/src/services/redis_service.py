@@ -99,14 +99,14 @@ class RedisManager:
         self.initialize()
         if self._client is None:
             raise RuntimeError("Redis client is not initialized")
-        return await self._client.zrange(key, 0, -1)
+        return await self._client.zrange(key, 0, -1)  # ty: ignore[invalid-explicit-return]  # decode_responses=True: members are str
 
     async def zrangebyscore(self, key: str, low: float, high: float) -> list[str]:
         """Members with ``low <= score <= high``, lowest score first."""
         self.initialize()
         if self._client is None:
             raise RuntimeError("Redis client is not initialized")
-        return await self._client.zrangebyscore(key, low, high)
+        return await self._client.zrangebyscore(key, low, high)  # ty: ignore[invalid-explicit-return]  # decode_responses=True: members are str
 
     async def exists(self, key: str) -> bool:
         self.initialize()

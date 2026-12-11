@@ -56,3 +56,52 @@ that is built. Their open questions and unfinished items are carried in
 
 Finding and decision IDs used across the code (`F-H3`, `A-10b`, `D4.3`, `P-4`, …) are
 defined in these files.
+
+## Archived 2026-12-05: CI hardening (step 14)
+
+Step 14 closed with [CI_HARDENING_DELTA](CI_HARDENING_DELTA.md) round 2, at `dev` after #45. What
+CI does now is in [TESTING.md](../TESTING.md) "Continuous integration"; follow-ups are in
+[TODO.md](../../TODO.md).
+
+| File | What it was |
+|---|---|
+| [CI_HARDENING_SPEC.md](CI_HARDENING_SPEC.md) | The maintainer's spec: security scans, drift checks, type checking, lint, pipeline hygiene (WS1–WS7) |
+| [CI_HARDENING_REVIEW.md](CI_HARDENING_REVIEW.md) | The spec checked against the code at `4ecf0dd`: WS2 and WS5 already enforced, the audit findings, corrections |
+| [CI_HARDENING_DELTA.md](CI_HARDENING_DELTA.md) | Its decisions: `ty`, no Flutter CI, CQ1–CQ5 (round 1); step closed (round 2) |
+
+## Archived 2026-12-06: device day and server address
+
+Device day 2 ran on 2026-12-06 (v0.9.0, Android 2.5.0 / versionCode 9); T6.14 and T6.16 closed. The
+MT67's facts and the layout check now live in [TESTING.md](../TESTING.md). Stage 2 of the server
+address went live the same day: both scanners use the domain with the LAN as fallback.
+
+| File | What it was |
+|---|---|
+| [V2_DEVICE_DAY_TODO.md](V2_DEVICE_DAY_TODO.md) | The maintainer's checklist for device days 1 and 2 (install, OTA, scanner, device control, operators' feedback) and the day 1 findings |
+
+## Archived 2026-12-06: console worker colours and order jump (step 15)
+
+Step 15 closed with [CONSOLE_UX_DELTA](CONSOLE_UX_DELTA.md) round 2 (accepted after the v0.9.0
+deploy). What is built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) and
+[V2_UX.md](../V2_UX.md) §2.5, §2.12.
+
+| File | What it was |
+|---|---|
+| [CONSOLE_UX_SPEC.md](CONSOLE_UX_SPEC.md) | Spec at `d533752`: worker colours in the console and the order jump from Tasks |
+| [CONSOLE_UX_DELTA.md](CONSOLE_UX_DELTA.md) | Its decisions: WC1–WC6, OJ1–OJ5 (round 1); UX-A accepted (round 2) |
+| [V2_SERVER_ADDRESS.md](V2_SERVER_ADDRESS.md) | How devices reach the server: LAN vs domain (option C), the address-switch rule, the stage 2 runbook. Stage 2 live 2026-12-06; current reference in SYSTEM_REFERENCE §12.4 and OPERATIONS "Domain access" |
+
+## Archived 2026-12-06: v2 UX briefs
+
+The per-screen design loop of v2 (V2_DELTA Delta 5, Q26–Q30) is done: every screen is built and
+accepted. What the screens do now and the rules they follow are in [UX.md](../UX.md).
+
+| File | What it was |
+|---|---|
+| [V2_UX.md](V2_UX.md) | v1 UX problem list (C1–C16, A1–A11), one brief per screen with its rounds (§2.1–§2.12), the Finder proposal and tray (§3), the D7 questions (Q31–Q38) |
+
+## Archived 2026-12-06: Android connection banner
+
+| File | What it was |
+|---|---|
+| [ANDROID_CONNECTION_BANNER_SPEC.md](ANDROID_CONNECTION_BANNER_SPEC.md) | Spec for T6.15f, the Home connection banner: when it shows (5 s grace), wording, decisions (§8) and the MT67 check (§9) |

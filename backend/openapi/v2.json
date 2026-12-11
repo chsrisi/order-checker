@@ -1443,6 +1443,11 @@
             "title": "Id",
             "type": "integer"
           },
+          "live": {
+            "default": true,
+            "title": "Live",
+            "type": "boolean"
+          },
           "logistics_status": {
             "anyOf": [
               {

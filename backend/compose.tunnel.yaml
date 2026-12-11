@@ -1,4 +1,4 @@
-# Cloudflare Tunnel override (opt-in, stage 2 of docs/V2_SERVER_ADDRESS.md §7).
+# Cloudflare Tunnel override (opt-in): docs/OPERATIONS.md "Domain access (Cloudflare Tunnel)".
 #
 #   docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d
 #
@@ -12,17 +12,53 @@
 #
 # Create both Access applications before the hostnames, or both are public in between.
 #
-# Required file (never committed; backend/.gitignore covers .secrets/):
-#   .secrets/cloudflared_token   the tunnel token from the dashboard, one line
+# Required files (never committed; backend/.gitignore covers .secrets/):
+#   .secrets/cloudflared_token            the tunnel token from the dashboard, one line
+#   .secrets/device_access_client_secret  the Access service token's Client Secret (T8.5), one
+#                                         line; its Client ID stays in .env
+#                                         (DEVICE_ACCESS_CLIENT_ID), it is not a secret
 #
 # Compose (without Swarm) bind-mounts file secrets with their host owner and mode; `mode:` is
 # not applied. The image runs as UID 65532, so a token file that is 600 and owned by you is
 # unreadable inside the container. Hand it to that UID:
 #   sudo chown 65532:65532 .secrets/cloudflared_token && sudo chmod 400 .secrets/cloudflared_token
 #
+# Client IPs (OPERATIONS "Domain access"): Uvicorn applies X-Forwarded-For only from addresses in
+# FORWARDED_ALLOW_IPS (its default is 127.0.0.1). Cloudflare puts the visitor's IP there, so the
+# server trusts exactly one address: cloudflared's, fixed on the `tunnel` network below.
+# cloudflared is on that network only, so everything it sends arrives from that address. Never
+# trust the whole subnet or `*`: LAN requests to the published ports can arrive from a Docker
+# gateway address and would then choose their own IP. Requests through admin-web (nginx) still
+# log nginx's address. Every member of the network has a fixed address, so nothing is left to
+# Docker's allocator: server .2, admin-web .3, cloudflared .6 (the last usable one). Docker gives a
+# dynamic member the lowest free address, which took cloudflared's fixed .2 in the v0.10.0 window
+# ("Address already in use"); an `ip_range` pool failed on the server with "no available IPv4
+# addresses on this network's address pools" (v0.11.0). Change TUNNEL_SUBNET and the three
+# addresses together in .env, only if the default subnet clashes with a network on the host;
+# all three stay inside the subnet, distinct, never the gateway (.1).
+#
 # Image: pinned; `--token-file` checked with `tunnel run --help` on 2026.10.7. Bump on purpose.
 
 services:
+  server:
+    # The Access service-token secret pushed to devices in their server profile (T8.5). A file
+    # secret like the others in compose.prod.yaml, never DEVICE_ACCESS_CLIENT_SECRET in .env.
+    secrets:
+      - source: device_access_client_secret
+        mode: 0444
+    environment:
+      - FORWARDED_ALLOW_IPS=${TUNNEL_CLOUDFLARED_IP:-10.254.254.6}
+    networks:
+      default:
+      tunnel:
+        ipv4_address: ${TUNNEL_SERVER_IP:-10.254.254.2}
+
+  admin-web:
+    networks:
+      default:
+      tunnel:
+        ipv4_address: ${TUNNEL_ADMIN_WEB_IP:-10.254.254.3}
+
   cloudflared:
     image: cloudflare/cloudflared:2026.10.7
     restart: unless-stopped
@@ -34,10 +70,21 @@ services:
       - /run/secrets/cloudflared_token
     secrets:
       - cloudflared_token
+    networks:
+      tunnel:
+        ipv4_address: ${TUNNEL_CLOUDFLARED_IP:-10.254.254.6}
     depends_on:
       - server
       - admin-web
 
+networks:
+  tunnel:
+    ipam:
+      config:
+        - subnet: ${TUNNEL_SUBNET:-10.254.254.0/29}
+
 secrets:
   cloudflared_token:
     file: ./.secrets/cloudflared_token
+  device_access_client_secret:
+    file: ./.secrets/device_access_client_secret
