@@ -15,12 +15,21 @@ from src.services import client_releases
 
 def _routes():
     from src.main import app
-    from src.routers import auth, items, meta, outbound, pick_items, shopee, stocks
+    from src.routers import auth, items, meta, orders, outbound, pick_items, stocks
 
     v1 = [
         r
-        for router in (auth, outbound, pick_items, shopee, items, stocks, meta)
-        for r in router.router.routes
+        for router in (
+            auth.router,
+            outbound.router,
+            pick_items.router,
+            orders.router,
+            orders.old_router,
+            items.router,
+            stocks.router,
+            meta.router,
+        )
+        for r in router.routes
         if isinstance(r, APIRoute)
     ]
     v2_router = v2.build_v2_router(v1)

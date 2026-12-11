@@ -107,6 +107,12 @@
     "admin": true,
     "dev": true
   },
+  "GET /admin/history/orders": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "GET /admin/history/outbound": {
     "login": true,
     "client": false,
@@ -197,6 +203,12 @@
     "admin": false,
     "dev": false
   },
+  "GET /orders": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
   "GET /outbound": {
     "login": true,
     "client": true,
@@ -262,6 +274,12 @@
     "client": false,
     "admin": false,
     "dev": false
+  },
+  "GET /v2/orders": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
   },
   "GET /v2/shopee/orders": {
     "login": true,
@@ -348,6 +366,18 @@
     "dev": true
   },
   "POST /admin/login-requests/{request_id}/deny": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/orders/{order_sn}/reassign": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/orders/{order_sn}/release": {
     "login": true,
     "client": false,
     "admin": true,
@@ -473,6 +503,12 @@
     "admin": true,
     "dev": true
   },
+  "POST /orders/acquire": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
   "POST /outbound": {
     "login": true,
     "client": true,
@@ -592,6 +628,30 @@
     "client": true,
     "admin": true,
     "dev": true
+  },
+  "POST /v2/orders/acquire": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/orders/{order_sn}/picks": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/orders/{order_sn}/picks/unassign": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/orders/{order_sn}/takeover": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
   },
   "POST /v2/outbound": {
     "login": true,

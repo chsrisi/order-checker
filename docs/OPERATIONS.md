@@ -792,7 +792,7 @@ fallback. The design and its decisions are in
   first: a running container may still hold it.
 - **Cloudflare limits:**
   - ~100 s to the first response byte, else **524**. The only long call is a requested Shopee
-    sync (`GET /shopee/orders?refresh=true`, 4–5 s on average when measured); watch
+    sync (`GET /orders?refresh=true`, 4–5 s on average when measured); watch
     `duration_ms` in the request log.
   - WebSocket idle timeout ~100 s. Uvicorn pings every 20 s, and the app reconnects without a
     limit after an edge restart.

@@ -61,7 +61,7 @@ class Base(DeclarativeBase):
 class WSMessageType(str, PyEnum):
     OUTBOUNDS = "outbound_update"
     USERS = "users_update"
-    SHOPEE_ORDERS = "shopee_orders_update"
+    ORDERS = "orders_update"  # also sent under its old name: conn_mgr.OLD_FRAME_NAMES
     PICK_ITEM_ENTRIES = "pick_item_entries_update"
     STOCKS = "stocks_update"
     LOGIN_REQUESTS = "login_requests_update"

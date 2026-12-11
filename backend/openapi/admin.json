@@ -4969,6 +4969,181 @@
         ]
       }
     },
+    "/admin/history/orders": {
+      "get": {
+        "description": "Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, and `q` over order SN, worker, tracking number and pickup code.",
+        "operationId": "get_orders_history_admin_history_orders_get",
+        "parameters": [
+          {
+            "description": "Page size (newest first).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Page size (newest first).",
+              "maximum": 2000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Closed at or after this time (inclusive).",
+            "in": "query",
+            "name": "closed_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Closed at or after this time (inclusive).",
+              "title": "Closed From"
+            }
+          },
+          {
+            "description": "Closed at or before this time (inclusive).",
+            "in": "query",
+            "name": "closed_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Closed at or before this time (inclusive).",
+              "title": "Closed To"
+            }
+          },
+          {
+            "description": "On or after this business day (YYYY-MM-DD).",
+            "in": "query",
+            "name": "day_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "On or after this business day (YYYY-MM-DD).",
+              "title": "Day From"
+            }
+          },
+          {
+            "description": "On or before this business day (YYYY-MM-DD).",
+            "in": "query",
+            "name": "day_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "On or before this business day (YYYY-MM-DD).",
+              "title": "Day To"
+            }
+          },
+          {
+            "description": "Case-insensitive substring search.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Case-insensitive substring search.",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShopeeOrderResponse"
+                  },
+                  "title": "Response Get Orders History Admin History Orders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin scope required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get completed order history",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/history/outbound": {
       "get": {
         "description": "Returns only scans that have been closed by an administrator. Optional filters: close time range, day range (scan time), and `q` over label, worker and tags.",
@@ -5146,8 +5321,9 @@
     },
     "/admin/history/shopee/orders": {
       "get": {
-        "description": "Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, and `q` over order SN, worker, tracking number and pickup code.",
-        "operationId": "get_shopee_orders_history_admin_history_shopee_orders_get",
+        "deprecated": true,
+        "description": "Old name of `/admin/history/orders` (T18.3).",
+        "operationId": "get_orders_history_admin_history_shopee_orders_get",
         "parameters": [
           {
             "description": "Page size (newest first).",
@@ -5280,7 +5456,7 @@
                   "items": {
                     "$ref": "#/components/schemas/ShopeeOrderResponse"
                   },
-                  "title": "Response Get Shopee Orders History Admin History Shopee Orders Get",
+                  "title": "Response Get Orders History Admin History Shopee Orders Get",
                   "type": "array"
                 }
               }
@@ -5313,7 +5489,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Get completed Shopee order history",
+        "summary": "Get completed order history",
         "tags": [
           "admin"
         ]
@@ -5883,6 +6059,178 @@
         ]
       }
     },
+    "/admin/orders/{order_sn}/reassign": {
+      "post": {
+        "description": "The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.",
+        "operationId": "reassign_admin_orders__order_sn__reassign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderReassignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderHolderResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order (`order_not_found`) or worker (`worker_not_found`) not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order already completed (`order_completed`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Give a claimed order to another worker",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
+        ]
+      }
+    },
+    "/admin/orders/{order_sn}/release": {
+      "post": {
+        "description": "The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.",
+        "operationId": "release_admin_orders__order_sn__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderHolderResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order not found (`order_not_found`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order completed (`order_completed`) or has picks (`order_has_picks`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Release a claimed order",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
+        ]
+      }
+    },
     "/admin/shopee-config": {
       "get": {
         "description": "Returns credentials only when the temporary configuration token belongs to the current administrator.",
@@ -6241,8 +6589,9 @@
     },
     "/admin/shopee/orders/{order_sn}/reassign": {
       "post": {
-        "description": "The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.",
-        "operationId": "reassign_admin_shopee_orders__order_sn__reassign_post",
+        "deprecated": true,
+        "description": "Old name of `/orders/{order_sn}/reassign`. The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.",
+        "operationId": "old_reassign_admin_shopee_orders__order_sn__reassign_post",
         "parameters": [
           {
             "in": "path",
@@ -6332,8 +6681,9 @@
     },
     "/admin/shopee/orders/{order_sn}/release": {
       "post": {
-        "description": "The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.",
-        "operationId": "release_admin_shopee_orders__order_sn__release_post",
+        "deprecated": true,
+        "description": "Old name of `/orders/{order_sn}/release`. The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.",
+        "operationId": "old_release_admin_shopee_orders__order_sn__release_post",
         "parameters": [
           {
             "in": "path",
@@ -7919,6 +8269,65 @@
         ]
       }
     },
+    "/orders": {
+      "get": {
+        "description": "Synchronizes with Shopee, then returns active orders: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization.",
+        "operationId": "get_orders_orders_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Refresh",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShopeeOrderResponse"
+                  },
+                  "title": "Response Get Orders Orders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Invalid bearer token"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "Shopee request failed"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Synchronize active orders",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
     "/outbound/close": {
       "post": {
         "description": "Closes matching open scans and completes orders found by order or tracking number. Duplicate input values are counted once.",
@@ -7977,8 +8386,9 @@
     },
     "/shopee/orders": {
       "get": {
-        "description": "Synchronizes with Shopee, then returns active orders: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization.",
-        "operationId": "get_shopee_orders_shopee_orders_get",
+        "deprecated": true,
+        "description": "Old name of `/orders`. Synchronizes with Shopee, then returns active orders: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization.",
+        "operationId": "old_get_orders_shopee_orders_get",
         "parameters": [
           {
             "in": "query",
@@ -7999,7 +8409,7 @@
                   "items": {
                     "$ref": "#/components/schemas/ShopeeOrderResponse"
                   },
-                  "title": "Response Get Shopee Orders Shopee Orders Get",
+                  "title": "Response Old Get Orders Shopee Orders Get",
                   "type": "array"
                 }
               }
@@ -8028,9 +8438,9 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Synchronize active Shopee orders",
+        "summary": "Synchronize active orders",
         "tags": [
-          "Shopee"
+          "Orders"
         ]
       }
     },

@@ -221,7 +221,7 @@ async def test_broadcast_builds_one_payload_per_audience_without_user_lookups(mo
     assert len(calls) == 1 and all(len(ws.messages) == 1 for ws in sockets)
 
     calls.clear()
-    await manager.broadcast(WSMessageType.SHOPEE_ORDERS)
+    await manager.broadcast(WSMessageType.ORDERS)
     assert sorted(calls) == [("admin", "admin"), ("op1", "client"), ("op2", "client")]
 
 

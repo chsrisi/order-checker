@@ -39,6 +39,7 @@ from .routers import (
     outbound,
     items,
     stocks,
+    orders,
     shopee,
     pick_items,
     websocket,
@@ -252,6 +253,8 @@ app.include_router(outbound.router)
 app.include_router(items.router)
 app.include_router(stocks.router)
 app.include_router(shopee.router)
+app.include_router(orders.router)
+app.include_router(orders.old_router)
 app.include_router(pick_items.router)
 app.include_router(websocket.router)
 app.include_router(websocket.v2_router)
@@ -259,7 +262,9 @@ app.include_router(client_release.router)
 app.include_router(device.router)
 app.include_router(meta.router)
 app.include_router(order_picks.router)
+app.include_router(order_picks.old_router)
 app.include_router(order_claims.router)
+app.include_router(order_claims.old_router)
 app.include_router(v2_items.router)
 app.include_router(v2_layout.router)
 app.include_router(login_requests.router)
@@ -271,7 +276,8 @@ include_v2(
     [
         auth.router,
         outbound.router,
-        shopee.router,
+        orders.router,
+        orders.old_router,
         items.router,
         stocks.router,
         meta.router,

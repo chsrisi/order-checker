@@ -159,7 +159,7 @@ def test_claimed_orders_are_tasks_until_picked(db, mode, as_user):
         0,
         2,
     )
-    picks = "/v2/shopee/orders/260101ORDER1/picks"
+    picks = "/v2/orders/260101ORDER1/picks"
     worker.post(picks, json={"sku": FLOUR, "qty": 2}, headers=V2)
     (admin_view,) = as_user("boss").get("/admin/order-tasks?assigned_to=eko").json()
     assert (admin_view["owner_user"], admin_view["state"], admin_view["done_skus"]) == (

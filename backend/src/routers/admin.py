@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 from .bom import bom_router
 from .admin_shopee import shopee_config_router
 from .admin_tasks import tasks_router
-from .admin_orders import orders_router
+from .admin_orders import old_orders_router, orders_router
 from .admin_dev import dev_router
 from .admin_imports import imports_router
 from ..models import (
@@ -57,6 +57,7 @@ router.include_router(dev_router)
 router.include_router(imports_router)
 router.include_router(tasks_router)
 router.include_router(orders_router)
+router.include_router(old_orders_router)
 
 
 @router.get(
@@ -623,7 +624,15 @@ def get_unrecorded_parts(
 @router.get(
     "/history/shopee/orders",
     response_model=List[ShopeeOrderResponse],
-    summary="Get completed Shopee order history",
+    summary="Get completed order history",
+    description="Old name of `/admin/history/orders` (T18.3).",
+    responses={403: {"description": "Admin scope required"}},
+    deprecated=True,
+)
+@router.get(
+    "/history/orders",
+    response_model=List[ShopeeOrderResponse],
+    summary="Get completed order history",
     description=(
         "Returns only orders marked complete by outbound period closure. Optional filters: "
         "completion (close) time range, day range, and `q` over order SN, worker, "
@@ -631,7 +640,7 @@ def get_unrecorded_parts(
     ),
     responses={403: {"description": "Admin scope required"}},
 )
-def get_shopee_orders_history(
+def get_orders_history(
     response: Response,
     limit: int = HISTORY_LIMIT,
     offset: int = HISTORY_OFFSET,

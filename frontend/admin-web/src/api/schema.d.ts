@@ -492,6 +492,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/history/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get completed order history
+         * @description Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, and `q` over order SN, worker, tracking number and pickup code.
+         */
+        get: operations["get_orders_history_admin_history_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/history/outbound": {
         parameters: {
             query?: never;
@@ -520,10 +540,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get completed Shopee order history
-         * @description Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, and `q` over order SN, worker, tracking number and pickup code.
+         * Get completed order history
+         * @deprecated
+         * @description Old name of `/admin/history/orders` (T18.3).
          */
-        get: operations["get_shopee_orders_history_admin_history_shopee_orders_get"];
+        get: operations["get_orders_history_admin_history_shopee_orders_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -712,6 +733,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/orders/{order_sn}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a claimed order to another worker
+         * @description The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.
+         */
+        post: operations["reassign_admin_orders__order_sn__reassign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{order_sn}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release a claimed order
+         * @description The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.
+         */
+        post: operations["release_admin_orders__order_sn__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/shopee-config": {
         parameters: {
             query?: never;
@@ -827,9 +888,10 @@ export interface paths {
         put?: never;
         /**
          * Give a claimed order to another worker
-         * @description The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.
+         * @deprecated
+         * @description Old name of `/orders/{order_sn}/reassign`. The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.
          */
-        post: operations["reassign_admin_shopee_orders__order_sn__reassign_post"];
+        post: operations["old_reassign_admin_shopee_orders__order_sn__reassign_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -847,9 +909,10 @@ export interface paths {
         put?: never;
         /**
          * Release a claimed order
-         * @description The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.
+         * @deprecated
+         * @description Old name of `/orders/{order_sn}/release`. The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.
          */
-        post: operations["release_admin_shopee_orders__order_sn__release_post"];
+        post: operations["old_release_admin_shopee_orders__order_sn__release_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1244,6 +1307,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Synchronize active orders
+         * @description Synchronizes with Shopee, then returns active orders: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization.
+         */
+        get: operations["get_orders_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/outbound/close": {
         parameters: {
             query?: never;
@@ -1272,10 +1355,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Synchronize active Shopee orders
-         * @description Synchronizes with Shopee, then returns active orders: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization.
+         * Synchronize active orders
+         * @deprecated
+         * @description Old name of `/orders`. Synchronizes with Shopee, then returns active orders: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization.
          */
-        get: operations["get_shopee_orders_shopee_orders_get"];
+        get: operations["old_get_orders_shopee_orders_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3780,6 +3864,59 @@ export interface operations {
             };
         };
     };
+    get_orders_history_admin_history_orders_get: {
+        parameters: {
+            query?: {
+                /** @description Page size (newest first). */
+                limit?: number;
+                /** @description Rows to skip. */
+                offset?: number;
+                /** @description Closed at or after this time (inclusive). */
+                closed_from?: string | null;
+                /** @description Closed at or before this time (inclusive). */
+                closed_to?: string | null;
+                /** @description On or after this business day (YYYY-MM-DD). */
+                day_from?: string | null;
+                /** @description On or before this business day (YYYY-MM-DD). */
+                day_to?: string | null;
+                /** @description Case-insensitive substring search. */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopeeOrderResponse"][];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_outbound_history_admin_history_outbound_get: {
         parameters: {
             query?: {
@@ -3833,7 +3970,7 @@ export interface operations {
             };
         };
     };
-    get_shopee_orders_history_admin_history_shopee_orders_get: {
+    get_orders_history_admin_history_shopee_orders_get: {
         parameters: {
             query?: {
                 /** @description Page size (newest first). */
@@ -4278,6 +4415,126 @@ export interface operations {
             };
         };
     };
+    reassign_admin_orders__order_sn__reassign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_sn: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderReassignRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderHolderResponse"];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order (`order_not_found`) or worker (`worker_not_found`) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order already completed (`order_completed`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_admin_orders__order_sn__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_sn: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderHolderResponse"];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order not found (`order_not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order completed (`order_completed`) or has picks (`order_has_picks`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_shopee_config_admin_shopee_config_get: {
         parameters: {
             query?: never;
@@ -4512,7 +4769,7 @@ export interface operations {
             };
         };
     };
-    reassign_admin_shopee_orders__order_sn__reassign_post: {
+    old_reassign_admin_shopee_orders__order_sn__reassign_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4574,7 +4831,7 @@ export interface operations {
             };
         };
     };
-    release_admin_shopee_orders__order_sn__release_post: {
+    old_release_admin_shopee_orders__order_sn__release_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -5624,6 +5881,51 @@ export interface operations {
             };
         };
     };
+    get_orders_orders_get: {
+        parameters: {
+            query?: {
+                refresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopeeOrderResponse"][];
+                };
+            };
+            /** @description Invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Shopee request failed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     close_outbound_period_outbound_close_post: {
         parameters: {
             query?: never;
@@ -5664,7 +5966,7 @@ export interface operations {
             };
         };
     };
-    get_shopee_orders_shopee_orders_get: {
+    old_get_orders_shopee_orders_get: {
         parameters: {
             query?: {
                 refresh?: boolean;

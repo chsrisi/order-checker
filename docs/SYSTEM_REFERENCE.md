@@ -546,11 +546,11 @@ permissions"). The per-route guard table is `backend/tests/contracts/route_roles
 
 ### 7.1 Shopee synchronization (`shopee_service.sync_shopee_orders`)
 
-Triggered by `GET /shopee/orders[?refresh=true]` (operator and admin), and by the background
+Triggered by `GET /orders[?refresh=true]` (operator and admin), and by the background
 `auto_sync_task` every `SHOPEE_AUTO_SYNC_SECONDS` (default 300, 0 = off; V2_ORDERS_DELTA Q48),
 which runs as admin with no requesting user, skips while the token circuit is open and in the nightly
 `SHOPEE_AUTO_SYNC_PAUSE` (default 21:00-06:00 business time, start included, end excluded; other
-syncs still run then), and logs a failed run without stopping. Not triggered by the WebSocket `get_shopee_orders` command, which
+syncs still run then), and logs a failed run without stopping. Not triggered by the WebSocket `get_orders` command, which
 only reads the database.
 
 1. Without `refresh`: if the cache is still valid (last full sync < 120 s ago) the database is
@@ -586,12 +586,12 @@ only reads the database.
    `TO_CONFIRM_RECEIVE` or `COMPLETED` is closed and the order marked done. It matches the
    database, not this sync's batch; cancelled and returned orders and unscanned ones are left
    alone. If it closed any, admins get `outbound_update`, and the
-   claimers of the orders it completed get `shopee_orders_update` (Q81), as do
+   claimers of the orders it completed get `orders_update` (Q81), as do
    the claimers of orders this sync took off the active list (cancelled, shipped; Q83). Logged as `outbound.auto_closed`.
 7. If any detail chunk failed: the rest is stored, the cache is **not** marked synced, 502 `shopee_fetch_failed`. Invalid Shopee tokens (refresh failed, circuit open) are 503 `shopee_reauth_required`.
    Otherwise `mark_synced(started)` (also clears the circuit flag). A failed detail request
    logs `shopee.order_chunk.failed` with Shopee's `shopee_error` and `shopee_message`.
-8. Broadcast `shopee_orders_update` to admins and to the caller, then return the caller's view.
+8. Broadcast `orders_update` to admins and to the caller, then return the caller's view.
 
 **Transport rules (`shopee_request`).** HMAC-SHA256 signing with `PARTNER_KEY`; params
 `partner_id, timestamp, access_token, shop_id, sign`. HTTP 429 and payload errors
@@ -614,19 +614,19 @@ sync is not marked complete.
   stays listed until Shopee reports it shipped or cancelled, or a close completes it: the sync
   re-fetches every locally open order whatever its age (`local_active_order_sns`, §7.1), so
   statuses stay current without a ship-by cutoff (removed in V2_ORDERS_DELTA F4).
-- `POST /shopee/orders/acquire?order_sn=` (query parameter) runs one conditional `UPDATE ...
+- `POST /orders/acquire?order_sn=` (query parameter) runs one conditional `UPDATE ...
   WHERE owner_user IS NULL OR owner_user = caller AND done = false RETURNING`. Results: 200
   (claimed, or already the caller's); 404 order unknown; 409 "Order already completed" or
   "Order is already assigned to another operator" (on v2 and `/admin` with `params.owner`, the
   holder's username, T12.3; v1's body is unchanged). Claiming ignores `status` and `ship_by`.
   On success the sync cache is invalidated and the caller plus admins get
-  `shopee_orders_update`.
+  `orders_update`.
 - **One-order lookup** (T12.1, P-57): when the claim finds no row, the SN looks like a Shopee
   order number (`\d{6}[0-9A-Z]{2,26}`) and the token circuit is closed, the server takes
   `cache_mgr.lock`, claims again (a sync may have stored it meanwhile), then asks Shopee for
   that order alone (`fetch_chunk_details([sn])`, tracking numbers included) and stores it with
   `sync_shopee_orders_to_db` (claimers of orders it took off the active list get
-  `shopee_orders_update`, as after a sync). It claims the order only if its status is active;
+  `orders_update`, as after a sync). It claims the order only if its status is active;
   one already shipped or cancelled is stored but answers 404. Shopee's `error_not_found`
   (CLAIM DELTA CQ8) or an empty answer → 404 and `shopee.claim_lookup` `found: false`; any
   other failure (Shopee error, network, a token refresh that trips the circuit) → 404 and
@@ -638,15 +638,15 @@ sync is not marked complete.
   `owner_user` **and every order pick entry of the order** (task picks never) to the new holder
   in one transaction; stock and allocations don't change, and duplicate entries by SKU are
   merged on the next pick or unassign. A worker takes an order with
-  `POST /v2/shopee/orders/{sn}/takeover` (any worker, after the app's confirm naming the holder;
+  `POST /v2/orders/{sn}/takeover` (any worker, after the app's confirm naming the holder;
   an unclaimed order is claimed, one already theirs changes nothing). Admins
-  `POST /admin/shopee/orders/{sn}/release` (owner NULL; 409 `order_has_picks` while it has
+  `POST /admin/orders/{sn}/release` (owner NULL; 409 `order_has_picks` while it has
   picks, since a pick must have an owner) or `/reassign {username}` (worker accounts only, 404
   `worker_not_found`). Each change is audited (`order.take_over` / `order.release` /
-  `order.reassign`) and sends `shopee_orders_update` and `pick_item_entries_update` to the old
+  `order.reassign`) and sends `orders_update` and `pick_item_entries_update` to the old
   and new holder and admins. Otherwise orders lose their owner only when the user is deleted.
 - Operators therefore find orders by **scanning the order number**: the client calls acquire;
-  on 404 it calls `GET /shopee/orders?refresh=true` and retries once (contract v1). Since the
+  on 404 it calls `GET /orders?refresh=true` and retries once (contract v1). Since the
   lookup, that 404 means Shopee doesn't have the order (or couldn't be asked), so the retry
   rarely changes the answer (P-58: clients unchanged). The v2 app queues order scans and sends
   them one at a time (`ops/ScanQueue`, T12.2); a failed claim is a red line under the scan
@@ -716,8 +716,8 @@ have `order_sn = NULL`; a duplicate row left by v1 is merged.
 
 | Operation | Rules | Stock effect | Errors |
 |---|---|---|---|
-| `POST /v2/shopee/orders/{order_sn}/picks {sku, qty>0}` | order claimed by the caller, not done, and active on Shopee; `sku` resolved via §7.4 | deduct (§7.6) | 404; 409 done, not active, or strict stock |
-| `POST /v2/shopee/orders/{order_sn}/picks/unassign {sku, qty>0}` | order claimed by the caller and not done (a cancelled one is allowed); `sku` is the stored SKU | `restore_pick_quantity` (§7.6) | 404; 409 done, or more than is picked |
+| `POST /v2/orders/{order_sn}/picks {sku, qty>0}` | order claimed by the caller, not done, and active on Shopee; `sku` resolved via §7.4 | deduct (§7.6) | 404; 409 done, not active, or strict stock |
+| `POST /v2/orders/{order_sn}/picks/unassign {sku, qty>0}` | order claimed by the caller and not done (a cancelled one is allowed); `sku` is the stored SKU | `restore_pick_quantity` (§7.6) | 404; 409 done, or more than is picked |
 
 ### 7.6 Inventory engine
 
@@ -772,7 +772,7 @@ order's `shipping_carrier` is appended to the tags. Events: admins + the scannin
    `tracking_number`. Matched orders with `done = false` get `done = true`, `done_at = now`.
    Orders are completed even when no scan matched.
 5. Returns `{outbound, unknown, orders_done}`; invalidates the sync cache; broadcasts
-   `outbound_update` and `shopee_orders_update` to admins, and `shopee_orders_update` to each
+   `outbound_update` and `orders_update` to admins, and `orders_update` to each
    operator who claimed an order it completed (V2_PICKING_DELTA Q81; operators' scan lists
    update on their next request).
 
@@ -854,9 +854,15 @@ so every event reaches v1 and v2 devices and both admins alike.
 | Command | Reply |
 |---|---|
 | `get_items` | `outbound_update` (open scans: own; admins all) |
-| `get_shopee_orders` | `shopee_orders_update` (active orders: claimed by caller; admins all), then `pick_item_entries_update` (own; admins all) |
+| `get_orders` (old name `get_shopee_orders`) | `orders_update` (active orders: claimed by caller; admins all), then `pick_item_entries_update` (own; admins all) |
 | `get_stocks` | `stocks_update` (all bins with item name; same for everyone) |
 | `get_users` | `users_update` (admins) or error `Forbidden` |
+
+**Old names (T18.3).** `/shopee/orders…`, `/v2/shopee/orders…`, `/admin/shopee/orders…` and
+`/admin/history/shopee/orders` answer exactly as the same path without `shopee`
+(`routers/old_names.py`; marked deprecated in OpenAPI). Every order frame is sent twice, as
+`orders_update` and as `shopee_orders_update`; an app ignores the name it doesn't know. The old
+names go with the v1 clean-up after v3.
 
 **Server pushes (after commit):**
 
@@ -867,11 +873,11 @@ so every event reaches v1 and v2 devices and both admins alike.
 | Shopee starts or stops refusing the server IP, or names a new one | `shopee_ip_update` (`[{ip, undeclared_since, last_seen_at}]`) | admins |
 | device approved, revoked, renamed or logged out; assignment created, replaced, cancelled, collected, expired or invalidated | `devices_update` (the whole `GET /admin/devices` list) | admins |
 | outbound scan created | `outbound_update` | admins + the scanning user |
-| period closed | `outbound_update`, `shopee_orders_update` | admins |
-| claimed order leaves the active list (period close or sync) | `shopee_orders_update` | the operator who claimed it |
+| period closed | `outbound_update`, `orders_update` | admins |
+| claimed order leaves the active list (period close or sync) | `orders_update` | the operator who claimed it |
 | all scans cleared | `outbound_update` | admins |
-| sync performed (cache miss) | `shopee_orders_update` | admins + the requesting user |
-| order claimed | `shopee_orders_update` | the claimer + admins |
+| sync performed (cache miss) | `orders_update` | admins + the requesting user |
+| order claimed | `orders_update` | the claimer + admins |
 | pick create / delete | `pick_item_entries_update`; `stocks_update` | caller + admins; everyone |
 | v1 pick assign / unassign | `pick_item_entries_update` | caller + admins |
 | v2 pick / unassign | `pick_item_entries_update`; `stocks_update` | caller + admins; everyone |
@@ -892,7 +898,7 @@ user deletion/reset uses code 1008. A failed send drops that socket.
 - `GET /admin/export/stocks`: inventory CSV. Both are `StreamingResponse` text/csv built in
   `queries/csv_export.py`. The admin web app saves them through a Blob URL and a hidden
   `<a download>` (`frontend/admin/lib/csv_download_web.dart`).
-- `GET /admin/history/outbound`, `/admin/history/shopee/orders`: `limit` 1–2000 (default
+- `GET /admin/history/outbound`, `/admin/history/orders`: `limit` 1–2000 (default
   500), `offset`; total in `X-Total-Count`; the body stays a list. Order history is sorted
   `done_at DESC NULLS LAST, ship_by DESC, order_sn`.
   Optional server-side filters (`queries/history.py`, V2_DELTA D9): `closed_from`/`closed_to`
@@ -1111,7 +1117,7 @@ on). The client does not read `GET /meta`.
 |---|---|
 | Users | WS `get_users`; `POST /admin/users`; `POST /admin/users/{u}/password`; `DELETE /admin/users?username=` |
 | Finder | `GET /items/find` |
-| Orders | WS `get_shopee_orders` / `get_items`; `GET /shopee/orders`; `POST /shopee/reset-cache-state`; history pages (`limit`/`offset`, "Load older history"); `POST /outbound/close`; `DELETE /admin/clear/outbound-items`; scan export |
+| Orders | WS `get_orders` / `get_items`; `GET /orders`; `POST /shopee/reset-cache-state`; history pages (`limit`/`offset`, "Load older history"); `POST /outbound/close`; `DELETE /admin/clear/outbound-items`; scan export |
 | Stocks | WS `get_stocks`; stock export |
 | Config | unlock / read / save / lock Shopee config with `X-Config-Token` |
 | BOM | `GET /admin/bom/headers`, `GET /admin/bom/tree?sku=|shopee_id=&qty=` |
@@ -1121,7 +1127,7 @@ on). The client does not read `GET /meta`.
   HTTP, non-secure context).
 - Served by nginx (`nginx.conf.template`): static app. Flutter web file names are not
   content-hashed, so static files are sent `Cache-Control: no-cache` (revalidated by ETag)
-  and `index.html`, `/.env`, `/assets/.env` `no-store`; `/auth /admin /outbound /items /stocks /shopee /pick-items /meta /v2 /.well-known`
+  and `index.html`, `/.env`, `/assets/.env` `no-store`; `/auth /admin /outbound /items /stocks /orders /shopee /pick-items /meta /v2 /.well-known`
   (a path missing here falls through to `index.html`: the console's `GET /v2/layout` did in v0.11.0, so the
   Finder tray showed no map; `test_nginx_proxy.py` guards it) and `/ws` (with upgrade headers) are proxied to `BACKEND_HOST:BACKEND_PORT`, so the app is
   same-origin and needs no CORS.

@@ -40,7 +40,7 @@ const params = (offset: number, limit: number, ranged = true) => ({
 })
 const paths = {
   days: '/admin/history/days',
-  orders: '/admin/history/shopee/orders',
+  orders: '/admin/history/orders',
   scans: '/admin/history/outbound',
 }
 

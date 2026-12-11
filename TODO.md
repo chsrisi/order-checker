@@ -147,7 +147,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   MARKETPLACE_SANDBOX_FINDINGS). Still ❓ there: dead refresh token behaviour,
   `PARTIALLY_SHIPPING`, combined packages (split is deferred, findings F25), rate limits, sync timing.
   Real-shop run done 2026-12-11 (F29–F34); still unseen: unpaid, bundles. **Planned as step 18**
-  (IMPLEMENTATION_PLAN, T18.1–T18.13; defaults P-271–P-286), T18.1 and T18.2 done (branch `feat/marketplace-tables`, not pushed), the
+  (IMPLEMENTATION_PLAN, T18.1–T18.13; defaults P-271–P-286), T18.1–T18.3 done (branch `feat/marketplace-tables`, not pushed), the
   rest waiting for the go-ahead per task. Also open: MQ13; clean-up of 6 Shopee listings without
   a SKU or BOM and up to 34 TikTok Shop / Tokopedia listings without a SKU; MQ8 (can a Tokopedia
   label be claimed), next device day.
@@ -177,6 +177,8 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   operator client (`frontend/client/`), the Flutter admin (T7.11, `frontend/admin/`), the console
   moving from `/console/` to `/` (Delta 15), and the versioning leftovers (KNOWN_LIMITATIONS #8
   "Cleanup when v1 is sunset": `api_version`, `config.API_VERSION`, `API_VERSION`).
+- **Old order names** (T18.3): remove `routers/old_names.py`, `OLD_FRAME_NAMES` and
+  `get_shopee_orders`, once every scanner runs the v3 app (its older versions call them).
 - **Picking clean-up at v1 retirement** (V2_PICKING_DELTA R1.4): stop the last v1 device, run
   `scripts.release_unassigned_picks --confirm`; `pick_item_entries.order_sn NOT NULL` and unique
   `(order_sn, sku)`; remove the v1 `/pick-items` routes and `move_pick_quantity`; rename the table

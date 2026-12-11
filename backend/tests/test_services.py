@@ -408,6 +408,6 @@ async def test_a_close_tells_the_owners_and_keeps_them_out_of_its_response(monke
     }
     told = outbound_service.conn_mgr.send_to_user.await_args_list
     assert [(c.args[0].value, c.kwargs["username"]) for c in told] == [
-        ("shopee_orders_update", "alice"),
-        ("shopee_orders_update", "bob"),
+        ("orders_update", "alice"),
+        ("orders_update", "bob"),
     ]

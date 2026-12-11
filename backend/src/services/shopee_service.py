@@ -571,7 +571,7 @@ async def sync_shopee_orders(
                     if closed["outbound"]:
                         await conn_mgr.broadcast(WSMessageType.OUTBOUNDS, scope="admin")
                     for owner in sorted({*stale, *closed["owners"]}):  # V2_PICKING_DELTA Q81, Q83
-                        await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=owner)
+                        await conn_mgr.send_to_user(WSMessageType.ORDERS, username=owner)
                 if failures:  # partial sync: keep what arrived, never mark it complete
                     logger.warning(
                         "shopee_sync_partial",
@@ -602,9 +602,9 @@ async def sync_shopee_orders(
             )
 
         # Messaging systems
-        await conn_mgr.broadcast(WSMessageType.SHOPEE_ORDERS, scope="admin")
+        await conn_mgr.broadcast(WSMessageType.ORDERS, scope="admin")
         if username is not None:
-            await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=username)
+            await conn_mgr.send_to_user(WSMessageType.ORDERS, username=username)
 
         return await asyncio.to_thread(_orders_visible_to, username or "", scope)
 
@@ -711,7 +711,7 @@ async def _claim_after_lookup(order_sn: str, username: str) -> bool:
         claimed = active and await _claim(order_sn, username)
 
     for owner in stale:
-        await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=owner)
+        await conn_mgr.send_to_user(WSMessageType.ORDERS, username=owner)
     return claimed
 
 
@@ -726,8 +726,8 @@ async def acquire_order(order_sn: str, username: str) -> None:
 
     cache_mgr.invalidate()
 
-    await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=username)
-    await conn_mgr.broadcast(WSMessageType.SHOPEE_ORDERS, scope="admin")
+    await conn_mgr.send_to_user(WSMessageType.ORDERS, username=username)
+    await conn_mgr.broadcast(WSMessageType.ORDERS, scope="admin")
 
 
 # --------------------------------------------------------------------- takeover (T12.4)
@@ -763,9 +763,9 @@ async def _transfer(order_sn: str, to: Optional[str], actor: str, action: str) -
         )
         cache_mgr.invalidate()
         for user in sorted({u for u in (previous, to) if u}):
-            await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=user)
+            await conn_mgr.send_to_user(WSMessageType.ORDERS, username=user)
             await conn_mgr.send_to_user(WSMessageType.PICK_ITEM_ENTRIES, username=user)
-        await conn_mgr.broadcast(WSMessageType.SHOPEE_ORDERS, scope="admin")
+        await conn_mgr.broadcast(WSMessageType.ORDERS, scope="admin")
         await conn_mgr.broadcast(WSMessageType.PICK_ITEM_ENTRIES, scope="admin")
     return {"order_sn": order_sn, "owner_user": to, "previous_owner": previous}
 

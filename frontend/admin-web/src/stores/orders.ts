@@ -39,7 +39,7 @@ export const useOrders = defineStore('orders', () => {
   const lastClose = ref<CloseResult | null>(null)
   const live = useLive()
 
-  live.on('shopee_orders_update', (data) => {
+  live.on('orders_update', (data) => {
     orders.value = data as Order[]
     loaded.value.orders = true
     // Forget ticks of orders that left the ongoing list (closed or cancelled).
@@ -56,7 +56,7 @@ export const useOrders = defineStore('orders', () => {
   const packed = computed(() => packedOrders(orders.value, scans.value))
 
   function start() {
-    live.snapshot('get_shopee_orders')
+    live.snapshot('get_orders')
     live.snapshot('get_items')
   }
 
@@ -75,7 +75,7 @@ export const useOrders = defineStore('orders', () => {
   async function sync() {
     syncing.value = true
     try {
-      const result = await api().get<Order[]>('/shopee/orders')
+      const result = await api().get<Order[]>('/orders')
       if (Array.isArray(result)) {
         orders.value = result
         loaded.value.orders = true
@@ -95,14 +95,14 @@ export const useOrders = defineStore('orders', () => {
     const result = await api().post<CloseResult>('/outbound/close', contents)
     lastClose.value = result
     live.request('get_items')
-    live.request('get_shopee_orders')
+    live.request('get_orders')
     return result
   }
 
   // T12.4: the live frames bring the new holder; nothing to reload here.
-  const release = (orderSn: string) => api().post(`/admin/shopee/orders/${encodeURIComponent(orderSn)}/release`)
+  const release = (orderSn: string) => api().post(`/admin/orders/${encodeURIComponent(orderSn)}/release`)
   const reassign = (orderSn: string, username: string) =>
-    api().post(`/admin/shopee/orders/${encodeURIComponent(orderSn)}/reassign`, { username })
+    api().post(`/admin/orders/${encodeURIComponent(orderSn)}/reassign`, { username })
 
   return { orders, picks, scans, loaded, ticked, packed, syncing, lastClose, start, toggleTick, sync, resetSync, close, release, reassign }
 })

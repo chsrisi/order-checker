@@ -2426,7 +2426,8 @@ T18.13. T18.7 after T18.1. T18.11 waits for MQ8 and blocks nothing.
   on the renamed database, so **rolling back means `alembic downgrade` first**, and only before
   TikTok orders are stored; after that, turn the sync off instead), connect, `shadow` for a day,
   compare its counts with Seller Center, tell operators, `on`. `off` again stops new orders; those
-  already stored stay.
+  already stored stay. **Publish the new scanner app only once the server has settled:** it calls
+  the T18.3 routes, which a rolled-back server doesn't have, and Android can't go back a version.
 - Accept: the maintainer's go-ahead at each stage; SKUs filled in first (at most 34 listings).
 
 **T18.13 Close out**
@@ -2648,7 +2649,7 @@ same change as the task.
 | T17.6 | in progress | Docs done (UX.md §3.6, TODO.md §5 item updated). **Open:** the maintainer's UX acceptance, then archive the spec and delta, remove the TODO item and the backlog row, SYSTEM_REFERENCE if it lists the page. |
 | T18.1 | done | 2026-12-11: migration `8c1f5d3e7a92` (renames, text ids, `shopee_items` dropped; stops on a listing BOM of another marketplace; drops the old schema only if its own role owns it). ORM classes renamed (`MarketplaceOrder`, `MarketplacePackage`, `MarketplaceOrderLine`, `MarketplaceRecipient`, `ListingBOM`, `ListingBOMPart`); response models and routes wait for T18.3. `import_service.to_id` keeps 19 digits. Tests: migration both ways with rows, the refusal, the long id. 1044 pytest, 237 Vitest, gate from the previous tag; also run as the restricted `bh_backend` role. `v2.json` and `client_v1.json` unchanged. Runbook text comes with T18.12. |
 | T18.2 | done | 2026-12-11: migration `9d2e6f4a8b13`. Shopee's sync, `reconcile_packages` and the claim lookup ask only for Shopee's orders; the guard in `fetch_chunk_details` drops numbers of 15+ digits rather than requiring 14 characters, so an unusual Shopee number still works. Listing BOMs resolve by the order's source (payload and stock coverage). `platform`, `delivery_option` in the payload and `v2.json` (additive); `client_v1.json` unchanged. 1052 pytest, 237 Vitest, gate, Android unit tests (the app ignores unknown fields). |
-| T18.3 | todo |  |
+| T18.3 | done | 2026-12-11: `/orders…` (root, `/v2`, `/admin`), `get_orders`, `orders_update`; old names kept by `routers/old_names.py` and `OLD_FRAME_NAMES` (frames sent under both names, built once). Console, Android, nginx and the Vite proxy moved. `client_v1.json` unchanged; `client_v2.json` only grew. Response models keep their names (`ShopeeOrderResponse`): not visible on the wire. Checked end to end: old and new names over HTTP and both sockets; console at 1280 and 390 px; on the MT67 AVD: sign-in, list, claim, pick, live reassign. |
 | T18.4 | todo |  |
 | T18.5 | todo |  |
 | T18.6 | todo |  |
