@@ -226,13 +226,21 @@ def fetch_orders(client: ReadOnlyClient, days: int) -> list[dict[str, Any]]:
     body = {"create_time_ge": now - days * 86400, "create_time_lt": now}
     orders: dict[str, dict[str, Any]] = {}
     token = ""
-    for _ in range(MAX_PAGES):
+    for page in range(1, MAX_PAGES + 1):
         params: dict[str, Any] = {"page_size": PAGE_SIZE, "sort_field": "create_time"}
         if token:
             params["page_token"] = token
-        data = client.call("POST", PATH_SEARCH, params=params, body=body).data or {}
+        try:
+            data = client.call("POST", PATH_SEARCH, params=params, body=body).data or {}
+        except (ApiError, OSError) as e:  # OSError: a timeout or a dropped connection
+            if not orders:
+                raise
+            why = error_text(e) if isinstance(e, ApiError) else type(e).__name__
+            print(f"!!! stopped at page {page} ({why}): the result is incomplete")
+            break
         for order in data.get("orders") or []:
             orders[str(order.get("id") or f"no-id-{len(orders)}")] = order
+        print(f"  fetching: page {page}, {len(orders)} orders so far", file=sys.stderr, flush=True)
         token = data.get("next_page_token") or ""
         if not token:
             break
@@ -270,6 +278,8 @@ def run(days: int) -> None:
             print(error_text(e), file=sys.stderr)
             if str(e.code) == "105005":
                 print("New permissions can take about 20 minutes to work.", file=sys.stderr)
+        except OSError as e:  # keep the authorization: Enter tries again
+            print(f"Connection problem ({type(e).__name__}).", file=sys.stderr)
         if input("\nEnter = read again, q = quit: ").strip().lower() == "q":
             break
 

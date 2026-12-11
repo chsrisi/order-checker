@@ -235,3 +235,27 @@ def test_the_search_request_is_what_the_docs_say(monkeypatch):
 def test_the_tool_imports_no_file_writer():
     source = (Path(real_shop.__file__)).read_text()
     assert "write_text" not in source and "save(" not in source and "open(" not in source
+
+
+@pytest.mark.parametrize("fail_at", [1, 2])
+def test_a_dropped_connection_keeps_what_was_read(monkeypatch, tmp_path, capsys, fail_at):
+    pages = 0
+
+    def send(method, path, url, body):
+        nonlocal pages
+        if path == real_shop.PATH_SHOPS:
+            data = {"shops": [{"cipher": CIPHER, "region": "ID"}]}
+            return Result(method, path, url, 200, 1, {"code": 0, "data": data})
+        pages += 1
+        if pages == fail_at:
+            raise TimeoutError
+        data = {"orders": [order()], "next_page_token": "more"}
+        return Result(method, path, url, 200, 1, {"code": 0, "data": data})
+
+    assert whole_run(monkeypatch, tmp_path, send) == 0
+    said = capsys.readouterr()
+    if fail_at == 1:
+        assert "Connection problem (TimeoutError)" in said.err
+    else:
+        assert "page 1, 1 orders so far" in said.err
+        assert "the result is incomplete" in said.out and "TOKOPEDIA: 1 orders" in said.out
