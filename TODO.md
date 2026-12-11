@@ -146,8 +146,8 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 - **Marketplace review and sandbox (resumed, Delta 18).** The TikTok Shop developer approval is
   in; sandbox calls ran 2026-12-05 and 12-11 (`tools/marketplace-sandbox/`, results in
   MARKETPLACE_SANDBOX_FINDINGS). Still ❓ there: dead refresh token behaviour, the statuses not
-  seen yet (`IN_TRANSIT` onwards, `UNPAID`, `ON_HOLD`, `PARTIALLY_SHIPPING`), bundles, split and
-  combined packages, a Tokopedia order, rate limits, sync timing. Then MARKETPLACE_REVIEW §5
+  seen yet (`COMPLETED`, `UNPAID`, `ON_HOLD`, `PARTIALLY_SHIPPING`), bundles, combined packages
+  (split is deferred, findings F25), a Tokopedia order, rate limits, sync timing. Then MARKETPLACE_REVIEW §5
   questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
 
 - **Console Finder tray in Stock & finder** (built 2026-12-06, T17.1–T17.5; **waiting for the

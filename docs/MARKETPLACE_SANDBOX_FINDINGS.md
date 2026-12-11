@@ -12,7 +12,7 @@
 
 - **Date:** 2026-12-01 (started)
 - **Who:** <maintainer>
-- **Sources:** docs (2026-12-01/02); sandbox calls from 2026-12-05 (auth, errors, limits) and 2026-12-11 (5 test orders: 1 `AWAITING_SHIPMENT`, 1 `AWAITING_COLLECTION`, 3 `CANCELLED`)
+- **Sources:** docs (2026-12-01/02); sandbox calls from 2026-12-05 (auth, errors, limits) and 2026-12-11 (5, later 7 test orders; seen: `AWAITING_SHIPMENT` (one split), `AWAITING_COLLECTION`, `IN_TRANSIT`, `DELIVERED`, `CANCELLED`)
 - **Partner Center docs viewed:** 2026-12-01 and 12-02, saved as Markdown in `docs/external/tiktok-shop/`
   ([Authorization overview](external/tiktok-shop/authorization-overview.md), [Seller authorization guide](external/tiktok-shop/seller-authorization-guide.md),
   [Methods and endpoints](external/tiktok-shop/methods-and-endpoints.md), [Common parameters](external/tiktok-shop/common-parameters.md), [Sign your API request](external/tiktok-shop/sign-your-api-request.md), [Common errors](external/tiktok-shop/common-errors.md),
@@ -226,6 +226,8 @@ Anything with a design consequence. These become spec §6 rows (SF numbers).
 | F22 | orders | The three cancelled orders were cancelled by `SYSTEM` 0.7–4.2 h after `cancel_order_sla_time`, before `collection_due_time`, with no `rts_time`, though the reason says "collection time out". On the shipped order `cancel_order_sla_time` equals `collection_due_time`, on the unshipped one `shipping_due_time` | `cancel_order_sla_time` looks like the one live auto-cancel deadline (3 orders, sandbox). Don't branch on the reason text | call (2026-12-11) |
 | F23 | orders | `recommended_shipping_time` is in **milliseconds**; every other `*_time` is in seconds | Don't convert `*_time` fields uniformly | call (2026-12-11) |
 | F24 | orders | `commerce_platform` is on every order (`TIKTOK_SHOP` on all 5) | Likely the Tokopedia / TikTok Shop discriminator; ❓ no Tokopedia order seen | call (2026-12-11) |
+| F25 | packages | Splitting a test order by hand: the order's tag became `split` (**lowercase**; the doc says `SPLIT`), both packages say `SPLIT`, each line carries its new `package_id`. The old package id is **gone**: no longer on the order, and Get Package Detail gives `21011005` "non-existent" | **Split support deferred** (maintainer, 2026-12-11: operations never split, on either seller console). Unlike Shopee's `split_up`, the tag followed a real split; compare it case-insensitively. Still reuse T16.3 (#59): supersede stored packages the order no longer lists. Log a warning if the tag ever appears. Splits TikTok makes itself: not ruled out, webhook 4 names `ADDRESS_UPDATE_SPLIT`, `PARTLY_CANCEL_SPLIT`, `SPLIT_BY_SKU_CANCEL` | call (2026-12-11) + doc |
+| F26 | orders | Status pairs (order / package): `AWAITING_SHIPMENT`/`TO_FULFILL`, `AWAITING_COLLECTION`/`PROCESSING`, `IN_TRANSIT`/`FULFILLING`, `DELIVERED`/`COMPLETED`, `CANCELLED`/`CANCELLED`. The tracking number stays from `AWAITING_COLLECTION` on | A package is `COMPLETED` while its order is only `DELIVERED`: map from the order status, not the package status | call (2026-12-11) |
 
 ## 7. Spec questions (§7) and new questions
 

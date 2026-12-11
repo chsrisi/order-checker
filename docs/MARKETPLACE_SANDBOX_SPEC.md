@@ -129,7 +129,7 @@ blocker for **parallel tables** (F1b), a **generalised key** (F1a), or neither.
 - [ ] Status mapping: fill in the `None` rows of `STATUS_MAP` (`ON_HOLD`, `PARTIALLY_SHIPPING`).
       Which statuses are "active" (pickable) and which "shipped" (auto-close)?
 - [ ] `ship_by`: which field is the real deadline?
-- [ ] Packages and split orders: one package per order, or several? Combined orders (one
+- [x] (split seen, support deferred, findings F25; combined not seen) Packages and split orders: one package per order, or several? Combined orders (one
       package, several orders)?
 - [x] (`AWAITING_COLLECTION`) `no_tracking`: when does the tracking number appear (which status)?
 - [x] (`L2`) Recipient: where is the city in Indonesian `district_info`?
