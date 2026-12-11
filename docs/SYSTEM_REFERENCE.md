@@ -1241,6 +1241,10 @@ on). The client does not read `GET /meta`.
   `staging`). It is set once at start-up; while `/meta` is unreachable or `app_env` is empty the
   plain title from `index.html` stays. The favicon (`public/favicon.svg`) is the Android launcher
   icon's checkmark tile in #335C92.
+- **Version:** `package.json`'s version, injected at build time (`vite.config.ts` `define`
+  `__CONSOLE_VERSION__`, `lib/version.ts`), at the foot of the sidebar and the phone drawer and on
+  the Server page next to `/meta`'s `server_version`. Bumped with the first console change
+  after a release; CI's `versions` job checks it (CLAUDE.md).
 - **Worker colours** (T15.1, CONSOLE_UX_DELTA, P-92): `lib/workerColor.ts` hashes a username
   (FNV-1a) to one of 12 palette entries (light and dark variants, each at least 3:1 on the
   card background). `stores/workerColors.ts` walks the sorted worker list (`/admin/users`, loaded

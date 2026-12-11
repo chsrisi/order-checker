@@ -71,6 +71,20 @@ jobs:
         with:
           args: -color
 
+  versions:
+    # CLAUDE.md "Bump versions with the change": the backend, console or Android app changed
+    # since the latest v* tag must carry a higher version. Not path-filtered: it is quick and
+    # compares the whole tree with the tag.
+    name: versions (bumped with the change)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 .github/scripts/check_versions.py
+
   backend:
     name: backend (lint, types, unit, contract, PostgreSQL)
     needs: changes
@@ -389,6 +403,7 @@ jobs:
     needs:
       - changes
       - workflow-lint
+      - versions
       - backend
       - migrations
       - android

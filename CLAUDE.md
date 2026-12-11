@@ -99,11 +99,15 @@ release. New features are normal features of the current version: no `V2_` prefi
   instead of leaving it ticked, and close it out where it was decided (tracker row, delta
   round; for a spec, plan or review, the close step of the planning flow below). Server
   checks that remain move to `TODO.md` §1 or §3.
-- **Bump versions with the change:** the first change to the console or the Android app after
-  one of its builds was published bumps its version in the same change
-  (`frontend/admin-web/package.json`; `frontend/client-android/gradle.properties`:
-  `oc.versionCode` + 1, never reused, and `oc.versionName`); later changes before the next
-  publish keep it. The backend version is bumped by the release (`docs/RELEASE.md`).
+- **Bump versions with the change:** the first change to the backend, the console or the
+  Android app after its last release bumps its version in the same change (SemVer):
+  `backend/pyproject.toml` (then `uv lock`), `frontend/admin-web/package.json` (and
+  `package-lock.json`), `frontend/client-android/gradle.properties` (`oc.versionCode` + 1, never
+  reused, and `oc.versionName`). Later changes before the next release keep it, unless they make
+  it a bigger bump (a breaking change → major). CI's `versions` job
+  (`.github/scripts/check_versions.py`) fails when a component changed since the latest `v*` tag
+  without a higher version. The `master` tag only marks a stable release: it is the backend
+  version, set on the release PR's merge commit (`docs/RELEASE.md` §3).
 - `docs/IMPLEMENTATION_PLAN.md` holds **only open tasks**: its §1 (how the plan works), §2 the
   active tracker, §3 the open tasks. Update the task's tracker row in the same change as the
   task, and `TODO.md` when an item there is planned or closed. **When a task is done** (or

@@ -65,7 +65,9 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   (or scroll sideways when they are a secondary detail table) and filters stack full width.
   A page is checked at 390 px and at desktop width before it is done.
 - **Navigation:** a left sidebar on desktop, the same menu in a ☰ drawer on phones (one menu
-  definition, `src/nav.ts`; pages a role can't use are hidden).
+  definition, `src/nav.ts`; pages a role can't use are hidden). The menu ends with the
+  console's version (*Console 0.2.0* / *Konsol 0.2.0*); the Server page shows it beside the
+  server's.
 - **A page's main action** (New worker, New task, Enroll a device, New admin) is a solid
   `type="primary"` button; `secondary` tints are for row actions and toggles.
 - **Admins look at stock, they don't change it.** Stock changes come from the scanners.

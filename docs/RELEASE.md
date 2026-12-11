@@ -15,12 +15,13 @@ of a release (KNOWN_LIMITATIONS #8).
 ## 1. Prepare (release branch off `dev`)
 
 - [ ] `TODO.md` §1 reviewed: what this release carries, and what waits for after it.
-- [ ] `backend/pyproject.toml` version bumped (SemVer) and `uv lock` run. The images and CI
-      install with `uv sync --locked`, which fails on a `uv.lock` out of date with
-      `pyproject.toml`.
-- [ ] Console version (`frontend/admin-web/package.json` and `package-lock.json`) bumped if the
-      console changed since the last release; it is bumped with the first such change
-      (CLAUDE.md), so this is a check.
+- [ ] **Versions are already bumped**, each with the first change after the last release
+      (CLAUDE.md; the CI job `versions` fails otherwise): the backend in `backend/pyproject.toml`
+      (and `uv.lock`: `uv sync --locked` fails on a stale one), the console in
+      `frontend/admin-web/package.json`, the Android app in `gradle.properties`. Check that the
+      backend's is right for what the release carries (SemVer: a breaking change or a new
+      marketplace is a major); if not, raise it here. **The release's tag is the backend
+      version.** Nothing else bumps a version in the release branch.
 - [ ] New migrations since the last tag reviewed by hand: schema-qualified, with a working
       `downgrade()`. List them, each with its down revision.
 - [ ] A section for this release in [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md) §4: migrations and
@@ -33,7 +34,7 @@ of a release (KNOWN_LIMITATIONS #8).
 
 ## 2. Release PR (`dev` → `master`)
 
-- [ ] CI green: `ci-ok` (backend with contract v1 and PostgreSQL, migration gate,
+- [ ] CI green: `ci-ok` (versions bumped, backend with contract v1 and PostgreSQL, migration gate,
       `android (client-android)`, `admin-web (Vue console)`, workflow lint). The release PR
       changes many areas, so every job runs. The Flutter jobs are not part of `ci-ok` (v1 apps,
       CI_HARDENING_DELTA CQ4).
@@ -46,7 +47,13 @@ of a release (KNOWN_LIMITATIONS #8).
 
 ## 3. Tag (maintainer, after the merge)
 
+The tag marks a **stable release**: only the merge commit of the `dev` → `master` release PR
+gets one, and its name is the backend version on `master`. The versions themselves were bumped
+on `dev` with the changes, so the tag only records what went live.
+
 ```bash
+git checkout master && git pull
+grep '^version' backend/pyproject.toml          # version = "X.Y.Z"
 git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z
 ```
 

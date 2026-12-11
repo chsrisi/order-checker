@@ -33,7 +33,7 @@ definition of done, the planning flow). For plan work in particular:
    | Never touch production systems or data: production steps are written as runbooks (`docs/DEPLOY_RUNBOOK.md`) for the maintainer. | The data matters. |
    | Migrations are hand-reviewed, schema-qualified, have a working `downgrade()`, and pass the migration gate (from empty and from the previous release, `docs/TESTING.md`). | A rollback must work. |
    | Bypass, mode and hardening code follows the documented-block pattern: a comment block in the code plus an OPERATIONS section; dormant hardening carries `HARDENING(<name>)`. | D4.2. |
-   | **Versions:** the first change to the console or the Android app after one of its builds was published bumps its version (`frontend/admin-web/package.json`; `frontend/client-android/gradle.properties`: `oc.versionCode` + 1, never reused, and `oc.versionName`). Later changes before the next publish keep it. The backend version is bumped by the release (`docs/RELEASE.md`). | A published build must never share a version with a different one. |
+   | **Versions:** the first change to the backend, the console or the Android app after its last release bumps its version in the same change (`backend/pyproject.toml` + `uv lock`; `frontend/admin-web/package.json`; `frontend/client-android/gradle.properties`: `oc.versionCode` + 1, never reused, and `oc.versionName`). Later changes keep it unless they need a bigger bump. CI's `versions` job checks it against the latest `v*` tag. | A released build must never share a version with a different one; the tag only marks the stable release. |
    | Behaviour that the delta doesn't settle: stop and ask. | |
 4. **Done** means the definition of done in `CLAUDE.md`, plus the task's own *Accept* line. Then
    the task is archived (§1.4).
@@ -110,8 +110,8 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 
 Planned 2026-12-11 (MARKETPLACE_DELTA rounds 1–10, findings F1–F40); T18.1–T18.6, T18.8–T18.10
 and T18.13 are done and archived (2026-12-12), with the step's intro, planning defaults
-**P-271–P-286** and dependency line. It ships in v3: backend version at the release (1.0.0
-proposed), the scanner app 3.0.0 (versionCode 11). The decision log `MARKETPLACE_DELTA.md` and
+**P-271–P-286** and dependency line. It ships in v3: backend 1.0.0, console 0.2.0, the scanner
+app 3.0.0 (versionCode 11). The decision log `MARKETPLACE_DELTA.md` and
 the findings `MARKETPLACE_SANDBOX_FINDINGS.md` stay active until MQ8 and the live observations
 are settled.
 

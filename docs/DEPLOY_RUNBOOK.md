@@ -76,9 +76,9 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
-### v3: Tokopedia and TikTok Shop orders (three migrations, no relogin, scanner app afterwards)
+### v1.0.0 (v3): Tokopedia and TikTok Shop orders (three migrations, no relogin, scanner app afterwards)
 
-The release fills in its version number here and in the `/v2/meta` check (RELEASE.md).
+Backend 1.0.0, console 0.2.0 (shown at the foot of its menu), scanner app 3.0.0 (versionCode 11).
 
 What changes (also the fixed tunnel addresses below): the server reads Tokopedia and TikTok Shop orders through one TikTok Shop
 connection (IMPLEMENTATION_PLAN step 18), alongside Shopee's. The order tables leave the `shopee`
@@ -125,7 +125,8 @@ docker network inspect backend_tunnel   # server .2, admin-web .3, cloudflared .
 
 **Smoke test,** in addition to §2:
 
-- `curl -s http://192.168.1.50:8000/v2/meta` shows the new `server_version`.
+- `curl -s http://192.168.1.50:8000/v2/meta` shows `"server_version":"1.0.0"`; the console's
+  menu ends with *Console 0.2.0*.
 - Console, Orders: Shopee orders as before, each with a *Shopee* mark. History → Orders done
   loads, and its marketplace filter keeps only Shopee orders.
 - The installed scanner app claims, picks and unassigns as before.

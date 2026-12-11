@@ -610,6 +610,8 @@ export const id = {
   'server.intro': "Backend yang dipakai konsol ini.",
   'server.live': "Pembaruan langsung",
   'server.stockLocations': "Lokasi stok",
+  'shell.version': "Konsol {version}",
+  'server.consoleVersion': "Versi konsol",
   'server.version': "Versi server",
 
   // session

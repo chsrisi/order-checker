@@ -38,8 +38,8 @@ release. If the server's `.env` has a `TUNNEL_IP_RANGE` line, remove it. Checkli
       (release branch → `dev`) and #73 (`dev` → `master`) merged, tag `v0.11.1` on `63100b0`.
 - [ ] **Deploy** with the tunnel override; smoke test in the runbook section.
 
-**Next release: v3** (step 18 on `feat/marketplace-tables`, not pushed; backend version not
-set yet, 1.0.0 proposed; console 0.2.0; scanner app 3.0.0 / versionCode 11, published later).
+**Next release: v3 = v1.0.0** (step 18 on `feat/marketplace-tables`, not pushed; backend
+1.0.0, console 0.2.0; scanner app 3.0.0 / versionCode 11, published later).
 Three migrations; staged switch-on in `docs/DEPLOY_RUNBOOK.md` §4 "v3", which also carries the
 fixed tunnel addresses (`server` `.2`, `admin-web` `.3`: `down` before `up -d`). What it waits
 for: §5.
@@ -152,8 +152,8 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 - **Tokopedia and TikTok Shop orders (v3, step 18): built, not live.** Closed out 2026-12-12
   (T18.1–T18.10, T18.12's runbook, T18.13; branch `feat/marketplace-tables`, not pushed).
   Pending:
-  - the release: backend version number (a major bump, 1.0.0 proposed), release branch and PR;
-    the scanner app is set to 3.0.0 (versionCode 11), published at switch-on stage 6;
+  - the release v1.0.0 (versions are set: backend 1.0.0, console 0.2.0, scanner app 3.0.0 /
+    versionCode 11, published at switch-on stage 6): release branch and PRs;
   - the maintainer's dry run of the real workbook with the import's new checks (T18.7);
   - SKUs: 6 Shopee listings without a SKU or BOM, up to 34 TikTok Shop / Tokopedia listings
     without a SKU;

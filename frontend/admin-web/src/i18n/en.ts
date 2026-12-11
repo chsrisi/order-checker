@@ -604,6 +604,8 @@ export const en: Dict = {
   'server.intro': "The backend this console talks to.",
   'server.live': "Live updates",
   'server.stockLocations': "Stock locations",
+  'shell.version': "Console {version}",
+  'server.consoleVersion': "Console version",
   'server.version': "Server version",
 
   // session
