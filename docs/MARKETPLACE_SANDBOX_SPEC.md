@@ -108,8 +108,8 @@ Record results in §6. Each item: the command, what to look at.
 
 ### 5.2 Orders (mirror of our sync)
 
-- [ ] `orders-search` per status over 2 days, then 7: paging, `page_size` limit, `total_count`.
-- [ ] Does search already return everything `order-detail` does? If yes, our detail step can go
+- [x] `orders-search` per status over 2 days, then 7: paging, `page_size` limit, `total_count`.
+- [x] (yes, findings F21) Does search already return everything `order-detail` does? If yes, our detail step can go
       (one call fewer per chunk).
 - [x] `order-detail` with 50 ids, then 51: the limit and its error.
 - [ ] Time a full mirror (all statuses, details, packages) and compare with Shopee's 4–5 s (Q25).
@@ -122,17 +122,17 @@ Record results in §6. Each item: the command, what to look at.
 Run `compat` on every saved detail file. For each finding code, write down whether it's a
 blocker for **parallel tables** (F1b), a **generalised key** (F1a), or neither.
 
-- [ ] `id_matches_sn_pattern`: order ids are long numbers, so the client's `^\d{6}` rule would
+- [x] (all 5 match, findings F20) `id_matches_sn_pattern`: order ids are long numbers, so the client's `^\d{6}` rule would
       claim them as Shopee SNs. Expected on every order; confirms barcode rules come first.
-- [ ] `product_id_overflow` / `sku_id_overflow`: do real ids exceed BIGINT? (`item_id` and
+- [x] (they fit) `product_id_overflow` / `sku_id_overflow`: do real ids exceed BIGINT? (`item_id` and
       `model_id` are BIGINT today.)
 - [ ] Status mapping: fill in the `None` rows of `STATUS_MAP` (`ON_HOLD`, `PARTIALLY_SHIPPING`).
       Which statuses are "active" (pickable) and which "shipped" (auto-close)?
 - [ ] `ship_by`: which field is the real deadline?
 - [ ] Packages and split orders: one package per order, or several? Combined orders (one
       package, several orders)?
-- [ ] `no_tracking`: when does the tracking number appear (which status)?
-- [ ] Recipient: where is the city in Indonesian `district_info`?
+- [x] (`AWAITING_COLLECTION`) `no_tracking`: when does the tracking number appear (which status)?
+- [x] (`L2`) Recipient: where is the city in Indonesian `district_info`?
 - [ ] `no_seller_sku` and bundles: how do bundles and variants arrive? Does `seller_sku` match
       our catalog SKUs (BOM by SKU) or do we need a `(channel, external_id)` BOM key (review F1)?
 - [ ] Unread keys: anything we should keep (e.g. `fulfillment_type`, `warehouse_id`, `is_on_hold_order`)?

@@ -12,7 +12,7 @@
 
 - **Date:** 2026-12-01 (started)
 - **Who:** <maintainer>
-- **Sources:** docs (2026-12-01/02); sandbox calls from 2026-12-05 (auth, errors, limits; the test shop has no orders yet)
+- **Sources:** docs (2026-12-01/02); sandbox calls from 2026-12-05 (auth, errors, limits) and 2026-12-11 (5 test orders: 1 `AWAITING_SHIPMENT`, 1 `AWAITING_COLLECTION`, 3 `CANCELLED`)
 - **Partner Center docs viewed:** 2026-12-01 and 12-02, saved as Markdown in `docs/external/tiktok-shop/`
   ([Authorization overview](external/tiktok-shop/authorization-overview.md), [Seller authorization guide](external/tiktok-shop/seller-authorization-guide.md),
   [Methods and endpoints](external/tiktok-shop/methods-and-endpoints.md), [Common parameters](external/tiktok-shop/common-parameters.md), [Sign your API request](external/tiktok-shop/sign-your-api-request.md), [Common errors](external/tiktok-shop/common-errors.md),
@@ -106,7 +106,8 @@ rather than guessing; write "doc says X, call shows Y" when they disagree.
 - **Differs from Shopee:** returns full orders, not just SNs (see F8); can filter by
   `update_time` (F9); 100 per page instead of Shopee's 100 SNs then 50 details
 - **Call (2026-12-05):** 150–190 ms; `total_count` 0 for 2, 7, 90 and 1000 days, by create and by
-  update time (the test shop has no orders). `page_size` 101 → `36009004`
+  update time (no orders yet). `page_size` 101 → `36009004`
+- **Call (2026-12-11):** 5 orders, 290–690 ms; `page_token` paging works (`page_size` 2 → 3 pages)
 
 ### GET /order/202309/orders — `order-detail`, mirrors `get_order_detail`
 
@@ -116,8 +117,8 @@ rather than guessing; write "doc says X, call shows Y" when they disagree.
 - **Response:** same order object as search, plus four payment fields we don't use
 - **Errors:** `21008111` order not in this shop; `10002014/10002015/10037002-4/10006402/36009003`
   → retry, then give up. One bad id fails all 50
-- **Call (2026-12-05):** doc says X, call shows Y. 50 unknown ids → `code` 0 with 50 stubs
-  (`has_updated_recipient_address`, `packages: []`, **no `id`**), not `21008111` (F18). 51 ids →
+- **Call (2026-12-05):** differs from the doc. 50 unknown ids → `code` 0 with 50 stubs
+  (`has_updated_recipient_address`, `packages: []`, **no `id`**), not `21008111` (F18). One real + one unknown id → the real order plus one stub. 51 ids →
   HTTP 200 `98001004` "the number of order_id cannot exceed 50"
 
 ### GET /fulfillment/202309/packages/{package_id} — `package`, mirrors `get_mass_tracking_number`
@@ -171,17 +172,17 @@ Your call: "Correct map", and whether the suggestions hold. Per line there is al
 | Question | Answer | How |
 |---|---|---|
 | Real ship-by deadline field | `rts_sla_time` = latest ship time. `shipping_due_time` = auto-cancel if not `AWAITING_COLLECTION` by then; `collection_due_time` = auto-cancel if not `IN_TRANSIT`. `fast_rts_sla_time` (SEA) for fast fulfilment | doc |
-| Order id: type, length, starts with digits? | String of digits, 18 in the samples (`5764••••••••••5752`) | doc (samples) |
-| `product_id` / `sku_id`: type, max length (BIGINT?) | Strings; samples are 19 digits starting with `17`/`27`, which fit BIGINT (max 9223372036854775807) but not with much room. ❓ real values | doc (samples) |
+| Order id: type, length, starts with digits? | String of 18 digits (`5875••••••••••8325`), so it starts with digits | both |
+| `product_id` / `sku_id`: type, max length (BIGINT?) | Strings; samples are 19 digits starting with `17`/`27`, real ones are 19 digits starting with `17`. Both fit BIGINT (max 9223372036854775807): the real ones use about 19% of the range | both (test products) |
 | Line items one per unit, or with quantity? | One per unit: no quantity field | doc |
 | Bundles and variants: how they arrive | Variant = `sku_id` + `sku_name`. Virtual bundle = one line with `combined_listing_skus[]` (`seller_sku`, `sku_count`) and `sub_item_info[]` (each component unit, own `package_id`, `tracking_number`, `warehouse_id`) | doc |
 | `seller_sku` = our catalog SKU? | | |
 | Packages: one per order, split, combined? | All three: `split_or_combine_tag` on the order, `split_and_combine_tag` on the package, a package lists several `orders[]`; webhook 4 reports combine/split changes | doc |
-| Tracking number appears at status | "After the package has been shipped" (`rts_time`, Ship Package). ❓ exact status | doc |
-| City in Indonesian `district_info` (which level name) | Levels L0–L4 with `address_level_name`. Not provided for `UNPAID`, `ON_HOLD`, `CANCELLED`. ❓ which level is the city in Indonesia | doc |
+| Tracking number appears at status | `AWAITING_COLLECTION` (package `PROCESSING`/`RTS`, `rts_time` set): number on the order, every line and the package. Absent at `AWAITING_SHIPMENT`; ❓ whether a number survives cancellation (the cancelled test orders had none, and no `rts_time`) | both |
+| City in Indonesian `district_info` (which level name) | Levels L0–L4 with `address_level_name`. **City = `L2`, level name `city`** (L1 `province`, L3 `Sub-district`, L4 `Urban Community`; L3/L4 values masked). Names come in English ("South Jakarta"). Empty for `CANCELLED` | both |
 | Unread keys worth keeping | `update_time` (incremental sync), `split_or_combine_tag`, `is_on_hold_order`, `shipping_type`, `delivery_type`, `fulfillment_type`, `warehouse_id`, `is_gift` (line), `cancel_reason`, `seller_note` | doc |
 | Buyer-data retention rule | | |
-| `compat` finding codes seen (code × count) | | |
+| `compat` finding codes seen (code × count) | `id_matches_sn_pattern` × 5 (blocker), `lines_per_unit` × 3, `no_city_expected` × 3, `tracking_matches_sn_pattern` × 1 | call |
 
 ## 5. Labels (spec §5.4)
 
@@ -220,6 +221,11 @@ Anything with a design consequence. These become spec §6 rows (SF numbers).
 | F17 | auth | Refresh rotates **both** tokens; the old access token and the old refresh token keep working (the old refresh token minted yet another pair). `refresh_token_expire_in` is fixed at authorization (~90 days) and refreshing doesn't extend it | Unlike Shopee, a lost refresh write isn't fatal. The 90-day end is hard: only the seller re-authorizing renews it, so alarm well before (F2, webhook 7) | call (2026-12-05) |
 | F18 | orders | Get Order Detail with unknown ids succeeds (`code` 0) and returns id-less stubs, one per id, instead of failing with `21008111` | The adapter must check each returned order has an `id` and match by id, never by position; treat a stub as "not found" | call (2026-12-05) |
 | F19 | errors | Some errors arrive with HTTP 200 (`36004005` bad refresh token, `98001004` too many ids); others with 400/401 | Decide success on `code` == 0 only, never on HTTP status (V4) | call (2026-12-05) |
+| F20 | barcodes | All 5 order ids (18 digits) match the client's `^\d{6}` Shopee-SN rule, and so does the one tracking number seen (15 digits, from a virtual test carrier) | **Blocker** for scanning: barcode rules must come before the integration. Real carrier numbers may differ | call (2026-12-11) |
+| F21 | orders | Search and detail return the same orders: detail adds `payment_method_code`, and `sku_image` differs. Everything else is equal | Confirms F8 / SQ2: no detail step. Don't treat a changed `sku_image` as an order change | call (2026-12-11) |
+| F22 | orders | The three cancelled orders were cancelled by `SYSTEM` 0.7–4.2 h after `cancel_order_sla_time`, before `collection_due_time`, with no `rts_time`, though the reason says "collection time out". On the shipped order `cancel_order_sla_time` equals `collection_due_time`, on the unshipped one `shipping_due_time` | `cancel_order_sla_time` looks like the one live auto-cancel deadline (3 orders, sandbox). Don't branch on the reason text | call (2026-12-11) |
+| F23 | orders | `recommended_shipping_time` is in **milliseconds**; every other `*_time` is in seconds | Don't convert `*_time` fields uniformly | call (2026-12-11) |
+| F24 | orders | `commerce_platform` is on every order (`TIKTOK_SHOP` on all 5) | Likely the Tokopedia / TikTok Shop discriminator; ❓ no Tokopedia order seen | call (2026-12-11) |
 
 ## 7. Spec questions (§7) and new questions
 
