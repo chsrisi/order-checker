@@ -119,11 +119,14 @@ def test_the_pasted_address_must_answer_our_link():
             real_shop.auth_code(bad, "s1")
 
 
-def test_the_grant_must_be_exactly_what_is_needed():
+def test_the_grant_must_be_what_is_needed_and_nothing_unexpected():
     good = {"granted_scopes": list(real_shop.NEEDED_SCOPES), "user_type": 0}
     real_shop.check_grant(good)
+    # The published app carries these two and they can't be removed.
+    extra = ["seller.fulfillment.basic", "seller.logistics"]
+    real_shop.check_grant({**good, "granted_scopes": [*real_shop.NEEDED_SCOPES, *extra]})
     for bad in (
-        {**good, "granted_scopes": [*real_shop.NEEDED_SCOPES, "seller.fulfillment.basic"]},
+        {**good, "granted_scopes": [*real_shop.NEEDED_SCOPES, "seller.product.write"]},
         {**good, "granted_scopes": ["seller.order.info"]},
         {**good, "user_type": 1},
         {},
@@ -189,13 +192,15 @@ def test_a_whole_run_pages_prints_masked_and_writes_nothing(monkeypatch, tmp_pat
     assert "cancel the app" in said.err
 
 
-def test_extra_permissions_stop_the_run_before_any_order_is_read(monkeypatch, tmp_path, capsys):
+def test_unexpected_permissions_stop_the_run_before_any_order_is_read(
+    monkeypatch, tmp_path, capsys
+):
     def send(*a):
         pytest.fail("the shop was read")
 
-    scopes = (*real_shop.NEEDED_SCOPES, "seller.fulfillment.basic")
+    scopes = (*real_shop.NEEDED_SCOPES, "seller.product.write")
     assert whole_run(monkeypatch, tmp_path, send, scopes) == 1
-    assert "seller.fulfillment.basic" in capsys.readouterr().err
+    assert "seller.product.write" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("crash", [True, False])

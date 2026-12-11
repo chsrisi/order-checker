@@ -5,7 +5,7 @@
 Run by the maintainer, in a terminal (MARKETPLACE_DELTA MQ7). How it differs from sandbox.py:
 
 - It can send two requests only: the shop list and the order search (``ReadOnlyClient``).
-- It stops if the shop granted the app more than it needs (``NEEDED_SCOPES``).
+- It stops if the shop granted the app a permission we don't know about (``KNOWN_EXTRA_SCOPES``).
 - It writes nothing to disk. Responses and tokens live in memory until it exits. From ``.env``
   it takes the app's own key, secret and service id, never the sandbox's tokens.
 - It prints counts, field names, fixed-choice values and formats: no names, addresses, ids or
@@ -31,6 +31,9 @@ from tts_client import ApiError, Client, Config, Result, authorize_link, load_en
 
 ALLOWED_CALLS = {("GET", PATH_SHOPS), ("POST", PATH_SEARCH)}
 NEEDED_SCOPES = {"seller.order.info", "seller.authorization.info"}
+# The app is published, so these can't be removed (MARKETPLACE_DELTA Round 4). Never used here:
+# ALLOWED_CALLS is what keeps the run read-only.
+KNOWN_EXTRA_SCOPES = {"seller.fulfillment.basic", "seller.logistics"}
 PAGE_SIZE = 50
 MAX_PAGES = 100
 
@@ -206,12 +209,11 @@ def auth_code(pasted: str, state: str) -> str:
 
 
 def check_grant(data: dict[str, Any]) -> None:
-    """Stop unless the shop granted exactly what this run needs."""
+    """Stop unless the shop granted what this run needs, and nothing unexpected."""
     scopes = set(data.get("granted_scopes") or [])
-    if extra := scopes - NEEDED_SCOPES:
+    if extra := scopes - NEEDED_SCOPES - KNOWN_EXTRA_SCOPES:
         raise Refused(
-            f"the app has more permissions than this run needs: {', '.join(sorted(extra))}. "
-            "Remove them from the app in Partner Center and authorize again"
+            f"the app has permissions this tool doesn't expect: {', '.join(sorted(extra))}"
         )
     if missing := NEEDED_SCOPES - scopes:
         raise Refused(f"the app lacks: {', '.join(sorted(missing))}")
@@ -253,8 +255,8 @@ def probe(client: ReadOnlyClient, days: int) -> None:
 def run(days: int) -> None:
     client = ReadOnlyClient(app_config())
     state = secrets.token_urlsafe(16)
-    print("1. Open this link as the shop owner and read the permission list. If it offers")
-    print("   anything but reading orders and shop information, don't approve.\n")
+    print("1. Open this link as the shop owner and read the permission list. Orders,")
+    print("   shop information, fulfillment and logistics are expected. Anything else: stop.\n")
     print(authorize_link(client.config.service_id, state))
     print("\n2. After approving, copy the whole address of the page you land on.")
     code = auth_code(getpass.getpass("   Paste it here (it won't show): "), state)

@@ -66,10 +66,9 @@ For MARKETPLACE_DELTA MQ7; the maintainer runs it. Don't point `sandbox.py` at a
 saves raw orders and can send any request. `real_shop.py` can only list shops and search orders,
 writes nothing to disk, and prints only counts, field names, fixed-choice values and formats.
 
-1. In Partner Center the app must be out of development (findings F3), and its permissions cut to
-   `seller.order.info` and `seller.authorization.info`: the script stops if the shop granted more.
-   The sandbox app also has `seller.fulfillment.basic` and `seller.logistics`; `sandbox.py label`
-   and `package` may need them back afterwards.
+1. In Partner Center the app must be out of development (findings F3; it is published). The
+   script needs `seller.order.info` and `seller.authorization.info`. It accepts, but never uses,
+   `seller.fulfillment.basic` and `seller.logistics`, and stops at any other permission.
 2. Run it, open the link it prints as the shop owner, approve, and paste the whole address you
    land on. Keep that address to yourself; it works for 30 minutes.
 3. Read the result before sharing it.

@@ -111,3 +111,17 @@ Planning waits for MQ7, MQ8 and the ones marked "before planning".
   more. The app also has `seller.fulfillment.basic` and `seller.logistics` today: remove both in
   Partner Center before the run.
 - Tokens stay in memory, so each run needs a new authorization.
+
+## Round 4 (2026-12-11)
+
+### Decisions received
+
+| Ref | Decision | Status |
+|---|---|---|
+| MQ7 | The app is published and authorized, so the real-shop run can go ahead | ✅ run pending |
+| MQ7 | `seller.fulfillment.basic` and `seller.logistics` can't be removed from a published app | 📌 |
+
+### Consequences
+
+- `real_shop.py` accepts those two scopes and still stops at any other (changes Round 3). What
+  keeps the run read-only is the script's own list of two allowed calls, not TikTok's permissions.
