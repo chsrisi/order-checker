@@ -1052,6 +1052,7 @@ committed export `backend/openapi/v2.json`.
 | `stock_drop_empty [--confirm]` | remove stock rows at exactly 0 with no location, each logged `drop_empty`; counts (and the kept negatives and located zeros) only without `--confirm` (T13.1) |
 | `release_unassigned_picks [--confirm]` | delete pick entries without an order (v1's pool; never task picks) and **restore** their stock; counts only without `--confirm` |
 | `shopee_order_probe [ORDER_SN ...]` | read-only: ask Shopee's `get_order_detail` for the given SNs (default a made-up one) and print the error envelope and each order's number and status, never buyer data (SHOPEE_CLAIM_DELTA CQ8) |
+| `shopee_format_report [--days N] [--no-api]` | read-only: formats of Shopee ids, tracking numbers and outbound scans, and the state of item and BOM data, all masked (OPERATIONS) |
 | `seed_dev [--reset] [--scenario picking]` | synthetic orders/items for development; refuses under production rules |
 | `ci_migration_gate.sh` | CI: upgrade from the previous release tag to head |
 

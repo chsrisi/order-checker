@@ -148,8 +148,9 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   MARKETPLACE_SANDBOX_FINDINGS). Still ❓ there: dead refresh token behaviour,
   `PARTIALLY_SHIPPING`, combined packages (split is deferred, findings F25), rate limits, sync timing.
   Real-shop run done 2026-12-11 (F29–F34); still unseen: unpaid, bundles. **Waiting for the
-  maintainer** (MARKETPLACE_DELTA Round 5): MQ9 (lines without a SKU), MQ10 (same-day orders),
-  MQ11 (combined parcels), MQ8 (real labels: next device day), and MQ1–MQ5, SQ1–SQ5, "still v3?".
+  maintainer** (MARKETPLACE_DELTA Round 6): the Shopee format report run on the server
+  (OPERATIONS), the data form proposal (CATALOG_DATA_DISCUSSION CD1–CD4), MQ8 (real labels: next
+  device day), and MQ1–MQ4, SQ1–SQ5, "still v3?".
   Label findings feed the barcode-rules spec.
 
 - **Console Finder tray in Stock & finder** (built 2026-12-06, T17.1–T17.5; **waiting for the

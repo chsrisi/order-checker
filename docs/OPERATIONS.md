@@ -454,6 +454,19 @@ status (no buyer data). Without an argument it asks for a made-up SN, which show
 answers for an unknown or mistyped order (SHOPEE_CLAIM_DELTA CQ8). It stores nothing; an expired
 access token is renewed as the server would.
 
+### Shopee format report (read-only)
+What Shopee ids, tracking numbers and scanned labels look like, and how clean the item and BOM
+data is (MARKETPLACE_DELTA Round 6). Prints counts and formats only. The database part runs in a
+read-only transaction; the Shopee part never renews the token, so it can't race the server's
+renewal. It needs no deploy. With the file copied to the server, from its `backend` directory:
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml exec -T server \
+    python - --days 30 < shopee_format_report.py
+```
+
+`--no-api` skips Shopee; `--max-orders` (1000) limits how many orders it asks Shopee for.
+
 ### Cutover of legacy pick entries (one time)
 Entries created before the allocation table existed cannot be restored correctly. The release
 that ships it clears them once, without touching stock (`docs/DEPLOY_RUNBOOK.md` "Step 4", delta D5):

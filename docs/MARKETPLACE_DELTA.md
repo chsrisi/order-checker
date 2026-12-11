@@ -155,3 +155,29 @@ Planning waits for MQ7, MQ8 and the ones marked "before planning".
 | MQ8 | The label photo | Still needed. Ideally one per courier, J&T Cargo first: its tracking number looks like an order id | next device day | ❓ |
 
 The other open questions of Round 1 stand.
+
+## Round 6 (2026-12-11)
+
+### Decisions received
+
+| Ref | Decision | Status |
+|---|---|---|
+| MQ9 | Not checked in depth. Listings, BOMs and item rows need cleaning up either way: propose an ideal data form | ⚠️ proposed |
+| MQ10 | Syncing every 5 minutes is fine | ✅ |
+| MQ11 | Combined and split orders aren't normal and are largely unchecked; operations most likely pack each order as one and ship it. The marketplace's mark may mean as little as Shopee's `split_up` | ✅ |
+| – | Make the same analysis for Shopee: every id, the SN, tracking number formats | ✅ built, not run |
+
+### Consequences
+
+- The data form is proposed in [CATALOG_DATA_DISCUSSION.md](CATALOG_DATA_DISCUSSION.md) (CD1–CD4).
+- **No combined or split handling**: each order is one parcel, whatever `split_or_combine_tag`
+  says (this drops the MQ11 recommendation of Round 5). The sync logs a tagged order, dev only, so
+  it can be checked when one turns up. Combined orders may share a tracking number: a scan of it
+  must not close one order silently, so the matching has to allow several.
+- `backend/scripts/shopee_format_report.py` is the Shopee analysis (OPERATIONS). It also looks at
+  **outbound scans that match no Shopee order**, which are probably Tokopedia labels and may
+  answer much of MQ8, and at the state of the item and BOM data.
+
+### Open questions
+
+CD1–CD4; MQ8 (after the report); MQ1–MQ4, SQ1–SQ5 and "still v3?" as before.
