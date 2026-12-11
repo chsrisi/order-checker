@@ -53,8 +53,8 @@ the command: `python sandbox.py --bad-sign shops`. Token responses in `out/` hol
 themselves: delete `out/` after the session.
 
 **`!!! UNKNOWN` lines** (stderr; `orders-search`, `order-detail`, `compat`) mark a case no call has
-confirmed yet: above all a **Tokopedia** order, then an unfamiliar platform or status, a bundle,
-or an id-less stub. Don't ignore them: record what they show in the findings (F28).
+confirmed yet: an unfamiliar platform or status, a bundle, or an id-less stub. (An ordinary
+Tokopedia order no longer counts: findings F29.) Don't ignore them: record what they show in the findings (F28).
 
 ## A real shop (read-only)
 

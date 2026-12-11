@@ -120,7 +120,7 @@ def test_a_known_order_raises_no_alarm():
 
 def test_every_case_never_seen_on_a_real_order_raises_an_alarm():
     base = {"id": "9", "status": "IN_TRANSIT", "commerce_platform": "TIKTOK_SHOP"}
-    assert _unknown_codes(**{**base, "commerce_platform": "TOKOPEDIA"}) == {"tokopedia_unverified"}
+    assert _unknown_codes(**{**base, "commerce_platform": "TOKOPEDIA"}) == set()
     assert _unknown_codes(**{**base, "commerce_platform": "NEW"}) == {"platform_unknown"}
     assert _unknown_codes(id="9", status="IN_TRANSIT") == {"platform_unknown"}
     assert _unknown_codes(**{**base, "status": "UNPAID"}) == {"status_unverified"}
@@ -133,12 +133,12 @@ def test_every_case_never_seen_on_a_real_order_raises_an_alarm():
 def test_compat_is_loud_about_unknowns_on_stderr(tmp_path, capsys, extra):
     f = tmp_path / "o.json"
     f.write_text(
-        json.dumps([{"id": "576400000000001234", "commerce_platform": "TOKOPEDIA", "status": "X"}])
+        json.dumps([{"id": "576400000000001234", "commerce_platform": "OTHER", "status": "X"}])
     )
     assert not sandbox.main(["compat", str(f), *extra])
     err = capsys.readouterr().err
     assert "!!! UNKNOWN" in err
-    assert "tokopedia_unverified" in err and "status_unknown" in err
+    assert "platform_unknown" in err and "status_unknown" in err
     assert "…1234" in err and "576400000000001234" not in err
 
 

@@ -125,3 +125,33 @@ Planning waits for MQ7, MQ8 and the ones marked "before planning".
 
 - `real_shop.py` accepts those two scopes and still stops at any other (changes Round 3). What
   keeps the run read-only is the script's own list of two allowed calls, not TikTok's permissions.
+
+## Round 5 (2026-12-11): the real-shop run
+
+### Received
+
+| Ref | Result | Status |
+|---|---|---|
+| MQ7 | The maintainer ran `real_shop.py` over 30 days of real orders: findings F29–F34 | ✅ done |
+| D4 | Tokopedia orders are no longer unknown; unpaid and bundle orders still are | ✅ |
+| SQ6 | The tracking number comes from the order itself: no shipped order lacked one | ✅ |
+
+### Consequences
+
+- **One shop connection and one adapter** serve Tokopedia and TikTok Shop.
+- The sandbox tool no longer calls an ordinary Tokopedia order unknown. The "loudly" rules (LQ1)
+  stand for everything else.
+- The two-day "no Tokopedia orders" alarm fits: they arrive daily at today's rate.
+- An order without a deadline (F33) can't be stored as `ship_by` is today. Skip it when it's
+  cancelled; otherwise it goes to "needs attention".
+
+### Open questions
+
+| Ref | Question | Recommendation (working default) | When | Status |
+|---|---|---|---|---|
+| MQ9 | **New.** How do we resolve the 37% of lines without a SKU (F30)? | Fill them in Seller Center, and keep a mapping by `sku_id` (as the marketplace BOM does) for listings made of several items. First count how many listings it is | before planning | ❓ |
+| MQ10 | **New.** How fresh must same-day and instant orders be (F31)? | Poll every 5 minutes, as the Shopee sync does, plus the sync button; shorter if operators need it | before planning | ❓ |
+| MQ11 | **New.** Are combined parcels normal in operations (F34)? | Support them: one scan claims every order in the parcel | before planning | ❓ |
+| MQ8 | The label photo | Still needed. Ideally one per courier, J&T Cargo first: its tracking number looks like an order id | next device day | ❓ |
+
+The other open questions of Round 1 stand.

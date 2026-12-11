@@ -145,12 +145,12 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 
 - **Marketplace review and sandbox (resumed, Delta 18).** The TikTok Shop developer approval is
   in; sandbox calls ran 2026-12-05 and 12-11 (`tools/marketplace-sandbox/`, results in
-  MARKETPLACE_SANDBOX_FINDINGS). Still ❓ there: dead refresh token behaviour, `COMPLETED` and
+  MARKETPLACE_SANDBOX_FINDINGS). Still ❓ there: dead refresh token behaviour,
   `PARTIALLY_SHIPPING`, combined packages (split is deferred, findings F25), rate limits, sync timing.
-  Unknown until real orders (can't be made in the sandbox, F28): unpaid, bundles, Tokopedia. **Waiting for the
-  maintainer** (MARKETPLACE_DELTA Round 2): MQ7 (real shop, read-only: the app is authorized,
-  waiting for the `real_shop.py` run), MQ8 (a real
-  label: next device day), and answers to MQ1–MQ5, SQ1–SQ6 and "still v3?". Label findings feed the barcode-rules spec.
+  Real-shop run done 2026-12-11 (F29–F34); still unseen: unpaid, bundles. **Waiting for the
+  maintainer** (MARKETPLACE_DELTA Round 5): MQ9 (lines without a SKU), MQ10 (same-day orders),
+  MQ11 (combined parcels), MQ8 (real labels: next device day), and MQ1–MQ5, SQ1–SQ5, "still v3?".
+  Label findings feed the barcode-rules spec.
 
 - **Console Finder tray in Stock & finder** (built 2026-12-06, T17.1–T17.5; **waiting for the
   maintainer's UX acceptance** at both widths; on the server it **does not show up** (2026-12-07,

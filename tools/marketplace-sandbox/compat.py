@@ -253,7 +253,7 @@ def map_order(order: dict[str, Any]) -> Mapped:
 
 
 # Not seen on a real order yet (findings F28): must be reported loudly, never skipped silently.
-PLATFORMS_SEEN = ("TIKTOK_SHOP",)
+PLATFORMS_SEEN = ("TIKTOK_SHOP", "TOKOPEDIA")  # real orders: findings F29
 STATUSES_UNVERIFIED = ("UNPAID",)
 
 
@@ -263,10 +263,7 @@ def unknowns(order: dict[str, Any]) -> list[Finding]:
     if not order.get("id"):  # Get Order Detail's stub for an id it doesn't know (F18)
         return [Finding("unknown", "order_without_id", "an id-less stub: order not found")]
     platform, status = order.get("commerce_platform"), order.get("status")
-    if platform == "TOKOPEDIA":
-        text = "a Tokopedia order: record its ids, label, carrier and SKUs in the findings"
-        found.append(Finding("unknown", "tokopedia_unverified", text))
-    elif platform not in PLATFORMS_SEEN:
+    if platform not in PLATFORMS_SEEN:
         found.append(Finding("unknown", "platform_unknown", f"commerce_platform {platform!r}"))
     if status not in STATUS_MAP:
         found.append(Finding("unknown", "status_unknown", f"status {status!r}"))
