@@ -409,3 +409,79 @@ def test_cli_and_console_give_the_same_report(as_role, db, tmp_path, monkeypatch
     with pytest.raises(SystemExit, match="--confirm items"):
         monkeypatch.setattr(import_service.config, "PRODUCTION_RULES", True)
         cli.main([str(path), "items", "--seed", "--apply"])
+
+
+# --- T18.7 -----------------------------------------------------------------------------------
+
+TIKTOK_LISTING = "1729582718312380001"
+
+
+def _parts(s):
+    return sorted(
+        s.execute(
+            select(ListingBOMPart.source, ListingBOMPart.listing_id, ListingBOMPart.component_sku)
+        ).all()
+    )
+
+
+def test_tiktok_listings_import_beside_shopees_and_update_on_their_own(db):
+    with db() as s:
+        for sku in ("C1", "C2", "C3"):
+            add_item(s, sku)
+        s.commit()
+    first = workbook(
+        Header=[["IDParent", "Varian", "MarketPlace"], ["100", None, "Shopee"],
+                [TIKTOK_LISTING, None, "Tokopedia"], ["100", None, "TikTok"]],
+        Detail=[["IDVarian", "IDBB", "MarketPlace"], ["100", "C1", "Shopee"],
+                [TIKTOK_LISTING, "C2", None], ["100", "C3", "TikTok"]],
+    )  # fmt: skip
+    report = run(first, "bom_marketplace", "seed", apply=True, actor="maint")
+    assert report["applied"], report["errors"]
+    assert report["tables"]["warehouse.listing_boms"]["inserted"] == 3
+    with db() as s:
+        assert _parts(s) == [
+            ("shopee", "100", "C1"),
+            ("tiktok", "100", "C3"),
+            ("tiktok", TIKTOK_LISTING, "C2"),
+        ]
+    # An update of TikTok's listing 100 leaves Shopee's listing 100 alone.
+    update = workbook(
+        Header=[["IDParent", "Varian", "MarketPlace"], ["100", None, "TikTok"]],
+        Detail=[["IDVarian", "IDBB"], ["100", "C2"]],
+    )
+    report = run(update, "bom_marketplace", "update", apply=True, actor="maint")
+    assert report["applied"], report["errors"]
+    assert report["tables"]["warehouse.listing_boms"]["updated"] == 1
+    with db() as s:
+        assert _parts(s) == [
+            ("shopee", "100", "C1"),
+            ("tiktok", "100", "C2"),
+            ("tiktok", TIKTOK_LISTING, "C2"),
+        ]
+
+
+def test_an_item_differing_only_in_case_from_a_stored_one_blocks(db):
+    with db() as s:
+        add_item(s, "JAR-500")
+        s.commit()
+    data = workbook(Items=[ITEMS, ["jar-500", "Jar", 1]])
+    assert codes(run(data, "items", "update", apply=False, actor="m")) == [
+        ("sku_case_clash", "items", ["jar-500 / JAR-500"])
+    ]
+    # A seed replaces the stored items, so there is nothing to clash with.
+    assert run(data, "items", "seed", apply=False, actor="m")["errors"] == []
+
+
+def test_a_damaged_id_leaves_the_database_untouched(db):
+    with db() as s:
+        add_item(s, "C1")
+        s.commit()
+    data = workbook(
+        Header=[["IDParent", "Varian"], [float(TIKTOK_LISTING), None]],
+        Detail=[["IDVarian", "IDBB"], [float(TIKTOK_LISTING), "C1"]],
+    )
+    report = run(data, "bom_marketplace", "update", apply=True, actor="m")
+    assert not report["applied"]
+    assert {e["code"] for e in report["errors"]} == {"id_stored_as_number"}
+    with db() as s:
+        assert s.execute(select(func.count()).select_from(ListingBOM)).scalar_one() == 0

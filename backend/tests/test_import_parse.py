@@ -170,3 +170,128 @@ def test_cli_targets_take_the_legacy_aliases():
 )
 def test_marketplace_ids_are_read_as_text(value, expected):
     assert imp.to_id(value) == expected
+
+
+# --- T18.7: data rules (CATALOG_DATA_DISCUSSION §3, revision 2) ------------------------------
+
+LONG = "1729582718312380001"  # a TikTok sku_id: 19 digits
+
+
+def codes(report):
+    return {(e["code"], e["part"]): e["values"] for e in report.errors}
+
+
+def mp_book(header_rows, detail_rows, header_cols=None, detail_cols=None):
+    return workbook(
+        Header=[header_cols or ["IDParent", "IDVarian", "Varian", "MarketPlace", "QtyStdr"]]
+        + header_rows,
+        Detail=[detail_cols or ["ID", "IDVarian", "IDBB", "QtyBBStdr"]] + detail_rows,
+    )
+
+
+def test_a_long_id_typed_as_text_is_kept_exactly():
+    data = mp_book([[LONG, None, None, "TikTok", 1]], [[1, LONG, "C1", 1]])
+    result, report = parsed(data, "bom_marketplace")
+    assert report.errors == []
+    assert [(h["source"], h["listing_id"]) for h in result.mp_headers] == [("tiktok", LONG)]
+    assert [(d["source"], d["listing_id"]) for d in result.mp_details] == [("tiktok", LONG)]
+
+
+@pytest.mark.parametrize("damaged", [int(LONG), float(LONG), "1.72958E+18", "1,73E+18"])
+def test_a_long_id_excel_stored_as_a_number_blocks_and_names_the_row(damaged):
+    data = mp_book([["100", None, None, None, 1], [damaged, None, None, "TikTok", 1]],
+                   [[1, damaged, "C1", 1]])  # fmt: skip
+    result, report = parsed(data, "bom_marketplace")
+    found = codes(report)
+    assert found[("id_stored_as_number", "mp_headers")][0].startswith("row 3: ")
+    assert found[("id_stored_as_number", "mp_details")][0].startswith("row 2: ")
+    assert [h["listing_id"] for h in result.mp_headers] == ["100"]  # the damaged row isn't kept
+
+
+def test_shopee_numeric_ids_import_as_before():
+    data = mp_book([[123456789012, 98765432101, "Red", None, 2]], [[1, 98765432101, "C1", 3]])
+    result, report = parsed(data, "bom_marketplace")
+    assert report.errors == []
+    assert [(h["source"], h["listing_id"]) for h in result.mp_headers] == [
+        ("shopee", "98765432101")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("value", "source"),
+    [(None, "shopee"), ("Shopee", "shopee"), ("SHOPEE", "shopee"), ("TikTok", "tiktok"),
+     ("Tokopedia", "tiktok"), ("TikTok Shop", "tiktok"), ("tiktok_shop", "tiktok")],
+)  # fmt: skip
+def test_the_marketplace_column_gives_the_source(value, source):
+    data = mp_book([[LONG, None, None, value, 1]], [[1, LONG, "C1", 1]])
+    result, report = parsed(data, "bom_marketplace")
+    assert report.errors == []
+    assert result.mp_headers[0]["source"] == result.mp_details[0]["source"] == source
+
+
+def test_an_unknown_marketplace_blocks():
+    data = mp_book([["100", None, None, "Lazada", 1]], [[1, "100", "C1", 1]])
+    _, report = parsed(data, "bom_marketplace")
+    assert codes(report)[("unknown_marketplace", "mp_headers")] == ["row 2: Lazada"]
+
+
+def test_a_detail_may_name_its_marketplace_itself():
+    data = mp_book(
+        [["100", None, None, "Shopee", 1], ["100", None, None, "TikTok", 1]],
+        [[1, "100", "C1", 1, "TikTok"]],
+        detail_cols=["ID", "IDVarian", "IDBB", "QtyBBStdr", "MarketPlace"],
+    )
+    result, report = parsed(data, "bom_marketplace")
+    assert report.errors == []
+    # The same id on two marketplaces is two listings, not a repeated row.
+    assert sorted((h["source"], h["listing_id"]) for h in result.mp_headers) == [
+        ("shopee", "100"),
+        ("tiktok", "100"),
+    ]
+    assert [d["source"] for d in result.mp_details] == ["tiktok"]
+
+
+def test_a_listing_naming_an_item_twice_blocks():
+    data = mp_book([["100", None, None, None, 1]], [[1, "100", "C1", 1], [2, "100", "C1", 2]])
+    _, report = parsed(data, "bom_marketplace")
+    assert codes(report)[("item_twice", "mp_details")] == ["100: C1"]
+
+
+@pytest.mark.parametrize("qty", [0, -1, 2.5, "two"])
+def test_a_quantity_that_isnt_whole_and_above_zero_blocks(qty):
+    data = mp_book([["100", None, None, None, qty]], [[1, "100", "C1", qty]])
+    _, report = parsed(data, "bom_marketplace")
+    assert codes(report)[("bad_quantity", "mp_headers")] == [f"row 2: {qty}"]
+    assert codes(report)[("bad_quantity", "mp_details")] == [f"row 2: {qty}"]
+    book = workbook(BomHeader=[["IDBrng", "QtyStdr"], ["P1", qty]],
+                    BomDetail=[["IDParent", "IDBB", "QtyBBStdr"], ["P1", "C1", qty]])  # fmt: skip
+    _, report = parsed(book, "bom", "seed")
+    assert {("bad_quantity", "bom_headers"), ("bad_quantity", "bom_details")} <= set(codes(report))
+
+
+def test_whole_quantities_and_empty_ones_pass():
+    data = mp_book(
+        [["100", None, None, None, 2.0]], [[1, "100", "C1", None], [2, "100", "C2", "3"]]
+    )
+    result, report = parsed(data, "bom_marketplace")
+    assert report.errors == []
+    assert result.mp_headers[0]["quantity_standard"] == 2
+    assert [d["quantity_standard"] for d in result.mp_details] == [1, 3]
+
+
+def test_an_item_sku_with_spaces_around_it_blocks():
+    data = workbook(Items=[["IDBrng", "NmBrng"], [" A1", "Jar"], ["A2 ", "Lid"], ["A3", "Box"]])
+    _, report = parsed(data, "items")
+    assert codes(report) == {("sku_spaces", "items"): ["row 2: ' A1'", "row 3: 'A2 '"]}
+
+
+def test_skus_that_differ_only_in_case_block():
+    data = workbook(Items=[["IDBrng", "NmBrng"], ["a1", "Jar"], ["A1", "Jar too"]])
+    _, report = parsed(data, "items")
+    assert codes(report) == {("sku_case_clash", "items"): ["A1 / a1"]}
+
+
+def test_an_item_without_a_name_blocks():
+    data = workbook(Items=[["IDBrng", "NmBrng"], ["A1", None], ["A2", "Lid"]])
+    _, report = parsed(data, "items")
+    assert codes(report) == {("item_without_name", "items"): ["row 2: A1"]}

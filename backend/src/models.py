@@ -1392,7 +1392,10 @@ class ImportIssue(BaseModel):
     code: str = Field(
         description=(
             "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, "
-            "`negative_stock`, `still_referenced`. Warnings: `duplicate_rows`, "
+            "`negative_stock`, `still_referenced`, `id_stored_as_number`, "
+            "`unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, "
+            "`bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs "
+            "involved). Warnings: `duplicate_rows`, "
             "`skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`."
         )
     )

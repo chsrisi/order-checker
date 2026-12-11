@@ -523,7 +523,18 @@ keep the order of their `ID` column.
 **Marketplace BOM key.** A header row with a `Varian` is keyed by `IDVarian`, one without by
 `IDParent` (each falls back to the other). Detail rows may point at a header by either id. Ids are
 kept as text (T18.1): **format those columns as text in Excel**, which keeps only 15 digits of a
-number and TikTok's ids have 19. A `MsBarangShopee` sheet is ignored since T18.1.
+number and TikTok's ids have 19. An id Excel holds as a number of 16 or more digits, or as text
+like `1.72958E+18`, has lost its real digits: the import refuses it and names the row (T18.7).
+Shopee's ids (9 to 12 digits) import as numbers as before. A `MsBarangShopee` sheet is ignored
+since T18.1.
+
+**Which marketplace a listing belongs to** (T18.7): the `MarketPlace` column on the header (and,
+optionally, the detail) sheet. `Shopee` or empty → Shopee; `TikTok`, `TikTok Shop` or
+`Tokopedia` → TikTok Shop (one connection sells on both); anything else is an error. A TikTok
+listing is keyed by its `sku_id` (the variant) the way a Shopee one is keyed by `IDVarian`. The
+same id may exist for both marketplaces: they are two listings. A detail row without its own
+`MarketPlace` belongs to the header it points at. Only sets and multiples need a listing BOM: a
+single item sold under its own SKU in Seller Center is found by that SKU.
 
 **Modes.**
 - `update`: upsert by key. Standard BOM details are replaced for the parents the detail sheet
@@ -537,8 +548,20 @@ number and TikTok's ids have 19. A `MsBarangShopee` sheet is ignored since T18.1
   rows of a SKU are added up). An items import doesn't create stock rows.
 
 **Errors that block** (fix the workbook and upload again): a sheet missing, an SKU that
-isn't an item, a detail without its header, negative stock, items still in use (seed). The
-legacy `--force` is gone.
+isn't an item, a detail without its header, negative stock, items still in use (seed). Since
+T18.7 also, each listed with its sheet row where it has one:
+
+| Error | Fix |
+|---|---|
+| `id_stored_as_number` | Format the id column as text and type the id again (copying the cell keeps the lost digits) |
+| `unknown_marketplace` | `MarketPlace` must be Shopee, TikTok or Tokopedia, or empty for Shopee |
+| `sku_spaces` | Remove the spaces before or after the item's SKU |
+| `sku_case_clash` | Two SKUs differ only in upper/lower case (in the sheet, or the sheet against stored items in update mode): keep one spelling |
+| `item_without_name` | Give the item a name (`NmBrng`) |
+| `bad_quantity` | BOM quantities (`QtyStdr`, `QtyBBStdr`) must be whole numbers above 0; empty in a detail means 1 |
+| `item_twice` | A listing names the same item twice: one row with the total quantity |
+
+The legacy `--force` is gone.
 
 ## Data Retention
 

@@ -13,6 +13,11 @@ for the console (``/admin/imports``) and ``scripts.import_warehouse``.
 - **Preflight.** Unknown SKUs, details without a header, negative stock, items a seed would
   delete while other tables still use them: each is an error and blocks the apply (no
   ``--force``, DQ7).
+- **Data rules** (T18.7, CATALOG_DATA_DISCUSSION §3 and revision 2), errors naming the sheet
+  row: a listing id Excel holds as a number of 16 or more digits, or as ``1.2E+18`` text (its
+  digits are gone); a ``MarketPlace`` that is neither Shopee (or empty) nor TikTok/Tokopedia;
+  an item SKU with spaces around it, or two SKUs that differ only in case; an item without a
+  name; a BOM quantity that isn't a whole number above 0; a listing that names an item twice.
 - **Dry run** is the apply in a transaction that is rolled back, so its counts are exact; an
   apply is one transaction.
 - **Stock** goes through ``queries.stocks.apply_stock_update`` (logged ``adjust_set``,
@@ -25,6 +30,9 @@ import hashlib
 import io
 import json
 import logging
+import math
+import re
+from collections import Counter
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -35,7 +43,7 @@ from zipfile import BadZipFile
 
 import pandas as pd
 from openpyxl import load_workbook
-from sqlalchemy import Boolean, DateTime, Float, Integer, delete, func, insert, select
+from sqlalchemy import Boolean, DateTime, Float, Integer, delete, func, insert, select, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -44,6 +52,7 @@ from ..config import get_config_value
 from ..exceptions import DomainException
 from ..models import (
     SOURCE_SHOPEE,
+    SOURCE_TIKTOK,
     BOMDetail,
     ListingBOMPart,
     BOMHeader,
@@ -222,6 +231,7 @@ MP_HEADER_COLUMNS = {
     "model_name": ["Varian", "model_name", "NmVariasi", "Variasi", "ModelName"],
     "quantity_standard": ["QtyStdr", "quantity_standard", "Qty", "Jumlah"],
     "created_date": ["CreatedDate", "created_date", "TglCreate", "CreatedAt"],
+    "marketplace": ["MarketPlace", "marketplace", "source"],
 }
 MP_DETAIL_COLUMNS = {
     "id": ["ID", "id", "Id"],
@@ -238,10 +248,19 @@ MP_DETAIL_COLUMNS = {
     "quantity_standard": ["QtyBBStdr", "quantity_standard", "QtyStdr", "Qty", "Jumlah"],
     "is_not_primary_child": ["NOTPrimaryChild", "is_not_primary_child", "NotPrimaryChild"],
     "created_date": ["CreatedDate", "created_date", "TglCreate", "CreatedAt"],
+    "marketplace": ["MarketPlace", "marketplace", "source"],
 }
 # Shopee item SKUs the legacy sheets use for "no item"; cleared without a warning.
 NO_SKU = {"(discontinued)", "nan"}
 EXAMPLES = 20  # values listed per issue
+# The sheet row number each row came from, under a key no header can have.
+ROW = "\x00row"
+# A float holds about 15 significant digits exactly; Excel stores every number as one.
+MAX_NUMERIC_ID = 10**15
+_SCIENTIFIC = re.compile(r"[+-]?\d+(?:[.,]\d+)?[eE][+-]?\d+")
+# ``MarketPlace`` column values (spaces, case and punctuation ignored) → the source.
+SOURCES = {"": SOURCE_SHOPEE, "shopee": SOURCE_SHOPEE, "tiktok": SOURCE_TIKTOK,
+           "tiktokshop": SOURCE_TIKTOK, "tokopedia": SOURCE_TIKTOK}  # fmt: skip
 
 
 # ------------------------------------------------------------------------ conversions
@@ -286,6 +305,43 @@ def to_id(value: Any) -> Optional[str]:
         return text
     number = to_int(text)  # "1.23E+11"
     return str(number) if number is not None and abs(number) < 2**53 else None
+
+
+def id_damaged(value: Any) -> bool:
+    """A listing id Excel has turned into a number too long to keep exactly, or into
+    scientific notation: the real digits are gone (CATALOG_DATA_DISCUSSION revision 2)."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return abs(value) >= MAX_NUMERIC_ID
+    return isinstance(value, str) and _SCIENTIFIC.fullmatch(value.strip()) is not None
+
+
+def to_source(value: Any) -> Optional[str]:
+    """The ``MarketPlace`` column: Shopee (or empty), TikTok or Tokopedia; ``None`` otherwise."""
+    text = "".join(ch for ch in (to_str(value) or "").lower() if ch.isalnum())
+    return SOURCES.get(text)
+
+
+def to_quantity(value: Any) -> tuple[Optional[int], bool]:
+    """A BOM quantity: ``(None, False)`` when empty, else the number and whether it is bad
+    (not a whole number above 0)."""
+    value = _clean(value)
+    if value is None:
+        return None, False
+    try:
+        number = float(value)
+    except TypeError, ValueError:
+        return None, True
+    if not math.isfinite(number) or not number.is_integer() or number <= 0:
+        return None, True
+    return int(number), False
+
+
+def at(row: dict[str, Any], value: Any = None) -> str:
+    """How an error names a row: its sheet row number, and the value if there is one."""
+    where = f"row {row.get(ROW, '?')}"
+    return where if value is None else f"{where}: {value}"
 
 
 def to_float(value: Any) -> Optional[float]:
@@ -387,13 +443,13 @@ def read_workbook(source: bytes | Path) -> dict[str, Sheet]:
         for ws in book.worksheets:
             headers: Optional[list[str]] = None
             rows = []
-            for values in ws.iter_rows(values_only=True):
+            for number, values in enumerate(ws.iter_rows(values_only=True), start=1):
                 if headers is None:
                     headers = [str(v).strip() if v is not None else "" for v in values]
                     continue
                 if not any(_clean(v) is not None for v in values):
                     continue
-                rows.append(dict(zip(headers, values)))
+                rows.append({**dict(zip(headers, values)), ROW: number})
             sheets[ws.title] = Sheet(ws.title, rows, headers or [])
         return sheets
     finally:
@@ -475,17 +531,19 @@ class Parsed:
     bom_details: Optional[list[dict]] = None
     mp_headers: Optional[list[dict]] = None
     mp_aliases: dict[str, str] = field(default_factory=dict)
+    mp_sources: dict[str, str] = field(default_factory=dict)  # listing id → its source
     mp_details: Optional[list[dict]] = None
 
 
-def _dedupe(part: str, rows: list[dict], key: str, report: Report) -> list[dict]:
+def _dedupe(part: str, rows: list[dict], key: str | tuple[str, ...], report: Report) -> list[dict]:
     """Last row per key wins (one upsert can't touch a row twice)."""
     by_key: dict[Any, dict] = {}
     seen_twice = set()
     for row in rows:
-        if row[key] in by_key:
-            seen_twice.add(row[key])
-        by_key[row[key]] = row
+        value = tuple(row[k] for k in key) if isinstance(key, tuple) else row[key]
+        if value in by_key:
+            seen_twice.add(row[key[-1]] if isinstance(key, tuple) else value)
+        by_key[value] = row
     if seen_twice:
         report.issue("warning", "duplicate_rows", part, seen_twice)
     return list(by_key.values())
@@ -493,22 +551,46 @@ def _dedupe(part: str, rows: list[dict], key: str, report: Report) -> list[dict]
 
 def _parse_items(sheet: Sheet, report: Report) -> list[dict]:
     rows, no_key, discontinued = [], 0, 0
+    spaces, nameless = [], []
     for row in sheet.rows:
         if to_bool(sheet.get(row, DISCONTINUED)):
             discontinued += 1
             continue
-        sku = to_str(sheet.get(row, ITEM_COLUMNS["sku"]))
+        raw = sheet.get(row, ITEM_COLUMNS["sku"])
+        sku = to_str(raw)
         if not sku:
             no_key += 1
             continue
+        if isinstance(raw, str) and raw != raw.strip():
+            spaces.append(at(row, repr(raw)))
         item = {"sku": sku}
         for name, candidates in ITEM_COLUMNS.items():
             if name != "sku":
                 item[name] = ITEM_CONVERTERS[name](sheet.get(row, candidates))
+        if not item["item_name"]:
+            nameless.append(at(row, sku))
         rows.append(item)
     report.skipped("items", "no_key", no_key)
     report.skipped("items", "discontinued", discontinued)
+    if spaces:
+        report.issue("error", "sku_spaces", "items", spaces)
+    if nameless:
+        report.issue("error", "item_without_name", "items", nameless)
+    spellings: dict[str, set[str]] = {}
+    for item in rows:
+        spellings.setdefault(item["sku"].lower(), set()).add(item["sku"])
+    clashes = {" / ".join(sorted(v)) for v in spellings.values() if len(v) > 1}
+    if clashes:
+        report.issue("error", "sku_case_clash", "items", clashes)
     return _dedupe("items", rows, "sku", report)
+
+
+def _quantity(sheet: Sheet, row: dict, candidates: list[str], bad: list[str]) -> Optional[int]:
+    raw = sheet.get(row, candidates)
+    number, wrong = to_quantity(raw)
+    if wrong:
+        bad.append(at(row, raw))
+    return number
 
 
 def _parse_stocks(sheet: Sheet, report: Report, single: bool) -> list[dict]:
@@ -533,7 +615,7 @@ def _parse_stocks(sheet: Sheet, report: Report, single: bool) -> list[dict]:
 
 
 def _parse_bom_headers(sheet: Sheet, report: Report) -> list[dict]:
-    rows, no_key, discontinued = [], 0, 0
+    rows, no_key, discontinued, bad = [], 0, 0, []
     for row in sheet.rows:
         if to_bool(sheet.get(row, DISCONTINUED)):
             discontinued += 1
@@ -545,12 +627,14 @@ def _parse_bom_headers(sheet: Sheet, report: Report) -> list[dict]:
         rows.append(
             {
                 "sku": sku,
-                "quantity_standard": to_int(
-                    sheet.get(row, BOM_HEADER_COLUMNS["quantity_standard"])
+                "quantity_standard": _quantity(
+                    sheet, row, BOM_HEADER_COLUMNS["quantity_standard"], bad
                 ),
                 "factor_f5": to_float(sheet.get(row, BOM_HEADER_COLUMNS["factor_f5"])),
             }
         )
+    if bad:
+        report.issue("error", "bad_quantity", "bom_headers", bad)
     report.skipped("bom_headers", "no_key", no_key)
     report.skipped("bom_headers", "discontinued", discontinued)
     return _dedupe("bom_headers", rows, "sku", report)
@@ -567,7 +651,7 @@ def _ordered(rows: list[dict]) -> list[dict]:
 
 
 def _parse_bom_details(sheet: Sheet, report: Report) -> list[dict]:
-    rows, no_key = [], 0
+    rows, no_key, bad = [], 0, []
     for row in sheet.rows:
         parent = to_str(sheet.get(row, BOM_DETAIL_COLUMNS["parent_sku"]))
         component = to_str(sheet.get(row, BOM_DETAIL_COLUMNS["component_sku"]))
@@ -579,13 +663,17 @@ def _parse_bom_details(sheet: Sheet, report: Report) -> list[dict]:
                 "order": to_int(sheet.get(row, BOM_DETAIL_COLUMNS["id"])),
                 "parent_sku": parent,
                 "component_sku": component,
-                "quantity_standard": to_int(sheet.get(row, BOM_DETAIL_COLUMNS["quantity_standard"]))
+                "quantity_standard": _quantity(
+                    sheet, row, BOM_DETAIL_COLUMNS["quantity_standard"], bad
+                )
                 or 1,
                 "is_not_primary_child": to_bool(
                     sheet.get(row, BOM_DETAIL_COLUMNS["is_not_primary_child"])
                 ),
             }
         )
+    if bad:
+        report.issue("error", "bad_quantity", "bom_details", bad)
     report.skipped("bom_details", "no_key", no_key)
     return _ordered(rows)
 
@@ -609,50 +697,96 @@ def marketplace_id(sheet: Sheet, row: dict) -> tuple[Optional[str], list[str]]:
     return key, aliases
 
 
+def _damaged(sheet: Sheet, row: dict, columns: list[list[str]], damaged: list[str]) -> bool:
+    for candidates in columns:
+        raw = sheet.get(row, candidates)
+        if id_damaged(raw):
+            damaged.append(at(row, raw))
+            return True
+    return False
+
+
+def _source(sheet: Sheet, row: dict, candidates: list[str], unknown: list[str]) -> Optional[str]:
+    """The row's own ``MarketPlace``; ``None`` if the row has none or it is unknown."""
+    raw = sheet.get(row, candidates)
+    if raw is None:
+        return None
+    source = to_source(raw)
+    if source is None:
+        unknown.append(at(row, raw))
+    return source
+
+
 def _parse_mp_headers(sheet: Sheet, report: Report, parsed: Parsed) -> list[dict]:
     rows, no_key, discontinued = [], 0, 0
+    damaged, unknown, bad = [], [], []
+    id_columns = [MP_HEADER_COLUMNS[c] for c in ("id_parent", "id_varian", "listing_id")]
     for row in sheet.rows:
         if to_bool(sheet.get(row, DISCONTINUED)):
             discontinued += 1
+            continue
+        if _damaged(sheet, row, id_columns, damaged):
             continue
         key, aliases = marketplace_id(sheet, row)
         if key is None:
             no_key += 1
             continue
+        source = _source(sheet, row, MP_HEADER_COLUMNS["marketplace"], unknown) or SOURCE_SHOPEE
         rows.append(
             {
-                "source": SOURCE_SHOPEE,
+                "source": source,
                 "listing_id": key,
                 "item_name": to_str(sheet.get(row, MP_HEADER_COLUMNS["item_name"])),
                 "model_name": to_str(sheet.get(row, MP_HEADER_COLUMNS["model_name"])),
-                "quantity_standard": to_int(sheet.get(row, MP_HEADER_COLUMNS["quantity_standard"])),
+                "quantity_standard": _quantity(
+                    sheet, row, MP_HEADER_COLUMNS["quantity_standard"], bad
+                ),
                 "created_date": to_date(sheet.get(row, MP_HEADER_COLUMNS["created_date"])),
             }
         )
         parsed.mp_aliases[key] = key
+        parsed.mp_sources[key] = source
         for alias in aliases:
             parsed.mp_aliases[alias] = key
+    for code, values in (
+        ("id_stored_as_number", damaged),
+        ("unknown_marketplace", unknown),
+        ("bad_quantity", bad),
+    ):
+        if values:
+            report.issue("error", code, "mp_headers", values)
     report.skipped("mp_headers", "no_key", no_key)
     report.skipped("mp_headers", "discontinued", discontinued)
-    return _dedupe("mp_headers", rows, "listing_id", report)
+    return _dedupe("mp_headers", rows, ("source", "listing_id"), report)
 
 
-def _parse_mp_details(sheet: Sheet, report: Report, aliases: dict[str, str]) -> list[dict]:
+def _parse_mp_details(sheet: Sheet, report: Report, parsed: Parsed) -> list[dict]:
     rows, no_key = [], 0
+    damaged, unknown, bad = [], [], []
     for row in sheet.rows:
+        if _damaged(sheet, row, [MP_DETAIL_COLUMNS["listing_id"]], damaged):
+            continue
         raw = to_id(sheet.get(row, MP_DETAIL_COLUMNS["listing_id"]))
         component = to_str(sheet.get(row, MP_DETAIL_COLUMNS["component_sku"]))
         if raw is None or not component:
             no_key += 1
             continue
+        listing_id = parsed.mp_aliases.get(raw, raw)
+        source = (
+            _source(sheet, row, MP_DETAIL_COLUMNS["marketplace"], unknown)
+            or parsed.mp_sources.get(listing_id)
+            or SOURCE_SHOPEE
+        )
         rows.append(
             {
                 "order": to_int(sheet.get(row, MP_DETAIL_COLUMNS["id"])),
                 "raw_id": raw,
-                "source": SOURCE_SHOPEE,
-                "listing_id": aliases.get(raw, raw),
+                "source": source,
+                "listing_id": listing_id,
                 "component_sku": component,
-                "quantity_standard": to_int(sheet.get(row, MP_DETAIL_COLUMNS["quantity_standard"]))
+                "quantity_standard": _quantity(
+                    sheet, row, MP_DETAIL_COLUMNS["quantity_standard"], bad
+                )
                 or 1,
                 "is_not_primary_child": to_bool(
                     sheet.get(row, MP_DETAIL_COLUMNS["is_not_primary_child"])
@@ -660,6 +794,16 @@ def _parse_mp_details(sheet: Sheet, report: Report, aliases: dict[str, str]) -> 
                 "created_date": to_date(sheet.get(row, MP_DETAIL_COLUMNS["created_date"])),
             }
         )
+    twice = Counter((r["source"], r["listing_id"], r["component_sku"]) for r in rows)
+    repeated = {f"{lid}: {sku}" for (_, lid, sku), n in twice.items() if n > 1}
+    for code, values in (
+        ("id_stored_as_number", damaged),
+        ("unknown_marketplace", unknown),
+        ("bad_quantity", bad),
+        ("item_twice", repeated),
+    ):
+        if values:
+            report.issue("error", code, "mp_details", values)
     report.skipped("mp_details", "no_key", no_key)
     return _ordered(rows)
 
@@ -704,9 +848,7 @@ def parse(
     if "mp_headers" in found:
         parsed.mp_headers = _parse_mp_headers(sheets[found["mp_headers"]], report, parsed)
     if "mp_details" in found:
-        parsed.mp_details = _parse_mp_details(
-            sheets[found["mp_details"]], report, parsed.mp_aliases
-        )
+        parsed.mp_details = _parse_mp_details(sheets[found["mp_details"]], report, parsed)
     return parsed
 
 
@@ -732,6 +874,16 @@ def preflight(db: Session, parsed: Parsed, mode: str, report: Report) -> set[str
     sheet_skus = {r["sku"] for r in parsed.items} if parsed.items is not None else set()
     seeding_items = parsed.items is not None and mode == "seed"
     known = sheet_skus if seeding_items else db_skus | sheet_skus
+
+    if parsed.items is not None and not seeding_items:  # stored SKUs stay beside the sheet's
+        stored = {sku.lower(): sku for sku in db_skus}
+        clashes = {
+            f"{sku} / {stored[sku.lower()]}"
+            for sku in sheet_skus
+            if sku.lower() in stored and stored[sku.lower()] != sku
+        }
+        if clashes:
+            report.issue("error", "sku_case_clash", "items", clashes)
 
     if seeding_items:
         replaced = {p for p in report.sheets if p != "items"}
@@ -762,8 +914,10 @@ def preflight(db: Session, parsed: Parsed, mode: str, report: Report) -> set[str
         report_unknown(
             report, "mp_details", {r["component_sku"] for r in parsed.mp_details} - known
         )
-        headers = {r["listing_id"] for r in parsed.mp_headers or []}
-        orphans = {r["raw_id"] for r in parsed.mp_details if r["listing_id"] not in headers}
+        headers = {(r["source"], r["listing_id"]) for r in parsed.mp_headers or []}
+        orphans = {
+            r["raw_id"] for r in parsed.mp_details if (r["source"], r["listing_id"]) not in headers
+        }
         if orphans:
             report.issue("error", "unmatched_detail", "mp_details", orphans)
     return known
@@ -905,16 +1059,32 @@ def execute(db: Session, parsed: Parsed, mode: str, report: Report, actor: str, 
 
     # 6. marketplace BOM
     if parsed.mp_headers is not None:
-        keys = [r["listing_id"] for r in parsed.mp_headers]
-        _count_upsert(db, ListingBOM.listing_id, keys, report.count("mp_headers"))
+        keys = [(r["source"], r["listing_id"]) for r in parsed.mp_headers]
+        pair = tuple_(ListingBOM.source, ListingBOM.listing_id)
+        existing = set()
+        for start in range(0, len(keys), 1000):
+            existing.update(
+                (source, listing_id)
+                for source, listing_id in db.execute(
+                    select(ListingBOM.source, ListingBOM.listing_id).where(
+                        pair.in_(keys[start : start + 1000])
+                    )
+                ).all()
+            )
+        count = report.count("mp_headers")
+        count.updated += len(existing)
+        count.inserted += len(keys) - len(existing)
         columns = ["item_name", "model_name", "quantity_standard", "created_date"]
         _upsert(db, ListingBOM, parsed.mp_headers, ["source", "listing_id"], columns)
         db.flush()
     if parsed.mp_details is not None:
         if not seed:
-            ids = [r["listing_id"] for r in parsed.mp_headers or []]
+            ids = [(r["source"], r["listing_id"]) for r in parsed.mp_headers or []]
             report.count("mp_details").deleted = _delete(
-                db, delete(ListingBOMPart).where(ListingBOMPart.listing_id.in_(ids))
+                db,
+                delete(ListingBOMPart).where(
+                    tuple_(ListingBOMPart.source, ListingBOMPart.listing_id).in_(ids)
+                ),
             )
         rows = [{k: r[k] for k in r if k not in ("order", "raw_id")} for r in parsed.mp_details]
         if rows:
