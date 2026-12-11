@@ -80,6 +80,17 @@ const shown = computed(() =>
   filterStock(stock.items, { q: query.value, zero: zero.value, noLocation: noLocation.value, locations: filterLocations.value }, (l) => labelOf(l, layout.index)),
 )
 
+// Matches of the search that the location filter or the chips hide: the count line says so, or a
+// hidden item would read as "not in stock".
+const unfiltered = computed(() => filterStock(stock.items, { q: query.value, zero: false, noLocation: false, locations: [] }, (l) => labelOf(l, layout.index)))
+const elsewhere = computed(() => (query.value.trim() ? unfiltered.value.length - shown.value.length : 0))
+/** Lifts the filters and keeps the search. */
+function showElsewhere() {
+  zero.value = false
+  noLocation.value = false
+  onFilterLocations([])
+}
+
 // A scanned or typed barcode finds its item through the server (supplier barcodes aren't in the
 // snapshot); only when the text matches nothing locally.
 const barcodeHit = ref<{ sku: string; name: string | null } | null>(null)
@@ -88,7 +99,7 @@ watch(query, (text) => {
   barcodeHit.value = null
   clearTimeout(lookupTimer)
   const q = text.trim()
-  if (q.length < 4 || shown.value.length) return
+  if (q.length < 4 || unfiltered.value.length) return
   lookupTimer = setTimeout(async () => {
     try {
       const found = await api().get<Schemas['WarehouseItemResponse'][]>(withQuery('/items/find', { query: q }))
@@ -268,7 +279,13 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
             @toggle="tray.toggle()"
             @cluster="selectCluster"
           />
-          <NText depth="3">{{ t('stock.count', { shown: shown.length, total: stock.items.length }) }}</NText>
+          <div>
+            <NText depth="3">{{ t('stock.count', { shown: shown.length, total: stock.items.length }) }}</NText>
+            <span v-if="elsewhere" data-testid="elsewhere">
+              · {{ t('stock.elsewhere', { n: elsewhere }) }} ·
+              <NButton text type="primary" data-testid="show-elsewhere" @click="showElsewhere">{{ t('stock.showAll') }}</NButton>
+            </span>
+          </div>
           <div v-if="barcodeHit" class="barcode">
             {{ t('stock.barcodeMatch') }}
             <NButton text type="primary" @click="open(barcodeHit.sku, query.trim())">{{ barcodeHit.sku }}</NButton>

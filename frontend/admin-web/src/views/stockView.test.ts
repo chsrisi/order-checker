@@ -342,6 +342,54 @@ describe('Stock & finder: a location selection is the location filter (delta rou
   })
 })
 
+describe('Stock & finder: matches hidden by the filters', () => {
+  beforeEach(() => width(false))
+  const search = async (text: string) => {
+    const input = host.querySelector<HTMLInputElement>('[data-testid="stock-toolbar"] input')!
+    input.value = text
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+  }
+  const shownSkus = () => [...host.querySelectorAll('[data-testid="stock-table"] tbody tr td:first-child')].map((td) => td.textContent)
+
+  it('counts them beside the result; Show all lifts the filters and keeps the search', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const tray = useFinderTray(pinia)
+    tray.toggle()
+    await settle()
+    q('[data-region="L1-a"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })) // 101: A1 only
+    await settle()
+    expect(q('[data-testid="elsewhere"]')).toBeNull() // no search: the filter is all there is
+    await search('beta')
+    expect(shownSkus()).not.toContain('B1')
+    expect(q('[data-testid="elsewhere"]')!.textContent).toContain('1')
+    q('[data-testid="show-elsewhere"]')!.click()
+    await settle()
+    expect(shownSkus()).toEqual(['B1'])
+    expect(tray.selection).toBeNull()
+    expect(q('[data-testid="elsewhere"]')).toBeNull()
+  })
+
+  it('also says so when some matches show, for the chips too', async () => {
+    await mount()
+    ;[...q('[data-testid="stock-toolbar"]')!.querySelectorAll('button')].find((b) => /Tanpa lokasi|No location/.test(b.textContent ?? ''))!.click()
+    await search('a') // Alpha and Beta have locations, Gamma has none
+    expect(shownSkus()).toEqual(['C1'])
+    expect(q('[data-testid="elsewhere"]')!.textContent).toContain('2')
+    q('[data-testid="show-elsewhere"]')!.click()
+    await settle()
+    expect(shownSkus()).toEqual(['A1', 'B1', 'C1'])
+  })
+
+  it('no line when the filters hide nothing', async () => {
+    await mount()
+    await search('alpha')
+    expect(shownSkus()).toEqual(['A1'])
+    expect(q('[data-testid="elsewhere"]')).toBeNull()
+  })
+})
+
 describe('Stock & finder tray, fallbacks', () => {
   beforeEach(() => width(false))
 

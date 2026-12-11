@@ -45,18 +45,24 @@ export interface StockFilter {
   locations: string[]
 }
 
-/** Search over SKU, name, location and its label (case-insensitive) plus the filter chips. */
+/**
+ * Search over SKU, name, location and its label (case-insensitive) plus the filter chips. The
+ * text matches as typed in any of them, or word by word in the name, in any order.
+ */
 export function filterStock(items: ItemStock[], f: StockFilter, labelOf: (location: string) => string | null = () => null): ItemStock[] {
   const q = f.q.trim().toLowerCase()
+  const words = q.split(/\s+/)
   const at = new Set(f.locations.map(norm))
   return items.filter((item) => {
     if (f.zero && item.total > 0) return false
     if (f.noLocation && !item.locations.some((l) => l.location === null)) return false
     if (at.size && !item.locations.some((l) => l.location !== null && at.has(norm(l.location)))) return false
     if (!q) return true
+    const name = (item.name ?? '').toLowerCase()
     return (
       item.sku.toLowerCase().includes(q) ||
-      (item.name ?? '').toLowerCase().includes(q) ||
+      name.includes(q) ||
+      words.every((w) => name.includes(w)) ||
       item.locations.some((l) => (l.location ?? '').toLowerCase().includes(q) || (l.location ? (labelOf(l.location) ?? '').toLowerCase().includes(q) : false))
     )
   })
