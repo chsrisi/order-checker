@@ -4,6 +4,9 @@
 > developer approval came through, so real sandbox calls can be made. The "parked" notes
 > below are history; the integration itself stays v3 (Delta 17). Open items: [TODO.md](../TODO.md) §5.
 >
+> **2026-12-11: decisions are in [MARKETPLACE_DELTA.md](MARKETPLACE_DELTA.md), which wins over
+> this file.**
+>
 > **Status: draft, not a focus.** Written 2026-11-26 as a first assessment and parked for the
 > maintainer's review. Not planned, no code changes. Checked against commit `30381c5`
 > (branch `feat/v2-orders-auto-close`). Background: V2_ORDERS_SPEC §2.1 and §12, V2_ORDERS_DELTA

@@ -108,6 +108,40 @@ def test_unknown_status_and_missing_tracking():
     assert "no_tracking" in {f.code for f in m.findings}
 
 
+def _unknown_codes(**order) -> set[str]:
+    return {f.code for f in compat.unknowns(order)}
+
+
+def test_a_known_order_raises_no_alarm():
+    line = {"id": "1", "seller_sku": "A"}
+    known = {"id": "9", "status": "IN_TRANSIT", "commerce_platform": "TIKTOK_SHOP"}
+    assert _unknown_codes(**known, line_items=[line]) == set()
+
+
+def test_every_case_never_seen_on_a_real_order_raises_an_alarm():
+    base = {"id": "9", "status": "IN_TRANSIT", "commerce_platform": "TIKTOK_SHOP"}
+    assert _unknown_codes(**{**base, "commerce_platform": "TOKOPEDIA"}) == {"tokopedia_unverified"}
+    assert _unknown_codes(**{**base, "commerce_platform": "NEW"}) == {"platform_unknown"}
+    assert _unknown_codes(id="9", status="IN_TRANSIT") == {"platform_unknown"}
+    assert _unknown_codes(**{**base, "status": "UNPAID"}) == {"status_unverified"}
+    assert _unknown_codes(**{**base, "status": "NEW"}) == {"status_unknown"}
+    bundle = [{"id": "1", "combined_listing_skus": [{"sku_count": 2}]}]
+    assert _unknown_codes(**base, line_items=bundle) == {"bundle_unverified"}
+
+
+@pytest.mark.parametrize("extra", [[], ["--json"]])
+def test_compat_is_loud_about_unknowns_on_stderr(tmp_path, capsys, extra):
+    f = tmp_path / "o.json"
+    f.write_text(
+        json.dumps([{"id": "576400000000001234", "commerce_platform": "TOKOPEDIA", "status": "X"}])
+    )
+    assert not sandbox.main(["compat", str(f), *extra])
+    err = capsys.readouterr().err
+    assert "!!! UNKNOWN" in err
+    assert "tokopedia_unverified" in err and "status_unknown" in err
+    assert "…1234" in err and "576400000000001234" not in err
+
+
 def test_report_lists_unread_keys():
     rep = compat.report(compat.orders_from(json.loads(FIXTURE.read_text())))
     assert rep["orders"] == 1

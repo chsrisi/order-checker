@@ -147,8 +147,9 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   in; sandbox calls ran 2026-12-05 and 12-11 (`tools/marketplace-sandbox/`, results in
   MARKETPLACE_SANDBOX_FINDINGS). Still ❓ there: dead refresh token behaviour, `COMPLETED` and
   `PARTIALLY_SHIPPING`, combined packages (split is deferred, findings F25), rate limits, sync timing.
-  Unknown until real orders (can't be made in the sandbox, F28): unpaid, bundles, Tokopedia. Then MARKETPLACE_REVIEW §5
-  questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
+  Unknown until real orders (can't be made in the sandbox, F28): unpaid, bundles, Tokopedia. **Waiting for the
+  maintainer's answers** in MARKETPLACE_DELTA Round 1 (MQ1–MQ8, LQ1, SQ1–SQ6); first MQ7 (real shop,
+  read-only) and MQ8 (a real label). Label findings feed the barcode-rules spec.
 
 - **Console Finder tray in Stock & finder** (built 2026-12-06, T17.1–T17.5; **waiting for the
   maintainer's UX acceptance** at both widths; on the server it **does not show up** (2026-12-07,
