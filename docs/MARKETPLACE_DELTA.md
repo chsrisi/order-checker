@@ -93,3 +93,21 @@ The sandbox tool does its part now: it prints `!!! UNKNOWN` on stderr for these 
 
 Every other Round 1 question (MQ1–MQ5, SQ1–SQ6, "still v3?") stays ❓ with its working default.
 Planning waits for MQ7, MQ8 and the ones marked "before planning".
+
+## Round 3 (2026-12-11)
+
+### Decisions received
+
+| Ref | Decision | Status |
+|---|---|---|
+| MQ7 | Go-ahead to build the read-only real-shop mode of the sandbox tool | ✅ built, not run |
+| MQ7 | Whether the real shop can authorize the app | ❓ check ongoing |
+
+### Consequences
+
+- `tools/marketplace-sandbox/real_shop.py` is that mode (steps in the tool's README). The
+  maintainer runs it; only its masked output is shared.
+- It needs only `seller.order.info` and `seller.authorization.info`, and stops if the shop grants
+  more. The app also has `seller.fulfillment.basic` and `seller.logistics` today: remove both in
+  Partner Center before the run.
+- Tokens stay in memory, so each run needs a new authorization.

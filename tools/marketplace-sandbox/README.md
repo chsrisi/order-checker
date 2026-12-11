@@ -13,7 +13,8 @@ backend, and it adds no dependency.
 | `sandbox.py` | The CLI: one command per Shopee call we mirror, plus `raw` and `compat`. |
 | `compat.py` | Maps a TikTok order onto the `shopee.*` columns and lists what doesn't fit. |
 | `fixtures/order_synthetic.json` | A **synthetic** order for the tests, not a real response. |
-| `test_sandbox.py` | Offline tests (signature, redaction, mapping). |
+| `real_shop.py` | Reads a **real** shop's orders, read-only and masked (below). |
+| `test_sandbox.py`, `test_real_shop.py` | Offline tests (signature, redaction, mapping). |
 
 Anything marked `VERIFY` in the code is assumed, not confirmed (spec §4).
 
@@ -54,6 +55,25 @@ themselves: delete `out/` after the session.
 **`!!! UNKNOWN` lines** (stderr; `orders-search`, `order-detail`, `compat`) mark a case no call has
 confirmed yet: above all a **Tokopedia** order, then an unfamiliar platform or status, a bundle,
 or an id-less stub. Don't ignore them: record what they show in the findings (F28).
+
+## A real shop (read-only)
+
+```bash
+python3 real_shop.py            # the last 30 days; --days 1-90
+```
+
+For MARKETPLACE_DELTA MQ7; the maintainer runs it. Don't point `sandbox.py` at a real shop: it
+saves raw orders and can send any request. `real_shop.py` can only list shops and search orders,
+writes nothing to disk, and prints only counts, field names, fixed-choice values and formats.
+
+1. In Partner Center the app must be out of development (findings F3), and its permissions cut to
+   `seller.order.info` and `seller.authorization.info`: the script stops if the shop granted more.
+   The sandbox app also has `seller.fulfillment.basic` and `seller.logistics`; `sandbox.py label`
+   and `package` may need them back afterwards.
+2. Run it, open the link it prints as the shop owner, approve, and paste the whole address you
+   land on. Keep that address to yourself; it works for 30 minutes.
+3. Read the result before sharing it.
+4. Cancel the app in Seller Center when done.
 
 ## Tests
 
