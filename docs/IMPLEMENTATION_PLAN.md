@@ -99,7 +99,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T17.6 | doing | Console Finder tray docs (UX.md §3.6). | The maintainer's UX acceptance at both widths (best after the v1.0.0 deploy: v0.11.1 fixed the `/v2` proxy, v1.0.0 carries #74's map and layout fixes found on it); then archive the spec and delta. The TODO §5 item and the backlog row were removed on 2026-12-12 (built, only the acceptance waits). |
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
-| T19.2 | todo | — | Timestamp probe for Shopee and TikTok Shop orders; the maintainer runs it on the server. |
+| T19.2 | built | 2026-12-12 | Probes built (`shopee_order_probe --times`, `tiktok_order_probe`; OPERATIONS *Order timestamps*); waits for the maintainer's server run and samples. |
 | T19.3 | todo | — | Order times (`ready_at` and the rest) stored by both syncs; *Our order created* on the console card. |
 | T19.5 | todo | — | Orders header on two rows; acceptance at 1600×750. |
 | T19.6 | todo | — | Every other page at the new density, both widths; spec and delta archived. |
@@ -196,10 +196,15 @@ Planning defaults:
 **T19.2 Timestamp probe** (Q6)
 - Goal: real samples of the times both marketplaces give, before T19.3's rule is final.
 - Refs: spec §3.6, P-290.
-- Change: `scripts/shopee_order_probe.py --times` (adds `pay_time` to the optional fields; prints
-  `order_status`, `create_time`, `update_time`, `pay_time`, `cod` per order; no buyer data); a
-  TikTok equivalent reading one order by id (`status`, `create_time`, `paid_time`,
-  `update_time`, `rts_time`). Read-only. Runbook lines for the maintainer.
+- Change: `scripts/shopee_order_probe.py --times` (adds `pay_time`, `payment_method`,
+  `pickup_done_time` to the optional fields; prints `order_status`, `create_time`, `update_time`,
+  `pay_time`, `pickup_done_time`, `ship_by_date`, `days_to_ship`, `cod`, `payment_method` per
+  order; no buyer data); `scripts/tiktok_order_probe.py` reading orders by id or the latest
+  N awaiting shipment (`status`, `commerce_platform`, `is_cod`, `create_time`, `paid_time`,
+  `update_time`, `rts_time`, `rts_sla_time`, …). Times also on the business clock. Read-only.
+  OPERATIONS *Order timestamps (read-only, T19.2)* for the maintainer.
+- Built (2026-12-12): both scripts, `tests/test_shopee_order_probe.py` (+3),
+  `tests/test_tiktok_order_probe.py` (6).
 - Tests: the printed summary holds no buyer field.
 - Accept: the maintainer's samples (a prepaid and a COD Shopee order, one Tokopedia / TikTok
   order seen in *awaiting shipment*) recorded in the delta; P-290's rule kept or corrected.

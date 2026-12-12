@@ -455,6 +455,31 @@ status (no buyer data). Without an argument it asks for a made-up SN, which show
 answers for an unknown or mistyped order (SHOPEE_CLAIM_DELTA CQ8). It stores nothing; an expired
 access token is renewed as the server would.
 
+### Order timestamps (read-only, T19.2)
+Samples of the times each marketplace gives, for *Our order created* (the time an order became
+ready to ship; IMPLEMENTATION_PLAN T19.3). Both print status and times only: raw Unix seconds
+and the same on the business clock (`…_at`), never buyer data. Needs no deploy beyond the
+release that carries the scripts. From the server's `backend` directory:
+
+```bash
+# Shopee: one prepaid and one COD order, ideally both in READY_TO_SHIP
+docker compose -f compose.yaml -f compose.prod.yaml exec -T server \
+    python -m scripts.shopee_order_probe --times <PREPAID_SN> <COD_SN>
+# Tokopedia / TikTok Shop: by order id (18 digits, from Seller Center), or the latest
+# orders awaiting shipment
+docker compose -f compose.yaml -f compose.prod.yaml exec -T server \
+    python -m scripts.tiktok_order_probe <ORDER_ID> ...
+docker compose -f compose.yaml -f compose.prod.yaml exec -T server \
+    python -m scripts.tiktok_order_probe --awaiting 5
+```
+
+Shopee prints `create_time`, `update_time`, `pay_time`, `pickup_done_time`, `ship_by_date`,
+`days_to_ship`, `cod` and `payment_method`; TikTok prints `status`, `commerce_platform`,
+`is_cod`, `delivery_option_name`, `create_time`, `paid_time`, `update_time`, `rts_time`,
+`rts_sla_time`, `collection_time` and `cancel_time`. A field the marketplace leaves out is not
+printed. Paste the output into the maintainer thread; it holds no personal data. The TikTok
+probe needs the stored authorization (`tiktok_connect --status`) but not `TIKTOK_SYNC`.
+
 ### Shopee format report (read-only)
 What Shopee ids, tracking numbers and scanned labels look like, and how clean the item and BOM
 data is (MARKETPLACE_DELTA Round 6). Prints counts and formats only. The database part runs in a
