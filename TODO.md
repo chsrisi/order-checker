@@ -152,7 +152,8 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   `feat/console-compact`, one PR with the frozen lists): spec `docs/CONSOLE_COMPACT_SPEC.md`,
   decisions in `CONSOLE_COMPACT_DELTA.md` rounds 1–2 (80 % scale on both widths, page 1600×750).
   T19.1 done (sidebar scroll, TikTok Shop mark, Tokopedia texts, *Sync orders* for both
-  connections). Open: T19.2–T19.6 (IMPLEMENTATION_PLAN §2), Q13 (mark carried-over orders?).
+  connections). Open: T19.2–T19.6 (IMPLEMENTATION_PLAN §2), Q15 (cut-off as a server setting), Q16
+  (size choices).
   Until it ships, the operations monitor can run the console at 80 % browser zoom.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never

@@ -6,7 +6,7 @@ Finished steps and tasks are in the dated archives (§4); pending work that isn'
 the backlog and open questions are in [TODO.md](../TODO.md).
 
 Status (2026-12-12): steps 0–19 are planned; everything still open is listed in §2. The next
-step is **20**, the next planning default **P-293**.
+step is **20**, the next planning default **P-294**.
 
 ---
 
@@ -187,7 +187,12 @@ Planning defaults:
   else `paid_time`; anything unsure falls back to `first_seen_at` (Q7). Additive in responses
   and frames; the operator app ignores it (Q8).
 - **P-291** The acceptance page is 1600×750 at 100 % zoom (Q11); phone 390 px.
-- **P-292** Carried-over orders are not marked yet; the card shows the time only (Q13's default).
+- **P-292** Carried-over orders are marked (delta round 3, Q13): `ORDER_DAY_CUTOFF` (default
+  `17:00`, business time) and an `after_cutoff` flag from `ready_at` in the order payload; the card
+  tag *After 17:00* (Q15's default).
+- **P-293** The size is a per-browser setting like the theme (Q14): *Size* in the account menu,
+  70 / 80 / 90 / 100 %, default 80 % (Q16's default), `oc.console.size`; the tokens are built from
+  that factor.
 
 **T19.2 Timestamp probe** (Q6)
 - Goal: real samples of the times both marketplaces give, before T19.3's rule is final.
@@ -202,12 +207,13 @@ Planning defaults:
 
 **T19.3 Order times** (Q7, Q8, Q13)
 - Goal: *Our order created* on the console's order card.
-- Refs: P-290, P-292.
+- Refs: P-290, P-292, delta round 3.
 - Change: migration (four nullable columns, schema-qualified, downgrade); Shopee detail asks for
   `pay_time`, stores the times; the TikTok mapper and store keep `create_time`, `paid_time` and
   the first-seen `update_time`; `ready_at` set once; responses and frames gain the fields
-  (additive; contract snapshots grow); console card line *Our order created 14:05* (date when not
-  today), nothing when empty. Backend 1.1.0 (already).
+  (additive; contract snapshots grow); `ORDER_DAY_CUTOFF` and `after_cutoff` (P-292); console card
+  line *Our order created 14:05* (date when not today) with the *After 17:00* tag, nothing when
+  empty. Backend 1.1.0 (already).
 - Tests: both syncs set the times, `ready_at` is never moved, the fallback; contract snapshots
   grown only; migration gate; the card line, both languages.
 - Docs: SYSTEM_REFERENCE (`marketplace.orders`, §7.1, §7.11), UX.md §3.4.
@@ -215,13 +221,15 @@ Planning defaults:
   for a few orders.
 
 **T19.4 Size tokens and the shell** (Q1, Q2, Q12)
-- Goal: the console at 100 % zoom looks like today's at 80 %.
-- Refs: spec §3.1 options A and C (shell part), P-287, P-291.
-- Change: `themeOverrides` in `App.vue` and a `tokens.css` of CSS variables; `AppShell.vue` top
+- Goal: the console at 100 % zoom looks like today's at 80 %, and the size can be changed.
+- Refs: spec §3.1 options A and C (shell part), P-287, P-291, P-293.
+- Change: `lib/size.ts` (the setting, like `lib/theme.ts`) and the tokens built from its factor:
+  `themeOverrides` in `App.vue` and CSS variables on the root; *Size* in the account menu; `AppShell.vue` top
   bar, sidebar and drawer on the tokens; `ShopeeIpBanner` and the attention alerts as one-line
   strips with *Details*; on desktop the page title in the top bar. Hand-set sizes in the shell
   move to the tokens.
-- Tests: the overrides hold the 0.8 values; banners fold; existing shell tests.
+- Tests: the overrides hold the 0.8 values by default and follow the setting; the setting is kept
+  and read back like the theme; banners fold; existing shell tests.
 - Accept: at 1600×750 and 390 px the shell matches today's at 80 % (screenshots side by side).
 
 **T19.5 Orders header** (spec option C)

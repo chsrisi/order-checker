@@ -87,3 +87,31 @@ Consequences:
 | # | Question | Working default | Status | Needed |
 |---|---|---|---|---|
 | Q13 | Should the card or the list also *mark* carried-over orders (ready after the day's cut-off), and what is the cut-off? | No mark yet; the card shows the time only. Cut-off, if wanted later: the start of the sync's night pause (21:00) | ❓ | Before T19.3's card part |
+
+## Round 3 (2026-12-12): a 17:00 cut-off mark, a size switch
+
+| # | Decision | Status |
+|---|---|---|
+| Q13 | **Mark carried-over orders, cut-off 17:00** (business time). An order that became ready to ship at or after 17:00 is next-day work and carries a mark on its card | ✅ |
+| Q14 | **The size is a setting**, like the theme switch: the account menu gets *Size* beside *Theme*, the default is 80 % (round 1's scale), kept per browser | ✅ |
+
+Consequences:
+
+- **The cut-off is the server's** (working default, Q15): a setting `ORDER_DAY_CUTOFF` (default
+  `17:00`, business time, `BUSINESS_UTC_OFFSET`) and an `after_cutoff` flag computed from
+  `ready_at` in the order payload, so the console and the setting never disagree about the
+  timezone. An order without `ready_at` has no mark. The card shows a tag *After 17:00* (*Lewat
+  17:00*) beside *Our order created*; the time in the tag follows the setting.
+- **Tokens become a function of one factor.** T19.4 builds the `themeOverrides` and the CSS
+  variables from the chosen size instead of fixed 80 % numbers; round 1's values are what 80 %
+  produces. Choices (working default, Q16): 70 %, 80 % (default), 90 %, 100 % (today's sizes).
+  Stored like the theme (`oc.console.size` in `localStorage`); a browser that never chose gets
+  80 %. The acceptance of rounds 1–2 is checked at the default.
+- The operations monitor's browser zoom goes back to 100 % once this ships (round 1).
+
+### Open questions
+
+| # | Question | Working default | Status | Needed |
+|---|---|---|---|---|
+| Q15 | The cut-off as a server setting (`ORDER_DAY_CUTOFF`) rather than fixed in the console? | Yes, default 17:00 | ❓ | Before T19.3's card part |
+| Q16 | The size choices: 70 / 80 / 90 / 100 %? | Yes, 80 % default | ❓ | With T19.4 |
