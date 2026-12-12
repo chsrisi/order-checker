@@ -129,10 +129,13 @@ def test_an_unknown_role_gets_nothing():
 
 
 def _dev_only(key: str) -> bool:
-    """/admin/dev (T11.3) and the Shopee tokens (T11.4, DQ5; the IP stays with admins)."""
+    """/admin/dev (T11.3), the Shopee tokens (T11.4, DQ5; the IP stays with admins) and the
+    TikTok Shop connection (Dev → Marketplaces)."""
     path = key.split(" ", 1)[1]
-    return path.startswith("/admin/dev/") or (
-        path.startswith("/admin/shopee-config") and path != "/admin/shopee-config/ip"
+    return (
+        path.startswith("/admin/dev/")
+        or path.startswith("/admin/tiktok-connection")
+        or (path.startswith("/admin/shopee-config") and path != "/admin/shopee-config/ip")
     )
 
 

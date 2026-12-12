@@ -516,6 +516,16 @@ server shell; it can't clear a stopped sync in the running server's memory (save
 console, or restart, for that). Saves and exchanges are audited (`shopee.tokens.save`,
 `shopee.code_exchange`; never the code or the tokens).
 
+**TikTok Shop connection from the console** (`routers/admin_tiktok.py`, dev only like the
+Shopee tokens): `GET /admin/tiktok-connection` answers the stored shop and the days left (no
+unlock, no token). Under the same `X-Config-Token` unlock, `POST …/auth-link` makes our link
+with a one-time `state` kept in Redis 30 minutes for the requesting account
+(`tiktok_auth_state:<state>`), and `POST …/connect {address | code+state, shop_id?, dev_shop?}`
+takes that state once (this account's, unless `dev_shop`), exchanges the code with the
+server's own token store (`tiktok.sync.app_tokens()`, shared with the sync, so the refresh
+back-off resets) and audits `tiktok.connect` like `scripts.tiktok_connect`. Console: Dev →
+Marketplaces (`DevMarketplacesView`, `TikTokConnectionCard`, `lib/redirectAddress.ts`).
+
 **Shopee IP status (T11.1, DEV_SCOPE_DELTA R1–R2).** Shopee Open API only accepts declared
 IPs and the server's IP isn't fixed. `services/shopee_ip.note_response(error, message)` runs on
 every parsed Shopee answer, in `shopee_request` and in `refresh_shopee_token` (the gateway 429

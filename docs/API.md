@@ -91,6 +91,9 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | POST | `/admin/shopee-config/unlock` | Dev (`shopee.credentials`, admin until T11.4) | Create 2-minute config session |
 | GET/POST | `/admin/shopee-config` | Dev + `X-Config-Token` header | Read/update Shopee tokens (the token was a `?token=` query parameter before v0.5); a save is audited (`shopee.tokens.save`) |
 | POST | `/admin/shopee-config/exchange` | Dev + `X-Config-Token` header | Exchange the one-time `code` from Shopee's authorization redirect `{code, shop_id?}` (default `SHOP_ID`) for the first token pair, stored like a save; the tokens are never returned. 400 `shopee_code_rejected` (`error`), 502 `shopee_unreachable`, 503 `shopee_not_configured`. Audited (`shopee.code_exchange`, never the code) (T11.4) |
+| GET | `/admin/tiktok-connection` | Dev | TikTok Shop / Tokopedia connection: `{configured, service_id_set, connected, shop_id, shop_name, shop_region, access_days_left, authorization_days_left}`; never a token, no unlock (Dev → Marketplaces) |
+| POST | `/admin/tiktok-connection/auth-link` | Dev + `X-Config-Token` header | The seller authorization link `{url, expires_in}` with a one-time `state`, kept 30 minutes for this account. 409 `tiktok_service_id_missing`, 503 `tiktok_not_configured` |
+| POST | `/admin/tiktok-connection/connect` | Dev + `X-Config-Token` header | `{address}` (the whole redirect address) or `{code, state}`, `shop_id?`, `dev_shop?`: checks `state` (once, this account's, unless `dev_shop`), exchanges the code, stores the shop like `scripts.tiktok_connect`; answers the connection. 400 `tiktok_code_missing`, `tiktok_state_mismatch`, `tiktok_connect_failed` (`reason`), 503 `tiktok_not_configured`. Audited (`tiktok.connect`, never the code) |
 | GET | `/admin/dev/shopee/auth-link?redirect=` | Dev (`shopee.credentials`) | Signed `/api/v2/shop/auth_partner` URL; Shopee sends the owner back to `redirect` (`http(s)://…`) with `code` and `shop_id`. 503 `shopee_not_configured` |
 | POST | `/admin/shopee-config/lock` | Dev + `X-Config-Token` header | End config session |
 | GET | `/admin/shopee-config/ip` | Admin (no unlock) | The server IP as Shopee last saw it: `{ip, undeclared_since, last_seen_at}` (all null until Shopee first refused an IP). `undeclared_since` is set while Shopee answers `source_ip_undeclared` and cleared by the next answer with any other result (T11.1). Live: WS `shopee_ip_update` |
@@ -385,6 +388,11 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `account_seeded` | 409 | | Dev: the seeded admin (`ADMIN_USERNAME`) can be reset, not removed |
 | `account_is_you` | 409 | | Dev: you can't remove your own account |
 | `shopee_code_rejected` | 400 | `error` | Dev: Shopee refused the authorization code (expired, used, or another shop) |
+| `tiktok_not_configured` | 503 | | Dev: `TIKTOK_APP_KEY` or the app secret is not set |
+| `tiktok_service_id_missing` | 409 | | Dev: `TIKTOK_SERVICE_ID` is empty, so there is no authorization link |
+| `tiktok_code_missing` | 400 | | Dev: the pasted address has no `code` |
+| `tiktok_state_mismatch` | 400 | | Dev: the address is not from this account's current link (used, older than 30 minutes, or someone else's) |
+| `tiktok_connect_failed` | 400 | `reason` | Dev: TikTok refused the connect (code used or expired, several shops without a shop id, …) |
 | `import_bad_file` | 400 | | Dev import: the upload isn't a readable `.xlsx` |
 | `import_too_large` | 413 | | Dev import: the file is over 20 MB |
 | `import_busy` | 409 | | Dev import: another import (console or CLI) is running |

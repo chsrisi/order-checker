@@ -277,13 +277,23 @@ _last_finished = 0.0
 _last_ok = True
 
 
-def _app_sync() -> TikTokSync:
+def app_tokens() -> TikTokTokens:
+    """The server's one token store: the sync and the console's connect share it, so a new
+    authorization also resets the refresh back-off."""
     global _tokens
-    if http.session is None:
-        raise TikTokError("the HTTP session is not ready")
     if _tokens is None:
         _tokens = TikTokTokens(redis_mgr)
-    return TikTokSync(redis_mgr, _tokens, TikTokClient(http.session, TikTokConfig.load()))
+    return _tokens
+
+
+def app_client() -> TikTokClient:
+    if http.session is None:
+        raise TikTokError("the HTTP session is not ready")
+    return TikTokClient(http.session, TikTokConfig.load())
+
+
+def _app_sync() -> TikTokSync:
+    return TikTokSync(redis_mgr, app_tokens(), app_client())
 
 
 async def sync_now(min_gap: float = 0.0) -> Optional[RunResult]:

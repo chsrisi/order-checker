@@ -12,7 +12,7 @@ const views: Record<string, () => Promise<unknown>> = {
   stock: () => import('../views/StockView.vue'),
   tasks: () => import('../views/TasksView.vue'),
   accounts: () => import('../views/AccountsView.vue'),
-  devShopee: () => import('../views/DevShopeeView.vue'),
+  devMarketplaces: () => import('../views/DevMarketplacesView.vue'),
   audit: () => import('../views/AuditView.vue'),
   logs: () => import('../views/LogsView.vue'),
   import: () => import('../views/ImportView.vue'),
@@ -33,6 +33,8 @@ export const router = createRouter({
     ...pageRoutes,
     // Tasks moved from Warehouse to Operations; old links keep working.
     { path: '/warehouse/tasks', redirect: (to) => ({ name: 'tasks', query: to.query }) },
+    // Dev → Shopee became Dev → Marketplaces: old links and Shopee redirects keep their code.
+    { path: '/dev/shopee', redirect: (to) => ({ name: 'devMarketplaces', query: to.query }) },
     { path: '/:rest(.*)*', redirect: '/' },
   ],
 })

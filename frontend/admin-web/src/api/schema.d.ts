@@ -1139,6 +1139,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/tiktok-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TikTok Shop connection
+         * @description The connected shop and how long its authorization lasts. No unlock: no secret.
+         */
+        get: operations["tiktok_connection_admin_tiktok_connection_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tiktok-connection/auth-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * TikTok Shop seller authorization link
+         * @description Our link with a one-time `state`, kept 30 minutes for this account. 409 `tiktok_service_id_missing` without `TIKTOK_SERVICE_ID`; 503 `tiktok_not_configured`.
+         */
+        post: operations["tiktok_auth_link_admin_tiktok_connection_auth_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tiktok-connection/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect TikTok Shop with the seller's authorization
+         * @description Exchanges the `code` from TikTok's redirect and stores the shop, as `scripts.tiktok_connect` does. 400 `tiktok_code_missing`, `tiktok_state_mismatch` (not this account's link, used, or older than 30 minutes; start again), `tiktok_connect_failed` (TikTok refused: the code is used or expired, several shops without `shop_id`, …). Audited.
+         */
+        post: operations["tiktok_connect_admin_tiktok_connection_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users": {
         parameters: {
             query?: never;
@@ -2810,6 +2870,76 @@ export interface components {
              * @description Short-lived token for a protected follow-up operation.
              */
             token: string;
+        };
+        /** TikTokAuthLink */
+        TikTokAuthLink: {
+            /**
+             * Expires In
+             * @description Seconds the `state` stays valid.
+             */
+            expires_in: number;
+            /**
+             * Url
+             * @description The seller authorization link, with a one-time `state`.
+             */
+            url: string;
+        };
+        /** TikTokConnectRequest */
+        TikTokConnectRequest: {
+            /**
+             * Address
+             * @description The whole address TikTok sent the browser to (its `code` and `state` are read from it). Or give `code` and `state`.
+             */
+            address?: string | null;
+            /** Code */
+            code?: string | null;
+            /**
+             * Dev Shop
+             * @description The link came from a Development Shop's own console: it carries no `state` of ours, so none is checked (OPERATIONS).
+             * @default false
+             */
+            dev_shop: boolean;
+            /**
+             * Shop Id
+             * @description When the seller authorized more than one shop.
+             */
+            shop_id?: string | null;
+            /** State */
+            state?: string | null;
+        };
+        /**
+         * TikTokConnectionStatus
+         * @description Dev → Marketplaces (TikTok Shop / Tokopedia): what is connected. Never a token.
+         */
+        TikTokConnectionStatus: {
+            /**
+             * Access Days Left
+             * @description Days the access token still works; the server renews it by itself.
+             */
+            access_days_left?: number | null;
+            /**
+             * Authorization Days Left
+             * @description Days until the seller must authorize again (about 90 after it).
+             */
+            authorization_days_left?: number | null;
+            /**
+             * Configured
+             * @description `TIKTOK_APP_KEY` and the app secret are set.
+             */
+            configured: boolean;
+            /** Connected */
+            connected: boolean;
+            /**
+             * Service Id Set
+             * @description `TIKTOK_SERVICE_ID` is set (needed for our link).
+             */
+            service_id_set: boolean;
+            /** Shop Id */
+            shop_id?: string | null;
+            /** Shop Name */
+            shop_name?: string | null;
+            /** Shop Region */
+            shop_region?: string | null;
         };
         /** Token */
         Token: {
@@ -5622,6 +5752,112 @@ export interface operations {
             };
             /** @description The task's status does not allow this */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tiktok_connection_admin_tiktok_connection_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TikTokConnectionStatus"];
+                };
+            };
+        };
+    };
+    tiktok_auth_link_admin_tiktok_connection_auth_link_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token returned by POST /admin/shopee-config/unlock. */
+                "X-Config-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TikTokAuthLink"];
+                };
+            };
+            /** @description Configuration session invalid or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tiktok_connect_admin_tiktok_connection_connect_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token returned by POST /admin/shopee-config/unlock. */
+                "X-Config-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TikTokConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TikTokConnectionStatus"];
+                };
+            };
+            /** @description Configuration session invalid or expired */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

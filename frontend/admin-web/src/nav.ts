@@ -60,7 +60,7 @@ export const groups: NavGroup[] = [
   // Dev only (T11.3); layout accepted 2026-12-05 (DEV_SCOPE_DELTA DQ14).
   group('dev', 'nav.dev', [
     page('accounts', '/dev/accounts', 'nav.accounts', 'admins.manage'),
-    page('devShopee', '/dev/shopee', 'nav.devShopee', 'shopee.credentials'),
+    page('devMarketplaces', '/dev/marketplaces', 'nav.devMarketplaces', 'shopee.credentials'),
     page('logs', '/dev/logs', 'nav.logs', 'logs.read'),
     page('audit', '/dev/audit', 'nav.audit', 'audit.read'),
   ]),

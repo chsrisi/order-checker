@@ -79,7 +79,7 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   shortens the list instead of pushing the footer off screen. **Phone:** the page scrolls, the
   header sticks under the app bar and the footer to the bottom of the screen. Built with
   `components/FrozenPage.vue` (how to use it is in its header comment); a new list page uses it.
-  Not lists: Dashboard (a grid of cards), Import (a dry-run report), Settings, Dev → Shopee.
+  Not lists: Dashboard (a grid of cards), Import (a dry-run report), Settings, Dev → Marketplaces.
 - **Navigation:** a left sidebar on desktop, the same menu in a ☰ drawer on phones (one menu
   definition, `src/nav.ts`; pages a role can't use are hidden). The menu ends with the
   console's version (*Console 0.2.0* / *Konsol 0.2.0*); the Server page shows it beside the
@@ -199,7 +199,7 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 
 Groups and pages (`src/nav.ts`): **Dashboard** · **Administration**: Workers, Devices, Settings ·
 **Operations**: Orders, Tasks · **Warehouse**: Stock & finder, Import · **Dev** (dev account):
-Accounts, Shopee, Logs, Audit log. Indonesian names: Administrasi (Pekerja, Perangkat,
+Accounts, Marketplaces, Logs, Audit log. Indonesian names: Administrasi (Pekerja, Perangkat,
 Pengaturan), Operasional (Pesanan, Tugas), Gudang (Stok & cari barang); Dashboard stays English.
 The account menu has Theme, Size and Language. The top bar names the app and the page on the
 desktop (*Order Checker Console / Orders*), the page alone on a phone; pages have no title row of
@@ -345,9 +345,13 @@ their own. The Shopee IP banner is one line (title, IP, *Copy*, *Details* for th
 - **Settings:** the server IP Shopee last refused, with copy.
 - **Warehouse → Import** (admins and dev): upload an Excel file, always a dry run first, then
   apply; seeding outside development needs a typed confirmation.
-- **Dev → Accounts** (admin accounts), **Shopee** (tokens and the authorization-code exchange,
-  edited in an unlock window that keeps edits when it ends), **Logs** (a card opens the full JSON
-  line), **Audit log**.
+- **Dev → Accounts** (admin accounts), **Marketplaces** (was *Shopee*, `/dev/shopee` still
+  leads there; one password unlock for both connections, a window that keeps edits when it
+  ends): *Shopee* (tokens and the authorization-code exchange) and *TikTok Shop / Tokopedia*
+  (the shop, the authorization's and the access token's days left, never a token; *Authorize on
+  TikTok*, then Connect). A redirect back to the page fills the right form (TikTok's carries our
+  `state`, Shopee's `shop_id`) and leaves the address bar; either can be pasted as the whole
+  address instead. **Logs** (a card opens the full JSON line), **Audit log**.
 
 ---
 

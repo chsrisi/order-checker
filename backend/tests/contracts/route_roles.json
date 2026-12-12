@@ -191,6 +191,12 @@
     "admin": true,
     "dev": true
   },
+  "GET /admin/tiktok-connection": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
   "GET /admin/users": {
     "login": true,
     "client": false,
@@ -459,6 +465,18 @@
     "login": true,
     "client": false,
     "admin": true,
+    "dev": true
+  },
+  "POST /admin/tiktok-connection/auth-link": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "POST /admin/tiktok-connection/connect": {
+    "login": true,
+    "client": false,
+    "admin": false,
     "dev": true
   },
   "POST /admin/users": {

@@ -1386,6 +1386,47 @@ class ShopeeConfigUnlockRequest(BaseModel):
     )
 
 
+class TikTokConnectionStatus(BaseModel):
+    """Dev → Marketplaces (TikTok Shop / Tokopedia): what is connected. Never a token."""
+
+    configured: bool = Field(description="`TIKTOK_APP_KEY` and the app secret are set.")
+    service_id_set: bool = Field(description="`TIKTOK_SERVICE_ID` is set (needed for our link).")
+    connected: bool
+    shop_id: Optional[str] = None
+    shop_name: Optional[str] = None
+    shop_region: Optional[str] = None
+    access_days_left: Optional[float] = Field(
+        None, description="Days the access token still works; the server renews it by itself."
+    )
+    authorization_days_left: Optional[float] = Field(
+        None, description="Days until the seller must authorize again (about 90 after it)."
+    )
+
+
+class TikTokAuthLink(BaseModel):
+    url: str = Field(description="The seller authorization link, with a one-time `state`.")
+    expires_in: int = Field(description="Seconds the `state` stays valid.")
+
+
+class TikTokConnectRequest(BaseModel):
+    address: Optional[str] = Field(
+        None,
+        max_length=4096,
+        description="The whole address TikTok sent the browser to (its `code` and `state` are "
+        "read from it). Or give `code` and `state`.",
+    )
+    code: Optional[str] = Field(None, max_length=1024)
+    state: Optional[str] = Field(None, max_length=256)
+    shop_id: Optional[str] = Field(
+        None, max_length=64, description="When the seller authorized more than one shop."
+    )
+    dev_shop: bool = Field(
+        False,
+        description="The link came from a Development Shop's own console: it carries no `state` "
+        "of ours, so none is checked (OPERATIONS).",
+    )
+
+
 class ShopeeCodeExchange(BaseModel):
     """The one-time code from Shopee's authorization redirect (T11.4)."""
 

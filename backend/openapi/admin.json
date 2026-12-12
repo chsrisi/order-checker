@@ -3193,6 +3193,171 @@
         "title": "TemporaryTokenResponse",
         "type": "object"
       },
+      "TikTokAuthLink": {
+        "properties": {
+          "expires_in": {
+            "description": "Seconds the `state` stays valid.",
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "url": {
+            "description": "The seller authorization link, with a one-time `state`.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_in"
+        ],
+        "title": "TikTokAuthLink",
+        "type": "object"
+      },
+      "TikTokConnectRequest": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole address TikTok sent the browser to (its `code` and `state` are read from it). Or give `code` and `state`.",
+            "title": "Address"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "dev_shop": {
+            "default": false,
+            "description": "The link came from a Development Shop's own console: it carries no `state` of ours, so none is checked (OPERATIONS).",
+            "title": "Dev Shop",
+            "type": "boolean"
+          },
+          "shop_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the seller authorized more than one shop.",
+            "title": "Shop Id"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "title": "TikTokConnectRequest",
+        "type": "object"
+      },
+      "TikTokConnectionStatus": {
+        "description": "Dev \u2192 Marketplaces (TikTok Shop / Tokopedia): what is connected. Never a token.",
+        "properties": {
+          "access_days_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days the access token still works; the server renews it by itself.",
+            "title": "Access Days Left"
+          },
+          "authorization_days_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days until the seller must authorize again (about 90 after it).",
+            "title": "Authorization Days Left"
+          },
+          "configured": {
+            "description": "`TIKTOK_APP_KEY` and the app secret are set.",
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "service_id_set": {
+            "description": "`TIKTOK_SERVICE_ID` is set (needed for our link).",
+            "title": "Service Id Set",
+            "type": "boolean"
+          },
+          "shop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Id"
+          },
+          "shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Name"
+          },
+          "shop_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Region"
+          }
+        },
+        "required": [
+          "configured",
+          "service_id_set",
+          "connected"
+        ],
+        "title": "TikTokConnectionStatus",
+        "type": "object"
+      },
       "Token": {
         "properties": {
           "access_token": {
@@ -8029,6 +8194,170 @@
         "tags": [
           "admin",
           "admin \u00b7 tasks"
+        ]
+      }
+    },
+    "/admin/tiktok-connection": {
+      "get": {
+        "description": "The connected shop and how long its authorization lasts. No unlock: no secret.",
+        "operationId": "tiktok_connection_admin_tiktok_connection_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TikTokConnectionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "TikTok Shop connection",
+        "tags": [
+          "admin",
+          "tiktok connection"
+        ]
+      }
+    },
+    "/admin/tiktok-connection/auth-link": {
+      "post": {
+        "description": "Our link with a one-time `state`, kept 30 minutes for this account. 409 `tiktok_service_id_missing` without `TIKTOK_SERVICE_ID`; 503 `tiktok_not_configured`.",
+        "operationId": "tiktok_auth_link_admin_tiktok_connection_auth_link_post",
+        "parameters": [
+          {
+            "description": "Token returned by POST /admin/shopee-config/unlock.",
+            "in": "header",
+            "name": "X-Config-Token",
+            "required": true,
+            "schema": {
+              "description": "Token returned by POST /admin/shopee-config/unlock.",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "X-Config-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TikTokAuthLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Configuration session invalid or expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "TikTok Shop seller authorization link",
+        "tags": [
+          "admin",
+          "tiktok connection"
+        ]
+      }
+    },
+    "/admin/tiktok-connection/connect": {
+      "post": {
+        "description": "Exchanges the `code` from TikTok's redirect and stores the shop, as `scripts.tiktok_connect` does. 400 `tiktok_code_missing`, `tiktok_state_mismatch` (not this account's link, used, or older than 30 minutes; start again), `tiktok_connect_failed` (TikTok refused: the code is used or expired, several shops without `shop_id`, \u2026). Audited.",
+        "operationId": "tiktok_connect_admin_tiktok_connection_connect_post",
+        "parameters": [
+          {
+            "description": "Token returned by POST /admin/shopee-config/unlock.",
+            "in": "header",
+            "name": "X-Config-Token",
+            "required": true,
+            "schema": {
+              "description": "Token returned by POST /admin/shopee-config/unlock.",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "X-Config-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TikTokConnectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TikTokConnectionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Configuration session invalid or expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Connect TikTok Shop with the seller's authorization",
+        "tags": [
+          "admin",
+          "tiktok connection"
         ]
       }
     },

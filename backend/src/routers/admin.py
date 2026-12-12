@@ -7,6 +7,7 @@ from fastapi.responses import StreamingResponse
 
 from .bom import bom_router
 from .admin_shopee import shopee_config_router
+from .admin_tiktok import tiktok_connection_router
 from .admin_tasks import tasks_router
 from .admin_orders import old_orders_router, orders_router, sync_router
 from .admin_dev import dev_router
@@ -55,6 +56,7 @@ logger = logging.getLogger("backend.routers.admin")
 router = APIRouter(prefix="/admin", tags=["admin"])
 router.include_router(bom_router)
 router.include_router(shopee_config_router)
+router.include_router(tiktok_connection_router)
 router.include_router(dev_router)
 router.include_router(imports_router)
 router.include_router(order_issues_router)

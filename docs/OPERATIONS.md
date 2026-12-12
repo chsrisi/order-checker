@@ -642,10 +642,11 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
 1. **In-Memory Dynamic Storage (Redis)**:
    - Live tokens are stored in Redis under `shopee:access_token` and `shopee:refresh_token`.
    - The backend automatically refreshes the `access_token` using the `refresh_token` when expired.
-   - The dev account views and updates tokens live at runtime in the console (Dev → Shopee, behind a password unlock; `/admin/shopee-config`) without restarting the service. Admins only see the server IP (Settings).
-   - **First tokens, or after the refresh token expired** (T11.4): in Dev → Shopee, unlock, then
-     "Authorize on Shopee". The shop owner logs in and approves; Shopee comes back to that page
-     with a one-time code already filled in; press Exchange. From the server shell instead:
+   - The dev account views and updates tokens live at runtime in the console (Dev → Marketplaces, behind a password unlock; `/admin/shopee-config`) without restarting the service. Admins only see the server IP (Settings).
+   - **First tokens, or after the refresh token expired** (T11.4): in Dev → Marketplaces, unlock,
+     then "Authorize on Shopee". The shop owner logs in and approves; Shopee comes back to that
+     page with a one-time code already filled in (or paste the whole address it sent you to);
+     press Exchange. From the server shell instead:
      `python -m scripts.shopee_get_token <code> [--shop-id N]` (prints only "saved"; if the sync
      had stopped after a token error, restart the server afterwards or save once from the
      console). This replaces the old `shopee_get_token.py` helper
@@ -682,6 +683,16 @@ Center: `TIKTOK_APP_KEY`, `TIKTOK_SERVICE_ID` in `.env`; the app secret in
 
 **Connecting, or renewing before the authorization ends** (every ~90 days; the server warns
 from 14 days before):
+
+In the console (dev account): **Dev → Marketplaces → TikTok Shop / Tokopedia**. Unlock with
+your password, press *Authorize on TikTok*, approve in Seller Center. If the app's **Redirect
+URL** in Partner Center is the console page (`https://<console host>/console/dev/marketplaces`),
+TikTok sends you back there with the code filled in (unlock again if the window ended); otherwise
+paste the whole address TikTok sent you to. Press Connect. The page shows the shop and the days
+left, never a token, and it is audited like the script (`tiktok.connect`). A Development Shop:
+paste the address from its console and tick *Development Shop*.
+
+From the server shell instead:
 
 ```bash
 docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.tiktok_connect

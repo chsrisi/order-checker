@@ -161,6 +161,11 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   (IMPLEMENTATION_PLAN §2); no questions open.
   Until it ships, the operations monitor can run the console at 80 % browser zoom; back to 100 %
   once it does.
+  Also on the branch: **Dev → Marketplaces** (was Dev → Shopee) with the TikTok Shop /
+  Tokopedia connect flow in the console. Open: the maintainer sends **Shopee's redirect address
+  format** (it differs slightly; the paste field reads `code` and `shop_id` for now), and may
+  set TikTok's **Redirect URL** in Partner Center to `https://<console host>/console/dev/marketplaces`
+  so the code fills in by itself (pasting works either way).
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:
