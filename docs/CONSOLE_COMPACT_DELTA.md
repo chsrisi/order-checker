@@ -52,3 +52,38 @@ Consequences:
 | Q9 | Ship 2–5 as a small patch before the compact pass, after `fix/console-frozen-lists` is merged? | Yes | ❓ | Now |
 | Q11 | The monitor's real page size: at 100 % zoom, in the browser's console (F12), `innerWidth + 'x' + innerHeight` | 1600×780 | ❓ | Before planning item 1 |
 | Q12 | On a phone, may buttons and rows shrink with the scale, or keep a minimum tap height (for example 32 px)? | Same scale, checked on a real phone; a floor only if taps miss | ❓ | Before planning item 1 |
+
+## Round 2 (2026-12-12): the rest answered
+
+| # | Decision | Status |
+|---|---|---|
+| Q11 | The monitor's page is **1600×750** at 100 % zoom (measured 839×750 with the browser's developer tools open beside it, which took the width) | ✅ |
+| Q3 | TikTok Shop mark: black in the light theme, white in the dark theme | ✅ |
+| Q4 | The texts of spec §3.4 as proposed | ✅ |
+| Q5 | *Sync orders*: option B, `POST /admin/orders/sync` with a result per marketplace, and a message that says what happened | ✅ |
+| Q6 | The timestamp probe is run on the server once it exists | ✅ |
+| Q7 | "Our order created" = the ready-to-ship time from the marketplace times, our first-seen time kept beside it. For now it only tells whether an order is still inside the day's operating hours or is carried over to the next day; first seen would do for that too, since an order after 21:00 is next-day work anyway | ✅ |
+| Q8 | Console only; the operator app doesn't show it | ✅ |
+| Q9 | Items 2–5 are built first, committed locally; everything (frozen lists, this spec, all of step 19) goes to `dev` as **one PR** | ✅ |
+| Q12 | Phone: the same scale, checked on a real phone; a minimum tap height only if taps miss | ✅ |
+
+Consequences:
+
+- **Acceptance page size: 1600×750** (replaces round 1's "real page size"). Today the Orders
+  header stack takes 266 / 750 = 35 % without banners and 469 / 750 = 63 % with the Shopee IP
+  banner and one alert; at 80 % alone 28 % / 50 %. The targets stay ≤ 20 % / ≤ 25 %, so the
+  header rework (spec option C) is needed.
+- **Q7's use sets the precision needed:** minutes don't matter, the day does. Where the rule from
+  the marketplace times is unsure for an order, `ready_at` falls back to first seen. The card shows
+  the time; nothing is carried over automatically (Q13).
+- **One branch, one PR:** `feat/console-compact`, off `fix/console-frozen-lists`, with the spec
+  and delta commits; step 19's tasks land on it one by one, each on the maintainer's go-ahead.
+- The backend changes (sync endpoint, order times) bump the backend to **1.1.0**; the console
+  is already at 0.2.1 on this branch and moves to **0.3.0** with the compact pass (a visible
+  change to every page).
+
+### Open questions
+
+| # | Question | Working default | Status | Needed |
+|---|---|---|---|---|
+| Q13 | Should the card or the list also *mark* carried-over orders (ready after the day's cut-off), and what is the cut-off? | No mark yet; the card shows the time only. Cut-off, if wanted later: the start of the sync's night pause (21:00) | ❓ | Before T19.3's card part |
