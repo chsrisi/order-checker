@@ -91,15 +91,14 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 
 | Task | Status | Built so far | What is left |
 |---|---|---|---|
-| T6.15 | doing | The v2 operator screens, rebuilt (T6.15a–e; Delta 5 Q26). | ✔? Close it: T6.15d (Finder round 1) is the Finder tray (T13.4, V2_STOCK_DELTA round 3), and the old "Client v2" list was folded into T6.11/T6.15 and never ticked item by item (TODO.md §2.1). |
 | T7.11 | todo | The Vue console covers what the Flutter admin did (checked 2026-12-01). | Retire the Flutter admin (`frontend/admin/`) with the v1 clean-up after v3 (MARKETPLACE_DELTA Round 10). |
 | T11.4 | built, acceptance open | Shopee credentials dev-only, code exchange from the console (2026-12-04). | On the server: a real Shopee code exchange, and whether Shopee accepts the console URL as `redirect`. |
 | T11.6 | built, acceptance open | The workbook import (console and script, dry run = apply rolled back; 2026-12-04). | The maintainer's dry run on a copy of real data before the first apply; with T18.7's checks now. |
 | T12.1 | built, acceptance open | A claim of an unknown SN asks Shopee for it alone (2026-12-04). | On the server: claim a made-up SN (404, one `shopee.claim_lookup` `found: false`); later, an order older than 2 days. |
-| T13.8 | built, acceptance open (build 9 / 2.5.0) | The warehouse map on Android: Finder tray map, floor chips, labels (2026-12-04). | The maintainer's UX acceptance, then the floor trial on the MT67 with `WAREHOUSE_MAP` on. Not built: the optional *Full map* screen (MQ1). |
-| T17.6 | doing | Console Finder tray docs (UX.md §3.6). | The maintainer's UX acceptance at both widths (after the v0.11.1 deploy, which fixes the `/v2` proxy); then archive the spec and delta, remove the TODO item and the backlog row. |
+| T13.8 | built, acceptance open (build 9 / 2.5.0) | The warehouse map on Android: Finder tray map, floor chips, labels (2026-12-04). | `WAREHOUSE_MAP` is on in production. The maintainer's UX acceptance, then the floor trial on the MT67 on device day 3. Not built: the optional *Full map* screen (MQ1). |
+| T17.6 | doing | Console Finder tray docs (UX.md §3.6). | The maintainer's UX acceptance at both widths (best after the v1.0.0 deploy: v0.11.1 fixed the `/v2` proxy, v1.0.0 carries #74's map and layout fixes found on it); then archive the spec and delta. The TODO §5 item and the backlog row were removed on 2026-12-12 (built, only the acceptance waits). |
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
-| T18.11 | blocked | — | MQ8: a real Tokopedia label, on the next device day. |
+| T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T18.12 | doing | The v3 runbook section (DEPLOY_RUNBOOK §4 "v3"); a rollback no longer blocks the next deploy (2026-12-12). | The stages, each on the maintainer's go-ahead: SKUs and dry run, deploy with the sync off, connect, shadow, operators, on, scanner app 3.0.0 (build 11). |
 
 ---
@@ -119,7 +118,7 @@ are settled.
 - Accept left: the maintainer's dry run of the real workbook on the server; what it reports is
   fixed in the workbook or becomes a follow-up.
 
-**T18.11 Claiming from a Tokopedia label** (blocked: MQ8, device day)
+**T18.11 Claiming from a Tokopedia label** (blocked: MQ8, device day 3)
 - Goal: one scan of the label claims the order.
 - Change: none if the label carries the order id as a barcode. Otherwise claiming also accepts a
   tracking number we have stored.
@@ -155,10 +154,9 @@ T17.1–T17.5 are done and archived (2026-12-12).
 
 Their full task text is in the 2026-12-12 archive; what is left is in §2.
 
-- **T6.15** v2 operator screens: close or say what keeps it open.
 - **T7.11** Retire the Flutter admin: with the v1 clean-up after v3.
 - **T11.4** Shopee code exchange, **T11.6** workbook import, **T12.1** claim lookup: server checks.
-- **T13.8** Android warehouse map: UX acceptance and the floor trial.
+- **T13.8** Android warehouse map: UX acceptance and the floor trial (device day 3).
 
 ---
 
