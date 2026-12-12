@@ -44,6 +44,14 @@ OLD_FK = "bom_details_marketplace_shopee_id_fkey"
 NEW_FK = "fk_listing_bom_parts_listing"
 
 
+def _ddl(statement: str) -> None:
+    """Run a statement built from this migration's own constants (TABLES, BOMS, PARTS, the
+    constraint names) or from index names read from the catalog: no input reaches it, and DDL
+    can't take identifiers as bound parameters."""
+    # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query -- identifiers are constants of this migration or catalog names, no input
+    op.execute(statement)
+
+
 def _rename_indexes(old: str, new: str, schema: str, table: str) -> None:
     """Plain indexes named after the table follow it, so models and database agree."""
     names = (
@@ -59,7 +67,7 @@ def _rename_indexes(old: str, new: str, schema: str, table: str) -> None:
         .all()
     )
     for name in names:
-        op.execute(f'ALTER INDEX "{schema}"."{name}" RENAME TO "{new + name[len(old) :]}"')
+        _ddl(f'ALTER INDEX "{schema}"."{name}" RENAME TO "{new + name[len(old) :]}"')
 
 
 def _drop_schema_if_ours(schema: str) -> None:
@@ -76,7 +84,7 @@ def _drop_schema_if_ours(schema: str) -> None:
         .scalar()
     )
     if owned:
-        op.execute(f'DROP SCHEMA "{schema}"')
+        _ddl(f'DROP SCHEMA "{schema}"')
 
 
 # The old version never reads `marketplace`. A downgrade writes `v3:<source>` there for a listing
@@ -92,9 +100,10 @@ def upgrade() -> None:
             sa.text(
                 "SELECT DISTINCT marketplace FROM warehouse.bom_headers_marketplace"
                 " WHERE lower(trim(coalesce(marketplace, ''))) NOT IN ('', 'shopee')"
-                f" AND marketplace !~ '{BACK_TAG}'"
+                " AND marketplace !~ :tag"
                 " ORDER BY 1 LIMIT 10"
-            )
+            ),
+            {"tag": BACK_TAG},
         )
         .scalars()
         .all()
@@ -107,9 +116,9 @@ def upgrade() -> None:
 
     op.execute("CREATE SCHEMA IF NOT EXISTS marketplace")
     for schema, table, new_schema, new_table in TABLES:
-        op.execute(f"ALTER TABLE {schema}.{table} SET SCHEMA {new_schema}")
+        _ddl(f"ALTER TABLE {schema}.{table} SET SCHEMA {new_schema}")
         if table != new_table:
-            op.execute(f"ALTER TABLE {new_schema}.{table} RENAME TO {new_table}")
+            _ddl(f"ALTER TABLE {new_schema}.{table} RENAME TO {new_table}")
         _rename_indexes(
             f"ix_{schema}_{table}", f"ix_{new_schema}_{new_table}", new_schema, new_table
         )
@@ -123,29 +132,27 @@ def upgrade() -> None:
         " ALTER model_id TYPE varchar USING nullif(model_id, 0)::text"
     )
 
-    op.execute(f"ALTER TABLE warehouse.bom_details_marketplace DROP CONSTRAINT {OLD_FK}")
+    _ddl(f"ALTER TABLE warehouse.bom_details_marketplace DROP CONSTRAINT {OLD_FK}")
     op.execute("ALTER TABLE warehouse.bom_headers_marketplace RENAME TO listing_boms")
     op.execute("ALTER TABLE warehouse.bom_details_marketplace RENAME TO listing_bom_parts")
     for table in (BOMS, PARTS):
-        op.execute(f"ALTER TABLE {table} RENAME shopee_id TO listing_id")
-        op.execute(f"ALTER TABLE {table} ALTER listing_id TYPE varchar USING listing_id::text")
-        op.execute(f"ALTER TABLE {table} ADD source varchar")
+        _ddl(f"ALTER TABLE {table} RENAME shopee_id TO listing_id")
+        _ddl(f"ALTER TABLE {table} ALTER listing_id TYPE varchar USING listing_id::text")
+        _ddl(f"ALTER TABLE {table} ADD source varchar")
     # A row a downgrade tagged keeps its source (see BACK_TAG); every other row was Shopee's.
     op.execute(
-        f"UPDATE {BOMS} SET source = CASE WHEN marketplace ~ '{BACK_TAG}'"
-        " THEN substr(marketplace, 4) ELSE 'shopee' END"
+        sa.text(
+            "UPDATE warehouse.listing_boms SET source = CASE WHEN marketplace ~ :tag"
+            " THEN substr(marketplace, 4) ELSE 'shopee' END"
+        ).bindparams(tag=BACK_TAG)
     )
-    op.execute(
-        f"UPDATE {PARTS} p SET source = b.source FROM {BOMS} b WHERE b.listing_id = p.listing_id"
-    )
+    _ddl(f"UPDATE {PARTS} p SET source = b.source FROM {BOMS} b WHERE b.listing_id = p.listing_id")
     for table in (BOMS, PARTS):
-        op.execute(f"ALTER TABLE {table} ALTER source SET NOT NULL")
-    op.execute(f"ALTER TABLE {BOMS} DROP CONSTRAINT bom_headers_marketplace_pkey")
-    op.execute(
-        f"ALTER TABLE {BOMS} ADD CONSTRAINT listing_boms_pkey PRIMARY KEY (source, listing_id)"
-    )
-    op.execute(f"ALTER TABLE {BOMS} DROP COLUMN marketplace")
-    op.execute(
+        _ddl(f"ALTER TABLE {table} ALTER source SET NOT NULL")
+    _ddl(f"ALTER TABLE {BOMS} DROP CONSTRAINT bom_headers_marketplace_pkey")
+    _ddl(f"ALTER TABLE {BOMS} ADD CONSTRAINT listing_boms_pkey PRIMARY KEY (source, listing_id)")
+    _ddl(f"ALTER TABLE {BOMS} DROP COLUMN marketplace")
+    _ddl(
         f"ALTER TABLE {PARTS} ADD CONSTRAINT {NEW_FK} FOREIGN KEY (source, listing_id)"
         f" REFERENCES {BOMS} (source, listing_id)"
     )
@@ -174,24 +181,24 @@ def downgrade() -> None:
         schema="warehouse",
     )
 
-    op.execute(f"ALTER TABLE {PARTS} DROP CONSTRAINT {NEW_FK}")
-    op.execute(f"ALTER TABLE {BOMS} ADD marketplace varchar")
-    op.execute(
+    _ddl(f"ALTER TABLE {PARTS} DROP CONSTRAINT {NEW_FK}")
+    _ddl(f"ALTER TABLE {BOMS} ADD marketplace varchar")
+    _ddl(
         f"UPDATE {BOMS} SET marketplace = CASE WHEN source = 'shopee' THEN 'SHOPEE'"
         " ELSE 'v3:' || source END"
     )
-    op.execute(f"ALTER TABLE {BOMS} DROP CONSTRAINT listing_boms_pkey")
+    _ddl(f"ALTER TABLE {BOMS} DROP CONSTRAINT listing_boms_pkey")
     for table in (BOMS, PARTS):
-        op.execute(f"ALTER TABLE {table} DROP COLUMN source")
-        op.execute(f"ALTER TABLE {table} ALTER listing_id TYPE bigint USING listing_id::bigint")
-        op.execute(f"ALTER TABLE {table} RENAME listing_id TO shopee_id")
-    op.execute(f"ALTER TABLE {BOMS} RENAME TO bom_headers_marketplace")
-    op.execute(f"ALTER TABLE {PARTS} RENAME TO bom_details_marketplace")
+        _ddl(f"ALTER TABLE {table} DROP COLUMN source")
+        _ddl(f"ALTER TABLE {table} ALTER listing_id TYPE bigint USING listing_id::bigint")
+        _ddl(f"ALTER TABLE {table} RENAME listing_id TO shopee_id")
+    _ddl(f"ALTER TABLE {BOMS} RENAME TO bom_headers_marketplace")
+    _ddl(f"ALTER TABLE {PARTS} RENAME TO bom_details_marketplace")
     op.execute(
         "ALTER TABLE warehouse.bom_headers_marketplace"
         " ADD CONSTRAINT bom_headers_marketplace_pkey PRIMARY KEY (shopee_id)"
     )
-    op.execute(
+    _ddl(
         f"ALTER TABLE warehouse.bom_details_marketplace ADD CONSTRAINT {OLD_FK}"
         " FOREIGN KEY (shopee_id) REFERENCES warehouse.bom_headers_marketplace (shopee_id)"
     )
@@ -210,6 +217,6 @@ def downgrade() -> None:
             f"ix_{new_schema}_{new_table}", f"ix_{schema}_{table}", new_schema, new_table
         )
         if table != new_table:
-            op.execute(f"ALTER TABLE {new_schema}.{new_table} RENAME TO {table}")
-        op.execute(f"ALTER TABLE {new_schema}.{table} SET SCHEMA {schema}")
+            _ddl(f"ALTER TABLE {new_schema}.{new_table} RENAME TO {table}")
+        _ddl(f"ALTER TABLE {new_schema}.{table} SET SCHEMA {schema}")
     _drop_schema_if_ours("marketplace")
