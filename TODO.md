@@ -81,7 +81,6 @@ A look in the console or on the emulator.
 | Task | Tracker status | What is left |
 |---|---|---|
 | T13.8 | built, acceptance open (build 9) | `WAREHOUSE_MAP` is on in production. Your UX acceptance, then the floor trial on the MT67 on device day 3. Not built: the optional *Full map* screen (MQ1). |
-
 | T17.6 | doing | Console Finder tray: built and shipped, only your UX acceptance at both widths is left, best after the v1.0.0 deploy (it carries #74's map and layout fixes); on the server the tray should show the map on desktop **and** on a phone. Then archive `docs/CONSOLE_FINDER_TRAY_SPEC.md` and `_DELTA.md`. |
 
 ### 2.4 Waiting for v3, or for device day 3
