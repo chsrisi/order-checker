@@ -77,7 +77,6 @@ const columns = computed<DataTableColumns<ConsoleAccount>>(() => [
   <FrozenPage>
     <template #header>
       <div class="title-row">
-        <NText strong class="title">{{ t('nav.accounts') }}</NText>
         <NButton type="primary" size="small" @click="creating = true">{{ t('dev.accounts.new') }}</NButton>
       </div>
       <NAlert v-if="accounts.error" type="error" style="margin-bottom: 12px">{{ accounts.error }}</NAlert>
@@ -121,12 +120,9 @@ const columns = computed<DataTableColumns<ConsoleAccount>>(() => [
 .title-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   margin-bottom: 8px;
-}
-.title {
-  font-size: 18px;
 }
 .cards {
   display: grid;

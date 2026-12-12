@@ -27,14 +27,16 @@ function warningText(w: MarketplaceWarning): string {
       {{ warningText(w) }}
     </NAlert>
 
-    <NAlert v-if="attention.any" type="warning" :title="t('attention.title')" data-test="attention-banner">
+    <!-- one line (T19.4): the title leads the summary instead of a row of its own -->
+    <NAlert v-if="attention.any" type="warning" data-test="attention-banner">
       <div class="summary">
         <span>
+          <strong>{{ t('attention.title') }}:</strong>
           {{ t('attention.summary', { count: attention.orderCount }) }}
           <template v-if="attention.issues.length"> · {{ t('attention.issueCount', { count: attention.issues.length }) }}</template>
           <template v-if="attention.unmapped.length"> · {{ t('attention.unmappedCount', { count: attention.unmapped.length }) }}</template>
         </span>
-        <NButton size="small" secondary data-test="attention-toggle" @click="attention.open = !attention.open">
+        <NButton size="tiny" secondary data-test="attention-toggle" @click="attention.open = !attention.open">
           {{ attention.open ? t('attention.hide') : t('attention.show') }}
         </NButton>
       </div>
@@ -80,8 +82,8 @@ function warningText(w: MarketplaceWarning): string {
 .attention {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 6px;
+  margin-bottom: var(--oc-gap);
 }
 .attention:empty {
   display: none;

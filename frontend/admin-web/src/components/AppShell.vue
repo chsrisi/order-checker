@@ -28,6 +28,8 @@ import { usePolling } from '../lib/usePolling'
 import { dashboard, visibleGroups, type NavPage } from '../nav'
 import { useIsMobile } from '../lib/useIsMobile'
 import { themeModes, useTheme, type ThemeMode } from '../lib/theme'
+import { sizeModes, useSize, type SizeMode } from '../lib/size'
+import { tokenPx } from '../lib/tokens'
 import { languages, t, useLanguage, type Key, type Lang } from '../i18n'
 import { CONSOLE_VERSION } from '../lib/version'
 
@@ -73,6 +75,8 @@ const liveTag = computed(() =>
       : { type: 'error' as const, text: t('shell.offline') },
 )
 const theme = useTheme()
+const size = useSize()
+const siderWidth = computed(() => tokenPx('sideWidth', size.factor.value))
 const language = useLanguage()
 const accountMenu = computed(() => [
   { key: 'about', label: t('shell.serverInfo') },
@@ -80,6 +84,11 @@ const accountMenu = computed(() => [
     key: 'theme',
     label: t('shell.theme'),
     children: themeModes.map((m) => ({ key: `theme:${m.key}`, label: `${theme.mode.value === m.key ? '✓ ' : ''}${t(m.labelKey)}` })),
+  },
+  {
+    key: 'size',
+    label: t('shell.size'),
+    children: sizeModes.map((s) => ({ key: `size:${s}`, label: `${size.size.value === s ? '✓ ' : ''}${s} %` })),
   },
   {
     key: 'language',
@@ -91,6 +100,7 @@ const accountMenu = computed(() => [
 ])
 async function onAccount(key: string) {
   if (key.startsWith('theme:')) theme.setMode(key.slice('theme:'.length) as ThemeMode)
+  else if (key.startsWith('size:')) size.setSize(Number(key.slice('size:'.length)) as SizeMode)
   else if (key.startsWith('lang:')) {
     // Saved to the account; on failure the language stays as it was (P-42).
     try {
@@ -113,7 +123,13 @@ async function onAccount(key: string) {
     <NLayoutHeader bordered class="header">
       <div class="header-left">
         <NButton v-if="mobile" quaternary size="small" :aria-label="t('shell.menu')" @click="drawer = true">☰</NButton>
-        <NText strong>{{ mobile ? title : t('shell.appTitle') }}</NText>
+        <NText v-if="mobile" strong>{{ title }}</NText>
+        <!-- desktop: the app, then the page, so pages need no title row of their own (T19.4) -->
+        <template v-else>
+          <NText strong>{{ t('shell.appTitle') }}</NText>
+          <NText depth="3">/</NText>
+          <NText strong data-test="page-title">{{ title }}</NText>
+        </template>
       </div>
       <div class="header-right">
         <NButton v-if="requests.open.length" size="small" type="warning" @click="router.push({ name: 'dashboard' })">
@@ -126,11 +142,11 @@ async function onAccount(key: string) {
       </div>
     </NLayoutHeader>
     <NLayout has-sider class="body">
-      <NLayoutSider v-if="!mobile" bordered :width="210" content-style="display: flex; flex-direction: column; min-height: 100%">
+      <NLayoutSider v-if="!mobile" bordered :width="siderWidth" content-style="display: flex; flex-direction: column; min-height: 100%">
         <NMenu class="nav-menu" :options="menu" :value="active" />
         <NText depth="3" class="version" data-test="console-version">{{ t('shell.version', { version: CONSOLE_VERSION }) }}</NText>
       </NLayoutSider>
-      <NLayoutContent :content-style="{ padding: mobile ? '12px' : '20px' }">
+      <NLayoutContent :content-style="{ padding: mobile ? 'var(--oc-pad-phone)' : 'var(--oc-pad)' }">
         <ShopeeIpBanner v-if="account.can('shopee.ip')" />
         <slot />
       </NLayoutContent>
@@ -149,8 +165,8 @@ async function onAccount(key: string) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 12px;
-  height: 48px;
+  padding: 0 var(--oc-gap);
+  height: var(--oc-bar-h);
   box-sizing: border-box;
 }
 .header-left,
@@ -160,7 +176,7 @@ async function onAccount(key: string) {
   gap: 8px;
 }
 .body {
-  height: calc(100% - 48px);
+  height: calc(100% - var(--oc-bar-h));
 }
 /* The sidebar is a flex column so the version sits at the bottom. The menu must not shrink to
    the space above it: it clips its own items (overflow hidden) and the sidebar never scrolls
@@ -170,7 +186,7 @@ async function onAccount(key: string) {
 }
 .version {
   margin-top: auto;
-  padding: 12px 20px;
-  font-size: 12px;
+  padding: var(--oc-gap) var(--oc-pad);
+  font-size: var(--oc-font-small);
 }
 </style>

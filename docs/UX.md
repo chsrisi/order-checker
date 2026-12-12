@@ -64,6 +64,12 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 - **Every page works on desktop and phone.** Below 768 px (`useIsMobile`) tables become cards
   (or scroll sideways when they are a secondary detail table) and filters stack full width.
   A page is checked at 390 px and at desktop width before it is done.
+- **Size** (T19.4; CONSOLE_COMPACT_DELTA rounds 1 and 3): everything (text, controls, menu,
+  top bar, padding) is drawn at one factor, chosen per browser in the account menu like the theme:
+  70, **80 (default)**, 90 or 100 % (the console's size before). The same sizes on both widths.
+  Built from `lib/tokens.ts`: Naive UI's sizes scaled through `themeOverrides`, ours as CSS
+  variables (`--oc-bar-h`, `--oc-pad`, `--oc-font`, …). A page sets no fixed pixel sizes of its
+  own; it uses the variables.
 - **Frozen lists** (2026-12-12; first on the Stock tab, CONSOLE_FINDER_TRAY_DELTA round 4): on
   every page or tab with a list, the page's header (title, toolbar, filters, alerts), its footer
   (pagination, *Load more*, *Show revoked*, *Close…*) and the table's header row stay in place;
@@ -194,7 +200,9 @@ Groups and pages (`src/nav.ts`): **Dashboard** · **Administration**: Workers, D
 **Operations**: Orders, Tasks · **Warehouse**: Stock & finder, Import · **Dev** (dev account):
 Accounts, Shopee, Logs, Audit log. Indonesian names: Administrasi (Pekerja, Perangkat,
 Pengaturan), Operasional (Pesanan, Tugas), Gudang (Stok & cari barang); Dashboard stays English.
-The account menu has Theme and Language.
+The account menu has Theme, Size and Language. The top bar names the app and the page on the
+desktop (*Order Checker Console / Orders*), the page alone on a phone; pages have no title row of
+their own. The Shopee IP banner is one line (title, IP, *Copy*, *Details* for the explanation, ✕).
 
 ### 3.1 Dashboard
 
@@ -226,8 +234,8 @@ The account menu has Theme and Language.
 
 - **Needs attention** (T18.8), above the tabs at every width: devs first get red alerts about the
   marketplace connections; then, for every console account while something blocks an order, one
-  amber banner (*Orders need attention: n orders can't go ahead as they are · sync problems ·
-  lines that match no item*) with *Show*. The list is cards in a wrapping grid (one column on a
+  amber one-line banner (*Orders need attention: n orders can't go ahead as they are · sync
+  problems · lines that match no item*) with *Show*. The list is cards in a wrapping grid (one column on a
   phone): order number, marketplace, what is wrong, since when; for a line, its listing name,
   quantity, SKU and listing id, and a hint on how to fix it.
 - **Marketplace** (T18.9): every order card, paired row and history row carries a small outlined

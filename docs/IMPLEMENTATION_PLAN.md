@@ -101,9 +101,8 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T19.2 | todo | — | Timestamp probe for Shopee and TikTok Shop orders; the maintainer runs it on the server. |
 | T19.3 | todo | — | Order times (`ready_at` and the rest) stored by both syncs; *Our order created* on the console card. |
-| T19.4 | todo | — | Size tokens at 80 % and the shell (top bar, sidebar, banners). |
 | T19.5 | todo | — | Orders header on two rows; acceptance at 1600×750. |
-| T19.6 | todo | — | Every other page at the new density, both widths; UX.md rule; console 0.3.0. |
+| T19.6 | todo | — | Every other page at the new density, both widths; spec and delta archived. |
 | T18.12 | doing | The v3 runbook section (DEPLOY_RUNBOOK §4 "v3"); a rollback no longer blocks the next deploy (2026-12-12). | The stages, each on the maintainer's go-ahead: SKUs and dry run, deploy with the sync off, connect, shadow, operators, on, scanner app 3.0.0 (build 11). |
 
 ---
@@ -164,7 +163,7 @@ widths, with a lighter Orders header, and four small fixes (sidebar scroll, TikT
 Tokopedia texts, *Sync orders*), plus the time an order became ready to ship. Everything lands
 on `feat/console-compact` and goes to `dev` as **one PR** with the frozen-lists change and the
 spec (delta Q9), each task on the maintainer's go-ahead. Backend 1.1.0, console 0.3.0. T19.1
-is done and archived (2026-12-12).
+and T19.4 are done and archived (2026-12-12).
 
 Planning defaults:
 
@@ -220,34 +219,25 @@ Planning defaults:
 - Accept: definition of done; on the server after deploy, the card's time matches Seller Centre
   for a few orders.
 
-**T19.4 Size tokens and the shell** (Q1, Q2, Q12)
-- Goal: the console at 100 % zoom looks like today's at 80 %, and the size can be changed.
-- Refs: spec §3.1 options A and C (shell part), P-287, P-291, P-293.
-- Change: `lib/size.ts` (the setting, like `lib/theme.ts`) and the tokens built from its factor:
-  `themeOverrides` in `App.vue` and CSS variables on the root; *Size* in the account menu; `AppShell.vue` top
-  bar, sidebar and drawer on the tokens; `ShopeeIpBanner` and the attention alerts as one-line
-  strips with *Details*; on desktop the page title in the top bar. Hand-set sizes in the shell
-  move to the tokens.
-- Tests: the overrides hold the 0.8 values by default and follow the setting; the setting is kept
-  and read back like the theme; banners fold; existing shell tests.
-- Accept: at 1600×750 and 390 px the shell matches today's at 80 % (screenshots side by side).
-
 **T19.5 Orders header** (spec option C)
 - Goal: the Orders header stack ≤ 20 % of 1600×750 without banners, ≤ 25 % with one.
 - Change: the paired head on two rows (title, *Sync orders*, search and type chips; couriers,
   toggle, counts; the scans column the same), tab bar at the token height; the phone Orders and
-  Outbound heads the same way.
+  Outbound heads the same way. The Orders components' fixed sizes (16 px titles, 13 px count
+  lines, the switch label) onto the tokens: at 80 % their head is still 130 px where today's at
+  80 % zoom is 109 px (T19.4's measurement).
 - Tests: the head's structure; measured in a browser at 1600×750.
 - Accept: the measurements, and the maintainer on the operations monitor.
 
 **T19.6 Every other page, and close** (Q2)
 - Goal: every page at the new density; the step closed.
-- Change: hand-set sizes in all views and components onto the tokens; UX.md §1.3 density rule;
-  console 0.3.0; spec and delta archived (planning flow step 6).
+- Change: hand-set sizes in all views and components onto the tokens (UX.md §1.3 *Size* says
+  pages use the variables); spec and delta archived (planning flow step 6). Console 0.3.0 since
+  T19.4.
 - Tests: existing view tests; every page checked at 1600×750 and 390 px.
 - Accept: definition of done; the maintainer's acceptance on the monitor and a phone.
 
-Dependencies: T19.2 → T19.3; T19.4 → T19.5 → T19.6 (T19.1 done).
+Dependencies: T19.2 → T19.3; T19.5 → T19.6 (T19.1, T19.4 done).
 
 ### Earlier steps: acceptance and close-out left
 

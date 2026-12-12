@@ -653,6 +653,7 @@ export const id = {
   'shell.classic': "Admin klasik",
   'shell.connecting': "Menghubungkan…",
   'shell.console': "Konsol",
+  'shell.details': "Rincian",
   'shell.language': "Bahasa",
   'shell.live': "Live",
   'shell.loginRequests': "{n} permintaan masuk",
@@ -660,6 +661,7 @@ export const id = {
   'shell.menu': "Menu",
   'shell.offline': "Offline",
   'shell.serverInfo': "Info server",
+  'shell.size': "Ukuran",
   'shell.theme': "Tema",
   // shopeeIp
   'shopeeIp.body': "Sejak {since}, Shopee menolak setiap panggilan dari IP ini, jadi pesanan tidak tersinkron. Tambahkan ke IP whitelist di Shopee Open Platform (App → IP whitelist); peringatan ini hilang pada panggilan berikutnya yang diterima Shopee.",

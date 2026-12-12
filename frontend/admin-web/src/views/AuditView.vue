@@ -28,7 +28,6 @@ const columns = computed<DataTableColumns<AuditEntry>>(() => [
   <FrozenPage>
     <template #header>
       <div class="title-row">
-        <NText strong class="title">{{ t('nav.audit') }}</NText>
         <NButton size="small" @click="store.loadAudit()">{{ t('dev.audit.refresh') }}</NButton>
       </div>
       <NAlert v-if="store.auditError" type="error" style="margin-bottom: 12px">{{ store.auditError }}</NAlert>
@@ -55,12 +54,9 @@ const columns = computed<DataTableColumns<AuditEntry>>(() => [
 .title-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   margin-bottom: 8px;
-}
-.title {
-  font-size: 18px;
 }
 .cards {
   display: grid;

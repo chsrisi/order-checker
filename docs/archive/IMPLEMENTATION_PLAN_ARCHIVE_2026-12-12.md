@@ -6,7 +6,7 @@
 > maintained. The tasks still open that day (rows marked *continued*) are carried in
 > [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md), which wins over this file; their text
 > here is as it stood. Pending work outside the plan: [TODO.md](../../TODO.md).
-> Appended the same day: step 19's finished tasks (T19.1), under their own heading and in the
+> Appended the same day: step 19's finished tasks (T19.1, T19.4), under their own heading and in the
 > tracker, as plan §1.4 says.
 
 Status (2026-12-05): **v2 is closed** ([V2_DELTA](V2_DELTA.md) Delta 18). Steps 0–13
@@ -2470,6 +2470,18 @@ Intro, planning defaults P-287–P-292 and the open tasks are in
   `check:api`.
 - Accept: definition of done; the sidebar scrolls at 1366×500.
 
+**T19.4 Size tokens and the shell** (Q1, Q2, Q12)
+- Goal: the console at 100 % zoom looks like today's at 80 %, and the size can be changed.
+- Refs: spec §3.1 options A and C (shell part), P-287, P-291, P-293.
+- Change: `lib/size.ts` (the setting, like `lib/theme.ts`) and the tokens built from its factor:
+  `themeOverrides` in `App.vue` and CSS variables on the root; *Size* in the account menu; `AppShell.vue` top
+  bar, sidebar and drawer on the tokens; `ShopeeIpBanner` and the attention alerts as one-line
+  strips with *Details*; on desktop the page title in the top bar. Hand-set sizes in the shell
+  move to the tokens.
+- Tests: the overrides hold the 0.8 values by default and follow the setting; the setting is kept
+  and read back like the theme; banners fold; existing shell tests.
+- Accept: at 1600×750 and 390 px the shell matches today's at 80 % (screenshots side by side).
+
 ## 5. Backlog (not scheduled)
 
 **Moved to [TODO.md](../../TODO.md) §6 (parked) and §7 (backlog) on 2026-12-05**, when v2 closed
@@ -2694,3 +2706,4 @@ same change as the task.
 | T18.12 | doing → **still open on 2026-12-12, continued in [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md)** | 2026-12-12: runbook section *v3: Tokopedia and TikTok Shop orders* (DEPLOY_RUNBOOK §4): stage 0 (SKUs, workbook dry run, empty secret file, `.env` with `TIKTOK_SYNC=off`), 1 deploy with the sync off (rollback revision `a8c2e4f6b1d3`), 2 connect, 3 shadow for a day (what to compare in `tiktok.sync.done`), 4 tell operators, 5 on (rollback becomes `off`), 6 scanner app once settled. Found while writing it: a rollback after TikTok listing BOMs were imported would have blocked the next deploy (the downgrade wrote `TIKTOK`, which the upgrade refuses). The downgrade now writes `v3:<source>` and the upgrade takes exactly that back, parts included (`test_marketplace_schema_round_trip_keeps_tiktok_listing_boms`, fails without the fix); migration gate passed. Accept: the maintainer's go-ahead at each stage. |
 | T18.13 | done | 2026-12-12: SYSTEM_REFERENCE (history `platform`, import `MarketPlace` column and checks, console marketplaces §12.3, new §12.5 Android mark), KNOWN_LIMITATIONS #20 (what the sync leaves out), PROJECT index, TODO.md (one pending list for step 18; the backlog line removed). Archived with banners and a README section: MARKETPLACE_REVIEW, MARKETPLACE_SANDBOX_SPEC and its findings template. MARKETPLACE_DELTA and MARKETPLACE_SANDBOX_FINDINGS stay active until MQ8 and the live observations are settled (TODO.md). Every relative link in `docs/` checked; 12 links broken since earlier archive moves (`V2_UX`, `V2_SERVER_ADDRESS`) fixed on the way. |
 | T19.1 | done | 2026-12-12: sidebar menu `flex-shrink: 0` (`AppShell.vue`, sidebar and drawer): it shrank to the space above the version line and clipped its items, so the sidebar never scrolled. TikTok Shop mark `#000` / `#fff` by resolved theme (`MarketplaceMark.vue`). `paired.strayNote`, `close.strays`, `history.scanLeft` reworded and `day.straysNote` removed (EN, ID), two comments. `POST /admin/orders/sync` (`admin_orders.sync_router`, no old name; `tiktok.sync.sync_for_console()` → ok/shadow/recent/running/off/failed, `_run_locked` shared with `sync_now`, `_last_ok`; Shopee with `refresh`, a 502/503 reported as `shopee: failed` + code); `OrderSyncResponse`; console `stores/orders.sync()` posts it and keeps the list when Shopee failed, `lib/orders.syncMessage` (green / amber / red, one part per connection). Backend 1.1.0. Tests: `test_admin_order_sync.py` (12), `smallFixes.test.ts` (6). Ruff, ty, 1256 pytest with PostgreSQL, 301 Vitest, typecheck, lint, `check:api`; `route_roles.json` +1, `admin.json`/`schema.d.ts` grown, `v2.json` and both client contracts unchanged. Checked in Firefox: the sidebar scrolls at 1366×500 (last item from 750–792 px to 409–451 px). Not run against a real server (the TikTok outcomes are unit-tested). |
+| T19.4 | done | 2026-12-12: `lib/size.ts` (70/80/90/100 %, default 80, `oc.console.size`, like the theme; delta round 3) and `lib/tokens.ts`: Naive `themeOverrides` built by scaling every pixel-length variable of every component's `self()` (85 components, 628 values; colours and radii untouched, so one set for both themes; text to 0.1 px) plus CSS variables on `<html>` (`--oc-bar-h`, `--oc-side-w`, `--oc-pad`, `--oc-pad-phone`, `--oc-font`, …). *Size* in the account menu. `AppShell`: top bar, sidebar width, content padding and version line on the tokens; on desktop the top bar shows *Order Checker Console / page* and Accounts, Audit and Logs dropped their title rows. Shopee IP banner one line (title, IP, Copy, Details, ✕); the attention banner one line (title leads the summary). `useFillHeight` and the phone sticky offsets (FrozenPage, Stock toolbar) read the padding tokens. Console 0.3.0. Tests: `size.test.ts` (5), `shell.test.ts` (5). 311 Vitest, typecheck, lint, build (+11 kB main chunk). Checked in Firefox at 1600×750: old console at 80 % device scale vs new at 100 %: top bar 38 px both, tab bar 54–88 both, menu items 34 both, text 11.2 px; with the Shopee IP banner and one alert the tab bar starts at 150 px (271 before). Phone 390 px at the tokens. Left for T19.5: the Orders components' own fixed sizes (head 130 px vs 109 px). |

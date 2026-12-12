@@ -406,10 +406,10 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
   position: sticky;
   /* The shell pads the content by 12 px on a phone (AppShell), and sticky stops at the
      padding: reach over it so no card shows between the app bar and the toolbar. */
-  top: -12px;
+  top: calc(-1 * var(--oc-pad-phone, 12px));
   z-index: 5;
-  padding: 18px 0 6px;
-  margin-top: -12px;
+  padding: calc(var(--oc-pad-phone, 12px) + 6px) 0 6px;
+  margin-top: calc(-1 * var(--oc-pad-phone, 12px));
   background: var(--oc-page-bg);
 }
 /* Room under the cards for the bottom panel. Not `.panel`: that is the panel's own class, and

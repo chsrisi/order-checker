@@ -647,6 +647,7 @@ export const en: Dict = {
   'shell.classic': "Classic admin",
   'shell.connecting': "Connecting…",
   'shell.console': "Console",
+  'shell.details': "Details",
   'shell.language': "Language",
   'shell.live': "Live",
   'shell.loginRequests': { one: "{n} login request", other: "{n} login requests" },
@@ -654,6 +655,7 @@ export const en: Dict = {
   'shell.menu': "Menu",
   'shell.offline': "Offline",
   'shell.serverInfo': "Server info",
+  'shell.size': "Size",
   'shell.theme': "Theme",
   // shopeeIp
   'shopeeIp.body': "Since {since}, Shopee refuses every call from this IP, so orders don't sync. Add it to the IP whitelist in the Shopee Open Platform (App → IP whitelist); this warning goes away on the next call Shopee accepts.",

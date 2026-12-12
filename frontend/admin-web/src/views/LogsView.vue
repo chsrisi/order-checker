@@ -49,7 +49,6 @@ const columns = computed<DataTableColumns<LogEntry>>(() => [
 <template>
   <FrozenPage>
     <template #header>
-      <NText strong tag="div" class="title">{{ t('nav.logs') }}</NText>
       <div class="filters" :class="{ stacked: mobile }">
         <NSelect v-model:value="logs.filters.level" :options="levels" clearable :placeholder="t('devLogs.level')" style="width: 140px" />
         <NInput v-model:value="logs.filters.logger" :placeholder="t('devLogs.logger')" style="width: 200px" clearable />
@@ -84,10 +83,6 @@ const columns = computed<DataTableColumns<LogEntry>>(() => [
 </template>
 
 <style scoped>
-.title {
-  font-size: 18px;
-  margin-bottom: 8px;
-}
 .cards {
   display: grid;
   gap: 8px;

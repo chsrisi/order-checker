@@ -1269,7 +1269,17 @@ on). The client does not read `GET /meta`.
   marketplaces; History → Orders done sends its own as `platform`. `isInstant` reads
   `delivery_option`, then `shipping_carrier`, for "instant", "same day" or "sameday", hyphens
   and underscores read as spaces; the card tags such orders *Instant / same day* and shows the
-  delivery option after the courier. The Sync button says *Sync orders*.
+  delivery option after the courier. The Sync button says *Sync orders* and calls
+  `POST /admin/orders/sync` (T19.1, §7.1). TikTok Shop's mark is black, white in the dark theme.
+- **Size** (T19.4, P-287, P-293): `lib/size.ts` holds the choice (70 / 80 / 90 / 100 %, default
+  80, `localStorage` `oc.console.size`, the default not stored), like `lib/theme.ts`.
+  `lib/tokens.ts` builds Naive UI's `themeOverrides` from it (every component's `self()`
+  variables that are pixel lengths, times the factor; colours and corner radii untouched, so one
+  set serves both themes; text to 0.1 px, other lengths to whole pixels) and the console's CSS
+  variables (`--oc-bar-h`, `--oc-side-w`, `--oc-pad`, `--oc-pad-phone`, `--oc-font`,
+  `--oc-font-small`, `--oc-title`, `--oc-gap`, `--oc-scale`), which `App.vue` sets on `<html>`.
+  `useFillHeight` leaves `--oc-pad` below a filling page; the phone's sticky headers reach over
+  `--oc-pad-phone`.
 
 ### 12.4 Android operator app: server profile and address switch (`frontend/client-android`, `net/`)
 
