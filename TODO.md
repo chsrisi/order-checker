@@ -28,33 +28,31 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ## 1. Release (next)
 
-**v0.11.1** (release branch `release/v0.11.1`; v0.11.0 is deployed): two fixes found in the
-v0.11.0 window: the console Finder tray's map (nginx did not proxy `/v2`, #70) and the tunnel
-address (cloudflared fixed at `.6`, no `ip_range`, #71). **No migration**, no relogin, no app
-release. If the server's `.env` has a `TUNNEL_IP_RANGE` line, remove it. Checklist:
-`docs/RELEASE.md`; window: `docs/DEPLOY_RUNBOOK.md` §4 "v0.11.1".
+**v1.0.0 = v3** (release branch `release/v1.0.0` off `dev` at `f42a752`): step 18, Tokopedia
+and TikTok Shop orders (#75), plus the follow-ups of #74 (console map gestures, the Stock &
+finder frozen layout and linked location filter, fixed tunnel addresses for `server` `.2` and
+`admin-web` `.3`, the Shopee sync's advisory lock). Backend 1.0.0, console 0.2.0; scanner app
+3.0.0 / versionCode 11, published later at stage 6. **Three migrations** (rollback revision
+`a8c2e4f6b1d3`), no relogin. Checklist: `docs/RELEASE.md`; window and staged switch-on:
+`docs/DEPLOY_RUNBOOK.md` §4 "v1.0.0 (v3)" (`down` before `up -d`, for the tunnel addresses).
 
-- [ ] Release PR `dev` → `master` (CI green, contract v1 unchanged), tagged `v0.11.1`. ✔? #72
-      (release branch → `dev`) and #73 (`dev` → `master`) merged, tag `v0.11.1` on `63100b0`.
-- [ ] **Deploy** with the tunnel override; smoke test in the runbook section.
+- [ ] Release branch → `dev` (its own PR).
+- [ ] Release PR `dev` → `master` (CI green, contract v1 unchanged, contract v2 only grew),
+      tagged `v1.0.0` by the maintainer.
+- [ ] Stage 0 (before the window): SKUs filled in, workbook dry run (T18.7), the empty
+      `tiktok_app_secret` file, `.env` with `TIKTOK_SYNC=off`. Rotate the TikTok app secret in
+      Partner Center first: the current one was printed in a local scan (2026-12-12).
+- [ ] Stage 1: **deploy** with the sync off; smoke test in the runbook section.
+- [ ] Stages 2–6, each on the maintainer's go-ahead (§5, T18.12).
 
-**Next release: v3 = v1.0.0** (step 18 on `feat/marketplace-tables`, not pushed; backend
-1.0.0, console 0.2.0; scanner app 3.0.0 / versionCode 11, published later).
-Three migrations; staged switch-on in `docs/DEPLOY_RUNBOOK.md` §4 "v3", which also carries the
-fixed tunnel addresses (`server` `.2`, `admin-web` `.3`: `down` before `up -d`). What it waits
-for: §5.
+**v0.11.1 is deployed** (after v0.10.0 and v0.11.0 on 2026-12-07; Android 2.6.0 is published,
+the tunnel runs with cloudflared at `.6`). The console map defects that #74 fixes were found
+on it (gestures, the floor reset by a live update, the Stock & finder layout;
+CONSOLE_FINDER_TRAY_DELTA rounds 3–6); the fixes ship in v1.0.0. Left from those windows:
 
-**v0.10.0 and v0.11.0 are deployed** (2026-12-07): the tunnel runs with cloudflared at `.6`,
-Android 2.6.0 is published, the Cloudflare client secret is a file secret, the domain access
-checks pass and fail as intended, and `scripts.reconcile_packages` has run. Left from those
-windows:
-
-- [ ] **Console Finder tray: does not show up** on the server (reported 2026-12-07). Cause found:
-      the admin image's nginx did not proxy `/v2`, so `GET /v2/layout` returned the Flutter
-      admin's `index.html` and the console had no layout. Fixed in #70 (`/v2` in the proxy
-      regex, `test_nginx_proxy.py`); goes out in v0.11.1. After the deploy:
-      `curl -s -o /dev/null -w '%{content_type}' http://<host>:3000/v2/layout` is JSON, not
-      `text/html`; the tray shows the map on desktop **and** on a phone (not checked yet).
+- [ ] Console Finder tray on the server: `curl -s -o /dev/null -w '%{content_type}'
+      http://<host>:3000/v2/layout` is JSON, not `text/html` (#70), and the tray shows the map
+      on desktop **and** on a phone (not reported yet; the UX acceptance itself is T17.6, §5).
 - [ ] A scanner fetches its config without a change in the console (not reported yet).
 - [ ] After the package reconciliation: the live-package-count query matches the seller console,
       no order stays "partly packed" because of a dead package, and the console is checked at
@@ -93,7 +91,7 @@ A look in the console or on the emulator.
 |---|---|---|
 | T13.8 | built, acceptance open (build 9) | Your UX acceptance, then the floor trial on the MT67 with `WAREHOUSE_MAP` on. Not built: the optional *Full map* screen (MQ1). |
 
-| T17.6 | doing | Console Finder tray: your UX acceptance at both widths after the v0.11.1 deploy (§5). |
+| T17.6 | doing | Console Finder tray: your UX acceptance at both widths, best after the v1.0.0 deploy, which carries #74's map and layout fixes (§5). |
 
 ### 2.4 Waiting for v3, or for device day
 
@@ -150,10 +148,9 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 ## 5. Active work
 
 - **Tokopedia and TikTok Shop orders (v3, step 18): built, not live.** Closed out 2026-12-12
-  (T18.1–T18.10, T18.12's runbook, T18.13; branch `feat/marketplace-tables`, not pushed).
-  Pending:
-  - the release v1.0.0 (versions are set: backend 1.0.0, console 0.2.0, scanner app 3.0.0 /
-    versionCode 11, published at switch-on stage 6): release branch and PRs;
+  (T18.1–T18.10, T18.12's runbook, T18.13; merged to `dev` in #75, 2026-12-12). Pending:
+  - the release v1.0.0 (§1; backend 1.0.0, console 0.2.0, scanner app 3.0.0 / versionCode 11,
+    published at switch-on stage 6);
   - the maintainer's dry run of the real workbook with the import's new checks (T18.7);
   - SKUs: 6 Shopee listings without a SKU or BOM, up to 34 TikTok Shop / Tokopedia listings
     without a SKU;
@@ -164,9 +161,9 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
     settled, MARKETPLACE_DELTA and the findings move to `docs/archive/` too.
 
 - **Console Finder tray in Stock & finder** (built 2026-12-06, T17.1–T17.5, shipped in v0.11.0;
-  **waiting for the maintainer's UX acceptance** at both widths). On the server it did not show
-  up (2026-12-07): the `/v2` proxy fix goes out with the v0.11.1 deploy (§1); not checked on a
-  phone yet. Then T17.6 closes it: archive `docs/CONSOLE_FINDER_TRAY_SPEC.md` and `_DELTA.md`,
+  **waiting for the maintainer's UX acceptance** at both widths). The `/v2` proxy fix went out
+  with v0.11.1 (deployed); the map and layout changes found on it (#74, delta rounds 3–6) go out
+  with v1.0.0 (§1). Not checked on a phone yet. Then T17.6 closes it: archive `docs/CONSOLE_FINDER_TRAY_SPEC.md` and `_DELTA.md`,
   remove this item and the backlog row "A map in the console".
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never

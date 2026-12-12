@@ -65,10 +65,11 @@ is in `TODO.md` at the root: open tracker rows, acceptance waits, open questions
 and the backlog. Never treat a TODO item as done unless the maintainer said so. v0.9.0 is
 released and deployed; device day 2 ran on 2026-12-06 and is closed. The Shopee package
 reconciliation (step 16) went out in v0.10.0 and the console Finder tray (step 17) in v0.11.0;
-v0.11.1 (merged and tagged 2026-12-07, deploy in TODO.md §1) fixes its nginx `/v2` proxy and
-the tunnel address. The tray's UX acceptance is open (TODO.md §5). **v3** (step 18, Tokopedia
-and TikTok Shop orders) is built on `feat/marketplace-tables` and not released; its switch-on
-waits for the maintainer (DEPLOY_RUNBOOK "v3"). v1 is out of use and is removed after the v3
+v0.11.1 (deployed) fixes its nginx `/v2` proxy and the tunnel address; the map defects found
+on it are fixed in #74. The tray's UX acceptance is open (TODO.md §5). **v3 = v1.0.0** (step 18,
+Tokopedia and TikTok Shop orders, #75, plus #74) is merged to `dev` and in release
+(`release/v1.0.0`, TODO.md §1); its staged switch-on waits for the maintainer (DEPLOY_RUNBOOK
+"v1.0.0 (v3)"). v1 is out of use and is removed after the v3
 release. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement

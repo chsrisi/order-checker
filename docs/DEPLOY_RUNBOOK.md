@@ -80,7 +80,7 @@ sections are the record of what was run.
 
 Backend 1.0.0, console 0.2.0 (shown at the foot of its menu), scanner app 3.0.0 (versionCode 11).
 
-What changes (also the fixed tunnel addresses below): the server reads Tokopedia and TikTok Shop orders through one TikTok Shop
+What changes: the server reads Tokopedia and TikTok Shop orders through one TikTok Shop
 connection (IMPLEMENTATION_PLAN step 18), alongside Shopee's. The order tables leave the `shopee`
 schema, marketplace ids become text, and `warehouse.shopee_items` (unused) is dropped. Orders
 the server can't handle and order lines that match no item are listed above the console's Orders
@@ -88,6 +88,14 @@ page. Orders carry their marketplace (console and scanner marks, filters), and T
 instant and same-day orders are tagged as urgent. The workbook import takes a `MarketPlace`
 column. Old route, command and frame names keep working beside the new ones (P-283), so the
 installed scanner app keeps working. Nobody logs in again.
+
+Also in this release, from #74 (found on v0.11.1 and in the review after it): the console's
+Stock & finder fills the window on desktop (only the table body scrolls, the open map is a 30 vh
+strip below it) and its toolbar sticks on a phone; a location picked on the map, in the bin row
+or in the now multi-select location dropdown is also the table's filter; the map scrolls the
+page at 1×, pinch zooms, the wheel zooms only once zoomed in (or with Ctrl), and a live stock
+update no longer resets the floor. The Shopee sync takes an advisory lock, so
+`scripts.reconcile_packages` can't race it. The tunnel addresses are below (stage 1).
 
 **Migrations:** `8c1f5d3e7a92` (schema, text ids), `9d2e6f4a8b13` (`source`, `platform`,
 `marketplace_status`, `delivery_option`), `ae3f7b5c9d24` (`marketplace.order_issues`). The
@@ -130,6 +138,8 @@ docker network inspect backend_tunnel   # server .2, admin-web .3, cloudflared .
 - Console, Orders: Shopee orders as before, each with a *Shopee* mark. History → Orders done
   loads, and its marketplace filter keeps only Shopee orders.
 - The installed scanner app claims, picks and unassigns as before.
+- Console, Stock & finder (#74): on desktop only the table body scrolls; pick a cluster on the
+  map and the table filters to it; on a phone, a swipe over the map scrolls the page.
 - Apply the workbook import (*Apply*, or the script with `--apply`). Order lines that match no item now show in
   *Orders need attention* (Shopee ones too, for example the 6 Shopee listings without a SKU).
 
@@ -203,7 +213,9 @@ earlier version. So it waits until the server is no longer going to roll back.
 **Release notes:** Tokopedia and TikTok Shop orders arrive by themselves and are picked like
 Shopee's, each with a marketplace mark. In the console, a marketplace filter, an urgent tag on
 instant and same-day orders, and *Orders need attention* above Orders. The Sync button now says
-*Sync orders*. Operators stop picking these orders loose.
+*Sync orders*. Operators stop picking these orders loose. Stock & finder keeps its toolbar and
+table header in place, a location picked on the map filters the table, and the map scrolls the
+page until it is zoomed in.
 
 ### v0.11.1: console Finder tray map and tunnel address fixes (no migration, no relogin)
 
@@ -246,6 +258,10 @@ network differs), with `.6` for cloudflared. (Corrected 2026-12-07: this said to
 
 Release notes: the Finder tray in Stock & finder now shows the warehouse map. Nothing else
 changes for operators.
+
+Deployed (after v0.10.0 and v0.11.0 on 2026-12-07). The console map defects found on it (gestures,
+the floor reset by a live update, the Stock & finder layout) are fixed in #74 and ship in
+v1.0.0. (Noted 2026-12-12.)
 
 ### v0.11.0: console Finder tray with the warehouse map, tunnel address fix (no migration, no relogin)
 
