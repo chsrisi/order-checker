@@ -121,39 +121,39 @@ const summary = computed(() => t('changes.summary', { n: changes.total.value, co
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .summary {
-  margin-bottom: 4px;
+  margin-bottom: calc(4px * var(--oc-scale, 1));
 }
 .row {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: 12px;
-  padding: 8px 0;
+  grid-template-columns: calc(150px * var(--oc-scale, 1)) minmax(0, 1fr);
+  gap: calc(12px * var(--oc-scale, 1));
+  padding: calc(8px * var(--oc-scale, 1)) 0;
   border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
 }
 .when {
   display: flex;
   flex-direction: column;
-  font-size: 13px;
+  font-size: calc(13px * var(--oc-scale, 1));
 }
 .name {
-  margin-left: 8px;
+  margin-left: calc(8px * var(--oc-scale, 1));
 }
 .link {
-  margin-left: 8px;
-  font-size: 13px;
+  margin-left: calc(8px * var(--oc-scale, 1));
+  font-size: calc(13px * var(--oc-scale, 1));
 }
-@media (max-width: 767px) {
+@media (max-width: calc(767px * var(--oc-scale, 1))) {
   .row {
     grid-template-columns: 1fr;
     gap: 2px;
   }
   .when {
     flex-direction: row;
-    gap: 8px;
+    gap: calc(8px * var(--oc-scale, 1));
   }
 }
 </style>

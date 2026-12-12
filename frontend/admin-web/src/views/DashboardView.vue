@@ -44,15 +44,15 @@ const shortcuts: Array<{ labelKey: Key; to: string }> = [
 <template>
   <div class="page">
     <LoginRequests />
-    <NAlert v-if="tasks.blockedCount" type="warning" :title="t('dashboard.blockedTitle', { n: tasks.blockedCount })" style="margin-bottom: 16px">
+    <NAlert v-if="tasks.blockedCount" type="warning" :title="t('dashboard.blockedTitle', { n: tasks.blockedCount })" style="margin-bottom: calc(16px * var(--oc-scale, 1))">
       {{ t('dashboard.blockedText', { n: tasks.blockedCount, count: tasks.blockedCount }) }}
-      <NButton size="small" style="margin-left: 8px" @click="router.push('/tasks?status=blocked')">{{ t('common.open') }}</NButton>
+      <NButton size="small" style="margin-left: calc(8px * var(--oc-scale, 1))" @click="router.push('/tasks?status=blocked')">{{ t('common.open') }}</NButton>
     </NAlert>
-    <NH2 style="margin: 0 0 4px">{{ t('nav.devices') }}</NH2>
+    <NH2 style="margin: 0 0 calc(4px * var(--oc-scale, 1))">{{ t('nav.devices') }}</NH2>
     <NText depth="3">{{ t('dashboard.online', { online, total: shown.length }) }}</NText>
-    <NAlert v-if="devices.error" type="error" style="margin-top: 12px">{{ devices.error }}</NAlert>
-    <NEmpty v-else-if="devices.loadedAt && shown.length === 0" :description="t('dashboard.noDevices')" style="margin: 24px 0" />
-    <NGrid v-else cols="1 s:2 m:3 l:4" responsive="screen" :x-gap="12" :y-gap="12" style="margin-top: 12px">
+    <NAlert v-if="devices.error" type="error" style="margin-top: calc(12px * var(--oc-scale, 1))">{{ devices.error }}</NAlert>
+    <NEmpty v-else-if="devices.loadedAt && shown.length === 0" :description="t('dashboard.noDevices')" style="margin: calc(24px * var(--oc-scale, 1)) 0" />
+    <NGrid v-else cols="1 s:2 m:3 l:4" responsive="screen" :x-gap="12" :y-gap="12" style="margin-top: calc(12px * var(--oc-scale, 1))">
       <NGridItem v-for="device in shown" :key="device.id">
         <DeviceCard :device="device" :now="now" :me="session.username" @action="(key) => act(key, device)" />
       </NGridItem>
@@ -61,7 +61,7 @@ const shortcuts: Array<{ labelKey: Key; to: string }> = [
     <RenameDeviceDialog :device="renaming" :submit="submitRename" @close="renaming = null" />
     <DeviceSettingsDialog :device="configuring" :submit="submitConfig" @close="configuring = null" />
 
-    <NH2 style="margin: 24px 0 12px">{{ t('dashboard.goTo') }}</NH2>
+    <NH2 style="margin: calc(24px * var(--oc-scale, 1)) 0 calc(12px * var(--oc-scale, 1))">{{ t('dashboard.goTo') }}</NH2>
     <NGrid cols="2 m:4" responsive="screen" :x-gap="12" :y-gap="12">
       <NGridItem v-for="s in shortcuts" :key="s.to">
         <NButton block size="large" secondary @click="router.push(s.to)">{{ t(s.labelKey) }}</NButton>
@@ -72,6 +72,6 @@ const shortcuts: Array<{ labelKey: Key; to: string }> = [
 
 <style scoped>
 .page {
-  max-width: 1100px;
+  max-width: calc(1100px * var(--oc-scale, 1));
 }
 </style>

@@ -150,15 +150,15 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 
 - **Console compact layout and order fixes** (2026-12-12, step 19, branch
   `feat/console-compact`, one PR with the frozen lists): spec `docs/CONSOLE_COMPACT_SPEC.md`,
-  decisions in `CONSOLE_COMPACT_DELTA.md` rounds 1–2 (80 % scale on both widths, page 1600×750).
+  decisions in `CONSOLE_COMPACT_DELTA.md` rounds 1–5 (80 % scale on both widths, page 1600×750).
   T19.1 done (sidebar scroll, TikTok Shop mark, Tokopedia texts, *Sync orders* for both
   connections), T19.4 done (size setting, default Small 80 %; shell and banners). T19.2 done (samples in
-  delta round 5). T19.5 built; **the maintainer checks it on the operations monitor
-  together with T19.6** once step 19 is done (browser at 100 %, console size Small); meanwhile
+  delta round 5). T19.5 and T19.6 built: **the maintainer checks every console page on
+  the operations monitor and a phone** (browser at 100 %, console size Small); meanwhile
   the local mock console can be looked at. T19.3 built: **after the deploy, check *Our order created* on a few
   cards against Seller Centre** (migration `bf4a8c6d0e35`; older orders show it after their next
-  sync). Open: T19.6
-  (IMPLEMENTATION_PLAN §2); no questions open (delta round 4).
+  sync). After the acceptance: archive the spec and delta, close step 19
+  (IMPLEMENTATION_PLAN §2); no questions open.
   Until it ships, the operations monitor can run the console at 80 % browser zoom; back to 100 %
   once it does.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the

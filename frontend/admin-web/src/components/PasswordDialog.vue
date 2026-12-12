@@ -57,7 +57,7 @@ async function onSubmit() {
 <template>
   <NModal :show="show" preset="card" :title="title" style="width: min(420px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
     <NForm @submit.prevent="onSubmit">
-      <NText v-if="note" depth="3" tag="p" style="margin: 0 0 12px">{{ note }}</NText>
+      <NText v-if="note" depth="3" tag="p" style="margin: 0 0 calc(12px * var(--oc-scale, 1))">{{ note }}</NText>
       <NFormItem v-if="askUsername" :label="t('worker.username')" :validation-status="touched && nameError ? 'error' : undefined" :feedback="touched ? (nameError ?? '') : ''">
         <NInput v-model:value="username" autofocus :input-props="{ autocomplete: 'off', autocapitalize: 'off' }" />
       </NFormItem>
@@ -67,7 +67,7 @@ async function onSubmit() {
       <NFormItem :label="t('worker.confirmPassword')" :validation-status="touched && passError ? 'error' : undefined" :feedback="touched ? (passError ?? '') : ''">
         <NInput v-model:value="confirm" type="password" show-password-on="click" :input-props="{ autocomplete: 'new-password' }" @keyup.enter="onSubmit" />
       </NFormItem>
-      <NAlert v-if="error" type="error" style="margin-bottom: 12px">{{ error }}</NAlert>
+      <NAlert v-if="error" type="error" style="margin-bottom: calc(12px * var(--oc-scale, 1))">{{ error }}</NAlert>
       <NSpace justify="end">
         <NButton @click="emit('update:show', false)">{{ t('common.cancel') }}</NButton>
         <NButton type="primary" attr-type="submit" :loading="busy">{{ confirmLabel }}</NButton>

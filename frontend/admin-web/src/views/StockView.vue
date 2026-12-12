@@ -254,7 +254,7 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
               :max-tag-count="1"
               size="small"
               :placeholder="t('stock.col.location')"
-              style="width: 220px"
+              style="width: calc(220px * var(--oc-scale, 1))"
               data-testid="location-filter"
               @update:value="onFilterLocations"
             />
@@ -424,7 +424,7 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
   bottom: 0;
   height: 50vh;
   overflow: auto;
-  padding: 4px 16px 16px;
+  padding: calc(4px * var(--oc-scale, 1)) calc(16px * var(--oc-scale, 1)) calc(16px * var(--oc-scale, 1));
   background: var(--n-color, var(--card-color, #fff));
   border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.4));
   box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.15);
@@ -442,18 +442,18 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
 }
 .page.split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) calc(320px * var(--oc-scale, 1));
+  gap: calc(20px * var(--oc-scale, 1));
 }
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .barcode {
-  margin: 6px 0;
+  margin: calc(6px * var(--oc-scale, 1)) 0;
 }
 .side {
   position: sticky;
@@ -462,10 +462,10 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
   max-height: 100vh;
   overflow: auto;
   border-left: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
-  padding-left: 16px;
+  padding-left: calc(16px * var(--oc-scale, 1));
 }
 .mcard {
-  padding: 10px 0;
+  padding: calc(10px * var(--oc-scale, 1)) 0;
   border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
   display: flex;
   flex-direction: column;

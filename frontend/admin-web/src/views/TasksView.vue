@@ -126,22 +126,22 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
     <template #header>
       <div class="toolbar">
         <div class="filters">
-          <WorkerSelect v-model:value="worker" :placeholder="t('tasks.allWorkers')" clearable style="width: 170px" />
-          <NSelect v-model:value="type" :options="typeOptions()" :placeholder="t('tasks.allTypes')" clearable style="width: 130px" />
-          <NSelect v-model:value="statuses" :options="statusOptions()" multiple :placeholder="t('tasks.defaultStatuses')" clearable style="min-width: 170px; max-width: 320px" />
+          <WorkerSelect v-model:value="worker" :placeholder="t('tasks.allWorkers')" clearable style="width: calc(170px * var(--oc-scale, 1))" />
+          <NSelect v-model:value="type" :options="typeOptions()" :placeholder="t('tasks.allTypes')" clearable style="width: calc(130px * var(--oc-scale, 1))" />
+          <NSelect v-model:value="statuses" :options="statusOptions()" multiple :placeholder="t('tasks.defaultStatuses')" clearable style="min-width: calc(170px * var(--oc-scale, 1)); max-width: calc(320px * var(--oc-scale, 1))" />
         </div>
         <NDropdown trigger="click" :options="newMenu" @select="(key: 'count' | 'pick') => (creating = key)">
           <NButton type="primary">{{ t('tasks.newTask') }}</NButton>
         </NDropdown>
       </div>
-      <NAlert v-if="tasks.error" type="error" style="margin-top: 8px">{{ tasks.error }}</NAlert>
+      <NAlert v-if="tasks.error" type="error" style="margin-top: calc(8px * var(--oc-scale, 1))">{{ tasks.error }}</NAlert>
     </template>
-    <NText depth="3" tag="p" style="margin: 8px 0 12px">
+    <NText depth="3" tag="p" style="margin: calc(8px * var(--oc-scale, 1)) 0 calc(12px * var(--oc-scale, 1))">
       {{ t('tasks.intro') }}
     </NText>
 
     <template v-if="defaultView">
-      <NEmpty v-if="tasks.loaded && !groups.length && !closed.length" :description="t('tasks.nobody')" style="margin: 24px 0">
+      <NEmpty v-if="tasks.loaded && !groups.length && !closed.length" :description="t('tasks.nobody')" style="margin: calc(24px * var(--oc-scale, 1)) 0">
         <template #extra>
           <NButton @click="creating = 'count'">{{ t('tasks.createCount') }}</NButton>
         </template>
@@ -153,7 +153,7 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
             {{ t('tasks.groupTasks', { n: g.open.length, count: g.open.length }) }}{{ t('tasks.groupOrders', { n: g.orders.length, count: g.orders.length }) }}
           </NText>
         </div>
-        <NText v-if="g.worker === null" type="warning" tag="p" style="margin: 0 0 8px">
+        <NText v-if="g.worker === null" type="warning" tag="p" style="margin: 0 0 calc(8px * var(--oc-scale, 1))">
           {{ t('tasks.deletedWorker') }}
         </NText>
         <template v-if="mobile">
@@ -173,14 +173,14 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
           <NDataTable v-if="g.orders.length" :columns="orderColumns" :data="g.orders" size="small" :bordered="false" :row-key="(o: OrderTask) => o.order_sn" class="orders frozen-sticky-th" />
         </template>
       </section>
-      <NCollapse v-if="closed.length" style="margin-top: 16px">
+      <NCollapse v-if="closed.length" style="margin-top: calc(16px * var(--oc-scale, 1))">
         <NCollapseItem :title="t('tasks.recentlyClosed', { n: closed.length })" name="closed">
           <NDataTable :class="{ 'frozen-sticky-th': !mobile }" :columns="closedColumns" :data="closed" size="small" :bordered="false" :row-key="(task: Task) => task.id" :scroll-x="mobile ? 560 : undefined" />
         </NCollapseItem>
       </NCollapse>
     </template>
     <template v-else>
-      <NEmpty v-if="!tasks.list.length" :description="t('tasks.noMatch')" style="margin: 24px 0" />
+      <NEmpty v-if="!tasks.list.length" :description="t('tasks.noMatch')" style="margin: calc(24px * var(--oc-scale, 1)) 0" />
       <!-- Phone: cards, as in the grouped view (a sideways-scrolling table can't keep its header row). -->
       <template v-else-if="mobile">
         <NCard v-for="task in tasks.list" :key="task.id" size="small" class="card" hoverable data-testid="task-card" @click="open(task)">
@@ -217,34 +217,34 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
 
 <style scoped>
 .page {
-  max-width: 1100px;
+  max-width: calc(1100px * var(--oc-scale, 1));
 }
 .toolbar {
   display: flex;
-  gap: 12px;
+  gap: calc(12px * var(--oc-scale, 1));
   justify-content: space-between;
   flex-wrap: wrap;
 }
 .filters {
   display: flex;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   flex-wrap: wrap;
 }
 .group {
-  margin-top: 16px;
+  margin-top: calc(16px * var(--oc-scale, 1));
 }
 .group-head {
   display: flex;
-  gap: 12px;
+  gap: calc(12px * var(--oc-scale, 1));
   align-items: baseline;
-  margin-bottom: 6px;
+  margin-bottom: calc(6px * var(--oc-scale, 1));
 }
 .unassigned {
-  padding: 8px 12px;
+  padding: calc(8px * var(--oc-scale, 1)) calc(12px * var(--oc-scale, 1));
   border-left: 3px solid;
 }
 .card {
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
   cursor: pointer;
 }
 .card.order {
@@ -258,10 +258,10 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
 .card-foot {
   display: flex;
   justify-content: space-between;
-  margin-top: 6px;
+  margin-top: calc(6px * var(--oc-scale, 1));
 }
 .orders {
-  margin-top: 4px;
+  margin-top: calc(4px * var(--oc-scale, 1));
 }
 /* Desktop: the list scrolls under the frozen toolbar; a worker's heading sticks to its top and
    the group's table header row just below it (FrozenPage, `frozen-sticky-th`). */
@@ -269,14 +269,14 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
   position: sticky;
   top: 0;
   z-index: 3;
-  height: 32px;
+  height: calc(32px * var(--oc-scale, 1));
   box-sizing: border-box;
   margin-bottom: 0;
-  padding: 4px 0;
+  padding: calc(4px * var(--oc-scale, 1)) 0;
   background: var(--oc-page-bg);
 }
 .page.fill .group :deep(.n-data-table-th) {
-  top: 32px;
+  top: calc(32px * var(--oc-scale, 1));
 }
 :deep(.link) {
   cursor: pointer;

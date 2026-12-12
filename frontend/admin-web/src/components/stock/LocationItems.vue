@@ -29,20 +29,20 @@ const emit = defineEmits<{ close: []; open: [sku: string] }>()
 .loc {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .head {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .title {
   font-weight: 600;
-  font-size: 16px;
+  font-size: calc(16px * var(--oc-scale, 1));
 }
 h4 {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--oc-scale, 1));
   font-weight: 600;
 }
 .line {
@@ -50,8 +50,8 @@ h4 {
   box-sizing: border-box;
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 0;
+  gap: calc(8px * var(--oc-scale, 1));
+  padding: calc(6px * var(--oc-scale, 1)) 0;
   border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
   cursor: pointer;
 }

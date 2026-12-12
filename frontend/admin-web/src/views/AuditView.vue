@@ -30,7 +30,7 @@ const columns = computed<DataTableColumns<AuditEntry>>(() => [
       <div class="title-row">
         <NButton size="small" @click="store.loadAudit()">{{ t('dev.audit.refresh') }}</NButton>
       </div>
-      <NAlert v-if="store.auditError" type="error" style="margin-bottom: 12px">{{ store.auditError }}</NAlert>
+      <NAlert v-if="store.auditError" type="error" style="margin-bottom: calc(12px * var(--oc-scale, 1))">{{ store.auditError }}</NAlert>
     </template>
     <!-- Mobile: one card per entry (the table squeezed its columns to a letter wide). -->
     <div v-if="mobile" class="cards">
@@ -39,7 +39,7 @@ const columns = computed<DataTableColumns<AuditEntry>>(() => [
           <NText code class="wrap">{{ r.action }}</NText>
           <component :is="() => resultTag(r)" />
         </div>
-        <NText tag="div" class="wrap" style="margin-top: 4px">{{ r.actor }}<template v-if="r.target"> → {{ r.target }}</template></NText>
+        <NText tag="div" class="wrap" style="margin-top: calc(4px * var(--oc-scale, 1))">{{ r.actor }}<template v-if="r.target"> → {{ r.target }}</template></NText>
         <NText depth="3" tag="div">{{ formatShort(r.at) }}</NText>
       </NCard>
     </div>
@@ -55,18 +55,18 @@ const columns = computed<DataTableColumns<AuditEntry>>(() => [
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .cards {
   display: grid;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .wrap {
   overflow-wrap: anywhere;

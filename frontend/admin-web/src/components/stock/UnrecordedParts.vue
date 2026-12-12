@@ -78,17 +78,17 @@ const rowProps = (row: UnrecordedPart) => ({ style: 'cursor: pointer', onClick: 
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: calc(8px * var(--oc-scale, 1)) calc(16px * var(--oc-scale, 1));
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 4px;
+  margin-bottom: calc(4px * var(--oc-scale, 1));
 }
 .hint {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .mcard {
-  padding: 10px 0;
+  padding: calc(10px * var(--oc-scale, 1)) 0;
   border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
   display: flex;
   flex-direction: column;

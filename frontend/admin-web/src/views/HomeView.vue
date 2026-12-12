@@ -21,7 +21,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <NSpace vertical size="large" style="max-width: 720px">
+  <NSpace vertical size="large" style="max-width: calc(720px * var(--oc-scale, 1))">
     <NAlert type="info" :title="t('nav.server')">
       {{ t('server.intro') }}
     </NAlert>

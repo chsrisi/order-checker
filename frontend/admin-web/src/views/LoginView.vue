@@ -39,10 +39,10 @@ async function submit() {
 </script>
 
 <template>
-  <div style="display: flex; justify-content: center; align-items: center; min-height: 100%; padding: 16px; box-sizing: border-box">
-    <NCard :title="t('shell.appTitle')" style="max-width: 380px">
-      <NAlert v-if="session.notice" type="warning" style="margin-bottom: 12px">{{ session.notice }}</NAlert>
-      <NAlert v-if="error" type="error" style="margin-bottom: 12px">{{ error }}</NAlert>
+  <div style="display: flex; justify-content: center; align-items: center; min-height: 100%; padding: calc(16px * var(--oc-scale, 1)); box-sizing: border-box">
+    <NCard :title="t('shell.appTitle')" style="max-width: calc(380px * var(--oc-scale, 1))">
+      <NAlert v-if="session.notice" type="warning" style="margin-bottom: calc(12px * var(--oc-scale, 1))">{{ session.notice }}</NAlert>
+      <NAlert v-if="error" type="error" style="margin-bottom: calc(12px * var(--oc-scale, 1))">{{ error }}</NAlert>
       <NForm @submit.prevent="submit">
         <NFormItem :label="t('login.username')">
           <NInput v-model:value="username" placeholder="" autofocus :input-props="{ autocomplete: 'username' }" />

@@ -50,17 +50,17 @@ const columns = computed<DataTableColumns<LogEntry>>(() => [
   <FrozenPage>
     <template #header>
       <div class="filters" :class="{ stacked: mobile }">
-        <NSelect v-model:value="logs.filters.level" :options="levels" clearable :placeholder="t('devLogs.level')" style="width: 140px" />
-        <NInput v-model:value="logs.filters.logger" :placeholder="t('devLogs.logger')" style="width: 200px" clearable />
-        <NInput v-model:value="logs.filters.q" :placeholder="t('devLogs.text')" style="width: 200px" clearable @keyup.enter="logs.load()" />
-        <NInput v-model:value="logs.filters.requestId" :placeholder="t('devLogs.requestId')" style="width: 160px" clearable />
+        <NSelect v-model:value="logs.filters.level" :options="levels" clearable :placeholder="t('devLogs.level')" style="width: calc(140px * var(--oc-scale, 1))" />
+        <NInput v-model:value="logs.filters.logger" :placeholder="t('devLogs.logger')" style="width: calc(200px * var(--oc-scale, 1))" clearable />
+        <NInput v-model:value="logs.filters.q" :placeholder="t('devLogs.text')" style="width: calc(200px * var(--oc-scale, 1))" clearable @keyup.enter="logs.load()" />
+        <NInput v-model:value="logs.filters.requestId" :placeholder="t('devLogs.requestId')" style="width: calc(160px * var(--oc-scale, 1))" clearable />
         <NButton type="primary" :loading="logs.loading" @click="logs.load()">{{ t('devLogs.search') }}</NButton>
         <NSpace align="center" :size="6">
           <NSwitch v-model:value="auto" size="small" />
           <NText depth="3">{{ t('devLogs.auto') }}</NText>
         </NSpace>
       </div>
-      <NAlert v-if="logs.error" type="error" style="margin-bottom: 12px">{{ logs.error }}</NAlert>
+      <NAlert v-if="logs.error" type="error" style="margin-bottom: calc(12px * var(--oc-scale, 1))">{{ logs.error }}</NAlert>
     </template>
     <NText depth="3" tag="p" style="margin-top: 0">{{ t('devLogs.note') }}</NText>
     <!-- Mobile: one card per line, the message wrapped; tap a card for the full line. -->
@@ -72,7 +72,7 @@ const columns = computed<DataTableColumns<LogEntry>>(() => [
         </div>
         <NText v-if="r.logger" depth="3" tag="div" class="wrap logger">{{ r.logger }}</NText>
         <NText tag="div" class="wrap">{{ r.message }}</NText>
-        <NCode v-if="open.has(r.cursor)" :code="JSON.stringify(r, null, 2)" language="json" word-wrap style="margin-top: 8px" @click.stop />
+        <NCode v-if="open.has(r.cursor)" :code="JSON.stringify(r, null, 2)" language="json" word-wrap style="margin-top: calc(8px * var(--oc-scale, 1))" @click.stop />
       </NCard>
     </div>
     <NDataTable v-else class="frozen-grow" flex-height :columns="columns" :data="logs.entries" :bordered="false" size="small" :row-key="(r: LogEntry) => r.cursor" data-testid="logs-table" />
@@ -85,20 +85,20 @@ const columns = computed<DataTableColumns<LogEntry>>(() => [
 <style scoped>
 .cards {
   display: grid;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin-bottom: 12px;
+  gap: calc(8px * var(--oc-scale, 1)) calc(12px * var(--oc-scale, 1));
+  margin-bottom: calc(12px * var(--oc-scale, 1));
 }
 /* Phone: the filters full width, one per line. */
 .filters.stacked > :not(.n-button):not(.n-space) {
@@ -108,7 +108,7 @@ const columns = computed<DataTableColumns<LogEntry>>(() => [
   cursor: pointer;
 }
 .logger {
-  font-size: 12px;
+  font-size: calc(12px * var(--oc-scale, 1));
 }
 .wrap {
   overflow-wrap: anywhere;

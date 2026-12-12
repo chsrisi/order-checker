@@ -89,7 +89,7 @@ const columns = computed<DataTableColumns<Device>>(() => [
 </script>
 
 <template>
-  <FrozenPage style="max-width: 1100px">
+  <FrozenPage style="max-width: calc(1100px * var(--oc-scale, 1))">
     <template #header>
       <NSpace justify="space-between" align="center">
         <NText depth="3">
@@ -97,13 +97,13 @@ const columns = computed<DataTableColumns<Device>>(() => [
         </NText>
         <NButton type="primary" data-test="enroll" @click="enrolling = true">{{ t('device.enroll.button') }}</NButton>
       </NSpace>
-      <NAlert v-if="devices.error" type="error" style="margin-top: 12px">{{ devices.error }}</NAlert>
+      <NAlert v-if="devices.error" type="error" style="margin-top: calc(12px * var(--oc-scale, 1))">{{ devices.error }}</NAlert>
     </template>
-    <NEmpty v-if="!devices.error && devices.loadedAt && rows.length === 0" :description="t('dashboard.noDevices')" style="margin: 24px 0" />
-    <div v-else-if="!devices.error && mobile" style="display: grid; gap: 12px; margin-top: 12px">
+    <NEmpty v-if="!devices.error && devices.loadedAt && rows.length === 0" :description="t('dashboard.noDevices')" style="margin: calc(24px * var(--oc-scale, 1)) 0" />
+    <div v-else-if="!devices.error && mobile" style="display: grid; gap: calc(12px * var(--oc-scale, 1)); margin-top: calc(12px * var(--oc-scale, 1))">
       <DeviceCard v-for="d in rows" :key="d.id" :device="d" :now="now" :me="session.username" @action="(key) => act(key, d)" />
     </div>
-    <NDataTable v-else-if="!devices.error" class="frozen-grow" flex-height :columns="columns" :data="rows" :bordered="false" :row-key="(d: Device) => d.id" style="margin-top: 12px" data-testid="devices-table" />
+    <NDataTable v-else-if="!devices.error" class="frozen-grow" flex-height :columns="columns" :data="rows" :bordered="false" :row-key="(d: Device) => d.id" style="margin-top: calc(12px * var(--oc-scale, 1))" data-testid="devices-table" />
     <template v-if="revokedCount" #footer>
       <NButton text @click="showRevoked = !showRevoked">
         {{ showRevoked ? t('devices.hideRevoked') : t('devices.showRevoked', { n: revokedCount }) }}

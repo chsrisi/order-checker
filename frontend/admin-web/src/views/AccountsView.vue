@@ -79,7 +79,7 @@ const columns = computed<DataTableColumns<ConsoleAccount>>(() => [
       <div class="title-row">
         <NButton type="primary" size="small" @click="creating = true">{{ t('dev.accounts.new') }}</NButton>
       </div>
-      <NAlert v-if="accounts.error" type="error" style="margin-bottom: 12px">{{ accounts.error }}</NAlert>
+      <NAlert v-if="accounts.error" type="error" style="margin-bottom: calc(12px * var(--oc-scale, 1))">{{ accounts.error }}</NAlert>
     </template>
     <NText depth="3" tag="p" style="margin-top: 0">{{ t('dev.accounts.intro') }}</NText>
     <!-- Mobile: one card per account (the table squeezed its columns to a letter wide). -->
@@ -89,8 +89,8 @@ const columns = computed<DataTableColumns<ConsoleAccount>>(() => [
           <NText strong class="wrap">{{ a.username }}</NText>
           <component :is="() => roleTag(a)" />
         </div>
-        <NText depth="3" tag="div" style="margin-top: 4px">{{ languageName(a.language as Lang) }}</NText>
-        <div v-if="actionable(a)" style="margin-top: 8px"><component :is="() => actions(a)" /></div>
+        <NText depth="3" tag="div" style="margin-top: calc(4px * var(--oc-scale, 1))">{{ languageName(a.language as Lang) }}</NText>
+        <div v-if="actionable(a)" style="margin-top: calc(8px * var(--oc-scale, 1))"><component :is="() => actions(a)" /></div>
       </NCard>
     </div>
     <NDataTable v-else class="frozen-grow" flex-height :columns="columns" :data="accounts.list" :bordered="false" :row-key="(a: ConsoleAccount) => a.username" data-testid="accounts-table" />
@@ -121,18 +121,18 @@ const columns = computed<DataTableColumns<ConsoleAccount>>(() => [
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .cards {
   display: grid;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .wrap {
   overflow-wrap: anywhere;

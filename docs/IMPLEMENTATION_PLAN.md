@@ -101,7 +101,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T19.3 | built | 2026-12-12 | `services/order_times.py`; migration `bf4a8c6d0e35` (four nullable columns); both syncs store the times, `ready_at` once; payload `marketplace_created_at`, `paid_at`, `first_seen_at`, `ready_at`, `after_cutoff`; `/meta` `order_day_cutoff`; `ORDER_DAY_CUTOFF` (17:00); card *Our order created 14:05* with *After 17:00*. Contracts grew only. Full pytest with PostgreSQL (1277), migration gate, 318 Vitest. Waits for the server check after deploy (card time vs Seller Centre). |
 | T19.5 | built | 2026-12-12 | Orders head on two rows per column (title, search, chips, *Sync orders* / couriers, toggle, counts; scans: title, tags, Export / select all, count), phone heads without a title row, Orders font sizes on the scale, slim list tab bar and one-line alerts (`oc-strip`). Firefox at 1600×750, Small: stack 141 px = 18.8 % without banners (target 20 %), about 173 px = 23 % with one (target 25 %; two: 206 px). Accepted on the operations monitor together with T19.6. |
-| T19.6 | todo | — | Every other page at the new density, both widths; spec and delta archived. |
+| T19.6 | built | 2026-12-12 | Every page's fixed lengths (text, widths, gaps, paddings, margins, offsets ≥ 3 px; 28 files) as `calc(Npx * var(--oc-scale, 1))`; the two map components keep their computed geometry. All 12 pages checked in Firefox at 1600×750 and 390 px, no page errors. 318 Vitest. Accepted with T19.5 on the operations monitor and a phone; the spec and delta move to the archive then (they take any acceptance round first). |
 | T18.12 | doing | The v3 runbook section (DEPLOY_RUNBOOK §4 "v3"); a rollback no longer blocks the next deploy (2026-12-12). | The stages, each on the maintainer's go-ahead: SKUs and dry run, deploy with the sync off, connect, shadow, operators, on, scanner app 3.0.0 (build 11). |
 
 ---
@@ -237,6 +237,10 @@ Planning defaults:
   T19.4.
 - Tests: existing view tests; every page checked at 1600×750 and 390 px.
 - Accept: definition of done; the maintainer's acceptance on the monitor and a phone.
+- Built (2026-12-12): a one-off rewrite of the fixed lengths in every view and component
+  outside Orders (done in T19.5) except `FinderMap`/`FloorMap` (computed geometry) and the files
+  already on the tokens; negative margins as `calc(-Npx * …)`; the Tasks group heading and its
+  sticky header offset scale together. Archiving the spec and delta waits for the acceptance.
 
 Dependencies: T19.5 → T19.6 (T19.1, T19.2, T19.4 done).
 

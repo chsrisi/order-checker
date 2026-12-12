@@ -165,16 +165,16 @@ const columns = computed<DataTableColumns<Worker>>(() => [
   <FrozenPage class="page">
     <template #header>
       <div class="toolbar">
-        <NInput v-model:value="search" :placeholder="t('device.switchDialog.search')" clearable style="max-width: 280px" />
+        <NInput v-model:value="search" :placeholder="t('device.switchDialog.search')" clearable style="max-width: calc(280px * var(--oc-scale, 1))" />
         <NButton type="primary" @click="creating = true">{{ t('worker.new') }}</NButton>
       </div>
-      <NAlert v-if="workers.error" type="error" style="margin-top: 8px">{{ workers.error }}</NAlert>
+      <NAlert v-if="workers.error" type="error" style="margin-top: calc(8px * var(--oc-scale, 1))">{{ workers.error }}</NAlert>
     </template>
-    <NText depth="3" tag="p" style="margin: 8px 0 12px">
+    <NText depth="3" tag="p" style="margin: calc(8px * var(--oc-scale, 1)) 0 calc(12px * var(--oc-scale, 1))">
       {{ t('worker.intro') }} {{ t('worker.language.note') }}
     </NText>
 
-    <NEmpty v-if="!workers.error && workers.loaded && rows.length === 0" :description="t(search ? 'device.switchDialog.noMatch' : 'device.switchDialog.noWorkers')" style="margin: 24px 0">
+    <NEmpty v-if="!workers.error && workers.loaded && rows.length === 0" :description="t(search ? 'device.switchDialog.noMatch' : 'device.switchDialog.noWorkers')" style="margin: calc(24px * var(--oc-scale, 1)) 0">
       <template v-if="!search" #extra><NButton @click="creating = true">{{ t('worker.createFirst') }}</NButton></template>
     </NEmpty>
     <div v-else-if="!workers.error && mobile" class="cards">
@@ -185,7 +185,7 @@ const columns = computed<DataTableColumns<Worker>>(() => [
             <NButton size="small" quaternary :aria-label="t('common.actions')">⋯</NButton>
           </NDropdown>
         </div>
-        <div style="margin-top: 8px"><component :is="() => deviceTags(w.username)" /></div>
+        <div style="margin-top: calc(8px * var(--oc-scale, 1))"><component :is="() => deviceTags(w.username)" /></div>
         <div class="card-language">
           <NText depth="3">{{ t('worker.col.language') }}</NText>
           <component :is="() => languagePicker(w)" />
@@ -208,23 +208,23 @@ const columns = computed<DataTableColumns<Worker>>(() => [
 
 <style scoped>
 .page {
-  max-width: 1100px;
+  max-width: calc(1100px * var(--oc-scale, 1));
 }
 .toolbar {
   display: flex;
-  gap: 12px;
+  gap: calc(12px * var(--oc-scale, 1));
   justify-content: space-between;
   flex-wrap: wrap;
 }
 .cards {
   display: grid;
-  gap: 12px;
+  gap: calc(12px * var(--oc-scale, 1));
 }
 .card-language {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 4px;
+  gap: calc(8px * var(--oc-scale, 1));
+  margin-top: calc(4px * var(--oc-scale, 1));
 }
 .card-head {
   display: flex;

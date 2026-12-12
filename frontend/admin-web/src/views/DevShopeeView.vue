@@ -139,7 +139,7 @@ async function lockNow() {
 
       <!-- Locked, or the window ran out while editing: ask for the password in place. -->
       <NForm v-if="!config.unlocked" class="unlock" @submit.prevent="unlock">
-        <NAlert v-if="config.expired && config.values" type="warning" style="margin-bottom: 12px">
+        <NAlert v-if="config.expired && config.values" type="warning" style="margin-bottom: calc(12px * var(--oc-scale, 1))">
           {{ t('settings.windowEnded') }}
         </NAlert>
         <NFormItem :label="t('settings.adminPassword')" :validation-status="unlockError ? 'error' : undefined" :feedback="unlockError ?? ''">
@@ -157,7 +157,7 @@ async function lockNow() {
             <NInput v-model:value="refreshToken" type="password" show-password-on="click" :input-props="{ autocomplete: 'off', spellcheck: false }" />
           </NFormItem>
           <NSpace justify="space-between" align="center">
-            <NText depth="3" style="font-size: 13px">{{ t('settings.saveNote') }}</NText>
+            <NText depth="3" style="font-size: calc(13px * var(--oc-scale, 1))">{{ t('settings.saveNote') }}</NText>
             <NSpace>
               <NButton :disabled="!changed" @click="revert">{{ t('settings.undo') }}</NButton>
               <NButton v-if="config.unlocked" @click="lockNow">{{ t('settings.lockNow') }}</NButton>
@@ -168,9 +168,9 @@ async function lockNow() {
       </template>
     </NCard>
 
-    <NCard :title="t('devShopee.codeTitle')" style="margin-top: 16px">
+    <NCard :title="t('devShopee.codeTitle')" style="margin-top: calc(16px * var(--oc-scale, 1))">
       <NText depth="3" tag="p" style="margin-top: 0">{{ t('devShopee.codeIntro') }}</NText>
-      <NButton :loading="linking" style="margin-bottom: 12px" @click="openAuthLink">{{ t('devShopee.authorize') }}</NButton>
+      <NButton :loading="linking" style="margin-bottom: calc(12px * var(--oc-scale, 1))" @click="openAuthLink">{{ t('devShopee.authorize') }}</NButton>
       <NForm :disabled="!config.unlocked" @submit.prevent="exchange">
         <NFormItem :label="t('devShopee.code')">
           <NInput v-model:value="code" :input-props="{ autocomplete: 'off', spellcheck: false }" />
@@ -179,7 +179,7 @@ async function lockNow() {
           <NInputNumber v-model:value="shopId" :min="1" :show-button="false" clearable :placeholder="t('devShopee.shopIdDefault')" />
         </NFormItem>
         <NSpace justify="space-between" align="center">
-          <NText depth="3" style="font-size: 13px">{{ config.unlocked ? t('devShopee.exchangeNote') : t('devShopee.unlockFirst') }}</NText>
+          <NText depth="3" style="font-size: calc(13px * var(--oc-scale, 1))">{{ config.unlocked ? t('devShopee.exchangeNote') : t('devShopee.unlockFirst') }}</NText>
           <NButton type="primary" attr-type="submit" :loading="exchanging" :disabled="!code.trim() || !config.unlocked">{{ t('devShopee.exchange') }}</NButton>
         </NSpace>
       </NForm>
@@ -189,9 +189,9 @@ async function lockNow() {
 
 <style scoped>
 .page {
-  max-width: 760px;
+  max-width: calc(760px * var(--oc-scale, 1));
 }
 .unlock {
-  max-width: 360px;
+  max-width: calc(360px * var(--oc-scale, 1));
 }
 </style>
