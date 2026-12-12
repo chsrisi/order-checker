@@ -41,3 +41,12 @@ def test_every_literal_api_path_the_console_calls_is_proxied():
             if first not in prefixes:
                 missing.add(first)
     assert not missing, f"console calls paths nginx does not proxy: {sorted(missing)}"
+
+
+def test_the_vite_dev_proxy_forwards_the_same_paths_as_nginx():
+    """`npm run dev` proxies the API like the image's nginx; it also lacked `/v2` (2026-12-07)."""
+    vite = (ROOT / "frontend" / "admin-web" / "vite.config.ts").read_text(encoding="utf-8")
+    match = re.search(r"const apiPaths = \[([^\]]*)\]", vite)
+    assert match, "apiPaths not found in vite.config.ts"
+    dev = {p.strip().strip("'\"").lstrip("/") for p in match.group(1).split(",") if p.strip()}
+    assert dev == _proxied_prefixes()

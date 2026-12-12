@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { NButton, NSpin, NTag, NText } from 'naive-ui'
 import HighlightText from './HighlightText.vue'
+import MarketplaceMark from './MarketplaceMark.vue'
 import { api, type Schemas } from '../../api'
 import { formatDay, formatShort } from '../../lib/time'
 import { dayPairs, matchingPairs } from '../../lib/history'
@@ -82,6 +83,7 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
           <div>
             <span class="mono"><HighlightText :text="r.order.order_sn" :q="q" /></span>
             <NText v-if="pickupCode(r.order)" type="error"> · <HighlightText :text="pickupCode(r.order)" :q="q" /></NText>
+            <MarketplaceMark :platform="r.order.platform" class="row-mark" />
             <NText depth="3" class="meta" tag="div">
               <HighlightText :text="r.order.shipping_carrier ?? '—'" :q="q" /> · <WorkerDot :name="r.order.owner_user" /><HighlightText :text="r.order.owner_user ?? t('history.unclaimed')" :q="q" /> ·
               <HighlightText :text="r.order.recipient_address?.name ?? '—'" :q="q" />
@@ -119,6 +121,9 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
 </template>
 
 <style scoped>
+.row-mark {
+  margin-left: 6px;
+}
 .day {
   border: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
   border-radius: 6px;

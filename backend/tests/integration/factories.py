@@ -5,9 +5,9 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 from src.models import (
-    ShopeeOrder,
-    ShopeeOrderInfo,
-    ShopeeOrderRecipientAddress,
+    MarketplaceOrder,
+    MarketplacePackage,
+    MarketplaceRecipient,
     Stock,
     User,
     WarehouseItem,
@@ -32,10 +32,14 @@ def add_order(
     recipient=False,
     note=None,
     carrier=None,
+    source="shopee",
+    platform=None,
 ):
     db.add(
-        ShopeeOrder(
+        MarketplaceOrder(
             order_sn=order_sn,
+            source=source,
+            platform=platform or source,
             split_up=False,
             ship_by=ship_by or datetime.now(UTC) + timedelta(days=1),
             owner_user=owner,
@@ -48,7 +52,7 @@ def add_order(
     db.flush()
     if tracking is not None or note is not None:
         db.add(
-            ShopeeOrderInfo(
+            MarketplacePackage(
                 order_sn=order_sn,
                 package_number=f"PKG-{order_sn}",
                 tracking_number=tracking,
@@ -56,7 +60,7 @@ def add_order(
             )
         )
     if recipient:
-        db.add(ShopeeOrderRecipientAddress(order_sn=order_sn, name="Synthetic Name", city="Town"))
+        db.add(MarketplaceRecipient(order_sn=order_sn, name="Synthetic Name", city="Town"))
     db.flush()
 
 

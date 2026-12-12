@@ -129,7 +129,7 @@ class SessionManagerTest {
         val store = InMemoryTokenStore(Tokens(jwt("alice", "sid-1", far(), nonce = -1, lang = "\"en\""), "r-old"))
         val languages = LanguageStore.inMemory(Language.EN)
         val s = session(store, languages)
-        assertEquals(200, s.authorized(ApiRequest("GET", "/v2/shopee/orders")).code)
+        assertEquals(200, s.authorized(ApiRequest("GET", "/v2/orders")).code)
         assertEquals(1, refreshes.get())
         assertEquals(Language.EN, s.language.value)
         assertEquals(Language.EN, languages.language)
@@ -173,7 +173,7 @@ class SessionManagerTest {
         s.login("alice", "pw")
         refreshAllowed = false
         validAccess = "something else" // the next call is a 401 and the refresh is rejected
-        runCatching { s.authorized(ApiRequest("GET", "/v2/shopee/orders")) }
+        runCatching { s.authorized(ApiRequest("GET", "/v2/orders")) }
         assertTrue(AppEvent.LoggedOut in events)
         assertEquals(Language.ID, s.language.value)
     }
@@ -248,7 +248,7 @@ class SessionManagerTest {
         val store = InMemoryTokenStore(Tokens(jwt("alice", "sid-1", far(), nonce = -1), "r-old"))
         val s = session(store)
         val results = withContext(Dispatchers.IO) {
-            (1..8).map { async { s.authorized(ApiRequest("GET", "/v2/shopee/orders")).code } }.awaitAll()
+            (1..8).map { async { s.authorized(ApiRequest("GET", "/v2/orders")).code } }.awaitAll()
         }
         assertEquals(List(8) { 200 }, results)
         assertEquals(1, refreshes.get())
@@ -260,7 +260,7 @@ class SessionManagerTest {
         val store = InMemoryTokenStore(Tokens(jwt("alice", "sid-1", far(), nonce = -1), "r-old"))
         val s = session(store)
         try {
-            s.authorized(ApiRequest("GET", "/v2/shopee/orders"))
+            s.authorized(ApiRequest("GET", "/v2/orders"))
             fail("expected logout")
         } catch (e: NotLoggedInException) {
             assertNull(store.load())
@@ -273,7 +273,7 @@ class SessionManagerTest {
     fun accessTokenAboutToExpireIsRefreshedBeforeTheCall() = runBlocking {
         val store = InMemoryTokenStore(Tokens(jwt("alice", "sid-1", System.currentTimeMillis() / 1000 + 10), "r-old"))
         val s = session(store)
-        assertEquals(200, s.authorized(ApiRequest("GET", "/v2/shopee/orders")).code)
+        assertEquals(200, s.authorized(ApiRequest("GET", "/v2/orders")).code)
         assertEquals(1, refreshes.get())
         assertEquals(1, server.requestCount - 1) // the refresh, then one call without a 401
     }

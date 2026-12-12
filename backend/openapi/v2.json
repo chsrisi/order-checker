@@ -1587,6 +1587,18 @@
       },
       "ShopeeOrderResponse": {
         "properties": {
+          "delivery_option": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The delivery speed the buyer chose, when the marketplace names it.",
+            "title": "Delivery Option"
+          },
           "done": {
             "default": false,
             "title": "Done",
@@ -1632,6 +1644,12 @@
               }
             ],
             "title": "Owner User"
+          },
+          "platform": {
+            "default": "shopee",
+            "description": "Where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`. Show an unfamiliar value as it is.",
+            "title": "Platform",
+            "type": "string"
           },
           "recipient_address": {
             "anyOf": [
@@ -4189,6 +4207,607 @@
         ]
       }
     },
+    "/v2/orders": {
+      "get": {
+        "description": "Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.",
+        "operationId": "v2_get_orders_v2_orders_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Refresh",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShopeeOrderResponse"
+                  },
+                  "title": "Response V2 Get Orders V2 Orders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing or malformed X-Client-Version header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid bearer token"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shopee request failed"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Synchronize active orders",
+        "tags": [
+          "v2 \u00b7 Orders"
+        ]
+      }
+    },
+    "/v2/orders/acquire": {
+      "post": {
+        "description": "Assigns an existing synchronized order to the authenticated operator.",
+        "operationId": "v2_acquire_order_v2_orders_acquire_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "title": "Order Sn",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopeeAcquireResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing or malformed X-Client-Version header"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin accounts cannot work on orders"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order assigned to another operator"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Claim an order",
+        "tags": [
+          "v2 \u00b7 Orders"
+        ]
+      }
+    },
+    "/v2/orders/{order_sn}/picks": {
+      "post": {
+        "description": "Resolves the SKU/barcode, adds the quantity to the order and deducts stock bin by bin. Returns the resolved SKU and what the order now has of it.",
+        "operationId": "pick_v2_orders__order_sn__picks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderPickRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPickResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing or malformed X-Client-Version header"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin accounts cannot work on orders"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "SKU/barcode not found, or order not claimed by the caller"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order completed or no longer active on Shopee, or not enough stock (only with `STOCK_STRICT`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pick an item into an order",
+        "tags": [
+          "v2 \u00b7 order picks"
+        ]
+      }
+    },
+    "/v2/orders/{order_sn}/picks/unassign": {
+      "post": {
+        "description": "Returns the quantity to stock at once. `sku` is the stored SKU of the line. Allowed on a cancelled order, not on a completed one. Returns what is left (`qty` may be 0).",
+        "operationId": "unassign_v2_orders__order_sn__picks_unassign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderPickRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPickResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing or malformed X-Client-Version header"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin accounts cannot work on orders"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order not claimed by the caller, or nothing of the SKU picked"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order completed, or more than is picked; nothing changes"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove a picked quantity from an order",
+        "tags": [
+          "v2 \u00b7 order picks"
+        ]
+      }
+    },
+    "/v2/orders/{order_sn}/takeover": {
+      "post": {
+        "description": "Gives the order, and every pick already made for it, to the caller, whoever held it (the app confirms first, naming the holder). An unclaimed order is claimed; one the caller already holds changes nothing. Stock does not change. Logged to the audit log as `order.take_over`; the previous holder gets `orders_update`.",
+        "operationId": "take_over_v2_orders__order_sn__takeover_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. The app's integer versionCode.",
+            "in": "header",
+            "name": "X-Client-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. The app's integer versionCode.",
+              "title": "X-Client-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderHolderResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing or malformed X-Client-Version header"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin accounts cannot work on orders"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order not found (`order_not_found`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order already completed (`order_completed`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Client update required: `{detail, min_supported_version_code}`; the app must update before it can continue"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Take over an order",
+        "tags": [
+          "v2 \u00b7 order claims"
+        ]
+      }
+    },
     "/v2/outbound": {
       "post": {
         "description": "Stores a trimmed label value, rejects a duplicate open scan for the same user, and adds a matched order's carrier tag.",
@@ -4308,8 +4927,9 @@
     },
     "/v2/shopee/orders": {
       "get": {
-        "description": "Synchronizes with Shopee, then returns active orders: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization.",
-        "operationId": "v2_get_shopee_orders_v2_shopee_orders_get",
+        "deprecated": true,
+        "description": "Old name of `/orders`. Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.",
+        "operationId": "v2_old_get_orders_v2_shopee_orders_get",
         "parameters": [
           {
             "in": "query",
@@ -4348,7 +4968,7 @@
                   "items": {
                     "$ref": "#/components/schemas/ShopeeOrderResponse"
                   },
-                  "title": "Response V2 Get Shopee Orders V2 Shopee Orders Get",
+                  "title": "Response V2 Old Get Orders V2 Shopee Orders Get",
                   "type": "array"
                 }
               }
@@ -4411,16 +5031,17 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Synchronize active Shopee orders",
+        "summary": "Synchronize active orders",
         "tags": [
-          "v2 \u00b7 Shopee"
+          "v2 \u00b7 Orders"
         ]
       }
     },
     "/v2/shopee/orders/acquire": {
       "post": {
-        "description": "Assigns an existing synchronized order to the authenticated operator.",
-        "operationId": "v2_acquire_order_v2_shopee_orders_acquire_post",
+        "deprecated": true,
+        "description": "Old name of `/orders/acquire`. Assigns an existing synchronized order to the authenticated operator.",
+        "operationId": "v2_old_acquire_order_v2_shopee_orders_acquire_post",
         "parameters": [
           {
             "in": "query",
@@ -4527,16 +5148,17 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Claim a Shopee order",
+        "summary": "Claim an order",
         "tags": [
-          "v2 \u00b7 Shopee"
+          "v2 \u00b7 Orders"
         ]
       }
     },
     "/v2/shopee/orders/{order_sn}/picks": {
       "post": {
-        "description": "Resolves the SKU/barcode, adds the quantity to the order and deducts stock bin by bin. Returns the resolved SKU and what the order now has of it.",
-        "operationId": "pick_v2_shopee_orders__order_sn__picks_post",
+        "deprecated": true,
+        "description": "Old name of `/v2/orders/{order_sn}/picks`. Resolves the SKU/barcode, adds the quantity to the order and deducts stock bin by bin. Returns the resolved SKU and what the order now has of it.",
+        "operationId": "old_pick_v2_shopee_orders__order_sn__picks_post",
         "parameters": [
           {
             "in": "path",
@@ -4663,8 +5285,9 @@
     },
     "/v2/shopee/orders/{order_sn}/picks/unassign": {
       "post": {
-        "description": "Returns the quantity to stock at once. `sku` is the stored SKU of the line. Allowed on a cancelled order, not on a completed one. Returns what is left (`qty` may be 0).",
-        "operationId": "unassign_v2_shopee_orders__order_sn__picks_unassign_post",
+        "deprecated": true,
+        "description": "Old name of `/v2/orders/{order_sn}/picks/unassign`. Returns the quantity to stock at once. `sku` is the stored SKU of the line. Allowed on a cancelled order, not on a completed one. Returns what is left (`qty` may be 0).",
+        "operationId": "old_unassign_v2_shopee_orders__order_sn__picks_unassign_post",
         "parameters": [
           {
             "in": "path",
@@ -4791,8 +5414,9 @@
     },
     "/v2/shopee/orders/{order_sn}/takeover": {
       "post": {
-        "description": "Gives the order, and every pick already made for it, to the caller, whoever held it (the app confirms first, naming the holder). An unclaimed order is claimed; one the caller already holds changes nothing. Stock does not change. Logged to the audit log as `order.take_over`; the previous holder gets `shopee_orders_update`.",
-        "operationId": "take_over_v2_shopee_orders__order_sn__takeover_post",
+        "deprecated": true,
+        "description": "Old name of `/v2/orders/{order_sn}/takeover`. Gives the order, and every pick already made for it, to the caller, whoever held it (the app confirms first, naming the holder). An unclaimed order is claimed; one the caller already holds changes nothing. Stock does not change. Logged to the audit log as `order.take_over`; the previous holder gets `orders_update`.",
+        "operationId": "old_take_over_v2_shopee_orders__order_sn__takeover_post",
         "parameters": [
           {
             "in": "path",

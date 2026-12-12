@@ -11,7 +11,7 @@ import kotlinx.serialization.json.jsonPrimitive
 enum class WsEventType(val wire: String) {
     USERS("users_update"),
     OUTBOUNDS("outbound_update"),
-    SHOPEE_ORDERS("shopee_orders_update"),
+    ORDERS("orders_update"),
     PICK_ITEM_ENTRIES("pick_item_entries_update"),
     STOCKS("stocks_update"),
     TASKS("tasks_update"), // v2 only: the worker's open and blocked tasks (T9.2)

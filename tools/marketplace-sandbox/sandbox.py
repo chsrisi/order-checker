@@ -1,4 +1,4 @@
-"""TikTok Shop / Tokopedia sandbox probe (docs/MARKETPLACE_SANDBOX_SPEC.md).
+"""TikTok Shop / Tokopedia sandbox probe (docs/archive/MARKETPLACE_SANDBOX_SPEC.md).
 
 Each command mirrors one Shopee call the backend makes (spec §3), saves the full response
 under ``out/`` (git-ignored: it holds buyer data) and appends one redacted line per call to
@@ -52,6 +52,10 @@ def save(name: str, result: Result) -> Path:
     OUT.mkdir(exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     path = OUT / f"{stamp}-{name}.json"
+    n = 1
+    while path.exists():  # two calls in one second must not overwrite each other
+        n += 1
+        path = OUT / f"{stamp}-{name}-{n}.json"
     path.write_text(json.dumps(result.envelope, indent=2, ensure_ascii=False))
     with (OUT / "calls.jsonl").open("a") as log:
         log.write(
@@ -134,6 +138,7 @@ def cmd_orders_search(client: Client, args: argparse.Namespace) -> None:
         save(f"orders-search-p{page}", result)
         data = result.data or {}
         orders = data.get("orders") or []
+        warn_unknowns(orders)
         ids += [str(o.get("id")) for o in orders]
         token = data.get("next_page_token") or ""
         page += 1
@@ -156,14 +161,23 @@ def cmd_order_detail(client: Client, args: argparse.Namespace) -> None:
         raise SystemExit("No order ids")
     for n in range(0, len(ids), DETAIL_CHUNK):
         chunk = ids[n : n + DETAIL_CHUNK]
-        save(
-            f"order-detail-{n // DETAIL_CHUNK}",
-            client.call("GET", PATH_DETAIL, params={"ids": ",".join(chunk)}),
-        )
+        result = client.call("GET", PATH_DETAIL, params={"ids": ",".join(chunk)})
+        save(f"order-detail-{n // DETAIL_CHUNK}", result)
+        warn_unknowns((result.data or {}).get("orders") or [])
+
+
+def warn_unknowns(orders: list[dict[str, Any]]) -> None:
+    """Loud, on stderr: cases no real call has confirmed (Tokopedia above all). Ids masked."""
+    for order in orders:
+        for f in compat.unknowns(order):
+            tail = str(order.get("id") or "")[-4:]
+            print(f"!!! UNKNOWN order …{tail}: {f.code}: {f.text}", file=sys.stderr)
 
 
 def cmd_compat(args: argparse.Namespace) -> None:
-    rep = compat.report(compat.orders_from(json.loads(Path(args.file).read_text())))
+    orders = compat.orders_from(json.loads(Path(args.file).read_text()))
+    warn_unknowns(orders)
+    rep = compat.report(orders)
     if args.json:
         print(json.dumps(rep, indent=2, ensure_ascii=False))
         return

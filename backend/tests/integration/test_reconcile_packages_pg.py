@@ -10,7 +10,7 @@ from src.models import (
     ODItemList,
     ODPackageList,
     ODRecipientAddress,
-    ShopeeOrderInfo,
+    MarketplacePackage,
     ShpOrderDetails,
 )
 from src.services import queries, shopee_service
@@ -49,7 +49,7 @@ def _seed(pg_session_factory):
         for sn, pkgs in (("REARR", ["STALE", "NEW"]), ("SINGLE", ["ONLY"])):
             for p in pkgs:
                 db.add(
-                    ShopeeOrderInfo(
+                    MarketplacePackage(
                         order_sn=sn, package_number=p, logistics_status="LOGISTICS_READY"
                     )
                 )
@@ -87,7 +87,7 @@ async def test_reconcile_supersedes_the_stale_row_and_counts(pg_session_factory,
         rows = {
             r.package_number: r
             for r in db.execute(
-                select(ShopeeOrderInfo).where(ShopeeOrderInfo.order_sn == "REARR")
+                select(MarketplacePackage).where(MarketplacePackage.order_sn == "REARR")
             ).scalars()
         }
     assert rows["STALE"].superseded_at is not None

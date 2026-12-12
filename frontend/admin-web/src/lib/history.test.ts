@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { dayPairs, matchingPairs, matchOrder, matchScan, segments } from './history'
 import type { Order, Outbound } from './orders'
 
-const order = (sn: string, extra: Partial<Order> = {}): Order => ({ order_sn: sn, ship_by: '2026-11-25T00:00:00Z', status: 'PROCESSED', done: true, ...extra })
+const order = (sn: string, extra: Partial<Order> = {}): Order => ({ order_sn: sn, platform: 'shopee', ship_by: '2026-11-25T00:00:00Z', status: 'PROCESSED', done: true, ...extra })
 let id = 0
 const scan = (content: string, extra: Partial<Outbound> = {}): Outbound => ({
   id: ++id,

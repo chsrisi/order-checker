@@ -6,12 +6,13 @@ from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import selectinload
 
 from ...models import (
+    SOURCE_SHOPEE,
     PickItemEntry,
     User,
-    ShopeeOrder,
-    ShopeeOrderInfo,
-    ShopeeOrderRecipientAddress,
-    ShopeeOrderItemList,
+    MarketplaceOrder,
+    MarketplacePackage,
+    MarketplaceRecipient,
+    MarketplaceOrderLine,
     BOMHeader,
 )
 from ... import config
@@ -35,20 +36,20 @@ def active_orders_query():
     hid late work.
     """
     return (
-        select(ShopeeOrder)
+        select(MarketplaceOrder)
         .filter(
-            ShopeeOrder.done == False,  # noqa: E712
-            ShopeeOrder.status.in_(ACTIVE_ORDER_STATUSES),
+            MarketplaceOrder.done == False,  # noqa: E712
+            MarketplaceOrder.status.in_(ACTIVE_ORDER_STATUSES),
         )
-        .order_by(ShopeeOrder.ship_by.desc())
+        .order_by(MarketplaceOrder.ship_by.desc())
     )
 
 
 def resolve_shopee_order_bom_tree(
-    shopee_id: Optional[int], sku: Optional[str], qty: int
+    listing_id: Optional[str], sku: Optional[str], qty: int
 ) -> Optional[dict]:
-    if shopee_id:
-        node = get_marketplace_bom_node(shopee_id, qty)
+    if listing_id:
+        node = get_marketplace_bom_node(listing_id, qty)
         if node:
             return node
     if sku:
@@ -59,33 +60,33 @@ def resolve_shopee_order_bom_tree(
     return None
 
 
-def get_shopee_order_data(username: str) -> List[ShopeeOrder]:
+def get_shopee_order_data(username: str) -> List[MarketplaceOrder]:
     with get_db() as db:
         query = (
             active_orders_query()
-            .filter(ShopeeOrder.owner_user == username)
+            .filter(MarketplaceOrder.owner_user == username)
             .options(
-                selectinload(ShopeeOrder.info),
-                selectinload(ShopeeOrder.item_list),
-                selectinload(ShopeeOrder.recipient_address),
+                selectinload(MarketplaceOrder.info),
+                selectinload(MarketplaceOrder.item_list),
+                selectinload(MarketplaceOrder.recipient_address),
             )
         )
         return list(db.execute(query).scalars().all())
 
 
-def get_all_shopee_order_data() -> List[ShopeeOrder]:
+def get_all_shopee_order_data() -> List[MarketplaceOrder]:
     with get_db() as db:
         query = active_orders_query().options(
-            selectinload(ShopeeOrder.info),
-            selectinload(ShopeeOrder.item_list),
-            selectinload(ShopeeOrder.recipient_address),
+            selectinload(MarketplaceOrder.info),
+            selectinload(MarketplaceOrder.item_list),
+            selectinload(MarketplaceOrder.recipient_address),
         )
         return list(db.execute(query).scalars().all())
 
 
 def get_shopee_orders_history(
     limit: Optional[int] = None, offset: int = 0, f: HistoryFilter = NO_FILTER
-) -> tuple[List[ShopeeOrder], int]:
+) -> tuple[List[MarketplaceOrder], int]:
     """Completed orders, most recently completed first, one page at a time (T5.2).
 
     ``f`` narrows by completion (close) time and search on the server (Delta 9, Q40).
@@ -93,22 +94,22 @@ def get_shopee_orders_history(
     conditions = order_conditions(f)
     with get_db() as db:
         total = db.execute(
-            select(func.count()).select_from(ShopeeOrder).filter(*conditions)
+            select(func.count()).select_from(MarketplaceOrder).filter(*conditions)
         ).scalar_one()
         query = (
-            select(ShopeeOrder)
+            select(MarketplaceOrder)
             .filter(*conditions)
             .order_by(
-                ShopeeOrder.done_at.desc().nulls_last(),
-                ShopeeOrder.ship_by.desc(),
-                ShopeeOrder.order_sn,
+                MarketplaceOrder.done_at.desc().nulls_last(),
+                MarketplaceOrder.ship_by.desc(),
+                MarketplaceOrder.order_sn,
             )
             .offset(offset)
             .limit(limit)
             .options(
-                selectinload(ShopeeOrder.info),
-                selectinload(ShopeeOrder.item_list),
-                selectinload(ShopeeOrder.recipient_address),
+                selectinload(MarketplaceOrder.info),
+                selectinload(MarketplaceOrder.item_list),
+                selectinload(MarketplaceOrder.recipient_address),
             )
         )
         return list(db.execute(query).scalars().all()), total
@@ -123,22 +124,22 @@ def acquire_order(order_sn: str, username: str) -> bool:
     """
     with get_db() as db:
         claimed = db.execute(
-            update(ShopeeOrder)
+            update(MarketplaceOrder)
             .where(
-                ShopeeOrder.order_sn == order_sn,
-                or_(ShopeeOrder.owner_user.is_(None), ShopeeOrder.owner_user == username),
-                ShopeeOrder.done == False,  # noqa: E712
+                MarketplaceOrder.order_sn == order_sn,
+                or_(MarketplaceOrder.owner_user.is_(None), MarketplaceOrder.owner_user == username),
+                MarketplaceOrder.done == False,  # noqa: E712
             )
             .values(owner_user=username)
-            .returning(ShopeeOrder.order_sn)
+            .returning(MarketplaceOrder.order_sn)
         ).first()
         db.commit()
         if claimed:
             return True
 
         current = db.execute(
-            select(ShopeeOrder.owner_user, ShopeeOrder.done).filter(
-                ShopeeOrder.order_sn == order_sn
+            select(MarketplaceOrder.owner_user, MarketplaceOrder.done).filter(
+                MarketplaceOrder.order_sn == order_sn
             )
         ).first()
         if current is None:
@@ -166,8 +167,8 @@ def transfer_order(order_sn: str, to: Optional[str]) -> Optional[str]:
     with get_db() as db:
         # The same row lock as picks and unassigns, so none runs halfway through a move.
         order = db.execute(
-            select(ShopeeOrder)
-            .where(ShopeeOrder.order_sn == order_sn)
+            select(MarketplaceOrder)
+            .where(MarketplaceOrder.order_sn == order_sn)
             .with_for_update(key_share=True)
         ).scalar_one_or_none()
         if order is None:
@@ -203,18 +204,18 @@ def transfer_order(order_sn: str, to: Optional[str]) -> Optional[str]:
         return previous
 
 
-def _item_rows(order_detail) -> list[ShopeeOrderItemList]:
+def _item_rows(order_detail) -> list[MarketplaceOrderLine]:
     rows = []
     for item in order_detail.item_list:
-        if item.model_id == 0:
+        if item.model_id == 0:  # Shopee: the listing has no variants
             item.model_id = item.model_name = item.model_sku = None
         rows.append(
-            ShopeeOrderItemList(
+            MarketplaceOrderLine(
                 order_sn=order_detail.order_sn,
-                item_id=item.item_id,
+                item_id=str(item.item_id),
                 item_name=item.item_name,
                 item_sku=item.item_sku,
-                model_id=item.model_id,
+                model_id=str(item.model_id) if item.model_id is not None else None,
                 model_name=item.model_name,
                 model_sku=item.model_sku,
                 model_quantity_purchased=item.model_quantity_purchased,
@@ -224,11 +225,25 @@ def _item_rows(order_detail) -> list[ShopeeOrderItemList]:
     return rows
 
 
-def _past_retention(order: ShopeeOrder, cutoff: datetime) -> bool:
+def _past_retention(order: MarketplaceOrder, cutoff: datetime) -> bool:
     """Same rule as purge_recipient_data: never re-store buyer data the purge removed."""
     if order.done_at is not None:
         return as_utc(order.done_at) < cutoff
     return not order.done and order.ship_by is not None and as_utc(order.ship_by) < cutoff
+
+
+# Serializes the upsert below across processes: the API's background and requested syncs, the
+# refresh on claim, `scripts.reconcile_packages` and any second worker. The in-process
+# `cache_mgr.lock` cannot reach a script run with `docker compose exec`. Without it two writers
+# can insert the same new package and one fails on the unique (order_sn, package_number).
+# Transaction-scoped: released at commit or rollback. The value is arbitrary ("OCSY").
+SYNC_UPSERT_LOCK_KEY = 0x4F435359
+
+
+def _lock_sync_upsert(db) -> None:
+    """Wait for any other writer of the Shopee order tables (PostgreSQL only)."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(select(func.pg_advisory_xact_lock(SYNC_UPSERT_LOCK_KEY)))
 
 
 def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> list[str]:
@@ -241,7 +256,8 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
     skipped and keep their previous values. For an order whose answer lists packages, the
     stored packages Shopee no longer returns get ``superseded_at`` (a re-arranged shipment
     has a new package number); nothing is deleted, an empty list changes nothing and a
-    returned package loses the mark (T16.3).
+    returned package loses the mark (T16.3). Writers take turns through a PostgreSQL advisory
+    lock (``SYNC_UPSERT_LOCK_KEY``), held until the commit.
 
     Returns who claimed an order that left the active list here, for example one cancelled or
     shipped on Shopee: their lists are stale (V2_PICKING_DELTA Q83).
@@ -253,19 +269,21 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
     stamp = as_utc(now or datetime.now(UTC))
 
     with get_db() as db:
+        # Before reading: a writer that waited must see the rows the other one committed.
+        _lock_sync_upsert(db)
         existing_orders = {
             o.order_sn: o
             for o in db.execute(
-                select(ShopeeOrder)
-                .filter(ShopeeOrder.order_sn.in_(order_sns))
-                .options(selectinload(ShopeeOrder.recipient_address))
+                select(MarketplaceOrder)
+                .filter(MarketplaceOrder.order_sn.in_(order_sns))
+                .options(selectinload(MarketplaceOrder.recipient_address))
             ).scalars()
         }
         # Keyed by order too: the same package number is unique only within an order (T16.2).
-        existing_infos: dict[tuple[str, str], ShopeeOrderInfo] = {}
-        infos_by_order: dict[str, list[ShopeeOrderInfo]] = {}
+        existing_infos: dict[tuple[str, str], MarketplacePackage] = {}
+        infos_by_order: dict[str, list[MarketplacePackage]] = {}
         for info in db.execute(
-            select(ShopeeOrderInfo).filter(ShopeeOrderInfo.order_sn.in_(order_sns))
+            select(MarketplacePackage).filter(MarketplacePackage.order_sn.in_(order_sns))
         ).scalars():
             infos_by_order.setdefault(info.order_sn, []).append(info)
             if info.package_number is not None:
@@ -274,6 +292,18 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
         for order_details_list, tracking_map, fail_pkgs in chunk_results:
             for order_detail in order_details_list:
                 db_order = existing_orders.get(order_detail.order_sn)
+                if db_order is not None and db_order.source != SOURCE_SHOPEE:
+                    # Two marketplaces with one number (P-286): keep the order we have.
+                    logger.error(
+                        "marketplace_order_conflict",
+                        extra={
+                            "event": "marketplace.order_conflict",
+                            "order_sn": order_detail.order_sn,
+                            "source": SOURCE_SHOPEE,
+                            "kept": db_order.source,
+                        },
+                    )
+                    continue
                 carrier = (
                     order_detail.package_list[0].shipping_carrier
                     if order_detail.package_list
@@ -282,11 +312,16 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
                 keep_buyer_data = True
 
                 if not db_order:
-                    db_order = ShopeeOrder(order_sn=order_detail.order_sn, owner_user=None)
+                    db_order = MarketplaceOrder(
+                        order_sn=order_detail.order_sn,
+                        source=SOURCE_SHOPEE,
+                        platform="shopee",
+                        owner_user=None,
+                    )
                     db.add(db_order)
                     if order_detail.recipient_address:
                         db.add(
-                            ShopeeOrderRecipientAddress(
+                            MarketplaceRecipient(
                                 order_sn=order_detail.order_sn,
                                 name=order_detail.recipient_address.name,
                                 city=order_detail.recipient_address.city,
@@ -295,8 +330,8 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
                 else:
                     keep_buyer_data = not _past_retention(db_order, cutoff)
                     db.execute(
-                        delete(ShopeeOrderItemList).where(
-                            ShopeeOrderItemList.order_sn == order_detail.order_sn
+                        delete(MarketplaceOrderLine).where(
+                            MarketplaceOrderLine.order_sn == order_detail.order_sn
                         )
                     )
                     recipient = db_order.recipient_address
@@ -344,7 +379,7 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
 
                     if not info:
                         db.add(
-                            ShopeeOrderInfo(
+                            MarketplacePackage(
                                 order_sn=order_detail.order_sn,
                                 package_number=pkg.package_number,
                                 logistics_status=pkg.logistics_status,
@@ -363,8 +398,10 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
         # Read after the updates hold the rows, so a claim made meanwhile counts too.
         db.flush()
         owners = db.execute(
-            select(ShopeeOrder.owner_user)
-            .where(ShopeeOrder.order_sn.in_(left_active), ShopeeOrder.owner_user.isnot(None))
+            select(MarketplaceOrder.owner_user)
+            .where(
+                MarketplaceOrder.order_sn.in_(left_active), MarketplaceOrder.owner_user.isnot(None)
+            )
             .distinct()
         ).scalars()
         stale = sorted(owner for owner in owners if owner)
@@ -374,28 +411,32 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
 
 def local_active_order_sns(exclude: Iterable[str] = ()) -> list[str]:
     """Orders the database still treats as open, whatever their age (T4.8 / F-M2), so a
-    sync can refresh them even when they fall outside the Shopee list window."""
+    sync can refresh them even when they fall outside the Shopee list window. Shopee's own
+    orders only: another marketplace's number must never reach Shopee (P-272)."""
     excluded = set(exclude)
     with get_db() as db:
         sns = db.execute(
-            select(ShopeeOrder.order_sn).filter(
-                ShopeeOrder.done == False,  # noqa: E712
-                ShopeeOrder.status.in_(ACTIVE_ORDER_STATUSES),
+            select(MarketplaceOrder.order_sn).filter(
+                MarketplaceOrder.source == SOURCE_SHOPEE,
+                MarketplaceOrder.done == False,  # noqa: E712
+                MarketplaceOrder.status.in_(ACTIVE_ORDER_STATUSES),
             )
         ).scalars()
         return [sn for sn in sns if sn not in excluded]
 
 
 def multi_package_order_sns() -> list[str]:
-    """Orders with more than one stored package row: the ones a re-arranged shipment may have
+    """Shopee orders with more than one stored package row: the ones a re-arranged shipment may have
     left a stale row on (T16.5). Read by `scripts.reconcile_packages`."""
     with get_db() as db:
         return list(
             db.execute(
-                select(ShopeeOrderInfo.order_sn)
-                .group_by(ShopeeOrderInfo.order_sn)
-                .having(func.count(ShopeeOrderInfo.id) > 1)
-                .order_by(ShopeeOrderInfo.order_sn)
+                select(MarketplacePackage.order_sn)
+                .join(MarketplaceOrder, MarketplaceOrder.order_sn == MarketplacePackage.order_sn)
+                .where(MarketplaceOrder.source == SOURCE_SHOPEE)
+                .group_by(MarketplacePackage.order_sn)
+                .having(func.count(MarketplacePackage.id) > 1)
+                .order_by(MarketplacePackage.order_sn)
             ).scalars()
         )
 
@@ -403,7 +444,9 @@ def multi_package_order_sns() -> list[str]:
 def count_superseded_packages() -> int:
     with get_db() as db:
         return db.execute(
-            select(func.count(ShopeeOrderInfo.id)).where(ShopeeOrderInfo.superseded_at.isnot(None))
+            select(func.count(MarketplacePackage.id)).where(
+                MarketplacePackage.superseded_at.isnot(None)
+            )
         ).scalar_one()
 
 
@@ -414,23 +457,23 @@ def purge_recipient_data(cutoff: datetime) -> tuple[int, int]:
     never completed, when its ship-by date is before ``cutoff``. Order numbers, items and
     tracking numbers are kept. Returns ``(addresses_deleted, notes_cleared)``.
     """
-    expired = select(ShopeeOrder.order_sn).where(
+    expired = select(MarketplaceOrder.order_sn).where(
         or_(
-            ShopeeOrder.done_at < cutoff,
-            and_(ShopeeOrder.done == False, ShopeeOrder.ship_by < cutoff),  # noqa: E712
+            MarketplaceOrder.done_at < cutoff,
+            and_(MarketplaceOrder.done == False, MarketplaceOrder.ship_by < cutoff),  # noqa: E712
         )
     )
     with get_db() as db:
         addresses = db.execute(
-            delete(ShopeeOrderRecipientAddress)
-            .where(ShopeeOrderRecipientAddress.order_sn.in_(expired))
-            .returning(ShopeeOrderRecipientAddress.id)
+            delete(MarketplaceRecipient)
+            .where(MarketplaceRecipient.order_sn.in_(expired))
+            .returning(MarketplaceRecipient.id)
         ).all()
         notes = db.execute(
-            update(ShopeeOrderInfo)
-            .where(ShopeeOrderInfo.order_sn.in_(expired), ShopeeOrderInfo.note.isnot(None))
+            update(MarketplacePackage)
+            .where(MarketplacePackage.order_sn.in_(expired), MarketplacePackage.note.isnot(None))
             .values(note=None)
-            .returning(ShopeeOrderInfo.id)
+            .returning(MarketplacePackage.id)
         ).all()
         db.commit()
         return len(addresses), len(notes)

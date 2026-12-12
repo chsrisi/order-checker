@@ -124,6 +124,10 @@ class ConnectionManager:
         """Sessions with at least one open socket (admin device listing, V2_DELTA Q35)."""
         return set(list(self.socket_sessions.values()))
 
+    # Frames sent a second time under the name installed apps know (T18.3, P-283). An app ignores
+    # the name it doesn't know. Goes with the v1 clean-up after v3.
+    OLD_FRAME_NAMES = {WSMessageType.ORDERS: "shopee_orders_update"}
+
     # Payloads identical for every recipient: built once per broadcast (T4.5).
     SCOPE_INDEPENDENT = frozenset({WSMessageType.USERS, WSMessageType.STOCKS})
 
@@ -149,7 +153,7 @@ class ConnectionManager:
                 else queries.get_outbounds_data(username)
             )
             data = [OutboundResponse.model_validate(o) for o in outbounds]
-        elif message_type == WSMessageType.SHOPEE_ORDERS:
+        elif message_type == WSMessageType.ORDERS:
             from ..shopee_service import build_shopee_order_responses
 
             orders = (
@@ -196,7 +200,10 @@ class ConnectionManager:
         username: str,
     ):
         try:
-            await websocket.send_json(self.frame(message_type, data, websocket))
+            frame = self.frame(message_type, data, websocket)
+            await websocket.send_json(frame)
+            if old_name := self.OLD_FRAME_NAMES.get(message_type):
+                await websocket.send_json({**frame, "type": old_name})
         except Exception as e:
             logger.error(f"Error sending message to {username}: {str(e)}")
             self.disconnect(websocket, username)

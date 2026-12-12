@@ -101,6 +101,7 @@ def build_contract(app, operations: list[tuple[str, str]]) -> dict[str, Any]:
     for name, model in {
         "outbound_update": OutboundResponse,
         "shopee_orders_update": ShopeeOrderResponse,
+        "orders_update": ShopeeOrderResponse,
         "pick_item_entries_update": PickItemEntryResponse,
         "stocks_update": StockResponse,
     }.items():

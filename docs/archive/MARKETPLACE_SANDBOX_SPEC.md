@@ -1,8 +1,13 @@
 # Marketplace sandbox spec: TikTok Shop / Tokopedia API probe
 
-> **2026-12-05: active again** ([V2_DELTA](archive/V2_DELTA.md) Delta 18). The TikTok Shop
+> **Archived 2026-12-12**: step 18 (Tokopedia and TikTok Shop orders) is built; this was the sandbox plan and checklist; the harness stays in `tools/marketplace-sandbox/`.
+> A historical record, not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md);
+> the decisions still open (MQ8, MQ13) are in [MARKETPLACE_DELTA.md](../MARKETPLACE_DELTA.md), what was seen
+> in [MARKETPLACE_SANDBOX_FINDINGS.md](../MARKETPLACE_SANDBOX_FINDINGS.md), and pending work in [TODO.md](../../TODO.md).
+
+> **2026-12-05: active again** ([V2_DELTA](V2_DELTA.md) Delta 18). The TikTok Shop
 > developer approval came through, so real sandbox calls can be made. The "parked" notes
-> below are history; the integration itself stays v3 (Delta 17). Open items: [TODO.md](../TODO.md) §5.
+> below are history; the integration itself stays v3 (Delta 17). Open items: [TODO.md](../../TODO.md) §5.
 >
 > **2026-12-02: parked, v3 (V2_DELTA Delta 17).** The developer registration is more hassle than
 > expected; resume from here in v3. Nothing below is lost: harness, saved pages and findings stay.
@@ -14,7 +19,7 @@
 > **Status: ready for a sandbox session (2026-12-01).** Checked against `dev` @ `b8a6f3c`. Runs
 > in parallel with other work (V2_DELTA Delta 16). No backend, client or schema changes: the
 > output is findings that feed [MARKETPLACE_REVIEW.md](MARKETPLACE_REVIEW.md) and the barcode
-> rules spec. Harness: [`tools/marketplace-sandbox/`](../tools/marketplace-sandbox/README.md).
+> rules spec. Harness: [`tools/marketplace-sandbox/`](../../tools/marketplace-sandbox/README.md).
 
 ## 1. Goal and scope
 
@@ -74,13 +79,13 @@ then details in chunks of 50, then tracking for packages past `READY_TO_SHIP`; a
 
 | # | Assumption (from community SDKs and memory, not official docs) | Where | Result |
 |---|---|---|---|
-| V1 | API host `open-api.tiktokglobalshop.com`; auth host `auth.tiktok-shops.com`; the sandbox may use others | `tts_client.py` | ✅ (doc): same API host for the sandbox app |
+| V1 | API host `open-api.tiktokglobalshop.com`; auth host `auth.tiktok-shops.com`; the sandbox may use others | `tts_client.py` | ✅ (both): same API host for the sandbox app; Development Shops authorize via the console link |
 | V2 | Signature: drop `sign`, `access_token`; sort keys; `key+value` joined; path first, body last; wrapped in the secret; HMAC-SHA256 hex | `sign()` | ✅ (doc): the worked example is a test |
 | V3 | Token in header `x-tts-access-token`; `app_key`, `timestamp`, `shop_cipher` in the query | `Client.call` | ✅ (doc); `shop_cipher` only where the endpoint asks |
 | V4 | Envelope `{code, message, request_id, data}`; success = HTTP 200 and `code` 0 | `_send` | ✅ (doc): `code` 0; errors also carry HTTP 4xx/5xx |
-| V5 | Token calls take `app_key` + `app_secret` in the query, no signature; response has `access_token_expire_in`, `refresh_token_expire_in` | `token_*` | ✏️ (doc): as assumed, but `*_expire_in` are Unix timestamps; `token_summary` fixed |
+| V5 | Token calls take `app_key` + `app_secret` in the query, no signature; response has `access_token_expire_in`, `refresh_token_expire_in` | `token_*` | ✏️ (both): as assumed, but `*_expire_in` are Unix timestamps; `token_summary` fixed. Refresh rotates both tokens (findings F17) |
 | V6 | Search: body `order_status`, `create_time_ge/lt`; query `page_size` (max?), `page_token`; returns full orders, `next_page_token`, `total_count` | `cmd_orders_search` | ✅ (doc): page_size 1–100; `update_time_ge/lt` also possible |
-| V7 | Detail: `ids` comma-separated, max 50 | `DETAIL_CHUNK` | ✅ (doc): 1–50; one bad id fails the call |
+| V7 | Detail: `ids` comma-separated, max 50 | `DETAIL_CHUNK` | ✏️ (both): 1–50 (51 → `98001004`); unknown ids return id-less stubs, not an error (findings F18) |
 | V8 | Order fields: `id`, `status`, `rts_sla_time`/`shipping_due_time`, `shipping_provider`, `tracking_number`, `buyer_message`, `packages[].id`, `recipient_address.name`, `district_info[]` | `compat.py` | ✅ (doc) |
 | V9 | `line_items` are **one per unit** (no quantity), with `product_id`, `sku_id`, `seller_sku`, `sku_name`, `sku_image`, `package_id`, `tracking_number`, `package_status` | `compat.py` | ✅ (doc): no quantity; virtual bundles carry components |
 | V10 | Status set: `UNPAID, ON_HOLD, AWAITING_SHIPMENT, PARTIALLY_SHIPPING, AWAITING_COLLECTION, IN_TRANSIT, DELIVERED, COMPLETED, CANCELLED` | `STATUS_MAP` | ✅ (doc); the webhook says `CANCEL` |
@@ -92,26 +97,26 @@ Record results in §6. Each item: the command, what to look at.
 
 ### 5.1 Auth
 
-- [ ] Create a test account under **Development Shops** (live sellers can't authorize an app in
-      development), then `auth-link` → approve → `token-get` within 30 min (the code is single use).
-- [ ] `token-get`: lifetimes (doc: access 7 days, `expire_in` is a timestamp), `granted_scopes`,
+- [x] Create a test account under **Development Shops** (live sellers can't authorize an app in
+      development), then ~~`auth-link`~~ the Development Shop console's link → approve → `token-get` within 30 min (the code is single use).
+- [x] `token-get`: lifetimes (doc: access 7 days, `expire_in` is a timestamp), `granted_scopes`,
       `user_type` 0.
-- [ ] `shops`: shop id vs cipher; region `ID`?
-- [ ] `token-refresh`: does the refresh token rotate (Shopee's does)? Is the old access token
+- [x] `shops`: shop id vs cipher; region `ID`?
+- [x] `token-refresh` (expired/revoked refresh token still ❓): does the refresh token rotate (Shopee's does)? Is the old access token
       still valid for a while? What does an expired or reused refresh token return? (Our circuit
       breaker opens on Shopee's dead-token errors: which TikTok codes are the equivalent? The
       doc mapping is in the findings file §2.0; the dead-refresh-token code is still open.)
-- [ ] A call with a wrong signature and one with an old `timestamp`: the error codes, and the
+- [x] A call with a wrong signature and one with an old `timestamp`: the error codes, and the
       allowed clock skew (`sandbox.py --bad-sign shops`, `sandbox.py --ts-offset -600 shops`,
       `--ts-offset 60`; error responses are saved as `<cmd>-error`). Doc: `106001` and
       `36009004` with the timestamp messages; window −5 min / +30 s. Confirm the codes.
 
 ### 5.2 Orders (mirror of our sync)
 
-- [ ] `orders-search` per status over 2 days, then 7: paging, `page_size` limit, `total_count`.
-- [ ] Does search already return everything `order-detail` does? If yes, our detail step can go
+- [x] `orders-search` per status over 2 days, then 7: paging, `page_size` limit, `total_count`.
+- [x] (yes, findings F21) Does search already return everything `order-detail` does? If yes, our detail step can go
       (one call fewer per chunk).
-- [ ] `order-detail` with 50 ids, then 51: the limit and its error.
+- [x] `order-detail` with 50 ids, then 51: the limit and its error.
 - [ ] Time a full mirror (all statuses, details, packages) and compare with Shopee's 4–5 s (Q25).
 - [ ] Rate limits: the error code and any retry header when hit (`raw` in a loop, gently).
 - [ ] Sandbox order lifecycle: can test orders be created and moved through statuses (ship,
@@ -122,18 +127,18 @@ Record results in §6. Each item: the command, what to look at.
 Run `compat` on every saved detail file. For each finding code, write down whether it's a
 blocker for **parallel tables** (F1b), a **generalised key** (F1a), or neither.
 
-- [ ] `id_matches_sn_pattern`: order ids are long numbers, so the client's `^\d{6}` rule would
+- [x] (all 5 match, findings F20) `id_matches_sn_pattern`: order ids are long numbers, so the client's `^\d{6}` rule would
       claim them as Shopee SNs. Expected on every order; confirms barcode rules come first.
-- [ ] `product_id_overflow` / `sku_id_overflow`: do real ids exceed BIGINT? (`item_id` and
+- [x] (they fit) `product_id_overflow` / `sku_id_overflow`: do real ids exceed BIGINT? (`item_id` and
       `model_id` are BIGINT today.)
 - [ ] Status mapping: fill in the `None` rows of `STATUS_MAP` (`ON_HOLD`, `PARTIALLY_SHIPPING`).
       Which statuses are "active" (pickable) and which "shipped" (auto-close)?
 - [ ] `ship_by`: which field is the real deadline?
-- [ ] Packages and split orders: one package per order, or several? Combined orders (one
+- [x] (split seen, support deferred, findings F25; combined not seen) Packages and split orders: one package per order, or several? Combined orders (one
       package, several orders)?
-- [ ] `no_tracking`: when does the tracking number appear (which status)?
-- [ ] Recipient: where is the city in Indonesian `district_info`?
-- [ ] `no_seller_sku` and bundles: how do bundles and variants arrive? Does `seller_sku` match
+- [x] (`AWAITING_COLLECTION`) `no_tracking`: when does the tracking number appear (which status)?
+- [x] (`L2`) Recipient: where is the city in Indonesian `district_info`?
+- [ ] (bundles: can't be created in the sandbox, unknown, findings F28) `no_seller_sku` and bundles: how do bundles and variants arrive? Does `seller_sku` match
       our catalog SKUs (BOM by SKU) or do we need a `(channel, external_id)` BOM key (review F1)?
 - [ ] Unread keys: anything we should keep (e.g. `fulfillment_type`, `warehouse_id`, `is_on_hold_order`)?
 - [ ] Retention: what TikTok Shop's data rules require for buyer data (our default: 30 days).
@@ -141,7 +146,7 @@ blocker for **parallel tables** (F1b), a **generalised key** (F1a), or neither.
 ### 5.4 Labels (input for barcode rules)
 
 **2026-12-02:** no label API, as for Shopee: labels are printed by hand from each marketplace's
-seller dashboard. Headless printing is a separate feasibility test ([LABEL_PRINTING_FINDINGS.md](LABEL_PRINTING_FINDINGS.md)). The barcode
+seller dashboard. Headless printing is a separate feasibility test ([LABEL_PRINTING_FINDINGS.md](../LABEL_PRINTING_FINDINGS.md)). The barcode
 facts below come from a **printed label**, not from the API; `sandbox.py label` stays unused.
 
 - [ ] On a real Tokopedia / TikTok Shop label (photo, digits masked), for **each** barcode and
@@ -153,7 +158,7 @@ facts below come from a **printed label**, not from the API; `sandbox.py label` 
 ## 6. Findings
 
 Fill in during the session. Quote shapes, never buyer data. The maintainer's raw notes go in
-[MARKETPLACE_SANDBOX_FINDINGS.md](MARKETPLACE_SANDBOX_FINDINGS.md) (from the
+[MARKETPLACE_SANDBOX_FINDINGS.md](../MARKETPLACE_SANDBOX_FINDINGS.md) (from the
 [template](MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md)); the rows below and the §4 ticks are drawn
 from it. Official pages used as sources are saved in `docs/external/tiktok-shop/`.
 

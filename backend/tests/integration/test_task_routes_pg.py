@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from src.models import BOMDetail, BOMHeader, ShopeeOrderItemList, Task, User
+from src.models import BOMDetail, BOMHeader, MarketplaceOrderLine, Task, User
 from src.services import auth_service
 
 from .factories import add_item, add_order, add_stock, add_user
@@ -144,7 +144,7 @@ def test_claimed_orders_are_tasks_until_picked(db, mode, as_user):
     with db() as s:
         add_order(s, "260101ORDER1", owner="eko")
         s.add(
-            ShopeeOrderItemList(
+            MarketplaceOrderLine(
                 order_sn="260101ORDER1", model_sku=BUNDLE, model_quantity_purchased=1
             )
         )
@@ -159,7 +159,7 @@ def test_claimed_orders_are_tasks_until_picked(db, mode, as_user):
         0,
         2,
     )
-    picks = "/v2/shopee/orders/260101ORDER1/picks"
+    picks = "/v2/orders/260101ORDER1/picks"
     worker.post(picks, json={"sku": FLOUR, "qty": 2}, headers=V2)
     (admin_view,) = as_user("boss").get("/admin/order-tasks?assigned_to=eko").json()
     assert (admin_view["owner_user"], admin_view["state"], admin_view["done_skus"]) == (

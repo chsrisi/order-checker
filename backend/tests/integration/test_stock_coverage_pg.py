@@ -8,14 +8,14 @@ from sqlalchemy import select
 from scripts.seed_dev.seed import seed
 from src.models import (
     BOMDetail,
-    BOMDetailMarketplace,
+    ListingBOMPart,
     BOMHeader,
-    BOMHeaderMarketplace,
-    ShopeeOrder,
-    ShopeeOrderItemList,
+    ListingBOM,
+    MarketplaceOrder,
+    MarketplaceOrderLine,
 )
 from src.services import queries
-from src.services.order_payload import _Catalog, _components
+from src.services.order_payload import _Catalog, _components, listing_key
 
 from .factories import add_item, add_order, add_stock
 
@@ -24,10 +24,10 @@ NOW = datetime.now(UTC)
 
 def _line(db, sn, *, item_id=None, model_id=None, item_sku=None, model_sku=None):
     db.add(
-        ShopeeOrderItemList(
+        MarketplaceOrderLine(
             order_sn=sn,
-            item_id=item_id,
-            model_id=model_id,
+            item_id=str(item_id) if item_id else None,
+            model_id=str(model_id) if model_id else None,
             item_sku=item_sku,
             model_sku=model_sku,
             model_quantity_purchased=1,
@@ -49,13 +49,13 @@ def _seed(factory):
             add_item(db, sku, name=f"name {sku}")
         _bom(db, "KIT", "P3")  # assembled: never listed, its part is
         _bom(db, "EMPTYKIT")  # a header without details is a plain item, like the order code
-        db.add(BOMHeaderMarketplace(shopee_id=111, item_name="listing"))
-        db.add(BOMHeaderMarketplace(shopee_id=999, item_name="no parts"))
+        db.add(ListingBOM(listing_id="111", item_name="listing"))
+        db.add(ListingBOM(listing_id="999", item_name="no parts"))
         db.flush()
         db.add_all(
             [
-                BOMDetailMarketplace(shopee_id=111, component_sku="P1", quantity_standard=1),
-                BOMDetailMarketplace(shopee_id=111, component_sku="KIT", quantity_standard=1),
+                ListingBOMPart(listing_id="111", component_sku="P1", quantity_standard=1),
+                ListingBOMPart(listing_id="111", component_sku="KIT", quantity_standard=1),
             ]
         )
         add_order(db, "A", ship_by=NOW - timedelta(days=3))
@@ -107,10 +107,12 @@ def test_same_parts_as_the_order_payload_on_the_dev_seed(pg_session_factory):
     """Oracle: the leaves order_payload builds for every order in the window."""
     seed()
     with pg_session_factory() as db:
-        orders = db.execute(select(ShopeeOrder)).scalars().all()
+        orders = db.execute(select(MarketplaceOrder)).scalars().all()
         catalog = _Catalog(db)
         lines = [line for o in orders for line in o.item_list or []]
-        catalog.load_marketplace(r.model_id or r.item_id for r in lines)
+        catalog.load_marketplace(
+            listing_key(o.source, r) for o in orders for r in o.item_list or []
+        )
         catalog.load_standard_closure(
             {r.model_sku or r.item_sku for r in lines}
             | {c for bom in catalog.marketplace.values() if bom for c, _ in bom[2]}

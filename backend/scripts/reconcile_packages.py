@@ -1,7 +1,7 @@
 """Refetch the orders with several package rows and supersede the stale ones (T16.5, step 16).
 
 A re-arranged Shopee shipment gets a new package number, and the old row stayed in
-`shopee.order_info` before T16.3. This asks Shopee for every order that holds more than one
+`marketplace.packages` before T16.3. This asks Shopee for every order that holds more than one
 package row (the only ones that can carry a stale row) through the sync's own fetch and upsert,
 so the packages are reconciled the same way as in a normal sync, and the order's status and
 items are refreshed as a side effect. Nothing is deleted. Prints counts only, no buyer data.

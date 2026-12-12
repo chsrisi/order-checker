@@ -9,18 +9,19 @@ from sqlalchemy import delete, or_, select
 
 from src import config
 from src.models import (
+    SOURCE_SHOPEE,
     BOMDetail,
-    BOMDetailMarketplace,
+    ListingBOMPart,
     BOMHeader,
-    BOMHeaderMarketplace,
+    ListingBOM,
     OutboundItem,
     PickItemEntry,
     PickStockAllocation,
     RefreshToken,
-    ShopeeOrder,
-    ShopeeOrderInfo,
-    ShopeeOrderItemList,
-    ShopeeOrderRecipientAddress,
+    MarketplaceOrder,
+    MarketplacePackage,
+    MarketplaceOrderLine,
+    MarketplaceRecipient,
     Stock,
     User,
     WarehouseItem,
@@ -235,22 +236,25 @@ def seed(stock_mode: str = "multi", now: datetime | None = None) -> dict[str, in
                     )
                 counts["boms"] += 1
         for shopee_id, (item_name, model_name, children) in MARKETPLACE_BOMS.items():
-            if db.get(BOMHeaderMarketplace, shopee_id) is None:
+            if db.get(ListingBOM, (SOURCE_SHOPEE, str(shopee_id))) is None:
                 db.add(
-                    BOMHeaderMarketplace(
-                        shopee_id=shopee_id,
+                    ListingBOM(
+                        source=SOURCE_SHOPEE,
+                        listing_id=str(shopee_id),
                         item_name=item_name,
                         model_name=model_name,
                         quantity_standard=1,
-                        marketplace="shopee",
                         created_date=now.replace(tzinfo=None),
                     )
                 )
                 db.flush()
                 for child, qty in children:
                     db.add(
-                        BOMDetailMarketplace(
-                            shopee_id=shopee_id, component_sku=child, quantity_standard=qty
+                        ListingBOMPart(
+                            source=SOURCE_SHOPEE,
+                            listing_id=str(shopee_id),
+                            component_sku=child,
+                            quantity_standard=qty,
                         )
                     )
                 counts["boms"] += 1
@@ -261,10 +265,10 @@ def seed(stock_mode: str = "multi", now: datetime | None = None) -> dict[str, in
                 counts["stocks"] += 1
 
         for sn, status, owner, ship_by, done_at, split, tracking, items in _orders(now):
-            if db.get(ShopeeOrder, sn) is not None:
+            if db.get(MarketplaceOrder, sn) is not None:
                 continue
             db.add(
-                ShopeeOrder(
+                MarketplaceOrder(
                     order_sn=sn,
                     split_up=split,
                     ship_by=ship_by,
@@ -278,7 +282,7 @@ def seed(stock_mode: str = "multi", now: datetime | None = None) -> dict[str, in
             db.flush()
             for i, trk in enumerate(tracking, start=1):
                 db.add(
-                    ShopeeOrderInfo(
+                    MarketplacePackage(
                         order_sn=sn,
                         package_number=f"PKG-{sn}-{i}",
                         logistics_status="LOGISTICS_READY" if trk else "LOGISTICS_NOT_START",
@@ -286,17 +290,15 @@ def seed(stock_mode: str = "multi", now: datetime | None = None) -> dict[str, in
                         note="Synthetic buyer note" if i == 1 else None,
                     )
                 )
-            db.add(
-                ShopeeOrderRecipientAddress(order_sn=sn, name="Synthetic Buyer", city="Sample City")
-            )
+            db.add(MarketplaceRecipient(order_sn=sn, name="Synthetic Buyer", city="Sample City"))
             for shopee_id, qty in items:
                 item_name, model_name, _ = MARKETPLACE_BOMS[shopee_id]
                 db.add(
-                    ShopeeOrderItemList(
+                    MarketplaceOrderLine(
                         order_sn=sn,
-                        item_id=shopee_id,
+                        item_id=str(shopee_id),
                         item_name=item_name,
-                        model_id=shopee_id,
+                        model_id=str(shopee_id),
                         model_name=model_name,
                         model_quantity_purchased=qty,
                     )
@@ -314,10 +316,10 @@ def seed_picking(now: datetime | None = None) -> int:
     with get_db() as db:
         for suffix, status, owner, done, items, picks in PICKING:
             sn = PICKING_ORDER_PREFIX + suffix
-            if db.get(ShopeeOrder, sn) is not None:
+            if db.get(MarketplaceOrder, sn) is not None:
                 continue
             db.add(
-                ShopeeOrder(
+                MarketplaceOrder(
                     order_sn=sn,
                     split_up=False,
                     ship_by=now + timedelta(days=1),
@@ -330,7 +332,7 @@ def seed_picking(now: datetime | None = None) -> int:
             )
             db.flush()
             db.add(
-                ShopeeOrderInfo(
+                MarketplacePackage(
                     order_sn=sn,
                     package_number=f"PKG-{sn}",
                     logistics_status="LOGISTICS_READY",
@@ -341,11 +343,11 @@ def seed_picking(now: datetime | None = None) -> int:
             for shopee_id, qty in items:
                 item_name, model_name, _ = MARKETPLACE_BOMS[shopee_id]
                 db.add(
-                    ShopeeOrderItemList(
+                    MarketplaceOrderLine(
                         order_sn=sn,
-                        item_id=shopee_id,
+                        item_id=str(shopee_id),
                         item_name=item_name,
-                        model_id=shopee_id,
+                        model_id=str(shopee_id),
                         model_name=model_name,
                         model_quantity_purchased=qty,
                     )
@@ -371,11 +373,11 @@ def remove_seed() -> dict[str, int]:
     _guard()
     removed: dict[str, int] = {}
     seeded_orders = or_(
-        ShopeeOrder.order_sn.like(f"{ORDER_PREFIX}%"),
-        ShopeeOrder.order_sn.like(f"{PICKING_ORDER_PREFIX}%"),
+        MarketplaceOrder.order_sn.like(f"{ORDER_PREFIX}%"),
+        MarketplaceOrder.order_sn.like(f"{PICKING_ORDER_PREFIX}%"),
     )
     with get_db() as db:
-        sns = select(ShopeeOrder.order_sn).where(seeded_orders)
+        sns = select(MarketplaceOrder.order_sn).where(seeded_orders)
         users = select(User.username).where(User.username.like(f"{USER_PREFIX}%"))
         steps = [
             (
@@ -391,16 +393,14 @@ def remove_seed() -> dict[str, int]:
             ("outbound", delete(OutboundItem).where(OutboundItem.owner_user.in_(users))),
             (
                 "order_items",
-                delete(ShopeeOrderItemList).where(ShopeeOrderItemList.order_sn.in_(sns)),
+                delete(MarketplaceOrderLine).where(MarketplaceOrderLine.order_sn.in_(sns)),
             ),
-            ("order_info", delete(ShopeeOrderInfo).where(ShopeeOrderInfo.order_sn.in_(sns))),
+            ("order_info", delete(MarketplacePackage).where(MarketplacePackage.order_sn.in_(sns))),
             (
                 "recipients",
-                delete(ShopeeOrderRecipientAddress).where(
-                    ShopeeOrderRecipientAddress.order_sn.in_(sns)
-                ),
+                delete(MarketplaceRecipient).where(MarketplaceRecipient.order_sn.in_(sns)),
             ),
-            ("orders", delete(ShopeeOrder).where(seeded_orders)),
+            ("orders", delete(MarketplaceOrder).where(seeded_orders)),
             (
                 "refresh_tokens",
                 delete(RefreshToken).where(RefreshToken.username.like(f"{USER_PREFIX}%")),
@@ -408,15 +408,15 @@ def remove_seed() -> dict[str, int]:
             ("users", delete(User).where(User.username.like(f"{USER_PREFIX}%"))),
             ("stocks", delete(Stock).where(Stock.sku.like(f"{SKU_PREFIX}%"))),
             (
-                "bom_details_marketplace",
-                delete(BOMDetailMarketplace).where(
-                    BOMDetailMarketplace.shopee_id.in_(list(MARKETPLACE_BOMS))
+                "listing_bom_parts",
+                delete(ListingBOMPart).where(
+                    ListingBOMPart.listing_id.in_([str(i) for i in MARKETPLACE_BOMS])
                 ),
             ),
             (
-                "bom_headers_marketplace",
-                delete(BOMHeaderMarketplace).where(
-                    BOMHeaderMarketplace.shopee_id.in_(list(MARKETPLACE_BOMS))
+                "listing_boms",
+                delete(ListingBOM).where(
+                    ListingBOM.listing_id.in_([str(i) for i in MARKETPLACE_BOMS])
                 ),
             ),
             (

@@ -44,6 +44,22 @@ val ORDER_SN_PATTERN = Regex("""^\d{6}.*""")
 fun displayCode(order: ShopeeOrderResponse): String =
     order.info.orEmpty().firstOrNull { !it.pickupCode.isNullOrEmpty() }?.pickupCode ?: order.orderSn
 
+/**
+ * Where the buyer ordered (T18.10): the mark on order cards. [color] is ARGB, the same colours as
+ * the console's marks. An unfamiliar platform shows as it came, in grey; a null or blank one shows
+ * no mark. An order from a server that leaves the field out decodes as Shopee (its default).
+ */
+data class MarketplaceMark(val name: String, val color: Long)
+
+private val KNOWN_MARKETPLACES = mapOf(
+    "shopee" to MarketplaceMark("Shopee", 0xFFEE4D2D),
+    "tokopedia" to MarketplaceMark("Tokopedia", 0xFF03AC0E),
+    "tiktok_shop" to MarketplaceMark("TikTok Shop", 0xFFFE2C55),
+)
+
+fun marketplaceMark(platform: String?): MarketplaceMark? =
+    platform?.trim()?.takeIf { it.isNotEmpty() }?.let { KNOWN_MARKETPLACES[it] ?: MarketplaceMark(it, 0xFF8A8A8A) }
+
 private data class Requirement(val quantity: Int, val name: String?, val location: String?)
 
 /** BOM lines sharing a SKU are one requirement (V2_ORDERS_DELTA F2); no-SKU lines, one per name. */

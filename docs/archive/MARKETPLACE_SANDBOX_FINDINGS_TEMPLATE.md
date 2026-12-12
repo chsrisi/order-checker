@@ -1,5 +1,10 @@
 # Marketplace sandbox findings: <session name>
 
+> **Archived 2026-12-12**: step 18 (Tokopedia and TikTok Shop orders) is built; this was the template the findings were written from.
+> A historical record, not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md);
+> the decisions still open (MQ8, MQ13) are in [MARKETPLACE_DELTA.md](../MARKETPLACE_DELTA.md), what was seen
+> in [MARKETPLACE_SANDBOX_FINDINGS.md](../MARKETPLACE_SANDBOX_FINDINGS.md), and pending work in [TODO.md](../../TODO.md).
+
 > Copy this file to `docs/MARKETPLACE_SANDBOX_FINDINGS.md` (or `..._FINDINGS_<date>.md` for a
 > second session) and fill it in. Feeds [MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md)
 > §4 (ticks), §6 (findings) and §7 (answers).

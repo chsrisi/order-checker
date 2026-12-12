@@ -134,7 +134,7 @@ This document tracks known architectural, library, and system limitations within
   - **Production is not strictly uptime-sensitive.** Short outages and maintenance windows are acceptable. After a backend restart longer than about 10 s, the client WebSocket stops retrying, and operators must tap *retry* on the connection banner. This is an operational note, not a deploy constraint.
   - Deploy constraints that still apply: keep the WS handshake rejection as HTTP 403. Do not change `JWT_ISSUER`/`JWT_AUDIENCE` (or `APP_ENV`, which sets their defaults) and do not replace `data/keys` outside a planned forced-relogin window (`docs/DEPLOY_RUNBOOK.md`). Backend version bumps no longer change token identity (T3.1). **Exception: v0.6.0** adds sessions and makes the `sid` claim required, so every device logs in once in that window (DEPLOY_RUNBOOK.md "v0.6.0").
   - Decisions after the initial review are recorded in `docs/archive/BRANCH_SPLIT_DELTA.md` (archived 2026-11-21).
-- **Future Path**: v0.6.0 serves contract v2 under `/v2` for the Kotlin operator app, which updates over the air (OPERATIONS "Publishing a client release") and negotiates via `/v2/meta` and `X-Client-Version`. v1 stays frozen until no v1 build remains in the field. **Status 2026-11-28:** both scanners run v2 (build 3). **2026-12-05 (V2_DELTA Delta 18): v1 retires with the v3 release** (replacing Delta 15's "after one observed operating week"); the clean-up below and V2_PICKING_DELTA R1.4 go with it (TODO.md §6). v1 clients will never call `/meta`.
+- **Future Path**: v0.6.0 serves contract v2 under `/v2` for the Kotlin operator app, which updates over the air (OPERATIONS "Publishing a client release") and negotiates via `/v2/meta` and `X-Client-Version`. v1 stays frozen until no v1 build remains in the field. **Status 2026-11-28:** both scanners run v2 (build 3). **2026-12-05 (V2_DELTA Delta 18): v1 retires with the v3 release** (replacing Delta 15's "after one observed operating week"); the clean-up below and V2_PICKING_DELTA R1.4 go with it (TODO.md §6). **2026-12-11 (MARKETPLACE_DELTA Round 10):** operations have used only v2 for two weeks; v1 is removed **after** the v3 release. v1 clients will never call `/meta`.
 - **Versioning**: the backend (server) version and the API contract version are separate. The server version is SemVer per release (`pyproject.toml`, `server_version` in `/meta`); the contract version is an integer (`/v1`, `/v2`, `client_contract` in `/meta`) that changes only on a breaking operator-API change. The admin API is unversioned (it ships with the backend).
 - **Cleanup when v1 is sunset** (versioning will be entirely cleaned up then): remove the deprecated `api_version` field from `/meta` and `/v2/meta` (a coordinated v2 snapshot change), the `config.API_VERSION` alias, and the `API_VERSION` environment name (rename the dev override to `SERVER_VERSION`).
 - **Code References**:
@@ -277,7 +277,8 @@ This document tracks known architectural, library, and system limitations within
   Late payment is not a cause: Shopee cancels an order unpaid after 1 day.
 - **Impact**: Such an order is not on the operators' lists, and its later statuses never reach
   the database. Rare in practice. **Scanning it still works** since T12.1: a claim the
-  database misses asks Shopee for that order alone and stores it (SYSTEM_REFERENCE §7.2), so
+  database misses asks Shopee for that order alone (if the code has Shopee's 14-character
+  shape) and stores it (SYSTEM_REFERENCE §7.2), so
   case (c) and new orders past the window no longer give "Order not found". Once claimed it is
   open locally, so later syncs refresh it.
 - **Countermeasure (not applied)**: also list `RETRY_SHIP` and `IN_CANCEL`, keep `IN_CANCEL`
@@ -301,3 +302,23 @@ This document tracks known architectural, library, and system limitations within
   `scripts.reconcile_packages` repairs the multi-package orders once (OPERATIONS.md).
 - **Code References**: `backend/src/services/shopee_service.py` (`sync_shopee_orders`),
   `backend/src/services/queries/orders.py` (`local_active_order_sns`, `ACTIVE_ORDER_STATUSES`)
+
+### 20. Tokopedia and TikTok Shop Orders: What the Sync Leaves Out (v3, step 18)
+- **Issue**: (a) With `TIKTOK_SYNC=off` after orders were stored, those orders no longer change
+  by themselves: a cancelled or shipped one stays open in the lists. (b) When the sync is
+  switched on, it reads the orders changed in the last 2 days; an open order unchanged for longer
+  is fetched only when its 18-digit id is scanned (SYSTEM_REFERENCE §7.2). (c) One order is one
+  parcel: a split or combined parcel is only logged (P-280), and a line cancelled inside an
+  order is simply left out of the quantity (MQ13). (d) Whether a Tokopedia label claims its
+  order by scan is not known yet (MQ8, device day): operators type the order id meanwhile.
+  (e) The authorization ends after about 90 days on a fixed date; only the seller approving
+  again extends it. (f) `GET /admin/bom/tree?shopee_id=` resolves Shopee listing BOMs only.
+- **Impact**: (a) is the way back after switch-on (DEPLOY_RUNBOOK "v3", stage 5), so the open
+  orders are checked against Seller Center by hand. (b) is rare: orders normally ship within 2
+  days. (c) has not happened in the real-shop runs except combined parcels (findings F34).
+  (e) is warned to devs from 14 days before. (f) nothing in the console uses it.
+- **Countermeasure (not applied)**: (b) a one-off wider first read; (c) with the Shopee sync
+  refactor (TODO.md); (d) claim by a stored tracking number (T18.11); (e) none possible, it is
+  TikTok's rule; (f) a `source` + `listing_id` selector, added to the route when something needs it.
+- **Code References**: `backend/src/services/tiktok/sync.py`, `tiktok/mapping.py`,
+  `tiktok/tokens.py`, `backend/src/routers/bom.py` (`get_bom_tree`)

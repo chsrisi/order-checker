@@ -55,7 +55,7 @@ def _fake_queries(monkeypatch, scope="client"):
     "message_type",
     [
         WSMessageType.OUTBOUNDS,
-        WSMessageType.SHOPEE_ORDERS,
+        WSMessageType.ORDERS,
         WSMessageType.PICK_ITEM_ENTRIES,
         WSMessageType.STOCKS,
     ],

@@ -51,6 +51,13 @@ from .outbound import (
     close_shipped_outbound,
     clear_all_outbound_items,
 )
+from .order_issues import open_order_issues, unmapped_open_lines
+from .tiktok_orders import (
+    StoreResult,
+    open_tiktok_order_ids,
+    record_tiktok_not_found,
+    store_tiktok_orders,
+)
 from .orders import (
     resolve_shopee_order_bom_tree,
     get_shopee_order_data,
@@ -169,6 +176,12 @@ __all__ = [
     "get_shopee_orders_history",
     "acquire_order",
     "sync_shopee_orders_to_db",
+    "StoreResult",
+    "store_tiktok_orders",
+    "open_tiktok_order_ids",
+    "record_tiktok_not_found",
+    "open_order_issues",
+    "unmapped_open_lines",
     "active_orders_query",
     "purge_recipient_data",
     "count_superseded_packages",

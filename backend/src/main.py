@@ -33,12 +33,14 @@ from .services import (
     shopee_service,
 )
 from .services.shopee_service import shopee_client_session
+from .services.tiktok import sync as tiktok_sync
 from .routers import (
     auth,
     admin,
     outbound,
     items,
     stocks,
+    orders,
     shopee,
     pick_items,
     websocket,
@@ -86,12 +88,14 @@ async def lifespan(_app: FastAPI):
     bg_tasks.append(asyncio.create_task(auth_service.remove_outdated_refresh_task()))
     bg_tasks.append(asyncio.create_task(retention_service.recipient_retention_task()))
     bg_tasks.append(asyncio.create_task(shopee_service.auto_sync_task()))
+    bg_tasks.append(asyncio.create_task(tiktok_sync.auto_sync_task()))
     bg_tasks.append(asyncio.create_task(device_assignment_service.assignment_expiry_task()))
 
     # Initialize Persistent aiohttp Session
     session = aiohttp.ClientSession()
     _app.state.aiohttp_session = session
     shopee_client_session.session = session
+    tiktok_sync.http.session = session
     logger.info("Persistent aiohttp session initialized in app.state and shopee_service")
 
     # Seed admin user via queries service
@@ -252,6 +256,8 @@ app.include_router(outbound.router)
 app.include_router(items.router)
 app.include_router(stocks.router)
 app.include_router(shopee.router)
+app.include_router(orders.router)
+app.include_router(orders.old_router)
 app.include_router(pick_items.router)
 app.include_router(websocket.router)
 app.include_router(websocket.v2_router)
@@ -259,7 +265,9 @@ app.include_router(client_release.router)
 app.include_router(device.router)
 app.include_router(meta.router)
 app.include_router(order_picks.router)
+app.include_router(order_picks.old_router)
 app.include_router(order_claims.router)
+app.include_router(order_claims.old_router)
 app.include_router(v2_items.router)
 app.include_router(v2_layout.router)
 app.include_router(login_requests.router)
@@ -271,7 +279,8 @@ include_v2(
     [
         auth.router,
         outbound.router,
-        shopee.router,
+        orders.router,
+        orders.old_router,
         items.router,
         stocks.router,
         meta.router,

@@ -1,9 +1,10 @@
 # System reference
 
-Header checked **2026-12-06** at `dev` `9982d88`: backend `0.11.1`
-(`backend/pyproject.toml`), operator client contracts **v1** (root,
-frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `a8c2e4f6b1d3` (order_info
-superseded, T16.2), Android app 2.6.0 (versionCode 10). Sections carry their own dates where they
+Header checked **2026-12-12** at `dev` `f42a752` (release v1.0.0 = v3): backend `1.0.0`
+(`backend/pyproject.toml`), console `0.2.0`, operator client contracts **v1** (root,
+frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `ae3f7b5c9d24`
+(`marketplace.order_issues`, T18.8), Android app 3.0.0 (versionCode 11; 2.6.0 is the one in the
+field until switch-on stage 6). Sections carry their own dates where they
 were last brought up to date.
 
 This file describes what the code does now, precisely enough to reason about behaviour
@@ -34,17 +35,17 @@ and the implementation plan.
 | **Operator / client** | A user with `scope = "client"`, using the operator app on Android: v1 Flutter (`frontend/client`) or v2 Kotlin (`frontend/client-android`). |
 | **Admin** | A user with `scope = "admin"`, using the console (`frontend/admin-web`) or the Flutter admin web app (`frontend/admin`). The startup seed creates `ADMIN_USERNAME`; a dev creates others (T11.3). |
 | **Dev** | A user with `scope = "dev"` (T11.3): everything an admin does plus managing admin accounts and the dev tools; never works orders. Created only by `scripts.create_account`. |
-| **Order** | A Shopee order, key `order_sn` (string, starts with `YYMMDD`). Table `shopee.orders`. |
-| **Package / info** | One Shopee package of an order (`shopee.order_info`). A real split has several *live* packages; a re-arranged shipment leaves a dead or superseded one beside the live one (T16.3). Carries tracking number, pickup code, logistics status and buyer note. |
+| **Order** | A Shopee order, key `order_sn` (string, starts with `YYMMDD`). Table `marketplace.orders`. |
+| **Package / info** | One Shopee package of an order (`marketplace.packages`). A real split has several *live* packages; a re-arranged shipment leaves a dead or superseded one beside the live one (T16.3). Carries tracking number, pickup code, logistics status and buyer note. |
 | **Active order** | `done = false` AND `status IN (READY_TO_SHIP, PROCESSED, RETRY_SHIP)` (`queries/orders.py: active_orders_query`). Only active orders appear in order lists. There is no ship-by cutoff (V2_ORDERS_DELTA F4): a late order stays active until the sync sees it leave those statuses. |
-| **Claim / acquire** | Setting `shopee.orders.owner_user` to an operator. Atomic; see §7.2. |
+| **Claim / acquire** | Setting `marketplace.orders.owner_user` to an operator. Atomic; see §7.2. |
 | **Pick entry (PIE)** | Row in `orders.pick_item_entries`: "user U picked `qty` of resolved SKU S, optionally for order O". One row per `(sku, order_sn, owner_user)` by construction (not by constraint). `order_sn = NULL` means a *general* (unassigned) pick, unless `task_line_id` is set: then it is a **task pick** (§7.10), which no order or unassigned path ever sees. |
 | **Allocation** | Row in `orders.pick_stock_allocations`: which bin a pick's deducted stock came from. Sum of allocations ≤ entry qty; the difference is a *shortfall*. |
 | **Bin / location** | `warehouse.stocks.location` (free text, may be `NULL` = "unlocated"). At most one row per `(sku, coalesce(location, ''))`. |
 | **Outbound scan** | Row in `orders.outbound_items`: a scanned shipping label (`content`), with tags. *Open* until closed by period closure. |
 | **Period closure** | Admin action `POST /outbound/close` with the list of label values physically handed over; closes matching scans and completes matching orders. |
 | **Standard BOM** | `warehouse.bom_headers` (+ `bom_details`): an internal SKU made of component SKUs. Recursive. |
-| **Marketplace BOM** | `warehouse.bom_headers_marketplace` (+ `bom_details_marketplace`): a Shopee listing (`shopee_id` = Shopee `model_id` or `item_id`) made of internal SKUs. Rendered with the pseudo-SKU `MP:<shopee_id>`. |
+| **Marketplace BOM** | `warehouse.listing_boms` (+ `listing_bom_parts`): a listing (`listing_id` = the marketplace's `model_id` or `item_id`, as text) made of internal SKUs. Rendered with the pseudo-SKU `MP:<listing_id>`. |
 | **Location mode** | `STOCK_LOCATION_MODE` = `multi` (default) or `single`; selects a `LocationPolicy` (§7.6). |
 | **Contract v1** | The frozen API surface the shipped operator client depends on (§10, KNOWN_LIMITATIONS #8). |
 
@@ -139,7 +140,7 @@ returns. Functions in `queries/stocks.py` that take `db` never commit.
 
 PostgreSQL, five schemas. Timestamps are `timestamptz` and every connection runs in
 UTC (`queries/engine.py`); the API serializes them as `...Z` (`models.UTCDateTime`). Exception:
-the imported dates on `warehouse.items`, the marketplace BOM tables and `shopee_items` are naive,
+the imported dates on `warehouse.items`, the listing BOM tables are naive,
 zone unknown, and unused. `src/timezone.py` holds the business clock: one fixed
 `BUSINESS_UTC_OFFSET` (default +07:00) for History days, the auto-sync pause and exports. Column types: `str` = `VARCHAR`, `float` = double precision.
 
@@ -184,12 +185,16 @@ an `active` device asks with `needs_token`, replaced on each new issue, cleared 
 (never set: revocation deletes rows); `ip_address`, `agent` nullable (never written; the
 session holds them).
 
-**`shopee.orders`**: `order_sn` PK; `split_up` bool; `ship_by` (from Shopee `ship_by_date`;
+**`marketplace.orders`** (schema `shopee` before `8c1f5d3e7a92`): `order_sn` PK, one number across
+all marketplaces; `source` (the connection: `shopee`; a sync touches only its own source's
+orders); `platform` (where the buyer ordered, for people: `shopee`, `tokopedia`, `tiktok_shop`);
+`marketplace_status` nullable (the marketplace's own status where `status` holds its Shopee
+equivalent); `delivery_option` nullable; `split_up` bool; `ship_by` (from Shopee `ship_by_date`;
 column was `created_at` before migration `bcc1283662c5`); `owner_user` FK → users, nullable
 (claim); `status` (Shopee order status string); `shipping_carrier` nullable (carrier of the
 first package); `done` bool default false; `done_at` nullable.
 
-**`shopee.order_info`** (one row per package, unique `(order_sn, package_number)`): `id` PK; `order_sn` FK; `package_number`;
+**`marketplace.packages`** (one row per package, unique `(order_sn, package_number)`): `id` PK; `order_sn` FK; `package_number`;
 `logistics_status`; `superseded_at` (nullable: Shopee stopped returning the package, T16.2);
 `tracking_number` (indexed); `pickup_code`; `note` (buyer note, copied to
 every package row; cleared by retention).
@@ -199,13 +204,14 @@ every package row; cleared by retention).
 package, which is not a parcel to pack (step 16, P-259). `split_up` is not a split signal:
 Shopee also sets it on a re-arranged shipment.
 
-**`shopee.order_recipient_address`**: `id` PK; `order_sn` FK; `name`; `city`. One row per
+**`marketplace.recipients`**: `id` PK; `order_sn` FK; `name`; `city`. One row per
 order at most (relationship is scalar). Deleted by retention.
 
-**`shopee.order_item_list`**: `id` PK; `order_sn` FK; `item_id`, `model_id` (bigint; `model_id`
+**`marketplace.order_lines`**: `id` PK; `order_sn` FK; `item_id`, `model_id` (**text**, as every
+id a marketplace issues, P-285; `model_id`
 is stored `NULL` when Shopee sends `0`); `item_name`, `item_sku`, `model_name`, `model_sku`;
 `model_quantity_purchased`; `image_url`. Replaced wholesale on every sync of the order.
-`ShopeeOrder.item_list` loads in `id` order (Shopee's line order).
+`MarketplaceOrder.item_list` loads in `id` order (Shopee's line order).
 
 **`orders.outbound_items`**: `id` PK; `content` (indexed, stripped scan text); `created_at`;
 `owner_user` FK; `closed` default false; `closed_at`.
@@ -214,7 +220,7 @@ is stored `NULL` when Shopee sends `0`); `item_name`, `item_sku`, `model_name`, 
 Exposed as `OutboundItem.tags: list[str]` (association proxy, eager-joined).
 
 **`orders.pick_item_entries`**: `id` PK; `sku` (indexed; always a resolved warehouse SKU);
-`qty`; `order_sn` FK → shopee.orders, nullable; `timestamp` (bumped on every change);
+`qty`; `order_sn` FK → marketplace.orders, nullable; `timestamp` (bumped on every change);
 `owner_user` FK, nullable since T9.1 for task picks only (CHECK `ck_pick_item_entries_owner`:
 `owner_user IS NOT NULL OR task_line_id IS NOT NULL`); `task_line_id` FK → task_lines, nullable
 (indexed): set on a task pick.
@@ -253,24 +259,25 @@ structured since T4.3: `sku` (indexed), `location`, `delta`, `before`, `after`, 
 `factor_f5` (not used by expansion).
 **`warehouse.bom_details`**: `id`; `bom_header_id` FK; `component_sku` FK → items;
 `quantity_standard` NOT NULL (multiplier per parent unit); `is_not_primary_child`.
-**`warehouse.bom_headers_marketplace`**: `shopee_id` bigint PK; `item_name`, `model_name`;
-`quantity_standard` (listing multiplier, `NULL` → 1); `marketplace`; `created_date`.
-**`warehouse.bom_details_marketplace`**: `id`; `shopee_id` FK; `component_sku` FK → items;
+**`warehouse.listing_boms`**: PK `(source, listing_id)`, both text (`source`: `shopee`);
+`item_name`, `model_name`; `quantity_standard` (listing multiplier, `NULL` → 1); `created_date`.
+**`warehouse.listing_bom_parts`**: `id`; `(source, listing_id)` FK; `component_sku` FK → items;
 `quantity_standard` (`NULL` → 1); `is_not_primary_child`; `created_date`.
-**`warehouse.shopee_items`**: listing → SKU mapping with price factors. **Not read by any
-code path** (reference data).
 
 BOM, item and ERP tables are populated outside this application (no API writes them).
 
 ### 4.2 Relationships that matter
 
 - Deleting an order is never done by the app. Deleting a user (§7.8) unassigns its orders.
-- `ShopeeOrder.info` is a list ordered by `order_info.id` (creation order).
+- `MarketplaceOrder.info` is a list ordered by `order_info.id` (creation order).
 - Sync and packages (T16.3): `sync_shopee_orders_to_db` matches packages on
   `(order_sn, package_number)`. For an order whose `get_order_detail` answer has a non-empty
   `package_list`, stored packages missing from it get `superseded_at = now` (kept as history,
   never deleted); a package that is returned again loses the mark. A failed chunk, an empty
-  list or a package whose tracking lookup failed supersedes nothing.
+  list or a package whose tracking lookup failed supersedes nothing. The upsert's transaction
+  first takes the PostgreSQL advisory lock `SYNC_UPSERT_LOCK_KEY` (`pg_advisory_xact_lock`), so
+  writers in other processes (`scripts.reconcile_packages`, a second worker) take turns; the
+  in-process `cache_mgr.lock` does not reach them.
 - `WarehouseItem.stocks` loads with `selectin`, so `item.location` is available on detached
   rows.
 
@@ -293,6 +300,8 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `a7d1c3e5f2b4` | `orders.tasks`, `orders.task_lines`, `pick_item_entries.task_line_id`; `owner_user` nullable for task picks only (CHECK). Downgrade deletes task picks without returning stock |
 | `d7e9a1c3b5f2` | `auth.devices.config` JSONB nullable (T8.5, additive; downgrade drops the pushed settings, the apps keep what they applied) |
 | `a8c2e4f6b1d3` | `shopee.order_info.superseded_at` (nullable) and unique `(order_sn, package_number)` (T16.2); the upgrade stops with a message if duplicates exist; downgrade drops both |
+| `8c1f5d3e7a92` | Order tables move from schema `shopee` to `marketplace` (`orders`, `packages`, `order_lines`, `recipients`); `warehouse.listing_boms`, `listing_bom_parts` (were `bom_*_marketplace`); marketplace ids as text; drops `warehouse.shopee_items` (T18.1). Code before it can't run on the result; downgrade first (recreates `shopee_items` empty) |
+| `9d2e6f4a8b13` | `marketplace.orders`: `source`, `platform` (existing orders: `shopee`), `marketplace_status`, `delivery_option` (T18.2); the downgrade stops while another marketplace's order is stored |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -356,9 +365,13 @@ account's role; `src/permissions.py` maps each role to fixed permissions (`ROLE_
 code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`,
 `warehouse.import` (DQ19); `dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
 `admins.manage`, `audit.read` (T11.3), `logs.read` (T11.5: `services/log_service.py` reads
-`$LOG_DIR/backend.log*` backwards, masked). Imports (T11.6, `warehouse.import`, admins and devs):
+`$LOG_DIR/backend.log*` backwards, masked), `marketplace.alerts` (T18.8: the marketplace
+connections' technical warnings). Imports (T11.6, `warehouse.import`, admins and devs):
 `services/import_service.py`, Excel → warehouse tables, dry run = the apply rolled back;
-OPERATIONS "Importing warehouse data". An unknown
+OPERATIONS "Importing warehouse data". Listing BOMs take their marketplace from the workbook's
+`MarketPlace` column (`to_source`, blank = Shopee) and are keyed `(source, listing_id)`; the
+checks of T18.7 (ids Excel stored as numbers, SKUs with spaces or differing only in case, items
+without a name, bad quantities, an item twice) are errors with their row numbers. An unknown
 role has none (fail closed). A dev is never the target of an admin's worker actions (list,
 reset, delete, log out everywhere, language, switch, login requests: they all need
 `orders.work`), and the console's Dev → Accounts acts on `admin` rows only (create, reset,
@@ -538,11 +551,11 @@ permissions"). The per-route guard table is `backend/tests/contracts/route_roles
 
 ### 7.1 Shopee synchronization (`shopee_service.sync_shopee_orders`)
 
-Triggered by `GET /shopee/orders[?refresh=true]` (operator and admin), and by the background
+Triggered by `GET /orders[?refresh=true]` (operator and admin), and by the background
 `auto_sync_task` every `SHOPEE_AUTO_SYNC_SECONDS` (default 300, 0 = off; V2_ORDERS_DELTA Q48),
 which runs as admin with no requesting user, skips while the token circuit is open and in the nightly
 `SHOPEE_AUTO_SYNC_PAUSE` (default 21:00-06:00 business time, start included, end excluded; other
-syncs still run then), and logs a failed run without stopping. Not triggered by the WebSocket `get_shopee_orders` command, which
+syncs still run then), and logs a failed run without stopping. Not triggered by the WebSocket `get_orders` command, which
 only reads the database.
 
 1. Without `refresh`: if the cache is still valid (last full sync < 120 s ago) the database is
@@ -557,6 +570,10 @@ only reads the database.
    `SHOPEE_SYNC_WINDOW_DAYS` (2) days, `SHOPEE_PAGE_SIZE` 100). Any failed page → 502 `shopee_fetch_failed`.
 4. Add every locally open order (`done = false`, status active) not in that list, whatever its
    age, so cancellations/shipments of old orders reach the database.
+   Only `source = shopee` orders are ever asked for. A number of 15 or more digits (another
+   marketplace's) is dropped from the request and logged as `shopee.foreign_order_sn`; a Shopee
+   answer for a number another source holds is skipped and logged as `marketplace.order_conflict`
+   (T18.2).
 5. Fetch details in chunks of `SHOPEE_ORDER_CHUNK_SIZE` (50) via `get_order_detail`
    (recipient, note, items, split_up, carrier, packages). For orders **not** in
    `READY_TO_SHIP`, fetch tracking numbers via `logistics/get_mass_tracking_number` in chunks
@@ -574,12 +591,12 @@ only reads the database.
    `TO_CONFIRM_RECEIVE` or `COMPLETED` is closed and the order marked done. It matches the
    database, not this sync's batch; cancelled and returned orders and unscanned ones are left
    alone. If it closed any, admins get `outbound_update`, and the
-   claimers of the orders it completed get `shopee_orders_update` (Q81), as do
+   claimers of the orders it completed get `orders_update` (Q81), as do
    the claimers of orders this sync took off the active list (cancelled, shipped; Q83). Logged as `outbound.auto_closed`.
 7. If any detail chunk failed: the rest is stored, the cache is **not** marked synced, 502 `shopee_fetch_failed`. Invalid Shopee tokens (refresh failed, circuit open) are 503 `shopee_reauth_required`.
    Otherwise `mark_synced(started)` (also clears the circuit flag). A failed detail request
    logs `shopee.order_chunk.failed` with Shopee's `shopee_error` and `shopee_message`.
-8. Broadcast `shopee_orders_update` to admins and to the caller, then return the caller's view.
+8. Broadcast `orders_update` to admins and to the caller, then return the caller's view.
 
 **Transport rules (`shopee_request`).** HMAC-SHA256 signing with `PARTNER_KEY`; params
 `partner_id, timestamp, access_token, shop_id, sign`. HTTP 429 and payload errors
@@ -602,19 +619,27 @@ sync is not marked complete.
   stays listed until Shopee reports it shipped or cancelled, or a close completes it: the sync
   re-fetches every locally open order whatever its age (`local_active_order_sns`, §7.1), so
   statuses stay current without a ship-by cutoff (removed in V2_ORDERS_DELTA F4).
-- `POST /shopee/orders/acquire?order_sn=` (query parameter) runs one conditional `UPDATE ...
+- `POST /orders/acquire?order_sn=` (query parameter) runs one conditional `UPDATE ...
   WHERE owner_user IS NULL OR owner_user = caller AND done = false RETURNING`. Results: 200
   (claimed, or already the caller's); 404 order unknown; 409 "Order already completed" or
   "Order is already assigned to another operator" (on v2 and `/admin` with `params.owner`, the
   holder's username, T12.3; v1's body is unchanged). Claiming ignores `status` and `ship_by`.
   On success the sync cache is invalidated and the caller plus admins get
-  `shopee_orders_update`.
-- **One-order lookup** (T12.1, P-57): when the claim finds no row, the SN looks like a Shopee
-  order number (`\d{6}[0-9A-Z]{2,26}`) and the token circuit is closed, the server takes
+  `orders_update`.
+- **One-order lookup** (T12.1, P-57; T18.6, P-281): when the claim finds no row, the code's
+  shape picks the marketplace to ask, and nobody else is asked: 14 characters starting with six
+  digits (`\d{6}[0-9A-Z]{8}`) → Shopee; 18 digits → TikTok Shop; anything else (a 12-digit
+  J&T Cargo number, a 19-digit package id, a SKU) → nobody, 404. **TikTok:** only while
+  `TIKTOK_SYNC` is `on`, under the TikTok sync's lock: claim again, `tiktok.sync.lookup_order`
+  reads that order by id, stores it with `store_tiktok_orders` (same rules and frames as a
+  run), and the claim succeeds only if the order is now stored and active; a stub, a
+  cancelled or shipped order, `NEEDS_ATTENTION` or any failure answers 404 (logs
+  `tiktok.claim_lookup` with `found`, or `tiktok.claim_lookup.failed`). **Shopee:** if the
+  token circuit is closed, the server takes
   `cache_mgr.lock`, claims again (a sync may have stored it meanwhile), then asks Shopee for
   that order alone (`fetch_chunk_details([sn])`, tracking numbers included) and stores it with
   `sync_shopee_orders_to_db` (claimers of orders it took off the active list get
-  `shopee_orders_update`, as after a sync). It claims the order only if its status is active;
+  `orders_update`, as after a sync). It claims the order only if its status is active;
   one already shipped or cancelled is stored but answers 404. Shopee's `error_not_found`
   (CLAIM DELTA CQ8) or an empty answer → 404 and `shopee.claim_lookup` `found: false`; any
   other failure (Shopee error, network, a token refresh that trips the circuit) → 404 and
@@ -626,15 +651,15 @@ sync is not marked complete.
   `owner_user` **and every order pick entry of the order** (task picks never) to the new holder
   in one transaction; stock and allocations don't change, and duplicate entries by SKU are
   merged on the next pick or unassign. A worker takes an order with
-  `POST /v2/shopee/orders/{sn}/takeover` (any worker, after the app's confirm naming the holder;
+  `POST /v2/orders/{sn}/takeover` (any worker, after the app's confirm naming the holder;
   an unclaimed order is claimed, one already theirs changes nothing). Admins
-  `POST /admin/shopee/orders/{sn}/release` (owner NULL; 409 `order_has_picks` while it has
+  `POST /admin/orders/{sn}/release` (owner NULL; 409 `order_has_picks` while it has
   picks, since a pick must have an owner) or `/reassign {username}` (worker accounts only, 404
   `worker_not_found`). Each change is audited (`order.take_over` / `order.release` /
-  `order.reassign`) and sends `shopee_orders_update` and `pick_item_entries_update` to the old
+  `order.reassign`) and sends `orders_update` and `pick_item_entries_update` to the old
   and new holder and admins. Otherwise orders lose their owner only when the user is deleted.
 - Operators therefore find orders by **scanning the order number**: the client calls acquire;
-  on 404 it calls `GET /shopee/orders?refresh=true` and retries once (contract v1). Since the
+  on 404 it calls `GET /orders?refresh=true` and retries once (contract v1). Since the
   lookup, that 404 means Shopee doesn't have the order (or couldn't be asked), so the retry
   rarely changes the answer (P-58: clients unchanged). The v2 app queues order scans and sends
   them one at a time (`ops/ScanQueue`, T12.2); a failed claim is a red line under the scan
@@ -647,11 +672,11 @@ sync is not marked complete.
 superseded and not `INVALID`/`REQUEST_CANCELED`; additive, never filtered, T16.4) + `recipient_address` +
 `item_list`, where `item_list` is **expanded to warehouse components**:
 
-1. For each sold item: `sku = model_sku or item_sku`, `shopee_id = model_id or item_id`,
-   `qty = model_quantity_purchased or 1`.
-2. If a marketplace BOM exists for `shopee_id`: total = `qty × header.quantity_standard`;
+1. For each sold item: `sku = model_sku or item_sku`, `listing_id = model_id or item_id`,
+   `qty = model_quantity_purchased or 1`. BOMs are looked up by the order's `source` too.
+2. If a marketplace BOM exists for `listing_id`: total = `qty × header.quantity_standard`;
    each detail contributes `standard_leaves(component, detail.quantity_standard × total)`.
-   A marketplace BOM with no details yields one leaf `MP:<shopee_id>`.
+   A marketplace BOM with no details yields one leaf `MP:<listing_id>`.
 3. Else if a standard BOM exists for `sku`: `standard_leaves(sku, qty)`.
 4. Else the item itself is the leaf (name from warehouse item, else the Shopee listing name
    plus its variant, `item_name · model_name`, so two variants stay two lines).
@@ -704,8 +729,8 @@ have `order_sn = NULL`; a duplicate row left by v1 is merged.
 
 | Operation | Rules | Stock effect | Errors |
 |---|---|---|---|
-| `POST /v2/shopee/orders/{order_sn}/picks {sku, qty>0}` | order claimed by the caller, not done, and active on Shopee; `sku` resolved via §7.4 | deduct (§7.6) | 404; 409 done, not active, or strict stock |
-| `POST /v2/shopee/orders/{order_sn}/picks/unassign {sku, qty>0}` | order claimed by the caller and not done (a cancelled one is allowed); `sku` is the stored SKU | `restore_pick_quantity` (§7.6) | 404; 409 done, or more than is picked |
+| `POST /v2/orders/{order_sn}/picks {sku, qty>0}` | order claimed by the caller, not done, and active on Shopee; `sku` resolved via §7.4 | deduct (§7.6) | 404; 409 done, not active, or strict stock |
+| `POST /v2/orders/{order_sn}/picks/unassign {sku, qty>0}` | order claimed by the caller and not done (a cancelled one is allowed); `sku` is the stored SKU | `restore_pick_quantity` (§7.6) | 404; 409 done, or more than is picked |
 
 ### 7.6 Inventory engine
 
@@ -760,7 +785,7 @@ order's `shipping_carrier` is appended to the tags. Events: admins + the scannin
    `tracking_number`. Matched orders with `done = false` get `done = true`, `done_at = now`.
    Orders are completed even when no scan matched.
 5. Returns `{outbound, unknown, orders_done}`; invalidates the sync cache; broadcasts
-   `outbound_update` and `shopee_orders_update` to admins, and `shopee_orders_update` to each
+   `outbound_update` and `orders_update` to admins, and `orders_update` to each
    operator who claimed an order it completed (V2_PICKING_DELTA Q81; operators' scan lists
    update on their next request).
 
@@ -821,6 +846,92 @@ Claimed orders show as tasks too, derived, never stored (P-30). Done and cancell
 their picks as history; task picks never reach `get_pie_data`, v1 pick payloads,
 `count_unassigned_picks`, `release_unassigned_picks` or `clear_open_pick_entries`.
 
+### 7.11 TikTok Shop connection (`services/tiktok/`, T18.4)
+
+One TikTok Shop Partner API connection serves Tokopedia and TikTok Shop. Only the order sync
+(below) calls it, and only when `TIKTOK_SYNC` isn't `off`; with `TIKTOK_APP_KEY`/
+`TIKTOK_APP_SECRET` unset the client refuses to start (`TikTokNotConfigured`).
+
+- **Client** (`client.py`). Calls to the API host are signed (202309: sorted query without
+  `sign`/`access_token`, path in front, body after, wrapped in the app secret, HMAC-SHA256);
+  the access token goes in the `x-tts-access-token` header. Token calls go unsigned to the auth
+  host with the app key and secret in the query. **Success is HTTP 200 with `code` 0 only**;
+  several errors come with HTTP 200 (`TikTokApiError` carries status, code, request id). HTTP
+  429 or code 36009002 is retried after `Retry-After` (at most 30 s, 3 attempts, signed
+  afresh). Only five calls are allowed (`ALLOWED_CALLS`: token get, token refresh, shops, order
+  search, order detail); anything else raises `TikTokCallRefused` before it is sent, whatever
+  the app's permissions allow (P-273). Order detail takes at most 50 digit-only ids and returns
+  only orders whose `id` was asked for: TikTok answers unknown ids with id-less stubs and
+  `code` 0. URLs, tokens and the secret are never logged; a network error is re-raised without
+  its cause, whose text may hold the URL.
+- **Tokens** (`tokens.py`). One JSON value in Redis, `tiktok:auth`: both tokens, their expiry
+  (Unix timestamps from TikTok), the shop id, cipher, name and region, the granted scopes.
+  `TikTokTokens.current()` refreshes the access token (7 days) once less than 2 days are
+  left, under a lock and after re-reading Redis. A refresh rotates both tokens but the old ones
+  keep working, so a failed refresh keeps the stored pair, logs `tiktok.token.refresh_failed`
+  and is tried again after 10 minutes; only an access token that has actually run out raises
+  `TikTokNotConnected`. The authorization ends on a fixed date (about 90 days) that refreshing
+  doesn't move; from 14 days before, `tiktok.authorization.ending` is logged once a day (T18.8
+  shows it to devs).
+- **Connecting** (`scripts/tiktok_connect.py`): prints the authorization link with a random
+  `state`, reads the redirect address without echo, refuses another `state`, exchanges the
+  code, refuses a non-seller authorization, reads the shops (one, or `--shop-id`) and stores
+  everything at once. Audited as `tiktok.connect` (the shop id; never the code or a token).
+- **Sync** (`sync.py`, T18.5). `TIKTOK_SYNC` = `off` (default: no call), `shadow` (reads and
+  maps, logs `tiktok.sync.done` with counts per status, platform and issue; writes nothing to
+  the database) or `on`. A run searches the orders whose `update_time` lies between the last
+  good run's start minus 10 minutes (the first run of a mode: 2 days back) and now, every page;
+  the cursor (`tiktok:sync:cursor:<mode>` in Redis, one per mode so shadow never makes `on`
+  skip anything) moves only after every page was read and stored. Once an hour (`on` only) the
+  open TikTok orders we have (`open_tiktok_order_ids`: not done, active or `NEEDS_ATTENTION`)
+  that the search didn't return are read by id, 50 per call; ones TikTok doesn't return get a
+  `not_found` issue. Runs every `TIKTOK_AUTO_SYNC_SECONDS` (300) outside the Shopee sync's
+  nightly pause, and from the Sync button (`GET /orders?refresh=true`, before the Shopee sync,
+  skipped if a run finished in the last 30 s or one is running). A failed run is logged
+  (`tiktok.sync.failed`) and moves nothing; it never fails the request. The first Tokopedia
+  order ever is logged at WARNING (`tiktok.tokopedia.first`); `tiktok:sync:last_good` holds the
+  last good run for T18.8's alarms.
+- **Mapping** (`mapping.py`, pure). `status` holds the Shopee twin (P-277:
+  `AWAITING_SHIPMENT` → `READY_TO_SHIP`, `AWAITING_COLLECTION` → `PROCESSED`, `IN_TRANSIT` →
+  `SHIPPED`, `DELIVERED` → `TO_CONFIRM_RECEIVE`, `COMPLETED`, `CANCELLED`), `marketplace_status`
+  TikTok's own; `platform` is `tokopedia` or `tiktok_shop` from `commerce_platform`, anything
+  else as it came. `UNPAID` and `ON_HOLD` are skipped quietly. An unfamiliar status, a virtual
+  bundle line or an open order without lines becomes `NEEDS_ATTENTION`: stored, not in
+  `active_orders_query`, never closed by itself. `ship_by` is `rts_sla_time`, else
+  `shipping_due_time`; without either an open order is not stored. Lines are folded per
+  `sku_id` (TikTok sends one line per unit), cancelled lines (`display_status`) left out;
+  `product_id`/`sku_id`/`seller_sku` go where Shopee's item id, variant id and SKU go, so a
+  listing BOM is keyed `(tiktok, sku_id)` or `(tiktok, product_id)` like Shopee's. One package
+  row per `packages[].id`, tracking and status from its lines; `split_up` is always false
+  (P-280) and `split_or_combine_tag` is only logged (a split at WARNING).
+- **Storing** (`queries/tiktok_orders.store_tiktok_orders`). Shopee's rules: the
+  `SYNC_UPSERT_LOCK_KEY` advisory lock, retention for the recipient and note, superseded
+  packages (T16.3), owners of an order that left the active list told. Also: an order first
+  seen already delivered, completed or cancelled isn't stored; a missing tracking number keeps
+  the stored one; a number another source owns is a `number_conflict` issue and is never
+  touched (P-286). The run then calls `close_shipped_outbound` and sends the same frames as the
+  Shopee sync.
+- **Issues** (`marketplace.order_issues`, P-279): one row per source, order and reason
+  (`unknown_status`, `missing_deadline`, `missing_field`, `bundle`, `number_conflict`,
+  `not_found`, `unknown_platform`), with first and last seen. Opened or reopened issues are
+  logged once at ERROR (`marketplace.order_issue`); when the order is read again without that
+  reason, the issue is resolved. No buyer data: `detail` is a status, a field name or a source.
+- **What needs attention** (T18.8; P-279, LQ1, LQ2, CD3). `GET /admin/order-issues` (console
+  accounts) answers `{issues, unmapped, warnings}`. `issues`: the open rows above, newest first,
+  with the stored order's platform (`stored` false for an order not stored, such as one without
+  a deadline); `unknown_platform` only with `marketplace.alerts`. `unmapped`
+  (`order_payload.unmapped_lines`): lines of orders not done and active or `NEEDS_ATTENTION`,
+  from every marketplace, that resolve to no item: no listing BOM with parts for their
+  `(source, model_id or item_id)`, and their SKU is neither an item nor a standard BOM. Ids are
+  text. `warnings` (`tiktok/alerts.py`), only with `marketplace.alerts` and never while
+  `TIKTOK_SYNC` is off: `tiktok_not_connected`; `tiktok_authorization_ending` (14 days or
+  fewer); `tiktok_sync_failing` (no good run for 3 intervals or 30 minutes, whichever is
+  longer); `no_tokopedia_orders`, only while the sync is healthy, after 2 whole business-time
+  calendar days without one, counted from the newest Tokopedia order's create time
+  (`tiktok:sync:last_tokopedia`) or, if none yet, the first good run (`tiktok:sync:since`).
+  The console shows them above Orders (`OrderAttention.vue`, reloaded after `orders_update`
+  frames at most every 10 s and on reconnect).
+
 ---
 
 ## 8. WebSocket protocol in detail
@@ -842,9 +953,15 @@ so every event reaches v1 and v2 devices and both admins alike.
 | Command | Reply |
 |---|---|
 | `get_items` | `outbound_update` (open scans: own; admins all) |
-| `get_shopee_orders` | `shopee_orders_update` (active orders: claimed by caller; admins all), then `pick_item_entries_update` (own; admins all) |
+| `get_orders` (old name `get_shopee_orders`) | `orders_update` (active orders: claimed by caller; admins all), then `pick_item_entries_update` (own; admins all) |
 | `get_stocks` | `stocks_update` (all bins with item name; same for everyone) |
 | `get_users` | `users_update` (admins) or error `Forbidden` |
+
+**Old names (T18.3).** `/shopee/orders…`, `/v2/shopee/orders…`, `/admin/shopee/orders…` and
+`/admin/history/shopee/orders` answer exactly as the same path without `shopee`
+(`routers/old_names.py`; marked deprecated in OpenAPI). Every order frame is sent twice, as
+`orders_update` and as `shopee_orders_update`; an app ignores the name it doesn't know. The old
+names go with the v1 clean-up after v3.
 
 **Server pushes (after commit):**
 
@@ -855,11 +972,11 @@ so every event reaches v1 and v2 devices and both admins alike.
 | Shopee starts or stops refusing the server IP, or names a new one | `shopee_ip_update` (`[{ip, undeclared_since, last_seen_at}]`) | admins |
 | device approved, revoked, renamed or logged out; assignment created, replaced, cancelled, collected, expired or invalidated | `devices_update` (the whole `GET /admin/devices` list) | admins |
 | outbound scan created | `outbound_update` | admins + the scanning user |
-| period closed | `outbound_update`, `shopee_orders_update` | admins |
-| claimed order leaves the active list (period close or sync) | `shopee_orders_update` | the operator who claimed it |
+| period closed | `outbound_update`, `orders_update` | admins |
+| claimed order leaves the active list (period close or sync) | `orders_update` | the operator who claimed it |
 | all scans cleared | `outbound_update` | admins |
-| sync performed (cache miss) | `shopee_orders_update` | admins + the requesting user |
-| order claimed | `shopee_orders_update` | the claimer + admins |
+| sync performed (cache miss) | `orders_update` | admins + the requesting user |
+| order claimed | `orders_update` | the claimer + admins |
 | pick create / delete | `pick_item_entries_update`; `stocks_update` | caller + admins; everyone |
 | v1 pick assign / unassign | `pick_item_entries_update` | caller + admins |
 | v2 pick / unassign | `pick_item_entries_update`; `stocks_update` | caller + admins; everyone |
@@ -880,14 +997,15 @@ user deletion/reset uses code 1008. A failed send drops that socket.
 - `GET /admin/export/stocks`: inventory CSV. Both are `StreamingResponse` text/csv built in
   `queries/csv_export.py`. The admin web app saves them through a Blob URL and a hidden
   `<a download>` (`frontend/admin/lib/csv_download_web.dart`).
-- `GET /admin/history/outbound`, `/admin/history/shopee/orders`: `limit` 1–2000 (default
+- `GET /admin/history/outbound`, `/admin/history/orders`: `limit` 1–2000 (default
   500), `offset`; total in `X-Total-Count`; the body stays a list. Order history is sorted
   `done_at DESC NULLS LAST, ship_by DESC, order_sn`.
   Optional server-side filters (`queries/history.py`, V2_DELTA D9): `closed_from`/`closed_to`
   on the close time (`closed_at` / `done_at`, inclusive), `day_from`/`day_to` on business days, and
   `q` (ILIKE with `%`/`_` escaped) over label, worker and tags, or SN, worker, tracking number,
   pickup code, courier and buyer name (V2_ORDERS_DELTA Q49; buyer names exist only within
-  `RECIPIENT_RETENTION_DAYS`).
+  `RECIPIENT_RETENTION_DAYS`). Orders only: `platform` keeps one marketplace's orders (T18.9;
+  `HistoryFilter.platform`); scans and days have no marketplace.
 - `GET /admin/history/days` and `/days/{day}` (V2_ORDERS_DELTA C2, R4.2): one row per business
   day, and all of one day unpaged. A closed scan belongs to the day it was **made**; a done order
   is on every day one of its closed scans was made, or on the day it was done when it has none.
@@ -981,7 +1099,7 @@ committed export `backend/openapi/v2.json`.
   `WAREHOUSE_DATA_DIR`. Both are validated together on every change (by size and mtime); a
   pair that breaks a rule answers 503 `layout_invalid` and is never served in part. ETag = hash
   of the served bytes. `features.warehouse_map` in `/meta` (`WAREHOUSE_MAP`) only tells the
-  app whether to draw the map. `POST /v2/events` (version-gated) writes `client_event` log
+  app and the console (Stock & finder, step 17) whether to draw the map. `POST /v2/events` (version-gated) writes `client_event` log
   lines for the map trial.
 - `config.CLIENT_CONTRACT = 2`, `/meta` reports `{min: 1, max: 2}`.
 - OTA (T6.5, `routers/client_release.py`): `GET /v2/client/latest` and
@@ -1049,6 +1167,7 @@ committed export `backend/openapi/v2.json`.
 | `stock_drop_empty [--confirm]` | remove stock rows at exactly 0 with no location, each logged `drop_empty`; counts (and the kept negatives and located zeros) only without `--confirm` (T13.1) |
 | `release_unassigned_picks [--confirm]` | delete pick entries without an order (v1's pool; never task picks) and **restore** their stock; counts only without `--confirm` |
 | `shopee_order_probe [ORDER_SN ...]` | read-only: ask Shopee's `get_order_detail` for the given SNs (default a made-up one) and print the error envelope and each order's number and status, never buyer data (SHOPEE_CLAIM_DELTA CQ8) |
+| `shopee_format_report [--days N] [--no-api]` | read-only: formats of Shopee ids, tracking numbers and outbound scans, and the state of item and BOM data, all masked (OPERATIONS) |
 | `seed_dev [--reset] [--scenario picking]` | synthetic orders/items for development; refuses under production rules |
 | `ci_migration_gate.sh` | CI: upgrade from the previous release tag to head |
 
@@ -1098,7 +1217,7 @@ on). The client does not read `GET /meta`.
 |---|---|
 | Users | WS `get_users`; `POST /admin/users`; `POST /admin/users/{u}/password`; `DELETE /admin/users?username=` |
 | Finder | `GET /items/find` |
-| Orders | WS `get_shopee_orders` / `get_items`; `GET /shopee/orders`; `POST /shopee/reset-cache-state`; history pages (`limit`/`offset`, "Load older history"); `POST /outbound/close`; `DELETE /admin/clear/outbound-items`; scan export |
+| Orders | WS `get_orders` / `get_items`; `GET /orders`; `POST /shopee/reset-cache-state`; history pages (`limit`/`offset`, "Load older history"); `POST /outbound/close`; `DELETE /admin/clear/outbound-items`; scan export |
 | Stocks | WS `get_stocks`; stock export |
 | Config | unlock / read / save / lock Shopee config with `X-Config-Token` |
 | BOM | `GET /admin/bom/headers`, `GET /admin/bom/tree?sku=|shopee_id=&qty=` |
@@ -1108,7 +1227,7 @@ on). The client does not read `GET /meta`.
   HTTP, non-secure context).
 - Served by nginx (`nginx.conf.template`): static app. Flutter web file names are not
   content-hashed, so static files are sent `Cache-Control: no-cache` (revalidated by ETag)
-  and `index.html`, `/.env`, `/assets/.env` `no-store`; `/auth /admin /outbound /items /stocks /shopee /pick-items /meta /v2 /.well-known`
+  and `index.html`, `/.env`, `/assets/.env` `no-store`; `/auth /admin /outbound /items /stocks /orders /shopee /pick-items /meta /v2 /.well-known`
   (a path missing here falls through to `index.html`: the console's `GET /v2/layout` did in v0.11.0, so the
   Finder tray showed no map; `test_nginx_proxy.py` guards it) and `/ws` (with upgrade headers) are proxied to `BACKEND_HOST:BACKEND_PORT`, so the app is
   same-origin and needs no CORS.
@@ -1123,6 +1242,10 @@ on). The client does not read `GET /meta`.
   `staging`). It is set once at start-up; while `/meta` is unreachable or `app_env` is empty the
   plain title from `index.html` stays. The favicon (`public/favicon.svg`) is the Android launcher
   icon's checkmark tile in #335C92.
+- **Version:** `package.json`'s version, injected at build time (`vite.config.ts` `define`
+  `__CONSOLE_VERSION__`, `lib/version.ts`), at the foot of the sidebar and the phone drawer and on
+  the Server page next to `/meta`'s `server_version`. Bumped with the first console change
+  after a release; CI's `versions` job checks it (CLAUDE.md).
 - **Worker colours** (T15.1, CONSOLE_UX_DELTA, P-92): `lib/workerColor.ts` hashes a username
   (FNV-1a) to one of 12 palette entries (light and dark variants, each at least 3:1 on the
   card background). `stores/workerColors.ts` walks the sorted worker list (`/admin/users`, loaded
@@ -1135,6 +1258,14 @@ on). The client does not read `GET /meta`.
   and sets `focus`; the view switches to Ongoing, scrolls to `[data-jump=sn]` (the paired row, or
   the card in the other layouts), outlines it (`.oc-jump`, 2 s fade) and drops `sn` from the
   URL. Not ongoing: History with that search.
+- **Marketplaces** (T18.8, T18.9): *Orders need attention* above Orders (§7.11).
+  `MarketplaceMark.vue` names an order's `platform` (`lib/orders.marketplaceName`: Shopee,
+  Tokopedia, TikTok Shop, else as it came) on cards, paired rows, History and day groups. The
+  marketplace filter (`ordersBoard.platform`) shows once the ongoing orders span two
+  marketplaces; History → Orders done sends its own as `platform`. `isInstant` reads
+  `delivery_option`, then `shipping_carrier`, for "instant", "same day" or "sameday", hyphens
+  and underscores read as spaces; the card tags such orders *Instant / same day* and shows the
+  delivery option after the courier. The Sync button says *Sync orders*.
 
 ### 12.4 Android operator app: server profile and address switch (`frontend/client-android`, `net/`)
 
@@ -1159,6 +1290,10 @@ server side is OPERATIONS "Domain access").
   network in use.
 - **WebSocket:** connects to the active address; the scheme follows it (`http` → `ws`,
   `https` → `wss`).
+- **Connection banner** (T6.15f, `ui/ConnectionBanner.kt`, app 2.6.0): on Home only, once the
+  WebSocket has not been `CONNECTED` for 5 s (the timer keys on "not connected", so the retry
+  cycle does not restart it), an amber strip says the data may be out of date and the app is
+  reconnecting. Live updates only, not HTTP failures; no button.
 - **Updater** (`UpdateChecker`): tries **every** address of the profile, so a broken tunnel or
   token never blocks an update on the warehouse Wi-Fi.
 - **Cleartext** only to `192.168.1.50` (`res/xml/network_security_config.xml`); everything
@@ -1169,6 +1304,15 @@ server side is OPERATIONS "Domain access").
   one of its addresses with its own token).
 
 ---
+
+### 12.5 Android operator app: marketplace mark (T18.10)
+
+`ops/OrderLogic.marketplaceMark(platform)` gives the name and colour (the console's; an
+unfamiliar platform as it came, in grey; null or blank: no mark), drawn by
+`ui/ops/MarketplaceTag.kt` on Picking's order card and the Tasks order row, in a `FlowRow` after
+the progress line so an 18-digit id keeps the title's width on the MT67. The generated model
+defaults `platform` to `shopee`, so an older server's orders show *Shopee*. Scanning is
+unchanged: its six-digit rule lets TikTok ids through, and the server decides by shape (§7.2).
 
 ## 13. Tests and CI
 
@@ -1183,7 +1327,7 @@ server side is OPERATIONS "Domain access").
   scans (gitleaks, Semgrep, pip-audit, npm audit, dependency review); actionlint. `ci-ok` sums
   them up and is the only required check. Flutter jobs run but don't count; a manual
   `integration` job runs API smoke tests against a live backend. Details: TESTING.md.
-- Commands: TESTING.md and IMPLEMENTATION_PLAN §1.4.
+- Commands: TESTING.md.
 
 ---
 
@@ -1194,7 +1338,7 @@ plan says so.
 
 1. Process-local state (sockets, sync cache/lock, Shopee circuit): one worker only.
 2. ~~Access tokens stay valid until expiry after logout~~: fixed by sessions (T6.2).
-3. `warehouse.shopee_items` is unused; `refresh_tokens.revoked_at/ip_address/agent` are
+3. `refresh_tokens.revoked_at/ip_address/agent` are
    never written (sessions hold IP and agent since T6.2).
 4. `queries/engine.py` still falls back to SQLite when `DATABASE_URL` is missing; production
    rules refuse that at startup, development would fail on the multi-schema model.

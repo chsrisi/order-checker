@@ -9,10 +9,10 @@ from src.models import (
     ODItemList,
     ODPackageList,
     ODRecipientAddress,
-    ShopeeOrder,
-    ShopeeOrderInfo,
-    ShopeeOrderItemList,
-    ShopeeOrderRecipientAddress,
+    MarketplaceOrder,
+    MarketplacePackage,
+    MarketplaceOrderLine,
+    MarketplaceRecipient,
     ShpOrderDetails,
 )
 from src.services import queries
@@ -69,9 +69,9 @@ def test_existing_order_gets_ship_by_items_and_recipient_refreshed(pg_session_fa
         (order,) = queries.get_all_shopee_order_data()
         assert abs(order.ship_by.replace(tzinfo=UTC) - new_ship_by) < timedelta(seconds=1)
         assert order.status == "PROCESSED" and order.shipping_carrier == "X"
-        items = db.execute(select(ShopeeOrderItemList)).scalars().all()
+        items = db.execute(select(MarketplaceOrderLine)).scalars().all()
         assert [(i.item_name, i.model_quantity_purchased) for i in items] == [("Renamed", 2)]
-        recipient = db.execute(select(ShopeeOrderRecipientAddress)).scalar_one()
+        recipient = db.execute(select(MarketplaceRecipient)).scalar_one()
         assert (recipient.name, recipient.city) == ("New Name", "New City")
 
 
@@ -84,8 +84,8 @@ def test_resync_never_restores_purged_buyer_data(pg_session_factory):
 
     queries.sync_shopee_orders_to_db([([_detail("OLD-DONE", status="COMPLETED")], {}, set())])
     with pg_session_factory() as db:
-        assert db.execute(select(ShopeeOrderRecipientAddress)).all() == []
-        assert {i.note for i in db.execute(select(ShopeeOrderInfo)).scalars()} == {None}
+        assert db.execute(select(MarketplaceRecipient)).all() == []
+        assert {i.note for i in db.execute(select(MarketplacePackage)).scalars()} == {None}
 
 
 def test_failed_packages_keep_their_tracking_number(pg_session_factory):
@@ -96,7 +96,7 @@ def test_failed_packages_keep_their_tracking_number(pg_session_factory):
     detail.package_list[0].package_number = "PKG-TRACKED"
     queries.sync_shopee_orders_to_db([([detail], {}, {"PKG-TRACKED"})])
     with pg_session_factory() as db:
-        assert db.execute(select(ShopeeOrderInfo.tracking_number)).scalar_one() == "TRK-KEEP"
+        assert db.execute(select(MarketplacePackage.tracking_number)).scalar_one() == "TRK-KEEP"
 
 
 def test_sync_names_the_owners_of_orders_that_left_the_active_list(pg_session_factory):
@@ -118,7 +118,7 @@ def test_sync_names_the_owners_of_orders_that_left_the_active_list(pg_session_fa
             add_order(db, sn, status=before, done=done)
         db.flush()
         for sn, (owner, *_) in plan.items():
-            db.get(ShopeeOrder, sn).owner_user = owner
+            db.get(MarketplaceOrder, sn).owner_user = owner
         db.commit()
     details = [_detail(sn, status=now) for sn, (_, _, _, now) in plan.items()]
     details.append(_detail("NEW", status="CANCELLED"))
@@ -136,9 +136,9 @@ def _packages(*pairs):
 def _infos(pg_session_factory, sn):
     with pg_session_factory() as db:
         rows = db.execute(
-            select(ShopeeOrderInfo)
-            .where(ShopeeOrderInfo.order_sn == sn)
-            .order_by(ShopeeOrderInfo.id)
+            select(MarketplacePackage)
+            .where(MarketplacePackage.order_sn == sn)
+            .order_by(MarketplacePackage.id)
         ).scalars()
         return {r.package_number: r for r in rows}
 
@@ -219,3 +219,47 @@ def test_same_package_number_on_two_orders_stays_separate(pg_session_factory):
     assert (
         _infos(pg_session_factory, "TWIN-B")["SHARED"].logistics_status == "LOGISTICS_PICKUP_DONE"
     )
+
+
+def test_upsert_waits_for_another_writer_holding_the_sync_lock(pg_session_factory):
+    """Writers in other processes (scripts.reconcile_packages, a second worker) take turns: the
+    upsert waits on the advisory lock, then sees the other writer's rows (no duplicate insert)."""
+    import threading
+
+    from sqlalchemy import func
+
+    from src.services.queries.orders import SYNC_UPSERT_LOCK_KEY
+
+    other = pg_session_factory()
+    other.execute(select(func.pg_advisory_xact_lock(SYNC_UPSERT_LOCK_KEY)))
+    detail = _detail("LOCKED")
+    done = threading.Event()
+    errors: list[BaseException] = []
+
+    def run():
+        try:
+            queries.sync_shopee_orders_to_db([([detail], {}, set())])
+        except BaseException as exc:  # surfaced below
+            errors.append(exc)
+        finally:
+            done.set()
+
+    worker = threading.Thread(target=run)
+    worker.start()
+    try:
+        assert not done.wait(0.5)  # blocked while the other writer holds the lock
+        # The other writer stores the same order and package, then commits (releases the lock).
+        add_order(other, "LOCKED")
+        other.flush()
+        other.add(
+            MarketplacePackage(order_sn="LOCKED", package_number="PKG-LOCKED", logistics_status="X")
+        )
+        other.commit()
+        assert done.wait(10)
+    finally:
+        other.close()
+        worker.join(10)
+    assert not errors, errors
+    infos = _infos(pg_session_factory, "LOCKED")
+    assert list(infos) == ["PKG-LOCKED"]
+    assert infos["PKG-LOCKED"].logistics_status == "LOGISTICS_READY"

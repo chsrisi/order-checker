@@ -55,6 +55,8 @@ services:
         mode: 444
       - source: shopee_url
         mode: 444
+      - source: tiktok_app_secret
+        mode: 444
 
   db:
     image: postgres:18.4-alpine
@@ -129,6 +131,8 @@ secrets:
     environment: SHOP_ID
   shopee_url:
     environment: SHOPEE_URL
+  tiktok_app_secret:
+    environment: TIKTOK_APP_SECRET
   access_token:
     environment: ACCESS_TOKEN
   refresh_token:

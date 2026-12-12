@@ -85,7 +85,7 @@ server {
     # Reverse proxy backend API endpoints (same-origin, eliminates CORS in Docker hosting).
     # v2: the console reads GET /v2/layout (labels, Finder tray map); unproxied it fell through to
     # the Flutter admin's index.html and the console silently showed no map (v0.11.0).
-    location ~ ^/(auth|admin|outbound|items|stocks|shopee|pick-items|meta|v2|\.well-known)(/|$) {
+    location ~ ^/(auth|admin|outbound|items|stocks|orders|shopee|pick-items|meta|v2|\.well-known)(/|$) {
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

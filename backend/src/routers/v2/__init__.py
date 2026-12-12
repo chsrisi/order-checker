@@ -31,7 +31,9 @@ MIRRORED_OPERATIONS: list[tuple[str, str]] = [
     ("POST", "/auth/logout"),
     ("POST", "/auth/ws-token"),
     ("POST", "/outbound"),
-    ("GET", "/shopee/orders"),
+    ("GET", "/orders"),
+    ("POST", "/orders/acquire"),
+    ("GET", "/shopee/orders"),  # old names (T18.3)
     ("POST", "/shopee/orders/acquire"),
     ("GET", "/items/find"),
     ("POST", "/stocks/update"),
@@ -41,6 +43,7 @@ MIRRORED_OPERATIONS: list[tuple[str, str]] = [
 # mirrored at all, see order_picks.py.
 OPERATOR_ONLY: set[tuple[str, str]] = {
     ("POST", "/outbound"),
+    ("POST", "/orders/acquire"),
     ("POST", "/shopee/orders/acquire"),
 }
 
@@ -109,6 +112,7 @@ def build_v2_router(app_routes) -> APIRouter:
                 dependencies=dependencies,
                 operation_id=None,
                 name=f"v2_{src.name}",
+                deprecated=src.deprecated,
             )
     return router
 

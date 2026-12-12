@@ -64,20 +64,21 @@ one-line pointer here.
 is in `TODO.md` at the root: open tracker rows, acceptance waits, open questions, parked work
 and the backlog. Never treat a TODO item as done unless the maintainer said so. v0.9.0 is
 released and deployed; device day 2 ran on 2026-12-06 and is closed. The Shopee package
-reconciliation (step 16) went out in v0.10.0. The console Finder tray (step 17) is merged to `dev`
-went out in v0.11.0; v0.11.1 (`release/v0.11.1`) fixes its nginx `/v2` proxy and the tunnel address (UX acceptance in TODO.md §5). The marketplace review and sandbox are active again; v1 retires
-with the v3 release. New features are normal features of the current version: no `V2_` prefix.
+reconciliation (step 16) went out in v0.10.0 and the console Finder tray (step 17) in v0.11.0;
+v0.11.1 (deployed) fixes its nginx `/v2` proxy and the tunnel address; the map defects found
+on it are fixed in #74. The tray's UX acceptance is open (TODO.md §5). **v3 = v1.0.0** (step 18,
+Tokopedia and TikTok Shop orders, #75, plus #74) is merged to `dev` and in release
+(`release/v1.0.0`, TODO.md §1); its staged switch-on waits for the maintainer (DEPLOY_RUNBOOK
+"v1.0.0 (v3)"). v1 is out of use and is removed after the v3
+release. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
 
-- Branches: feature branch off `dev` → PR to `dev` → release PR to `master` + tag
-  (`docs/RELEASE.md`). Commit locally; push, tag, open PRs or change GitHub settings only when
-  the maintainer says so.
+- Branches: feature branch off `dev` → PR to `dev`; releases as in `docs/RELEASE.md` (release
+  branch → `dev` first, then a `dev` → `master` PR and the tag). Commit locally; push, tag, open
+  PRs or change GitHub settings only when the maintainer says so.
 - Worktrees are created under `.claude/worktrees/` (for example
   `git worktree add .claude/worktrees/<name> -b <branch> dev`), not beside the checkout.
-- Release flow: the release branch (version bump, runbook section, notes) is merged to `dev`
-  first; then a separate `dev` → `master` PR is opened and tagged (`docs/RELEASE.md`). Never open
-  the release branch straight against `master`.
 - Remove the worktree (`git worktree remove`) and its local branch once its PR is merged and the
   work is done. Before removing, check `git status --ignored` in it and ask peer sessions, since
   ignored files (`.env`, `node_modules`, local data) are lost with it.
@@ -99,9 +100,23 @@ with the v3 release. New features are normal features of the current version: no
   instead of leaving it ticked, and close it out where it was decided (tracker row, delta
   round; for a spec, plan or review, the close step of the planning flow below). Server
   checks that remain move to `TODO.md` §1 or §3.
-- When a planned task list exists (`docs/IMPLEMENTATION_PLAN.md`: steps 0–13, the last v2 step
-  being 13; new steps continue from 14), update its §7 tracker in the same change as the task,
-  and `TODO.md` when an item there is planned or closed.
+- **Bump versions with the change:** the first change to the backend, the console or the
+  Android app after its last release bumps its version in the same change (SemVer):
+  `backend/pyproject.toml` (then `uv lock`), `frontend/admin-web/package.json` (and
+  `package-lock.json`), `frontend/client-android/gradle.properties` (`oc.versionCode` + 1, never
+  reused, and `oc.versionName`). Later changes before the next release keep it, unless they make
+  it a bigger bump (a breaking change → major). CI's `versions` job
+  (`.github/scripts/check_versions.py`) fails when a component changed since the latest `v*` tag
+  without a higher version. The `master` tag only marks a stable release: it is the backend
+  version, set on the release PR's merge commit (`docs/RELEASE.md` §3).
+- `docs/IMPLEMENTATION_PLAN.md` holds **only open tasks**: its §1 (how the plan works), §2 the
+  active tracker, §3 the open tasks. Update the task's tracker row in the same change as the
+  task, and `TODO.md` when an item there is planned or closed. **When a task is done** (or
+  accepted, if it waited for acceptance), move its text and row unchanged into
+  `docs/archive/IMPLEMENTATION_PLAN_ARCHIVE_<YYYY-MM-DD>.md` (today's file: create it with a
+  banner, a row in `docs/archive/README.md` and in the plan's §4, or append to it); when a
+  step's last task leaves, its intro and P-* defaults go too (plan §1.4). Ids are never reused:
+  an old "T6.14" or "P-56" is found in the archives. Next step 19, next default P-287.
 
 ### Planning flow for a milestone
 
@@ -120,13 +135,13 @@ Follow it for any multi-step change.
    `archive/STOCK_MODEL_DISCUSSION.md`).
 4. **Plan:** a new step in `docs/IMPLEMENTATION_PLAN.md`. Tasks follow the
    Goal/Refs/Change/Tests/Docs/Accept format, with P-* planning defaults the maintainer can
-   veto, the dependency graph, and §7 tracker rows. Write it only once the "before planning"
-   questions are answered.
+   veto, the dependency graph, and rows in the plan's active tracker (§2). Write it only once
+   the "before planning" questions are answered.
 5. **Implement** only on an explicit go-ahead, one step or task at a time. Update the tracker
-   row in the same change.
+   row in the same change; a done task moves to the dated plan archive (plan §1.4).
 6. **Close:** bring `SYSTEM_REFERENCE.md` and the guides up to date, then move the
    review/delta/discussion files to `docs/archive/` with a dated banner and a row in its
-   README.
+   README. Nothing of the finished step stays in `docs/IMPLEMENTATION_PLAN.md`.
 
 ### Environment notes for agents
 

@@ -25,8 +25,8 @@ describe('orders store: claims (T12.4)', () => {
     await orders.release('260101A')
     await orders.reassign('260101 B/1', 'bo')
     expect(calls).toEqual([
-      'POST /admin/shopee/orders/260101A/release',
-      'POST /admin/shopee/orders/260101%20B%2F1/reassign {"username":"bo"}',
+      'POST /admin/orders/260101A/release',
+      'POST /admin/orders/260101%20B%2F1/reassign {"username":"bo"}',
     ])
   })
 })

@@ -166,6 +166,182 @@ describe('Stock & finder tray, desktop', () => {
   })
 })
 
+describe('Stock & finder tray, map interaction', () => {
+  beforeEach(() => width(false))
+
+  const svg = () => q('[data-testid="floor-map"]')!
+  const wheel = (ctrlKey: boolean) => {
+    const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100, ctrlKey })
+    svg().dispatchEvent(e)
+    return e
+  }
+
+  it('a live stock frame keeps the floor the user picked', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const { useStock } = await import('../stores/stock')
+    useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
+    await settle()
+    q('[data-testid="map-floor-1"]')!.click()
+    await settle()
+    expect(svg().getAttribute('aria-label')).toContain('Lantai 1')
+    useStock(pinia).rows = rows.map((r) => ({ ...r })) // a stocks_update frame, same data
+    await settle()
+    expect(svg().getAttribute('aria-label')).toContain('Lantai 1')
+    useFinderTray(pinia).select({ kind: 'item', sku: 'B1' }) // a new selection starts on its own floor
+    await settle()
+    expect(svg().getAttribute('aria-label')).toContain('Lantai 2')
+  })
+
+  it('at 1× the page scrolls over the map; zoomed in, the map takes the gestures', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    useFinderTray(pinia).toggle()
+    await settle()
+    expect(svg().style.touchAction).toBe('pan-y')
+    expect(wheel(false).defaultPrevented).toBe(false) // plain wheel at 1×: the page scrolls
+    expect(wheel(true).defaultPrevented).toBe(true) // Ctrl + wheel zooms
+    await settle()
+    expect(svg().style.touchAction).toBe('none')
+    expect(wheel(false).defaultPrevented).toBe(true) // zoomed in: the wheel zooms
+  })
+
+  it('two fingers pinch-zoom the map, also at 1×', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const tray = useFinderTray(pinia)
+    tray.toggle()
+    await settle()
+    const finger = (type: string, pointerId: number, x: number) => {
+      const e = new MouseEvent(type, { bubbles: true, clientX: x, clientY: 50 })
+      Object.defineProperty(e, 'pointerId', { value: pointerId })
+      svg().dispatchEvent(e)
+    }
+    expect(svg().getAttribute('viewBox')).toBe('0 0 30 20')
+    finger('pointerdown', 1, 100)
+    finger('pointerdown', 2, 200)
+    finger('pointermove', 2, 300) // the fingers spread to twice the distance
+    await settle()
+    expect(svg().getAttribute('viewBox')!.split(' ').slice(2)).toEqual(['15', '10']) // 2×
+    expect(svg().style.touchAction).toBe('none')
+    finger('pointerup', 2, 300)
+    finger('pointerup', 1, 100)
+    // the next ordinary tap still selects
+    const cluster = q('[data-region="L1-a"]')!
+    finger('pointerdown', 3, 10)
+    finger('pointerup', 3, 10)
+    cluster.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    expect(tray.selection).toMatchObject({ kind: 'location', locations: ['101'] })
+  })
+})
+
+describe('Stock & finder page layout', () => {
+  it('desktop Stock tab: the page fills the window, the table scrolls inside, the open map is a fixed strip', async () => {
+    width(false)
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
+    await settle()
+    expect(q('[data-testid="stock-page"]')!.className).toContain('fill')
+    // the table keeps its header and pagination while its body scrolls
+    expect(q('[data-testid="stock-table"]')!.className).toContain('n-data-table--flex-height')
+    expect(q('[data-testid="finder-map"]')!.className).toContain('fill')
+  })
+
+  it('phone: no fill, the toolbar is the sticky one', async () => {
+    width(true)
+    await mount()
+    expect(q('[data-testid="stock-page"]')!.className).not.toContain('fill')
+    expect(q('[data-testid="stock-toolbar"]')).not.toBeNull()
+    expect(q('[data-testid="finder-map"]')!.className).not.toContain('fill')
+    // the bottom panel's own class must not also land on the page (it made the page a fixed box)
+    const { useFinderTray } = await import('../stores/finderTray')
+    useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
+    await settle()
+    const page = q('[data-testid="stock-page"]')!.classList
+    for (const cls of q('[data-testid="tray-panel"]')!.classList) expect(page.contains(cls)).toBe(false)
+  })
+})
+
+describe('Stock & finder: a location selection is the location filter (delta round 5)', () => {
+  beforeEach(() => width(false))
+
+  const count = () => [...host.querySelectorAll('.n-text')].map((e) => e.textContent ?? '').find((x) => /\d+ (dari|of) \d+/.test(x))
+  const sideClose = () => q('[data-testid="tray-side"] button')!
+  const cluster = (id: string) => q(`[data-region="${id}"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+
+  it('a cluster click filters the table; the same cluster again clears both', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const tray = useFinderTray(pinia)
+    tray.toggle()
+    await settle()
+    expect(count()).toMatch(/^3 /)
+    cluster('L1-a')
+    await settle()
+    expect(tray.selection).toMatchObject({ kind: 'location', locations: ['101'] })
+    expect(count()).toMatch(/^1 /) // only A1 is stored at 101
+    expect(q('[data-testid="location-filter"]')!.textContent).toContain('101')
+    cluster('L1-a')
+    await settle()
+    expect(tray.selection).toBeNull()
+    expect(count()).toMatch(/^3 /)
+  })
+
+  it('clearing the selection stays on the floor that was showing', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const tray = useFinderTray(pinia)
+    tray.toggle()
+    await settle()
+    q('[data-testid="floor-map"]') // opened on Lantai 1 (nothing selected)
+    ;[...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Lantai 2')!.click()
+    await settle()
+    cluster('L2-b') // 203, on Lantai 2
+    await settle()
+    expect(q('[data-testid="floor-map"]')!.getAttribute('aria-label')).toContain('Lantai 2')
+    cluster('L2-b') // the same cluster again clears the selection and the filter
+    await settle()
+    expect(tray.selection).toBeNull()
+    expect(q('[data-testid="floor-map"]')!.getAttribute('aria-label')).toContain('Lantai 2')
+  })
+
+  it('an item opened from the filtered table keeps the filter; its ✕ goes back to the location, the next ✕ clears both', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const tray = useFinderTray(pinia)
+    tray.toggle()
+    await settle()
+    cluster('L1-a')
+    await settle()
+    q('[data-testid="stock-table"] tbody tr')!.click()
+    await settle()
+    expect(tray.selection).toMatchObject({ kind: 'item', sku: 'A1' })
+    expect(count()).toMatch(/^1 /)
+    sideClose().click()
+    await settle()
+    expect(tray.selection).toMatchObject({ kind: 'location', locations: ['101'], title: 'L1 Cluster 1' })
+    sideClose().click()
+    await settle()
+    expect(tray.selection).toBeNull()
+    expect(count()).toMatch(/^3 /)
+  })
+
+  it('the bin row selects the location like a cluster: filter set, search cleared', async () => {
+    await mount()
+    const input = host.querySelector<HTMLInputElement>('[data-testid="stock-toolbar"] input')!
+    input.value = '203'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    q('[data-testid="bin-row"]')!.click()
+    await settle()
+    expect(input.value).toBe('')
+    expect(count()).toMatch(/^2 /) // A1 and B1 at 203
+    expect(q('[data-testid="location-filter"]')!.textContent).toContain('203')
+  })
+})
+
 describe('Stock & finder tray, fallbacks', () => {
   beforeEach(() => width(false))
 

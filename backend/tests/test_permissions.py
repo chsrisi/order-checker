@@ -27,6 +27,7 @@ def test_the_role_table():
             Perm.ADMINS_MANAGE,
             Perm.AUDIT_READ,
             Perm.LOGS_READ,
+            Perm.MARKETPLACE_ALERTS,  # T18.8: technical warnings stay with devs (LQ1)
         },
     }
 
@@ -123,6 +124,7 @@ def test_permissions_of_is_sorted_by_the_endpoint():
         "audit.read",
         "console",
         "logs.read",
+        "marketplace.alerts",
         "shopee.credentials",
         "shopee.ip",
         "warehouse.import",

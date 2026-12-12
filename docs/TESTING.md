@@ -49,6 +49,10 @@ PYTHONPATH=. uv run python tests/test_openapi_exports.py --write
   migrated schema (no autogenerate drift).
 - Each test starts from truncated tables (`pg_session_factory` fixture), and every
   `get_db()` in the app is routed to the test database.
+- Operational scripts that write are tested here against a faked Shopee: for example
+  `test_reconcile_packages_pg.py` (`scripts.reconcile_packages`: selection, dry run, failed
+  chunk, supersede and counts) and `test_sync_pg.py` (the package reconcile and the advisory
+  lock that makes concurrent writers take turns).
 
 The Docker test stack starts a throwaway `test-postgres` service automatically. For a
 host-side loop, any container engine works:
@@ -203,6 +207,7 @@ add security scans, `ty`, the format check, console lint and a manual integratio
 |---|---|
 | `changes` | Path filter (PRs only): `backend` (`backend/**`, `tools/warehouse-layout/**`), `android` (`frontend/client-android/**`, `backend/openapi/**`), `admin-web` (`frontend/admin-web/**`, `backend/openapi/**`); a change under `.github/workflows/` runs them all |
 | `workflow-lint` | `actionlint` on `.github/workflows/` (locally: `podman run --rm -v "$PWD:/repo:ro,Z" -w /repo docker.io/rhysd/actionlint:1.7.12`) |
+| `versions` | `.github/scripts/check_versions.py` (standard library; run it locally the same way): the backend, console or Android app whose shipped files changed since the highest `v*` tag needs a higher version than at that tag (Android: versionCode + 1 and a new versionName). Compares trees, since the tags sit on `master`. Not path-filtered |
 | `backend` | `uv sync --locked` (fails when `uv.lock` is out of date with `pyproject.toml`), Ruff lint and `ruff format --check`, `ty check`, the full pytest suite (unit + contract v1 + PostgreSQL integration) |
 | `migrations` | `backend/scripts/ci_migration_gate.sh`: empty → head, and previous `v*` tag → head |
 | `android (client-android)` | Gradle `lint`, unit tests, debug build, unsigned release build |

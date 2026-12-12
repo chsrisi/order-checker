@@ -76,6 +76,147 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
+### v1.0.0 (v3): Tokopedia and TikTok Shop orders (three migrations, no relogin, scanner app afterwards)
+
+Backend 1.0.0, console 0.2.0 (shown at the foot of its menu), scanner app 3.0.0 (versionCode 11).
+
+What changes: the server reads Tokopedia and TikTok Shop orders through one TikTok Shop
+connection (IMPLEMENTATION_PLAN step 18), alongside Shopee's. The order tables leave the `shopee`
+schema, marketplace ids become text, and `warehouse.shopee_items` (unused) is dropped. Orders
+the server can't handle and order lines that match no item are listed above the console's Orders
+page. Orders carry their marketplace (console and scanner marks, filters), and Tokopedia's
+instant and same-day orders are tagged as urgent. The workbook import takes a `MarketPlace`
+column. Old route, command and frame names keep working beside the new ones (P-283), so the
+installed scanner app keeps working. Nobody logs in again.
+
+Also in this release, from #74 (found on v0.11.1 and in the review after it): the console's
+Stock & finder fills the window on desktop (only the table body scrolls, the open map is a 30 vh
+strip below it) and its toolbar sticks on a phone; a location picked on the map, in the bin row
+or in the now multi-select location dropdown is also the table's filter; the map scrolls the
+page at 1×, pinch zooms, the wheel zooms only once zoomed in (or with Ctrl), and a live stock
+update no longer resets the floor. The Shopee sync takes an advisory lock, so
+`scripts.reconcile_packages` can't race it. The tunnel addresses are below (stage 1).
+
+**Migrations:** `8c1f5d3e7a92` (schema, text ids), `9d2e6f4a8b13` (`source`, `platform`,
+`marketplace_status`, `delivery_option`), `ae3f7b5c9d24` (`marketplace.order_issues`). The
+rollback revision is **`a8c2e4f6b1d3`**. The old version can't run on the new schema, so a
+rollback always downgrades first (§3).
+
+It goes live in stages, each on the maintainer's go-ahead, over several days. Every stage can be
+undone as described at its end.
+
+#### Stage 0: before the window
+
+- **Fill in the missing SKUs in Seller Center** (at most 34 TikTok listings, step 18 findings).
+  Their lines would otherwise match no item.
+- **Dry-run the workbook import** on the server (OPERATIONS "Importing warehouse data": *Upload and check*, or the script without `--apply`), with the
+  TikTok listings in the `MarketPlace` column. Fix what it reports.
+- Create **`backend/.secrets/tiktok_app_secret`**, empty for now, with the same owner and mode as
+  the other secrets. `compose.prod.yaml` names it, so the server won't start without the file.
+- In `.env`: `TIKTOK_APP_KEY` and `TIKTOK_SERVICE_ID` from Partner Center, and **`TIKTOK_SYNC=off`**.
+  `TIKTOK_APP_SECRET` stays out of `.env` in production.
+
+#### Stage 1: deploy with the sync off (one window)
+
+§2, with the tunnel override as usual, but **`down` before `up -d`**: this release also pins
+`server` (`.2`) and `admin-web` (`.3`) on the `tunnel` network next to cloudflared (`.6`), and the
+running containers hold `.2`/`.3` in either order:
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml down
+docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d --build
+docker network inspect backend_tunnel   # server .2, admin-web .3, cloudflared .6
+```
+
+(A brief reconnect for the scanners.) The log shows the three migrations, then
+`startup_config_accepted`. Nothing calls TikTok yet.
+
+**Smoke test,** in addition to §2:
+
+- `curl -s http://192.168.1.50:8000/v2/meta` shows `"server_version":"1.0.0"`; the console's
+  menu ends with *Console 0.2.0*.
+- Console, Orders: Shopee orders as before, each with a *Shopee* mark. History → Orders done
+  loads, and its marketplace filter keeps only Shopee orders.
+- The installed scanner app claims, picks and unassigns as before.
+- Console, Stock & finder (#74): on desktop only the table body scrolls; pick a cluster on the
+  map and the table filters to it; on a phone, a swipe over the map scrolls the page.
+- Apply the workbook import (*Apply*, or the script with `--apply`). Order lines that match no item now show in
+  *Orders need attention* (Shopee ones too, for example the 6 Shopee listings without a SKU).
+
+Rollback: `alembic downgrade a8c2e4f6b1d3`, then check out `v0.11.1` and rebuild (§3).
+`warehouse.shopee_items` comes back empty. TikTok listing BOMs the import added stay, tagged
+`v3:tiktok`: the old version ignores them, and the next upgrade takes them back.
+
+#### Stage 2: connect
+
+1. Put the app secret from Partner Center in `.secrets/tiktok_app_secret` (one line). The server
+   reads it at each call, so no restart is needed.
+2. Run `python -m scripts.tiktok_connect` in the server container and approve in Seller Center
+   (OPERATIONS "TikTok Shop connection").
+3. `python -m scripts.tiktok_connect --status` shows the shop and about 90 days left.
+
+Nothing is read yet while `TIKTOK_SYNC=off`. Undo: cancel the app's access in Seller Center.
+
+#### Stage 3: shadow, at least one day
+
+Set `TIKTOK_SYNC=shadow` in `.env`, then `docker compose -f compose.yaml -f compose.prod.yaml
+up -d` (it recreates `server` with the new setting). Every 5 minutes the server reads and maps
+orders and stores nothing. Each run logs one line:
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml logs --since 1h server | grep '"tiktok.sync.done"'
+```
+
+- The **first** run reads the last 2 days. Its `statuses` count TikTok's own statuses:
+  `AWAITING_SHIPMENT` should match Seller Center's *To ship* (orders unchanged for more than 2
+  days are left out), and `platforms` splits Tokopedia from TikTok Shop. Later runs count only
+  the orders that changed since.
+- `issues` should be empty, or each reason understood. Any `unknown_status` or `bundle` is
+  reported before going on; it names no buyer.
+- No `tiktok.sync.failed` lines. Logged in as dev, the console's Orders page shows no red
+  TikTok alert.
+- `tiktok.tokopedia.first` appears once Tokopedia orders arrive.
+
+Undo: `TIKTOK_SYNC=off`, then `up -d`. Nothing was stored.
+
+#### Stage 4: tell the operators
+
+Before going live, tell the operators:
+
+- From now on, Tokopedia and TikTok Shop orders appear in their list with a marketplace mark,
+  and they're picked like Shopee's.
+- **Stop picking these orders loose:** the order's picks deduct the stock (P-282).
+- Claim by scanning the label. Until device day settles what a Tokopedia label carries (MQ8),
+  if a scan doesn't claim, type the 18-digit order id instead (*Ketik*).
+
+#### Stage 5: on
+
+Set `TIKTOK_SYNC=on`, then `up -d`. The first run reads the last 2 days again, with its own
+cursor; an older open order is fetched when its id is scanned.
+
+- The `tiktok.sync.done` line shows `inserted`; Console Orders shows them with *Tokopedia* /
+  *TikTok Shop* marks, and the same-day ones tagged *Instant / same day*.
+- *Orders need attention*: give each unmatched TikTok line a listing BOM or a SKU (workbook).
+- A test claim with one real order. Then unassign it, or pick it and pack it as usual.
+
+**From here on, rollback is no longer a downgrade:** the downgrade refuses while TikTok orders
+are stored. To stop, set `TIKTOK_SYNC=off` and `up -d`. New orders stop coming; orders already
+stored stay, but no longer change by themselves, so check the open ones against Seller Center.
+A server fix goes forward as a new release.
+
+#### Stage 6: the scanner app, once the server has settled
+
+After some days on `on` with no rollback, publish the scanner app **3.0.0 (versionCode 11)** (RELEASE.md §5; `--min-supported` unchanged: older apps keep working on v3). It
+calls the new route names, which an older server doesn't have, and Android can't go back to an
+earlier version. So it waits until the server is no longer going to roll back.
+
+**Release notes:** Tokopedia and TikTok Shop orders arrive by themselves and are picked like
+Shopee's, each with a marketplace mark. In the console, a marketplace filter, an urgent tag on
+instant and same-day orders, and *Orders need attention* above Orders. The Sync button now says
+*Sync orders*. Operators stop picking these orders loose. Stock & finder keeps its toolbar and
+table header in place, a location picked on the map filters the table, and the map scrolls the
+page until it is zoomed in.
+
 ### v0.11.1: console Finder tray map and tunnel address fixes (no migration, no relogin)
 
 What changes: v0.11.0 shipped two defects. The console's Finder tray never showed its map,
@@ -105,14 +246,22 @@ then `up -d` again (brief reconnect).
   domain `curl` checks pass (OPERATIONS "Domain access").
 - Console, Stock & finder: tap an item that has a bin; the tray shows the map with the cluster
   highlighted. Check at desktop width **and** below 768 px (a phone); that is the pending UX
-  acceptance of step 17 (TODO.md §5).
+  acceptance of step 17 (TODO.md §5). The map needs `WAREHOUSE_MAP=true`, which is already set
+  on the server (it also drives the console map; OPERATIONS).
 
-Rollback: no schema change, so check out `v0.11.0` and rebuild (DEPLOY_RUNBOOK §3). The old
-`ip_range` would not start on the server, so a rollback keeps `.6` in `.env` and
-`TUNNEL_IP_RANGE` unset.
+Rollback: no schema change, so check out `v0.11.0` and rebuild (DEPLOY_RUNBOOK §3). v0.11.0's
+`compose.tunnel.yaml` applies its `ip_range` even with `TUNNEL_IP_RANGE` unset (it has a
+default), and that range does not start on the server. So keep v0.11.1's file:
+`git checkout v0.11.0 && git checkout v0.11.1 -- backend/compose.tunnel.yaml` (only the tunnel
+network differs), with `.6` for cloudflared. (Corrected 2026-12-07: this said to leave
+`TUNNEL_IP_RANGE` unset, which does not remove the range.)
 
 Release notes: the Finder tray in Stock & finder now shows the warehouse map. Nothing else
 changes for operators.
+
+Deployed (after v0.10.0 and v0.11.0 on 2026-12-07). The console map defects found on it (gestures,
+the floor reset by a live update, the Stock & finder layout) are fixed in #74 and ship in
+v1.0.0. (Noted 2026-12-12.)
 
 ### v0.11.0: console Finder tray with the warehouse map, tunnel address fix (no migration, no relogin)
 
@@ -120,8 +269,8 @@ What changes: Stock & finder in the console gets the Finder tray (step 17): pick
 bin or a cluster shows where it is, with the floor map (`WAREHOUSE_MAP=true`, same layout files
 as the app) and the items stored there; on a phone the tray is a bottom panel. The Android app
 shows a connection banner while the server is unreachable (T6.15f, app 2.6.0). `compose.tunnel.yaml`
-moves `cloudflared`'s fixed address to `10.254.254.6` (the subnet's last usable one) so it can no
-longer lose it to `server` or `admin-web`.
+gets `TUNNEL_IP_RANGE` so `cloudflared` can no longer lose its fixed address to `server` or
+`admin-web`.
 
 Contracts v1 and v2 unchanged. **Migration: none** (head stays `a8c2e4f6b1d3`, the rollback
 point is the same). `.env` and secrets: **none required**. Nobody logs in again. Android: 2.6.0
@@ -129,12 +278,11 @@ point is the same). `.env` and secrets: **none required**. Nobody logs in again.
 deploy and not in the same window.
 
 **Before the window, on the server:** nothing is mandatory. If the v0.10.0 workaround
-`TUNNEL_CLOUDFLARED_IP=10.254.254.6` is still in `.env`, it may stay or go: `.6` is now the
-default. Remove any `TUNNEL_IP_RANGE` line from `.env` (the variable no longer exists). If
-`up -d` fails with "no available IPv4 addresses on this network's address pools" for
-`backend_tunnel`, the network was created with the old `ip_range`: `docker compose down`, then
-`docker network rm backend_tunnel` if it is left, then `up -d` again. On a subnet clash set
-`TUNNEL_SUBNET` and `TUNNEL_CLOUDFLARED_IP` together (OPERATIONS).
+`TUNNEL_CLOUDFLARED_IP=10.254.254.6` is still in `.env`, it may stay or go: with `TUNNEL_IP_RANGE`
+(default `10.254.254.4/30`) the fixed address `10.254.254.2` is outside Docker's dynamic pool.
+If you drop it, the `tunnel` network is recreated (it changes `ip_range`), so expect a brief
+reconnect. On a subnet clash set `TUNNEL_SUBNET`, `TUNNEL_CLOUDFLARED_IP` and `TUNNEL_IP_RANGE`
+together (OPERATIONS).
 
 **In the window:** §2, with the tunnel override:
 `docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d --build`.
@@ -148,9 +296,16 @@ default. Remove any `TUNNEL_IP_RANGE` line from `.env` (the variable no longer e
   `WAREHOUSE_MAP=true`) the map expands with the cluster highlighted; collapsing the head bar
   keeps it collapsed. Check at desktop width and below 768 px.
 
-**Not tested:** the fixed `.6` address has only been checked by the compose-override tests and a
-config render on the new design; the `.6` workaround itself ran on the real server in v0.10.0.
-The first `ip_range` attempt failed there ("no available IPv4 addresses", `backend_tunnel`).
+**Not tested:** the `ip_range` fix has only been checked by the compose-override tests and a
+config render, never on a real Docker daemon. If `cloudflared` is down after the window, put the
+`.env` workaround back (`TUNNEL_CLOUDFLARED_IP=10.254.254.6`) and run `up -d` again.
+
+**Found in the window (recorded 2026-12-07):** the `ip_range` failed on the server with "no
+available IPv4 addresses on this network's address pools" (`backend_tunnel`); the tunnel runs
+with cloudflared at `10.254.254.6`. Fixed in v0.11.1 (fixed `.6`, no `ip_range`, #71). Note: the
+`v0.11.0` tag still carries the `ip_range` and the `.2` default; see the v0.11.1 rollback for
+running v0.11.0 with v0.11.1's `compose.tunnel.yaml`. (Between
+2026-12-07 and this note, this section described the v0.11.1 fix as if v0.11.0 had shipped it.)
 
 Rollback: no schema change, so check out `v0.10.0` and rebuild (DEPLOY_RUNBOOK §3).
 
@@ -202,8 +357,9 @@ log shows the migration to `a8c2e4f6b1d3`, then `startup_config_accepted`. Then 
 **Known issue found in the window (2026-12-06):** `cloudflared` failed with "Address already in
 use": Docker gave `server` or `admin-web` the address `10.254.254.2`, which is cloudflared's
 fixed one. Workaround used: `TUNNEL_CLOUDFLARED_IP=10.254.254.6` in `.env`, then `up -d` again.
-v0.11.0 first tried an `ip_range`, which failed on the server ("no available IPv4 addresses"); the
-default is now `10.254.254.6` with no `ip_range`.
+The next release adds `TUNNEL_IP_RANGE` to `compose.tunnel.yaml` so it cannot happen.
+(Recorded later: that `ip_range` failed on the server in the v0.11.0 window; v0.11.1 fixes
+cloudflared at `.6` with no `ip_range`.)
 
 Rollback: `alembic downgrade d7e9a1c3b5f2` drops both additions, then check out `v0.9.0` and
 rebuild (DEPLOY_RUNBOOK §3). Without the downgrade the old code runs fine on the new schema, but

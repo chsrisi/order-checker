@@ -22,10 +22,10 @@ def test_active_orders_keep_late_orders(pg_session_factory):
 
 
 def _owner(factory, order_sn):
-    from src.models import ShopeeOrder
+    from src.models import MarketplaceOrder
 
     with factory() as db:
-        return db.get(ShopeeOrder, order_sn).owner_user
+        return db.get(MarketplaceOrder, order_sn).owner_user
 
 
 def test_claim_unowned_and_reclaim_own_order(pg_session_factory):
