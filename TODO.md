@@ -153,7 +153,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   decisions in `CONSOLE_COMPACT_DELTA.md` rounds 1–2 (80 % scale on both widths, page 1600×750).
   T19.1 done (sidebar scroll, TikTok Shop mark, Tokopedia texts, *Sync orders* for both
   connections), T19.4 done (size setting, default 80 %; shell and banners). Open: T19.2, T19.3,
-  T19.5, T19.6 (IMPLEMENTATION_PLAN §2), Q15 (cut-off as a server setting), Q16 (size choices).
+  T19.5, T19.6 (IMPLEMENTATION_PLAN §2); no questions open (delta round 4).
   Until it ships, the operations monitor can run the console at 80 % browser zoom; back to 100 %
   once it does.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the

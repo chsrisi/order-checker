@@ -66,7 +66,7 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   A page is checked at 390 px and at desktop width before it is done.
 - **Size** (T19.4; CONSOLE_COMPACT_DELTA rounds 1 and 3): everything (text, controls, menu,
   top bar, padding) is drawn at one factor, chosen per browser in the account menu like the theme:
-  70, **80 (default)**, 90 or 100 % (the console's size before). The same sizes on both widths.
+  **Small** (80 %, default), **Medium** (90 %) or **Large** (100 %, the console's size before). The same sizes on both widths.
   Built from `lib/tokens.ts`: Naive UI's sizes scaled through `themeOverrides`, ours as CSS
   variables (`--oc-bar-h`, `--oc-pad`, `--oc-font`, …). A page sets no fixed pixel sizes of its
   own; it uses the variables.

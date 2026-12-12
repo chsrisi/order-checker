@@ -187,11 +187,11 @@ Planning defaults:
   and frames; the operator app ignores it (Q8).
 - **P-291** The acceptance page is 1600×750 at 100 % zoom (Q11); phone 390 px.
 - **P-292** Carried-over orders are marked (delta round 3, Q13): `ORDER_DAY_CUTOFF` (default
-  `17:00`, business time) and an `after_cutoff` flag from `ready_at` in the order payload; the card
-  tag *After 17:00* (Q15's default).
+  `17:00`, business time; delta round 4) and an `after_cutoff` flag from `ready_at` in the order
+  payload; the card tag *After 17:00*.
 - **P-293** The size is a per-browser setting like the theme (Q14): *Size* in the account menu,
-  70 / 80 / 90 / 100 %, default 80 % (Q16's default), `oc.console.size`; the tokens are built from
-  that factor.
+  Small 80 % (default), Medium 90 %, Large 100 % (delta round 4), `oc.console.size`; the tokens
+  are built from that factor.
 
 **T19.2 Timestamp probe** (Q6)
 - Goal: real samples of the times both marketplaces give, before T19.3's rule is final.

@@ -115,3 +115,14 @@ Consequences:
 |---|---|---|---|---|
 | Q15 | The cut-off as a server setting (`ORDER_DAY_CUTOFF`) rather than fixed in the console? | Yes, default 17:00 | ❓ | Before T19.3's card part |
 | Q16 | The size choices: 70 / 80 / 90 / 100 %? | Yes, 80 % default | ❓ | With T19.4 |
+
+## Round 4 (2026-12-12): sizes named, cut-off on the server
+
+| # | Decision | Status |
+|---|---|---|
+| Q15 | The cut-off is a server setting, `ORDER_DAY_CUTOFF`, default 17:00 (round 3's working default) | ✅ |
+| Q16 | Three sizes: **Small (80 %)**, **Medium (90 %)**, **Large (100 %)**; the default is Small | ✅ |
+
+Consequences: *Size* in the account menu lists Small, Medium and Large (*Kecil*, *Sedang*,
+*Besar*); 70 % is gone, and a browser that stored it reads as Small. Large is the console's size
+before step 19. No questions open.

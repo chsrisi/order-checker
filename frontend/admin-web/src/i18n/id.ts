@@ -668,6 +668,9 @@ export const id = {
   'shopeeIp.title': "Shopee menolak IP server",
 
   // stock
+  'size.large': "Besar",
+  'size.medium': "Sedang",
+  'size.small': "Kecil",
   'stock.barcodeMatch': "Barcode cocok:",
   'stock.change.at': "{text} di {location}",
   'stock.change.counted': "dihitung",

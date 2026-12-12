@@ -14,14 +14,14 @@ vi.mock('../api', () => ({ api: () => ({ get: async () => [] }) }))
 afterEach(() => localStorage.clear())
 
 describe('the size setting', () => {
-  it('is 80 % until chosen, kept per browser, and an unknown value reads as the default', () => {
+  it('is Small (80 %) until chosen, kept per browser, and an unknown value reads as the default', () => {
     expect(readSize()).toBe(80)
     saveSize(100)
     expect(localStorage.getItem(SIZE_KEY)).toBe('100')
     expect(readSize()).toBe(100)
     saveSize(DEFAULT_SIZE) // the default is not stored
     expect(localStorage.getItem(SIZE_KEY)).toBeNull()
-    localStorage.setItem(SIZE_KEY, '65')
+    localStorage.setItem(SIZE_KEY, '70') // a choice that no longer exists (delta round 4)
     expect(readSize()).toBe(80)
   })
 })

@@ -28,7 +28,7 @@ import { usePolling } from '../lib/usePolling'
 import { dashboard, visibleGroups, type NavPage } from '../nav'
 import { useIsMobile } from '../lib/useIsMobile'
 import { themeModes, useTheme, type ThemeMode } from '../lib/theme'
-import { sizeModes, useSize, type SizeMode } from '../lib/size'
+import { sizeMenuOptions, useSize, type SizeMode } from '../lib/size'
 import { tokenPx } from '../lib/tokens'
 import { languages, t, useLanguage, type Key, type Lang } from '../i18n'
 import { CONSOLE_VERSION } from '../lib/version'
@@ -88,7 +88,7 @@ const accountMenu = computed(() => [
   {
     key: 'size',
     label: t('shell.size'),
-    children: sizeModes.map((s) => ({ key: `size:${s}`, label: `${size.size.value === s ? '✓ ' : ''}${s} %` })),
+    children: sizeMenuOptions(size.size.value),
   },
   {
     key: 'language',

@@ -662,6 +662,9 @@ export const en: Dict = {
   'shopeeIp.title': "Shopee is refusing the server's IP",
 
   // stock
+  'size.large': "Large",
+  'size.medium': "Medium",
+  'size.small': "Small",
   'stock.barcodeMatch': "Barcode match:",
   'stock.change.at': "{text} at {location}",
   'stock.change.counted': "counted",

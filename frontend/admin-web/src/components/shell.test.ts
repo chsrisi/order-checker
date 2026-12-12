@@ -63,6 +63,8 @@ describe('AppShell', () => {
     await settle()
     const size = [...document.querySelectorAll<HTMLElement>('.n-dropdown-option')].find((o) => o.textContent?.includes('Size'))
     expect(size).toBeTruthy()
+    const { sizeMenuOptions } = await import('../lib/size')
+    expect(sizeMenuOptions(80).map((o) => o.label)).toEqual(['✓ Small (80 %)', 'Medium (90 %)', 'Large (100 %)'])
     const { useSize } = await import('../lib/size')
     useSize().setSize(90)
     expect(localStorage.getItem('oc.console.size')).toBe('90')
