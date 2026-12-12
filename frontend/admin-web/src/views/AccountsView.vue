@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
 import { NAlert, NButton, NCard, NDataTable, NSpace, NTag, NText, useDialog, useMessage, type DataTableColumns } from 'naive-ui'
+import FrozenPage from '../components/FrozenPage.vue'
 import PasswordDialog from '../components/PasswordDialog.vue'
 import { useDevAccounts, type ConsoleAccount } from '../stores/devAccounts'
 import { useSession } from '../stores/session'
@@ -73,12 +74,15 @@ const columns = computed<DataTableColumns<ConsoleAccount>>(() => [
 </script>
 
 <template>
-  <NCard :title="t('nav.accounts')">
-    <template #header-extra>
-      <NButton type="primary" size="small" @click="creating = true">{{ t('dev.accounts.new') }}</NButton>
+  <FrozenPage>
+    <template #header>
+      <div class="title-row">
+        <NText strong class="title">{{ t('nav.accounts') }}</NText>
+        <NButton type="primary" size="small" @click="creating = true">{{ t('dev.accounts.new') }}</NButton>
+      </div>
+      <NAlert v-if="accounts.error" type="error" style="margin-bottom: 12px">{{ accounts.error }}</NAlert>
     </template>
     <NText depth="3" tag="p" style="margin-top: 0">{{ t('dev.accounts.intro') }}</NText>
-    <NAlert v-if="accounts.error" type="error" style="margin-bottom: 12px">{{ accounts.error }}</NAlert>
     <!-- Mobile: one card per account (the table squeezed its columns to a letter wide). -->
     <div v-if="mobile" class="cards">
       <NCard v-for="a in accounts.list" :key="a.username" size="small" embedded>
@@ -90,7 +94,7 @@ const columns = computed<DataTableColumns<ConsoleAccount>>(() => [
         <div v-if="actionable(a)" style="margin-top: 8px"><component :is="() => actions(a)" /></div>
       </NCard>
     </div>
-    <NDataTable v-else :columns="columns" :data="accounts.list" :bordered="false" :row-key="(a: ConsoleAccount) => a.username" />
+    <NDataTable v-else class="frozen-grow" flex-height :columns="columns" :data="accounts.list" :bordered="false" :row-key="(a: ConsoleAccount) => a.username" data-testid="accounts-table" />
 
     <PasswordDialog
       v-model:show="creating"
@@ -110,10 +114,20 @@ const columns = computed<DataTableColumns<ConsoleAccount>>(() => [
       :submit="reset"
       @update:show="(v: boolean) => !v && (resetting = null)"
     />
-  </NCard>
+  </FrozenPage>
 </template>
 
 <style scoped>
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.title {
+  font-size: 18px;
+}
 .cards {
   display: grid;
   gap: 8px;

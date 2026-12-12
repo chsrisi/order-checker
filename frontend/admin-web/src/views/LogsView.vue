@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, ref, watch } from 'vue'
 import { NAlert, NButton, NCard, NCode, NDataTable, NInput, NSelect, NSpace, NSwitch, NTag, NText, type DataTableColumns } from 'naive-ui'
+import FrozenPage from '../components/FrozenPage.vue'
 import { useDevLogs, type LogEntry } from '../stores/devLogs'
 import { formatShort } from '../lib/time'
 import { t } from '../i18n'
@@ -46,20 +47,23 @@ const columns = computed<DataTableColumns<LogEntry>>(() => [
 </script>
 
 <template>
-  <NCard :title="t('nav.logs')">
-    <div class="filters" :class="{ stacked: mobile }">
-      <NSelect v-model:value="logs.filters.level" :options="levels" clearable :placeholder="t('devLogs.level')" style="width: 140px" />
-      <NInput v-model:value="logs.filters.logger" :placeholder="t('devLogs.logger')" style="width: 200px" clearable />
-      <NInput v-model:value="logs.filters.q" :placeholder="t('devLogs.text')" style="width: 200px" clearable @keyup.enter="logs.load()" />
-      <NInput v-model:value="logs.filters.requestId" :placeholder="t('devLogs.requestId')" style="width: 160px" clearable />
-      <NButton type="primary" :loading="logs.loading" @click="logs.load()">{{ t('devLogs.search') }}</NButton>
-      <NSpace align="center" :size="6">
-        <NSwitch v-model:value="auto" size="small" />
-        <NText depth="3">{{ t('devLogs.auto') }}</NText>
-      </NSpace>
-    </div>
+  <FrozenPage>
+    <template #header>
+      <NText strong tag="div" class="title">{{ t('nav.logs') }}</NText>
+      <div class="filters" :class="{ stacked: mobile }">
+        <NSelect v-model:value="logs.filters.level" :options="levels" clearable :placeholder="t('devLogs.level')" style="width: 140px" />
+        <NInput v-model:value="logs.filters.logger" :placeholder="t('devLogs.logger')" style="width: 200px" clearable />
+        <NInput v-model:value="logs.filters.q" :placeholder="t('devLogs.text')" style="width: 200px" clearable @keyup.enter="logs.load()" />
+        <NInput v-model:value="logs.filters.requestId" :placeholder="t('devLogs.requestId')" style="width: 160px" clearable />
+        <NButton type="primary" :loading="logs.loading" @click="logs.load()">{{ t('devLogs.search') }}</NButton>
+        <NSpace align="center" :size="6">
+          <NSwitch v-model:value="auto" size="small" />
+          <NText depth="3">{{ t('devLogs.auto') }}</NText>
+        </NSpace>
+      </div>
+      <NAlert v-if="logs.error" type="error" style="margin-bottom: 12px">{{ logs.error }}</NAlert>
+    </template>
     <NText depth="3" tag="p" style="margin-top: 0">{{ t('devLogs.note') }}</NText>
-    <NAlert v-if="logs.error" type="error" style="margin-bottom: 12px">{{ logs.error }}</NAlert>
     <!-- Mobile: one card per line, the message wrapped; tap a card for the full line. -->
     <div v-if="mobile" class="cards">
       <NCard v-for="r in logs.entries" :key="r.cursor" size="small" embedded class="log" @click="toggle(r.cursor)">
@@ -72,12 +76,18 @@ const columns = computed<DataTableColumns<LogEntry>>(() => [
         <NCode v-if="open.has(r.cursor)" :code="JSON.stringify(r, null, 2)" language="json" word-wrap style="margin-top: 8px" @click.stop />
       </NCard>
     </div>
-    <NDataTable v-else :columns="columns" :data="logs.entries" :bordered="false" size="small" :row-key="(r: LogEntry) => r.cursor" />
-    <NButton v-if="logs.next" style="margin-top: 12px" :loading="logs.loading" @click="logs.load(true)">{{ t('devLogs.older') }}</NButton>
-  </NCard>
+    <NDataTable v-else class="frozen-grow" flex-height :columns="columns" :data="logs.entries" :bordered="false" size="small" :row-key="(r: LogEntry) => r.cursor" data-testid="logs-table" />
+    <template v-if="logs.next" #footer>
+      <NButton :loading="logs.loading" data-testid="logs-older" @click="logs.load(true)">{{ t('devLogs.older') }}</NButton>
+    </template>
+  </FrozenPage>
 </template>
 
 <style scoped>
+.title {
+  font-size: 18px;
+  margin-bottom: 8px;
+}
 .cards {
   display: grid;
   gap: 8px;

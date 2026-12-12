@@ -64,6 +64,15 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 - **Every page works on desktop and phone.** Below 768 px (`useIsMobile`) tables become cards
   (or scroll sideways when they are a secondary detail table) and filters stack full width.
   A page is checked at 390 px and at desktop width before it is done.
+- **Frozen lists** (2026-12-12; first on the Stock tab, CONSOLE_FINDER_TRAY_DELTA round 4): on
+  every page or tab with a list, the page's header (title, toolbar, filters, alerts), its footer
+  (pagination, *Load more*, *Show revoked*, *Close…*) and the table's header row stay in place;
+  only the rows scroll. Intro notes scroll with the rows. **Desktop:** the page ends at the bottom
+  of the window and never scrolls as a whole; a banner above it (Shopee IP, the attention block)
+  shortens the list instead of pushing the footer off screen. **Phone:** the page scrolls, the
+  header sticks under the app bar and the footer to the bottom of the screen. Built with
+  `components/FrozenPage.vue` (how to use it is in its header comment); a new list page uses it.
+  Not lists: Dashboard (a grid of cards), Import (a dry-run report), Settings, Dev → Shopee.
 - **Navigation:** a left sidebar on desktop, the same menu in a ☰ drawer on phones (one menu
   definition, `src/nav.ts`; pages a role can't use are hidden). The menu ends with the
   console's version (*Console 0.2.0* / *Konsol 0.2.0*); the Server page shows it beside the
@@ -233,7 +242,8 @@ The account menu has Theme and Language.
 - **Desktop, Ongoing:** paired rows: each ongoing order beside the open scans that pack it; scans
   that match no order first (*⚠ Scans with no ongoing order*); empty slots say why. Inline filter
   chips; a footer with the counts. The old *two lists* layout and its switch are gone (removed
-  2026-12-06).
+  2026-12-06). The board ends at the bottom of the window under the attention block (§1.3; it
+  was a fixed `100vh − 140 px`, which a banner pushed off screen).
 - **Phone:** tabs *Pesanan · Pengiriman keluar (n) · Riwayat*; a card lists its scans.
 - **Order card:** SN, pickup code, state in words (*Not started*, *Picking n/m*, *Picked*,
   *partly packed · 1/2 packages*, counted over live packages only (a superseded, invalid or cancelled package is not a parcel, T16.4), *Late*), worker with colour, ship-by, courier; packed and
@@ -253,7 +263,9 @@ The account menu has Theme and Language.
 
 - Filters (worker, type, status; default Open + Blocked, *Recently closed* folded) and **New
   task** (*Count* · *Pick*). The list is grouped by worker (unassigned first, highlighted), each
-  worker followed by their claimed orders as read-only rows linking to the order.
+  worker followed by their claimed orders as read-only rows linking to the order. Desktop: the
+  worker's heading and the table's header row stick to the top of the list while its rows
+  scroll. Phone: cards, also for a filtered list.
 - **New count:** item search; a bin in `multi` mode, the item's location shown in `single` mode;
   says the count is blind. **New pick:** lines (a bundle shows "picked as: …"), reference,
   worker.
@@ -286,7 +298,8 @@ The account menu has Theme and Language.
     session, opening it by hand re-arms the default. ＋ − (or two-finger pinch, or the wheel once zoomed
     in or with Ctrl) zoom 1–5×; zoomed in, a drag pans; at 1× the page scrolls over the map
     (CONSOLE_FINDER_TRAY_DELTA round 3). Clusters are keyboard buttons. Flag off or no layout: no head, the page as before.
-  - **Desktop:** the Stock tab fills the window and never scrolls as a whole: the tabs, the
+  - **Desktop:** the page fills the window and never scrolls as a whole, on every tab (To record
+    and Changes freeze their own toolbar and *Load more*, §1.3). On the Stock tab the tabs, the
     toolbar and the table header stay put, only the table body scrolls, its pagination pinned
     below it; the map below that, 30 % of the window height when open (head and floor chips
     included; a *not on the map* note shares the chips' line); the sidebar on the right scrolls

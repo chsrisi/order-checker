@@ -129,11 +129,14 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
 </template>
 
 <style scoped>
+/* Fills the Orders tab pane, which ends at the bottom of the window (FrozenPage in OrdersView),
+   so a banner above it (Shopee IP, attention) shortens the board instead of pushing its foot
+   off the screen. */
 .paired {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 140px);
-  min-height: 420px;
+  flex: 1;
+  min-height: 0;
 }
 .phead,
 .prow,

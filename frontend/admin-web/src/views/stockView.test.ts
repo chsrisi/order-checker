@@ -249,6 +249,22 @@ describe('Stock & finder page layout', () => {
     expect(q('[data-testid="finder-map"]')!.className).toContain('fill')
   })
 
+  it('desktop, the other tabs: the page still fills the window and each tab freezes its own header', async () => {
+    width(false)
+    await mount()
+    for (const [label, testid, head] of [
+      ['To record', 'unrecorded-page', '.toolbar'],
+      ['Changes', 'changes-page', '.filters'],
+    ] as const) {
+      ;[...host.querySelectorAll<HTMLElement>('.n-tabs-tab')].find((t) => t.textContent?.includes(label))!.click()
+      await settle()
+      expect(q('[data-testid="stock-page"]')!.className).toContain('fill')
+      const tab = q(`[data-testid="${testid}"]`)!
+      expect(tab.classList.contains('fill') && tab.classList.contains('nested')).toBe(true)
+      expect(tab.querySelector(`:scope > .frozen-head ${head}`)).not.toBeNull()
+    }
+  })
+
   it('phone: no fill, the toolbar is the sticky one', async () => {
     width(true)
     await mount()

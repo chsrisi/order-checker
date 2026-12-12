@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { NButton, NEmpty, NSpin, NText } from 'naive-ui'
+import FrozenPage from '../FrozenPage.vue'
 import OrderCard from './OrderCard.vue'
 import OrderFilters from './OrderFilters.vue'
 import SyncActions from './SyncActions.vue'
@@ -19,12 +20,14 @@ const firstPacked = (list: { order_sn: string }[], i: number) => isPacked(list[i
 </script>
 
 <template>
-  <div class="pane">
-    <div class="toolbar">
-      <NText strong style="font-size: 16px">{{ t('orders.ongoingTitle') }}</NText>
-      <SyncActions />
-    </div>
-    <OrderFilters />
+  <FrozenPage nested data-testid="ongoing-page">
+    <template #header>
+      <div class="toolbar">
+        <NText strong style="font-size: 16px">{{ t('orders.ongoingTitle') }}</NText>
+        <SyncActions />
+      </div>
+      <OrderFilters />
+    </template>
 
     <NSpin v-if="!store.loaded.orders" style="display: block; margin: 32px auto" />
     <NEmpty v-else-if="store.orders.length === 0" :description="t('orders.noOngoing')" style="margin: 24px 0" />
@@ -54,15 +57,10 @@ const firstPacked = (list: { order_sn: string }[], i: number) => isPacked(list[i
         </template>
       </section>
     </div>
-  </div>
+  </FrozenPage>
 </template>
 
 <style scoped>
-.pane {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
 .toolbar {
   display: flex;
   justify-content: space-between;

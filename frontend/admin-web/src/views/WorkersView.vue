@@ -16,6 +16,7 @@ import {
   useMessage,
   type DataTableColumns,
 } from 'naive-ui'
+import FrozenPage from '../components/FrozenPage.vue'
 import PasswordDialog from '../components/PasswordDialog.vue'
 import { useWorkers, type Worker } from '../stores/workers'
 import { useDevices } from '../stores/devices'
@@ -161,20 +162,22 @@ const columns = computed<DataTableColumns<Worker>>(() => [
 </script>
 
 <template>
-  <div class="page">
-    <div class="toolbar">
-      <NInput v-model:value="search" :placeholder="t('device.switchDialog.search')" clearable style="max-width: 280px" />
-      <NButton type="primary" @click="creating = true">{{ t('worker.new') }}</NButton>
-    </div>
+  <FrozenPage class="page">
+    <template #header>
+      <div class="toolbar">
+        <NInput v-model:value="search" :placeholder="t('device.switchDialog.search')" clearable style="max-width: 280px" />
+        <NButton type="primary" @click="creating = true">{{ t('worker.new') }}</NButton>
+      </div>
+      <NAlert v-if="workers.error" type="error" style="margin-top: 8px">{{ workers.error }}</NAlert>
+    </template>
     <NText depth="3" tag="p" style="margin: 8px 0 12px">
       {{ t('worker.intro') }} {{ t('worker.language.note') }}
     </NText>
 
-    <NAlert v-if="workers.error" type="error">{{ workers.error }}</NAlert>
-    <NEmpty v-else-if="workers.loaded && rows.length === 0" :description="t(search ? 'device.switchDialog.noMatch' : 'device.switchDialog.noWorkers')" style="margin: 24px 0">
+    <NEmpty v-if="!workers.error && workers.loaded && rows.length === 0" :description="t(search ? 'device.switchDialog.noMatch' : 'device.switchDialog.noWorkers')" style="margin: 24px 0">
       <template v-if="!search" #extra><NButton @click="creating = true">{{ t('worker.createFirst') }}</NButton></template>
     </NEmpty>
-    <div v-else-if="mobile" class="cards">
+    <div v-else-if="!workers.error && mobile" class="cards">
       <NCard v-for="w in rows" :key="w.username" size="small">
         <div class="card-head">
           <NText strong><WorkerDot :name="w.username" />{{ w.username }}</NText>
@@ -189,7 +192,7 @@ const columns = computed<DataTableColumns<Worker>>(() => [
         </div>
       </NCard>
     </div>
-    <NDataTable v-else :columns="columns" :data="rows" :bordered="false" :row-key="(w: Worker) => w.username" />
+    <NDataTable v-else-if="!workers.error" class="frozen-grow" flex-height :columns="columns" :data="rows" :bordered="false" :row-key="(w: Worker) => w.username" data-testid="workers-table" />
 
     <PasswordDialog v-model:show="creating" :title="t('worker.new')" :confirm-label="t('worker.create')" ask-username :submit="create" />
     <PasswordDialog
@@ -200,7 +203,7 @@ const columns = computed<DataTableColumns<Worker>>(() => [
       :submit="reset"
       @update:show="(open: boolean) => !open && (resetting = null)"
     />
-  </div>
+  </FrozenPage>
 </template>
 
 <style scoped>
