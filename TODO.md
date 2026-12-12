@@ -152,10 +152,10 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   `feat/console-compact`, one PR with the frozen lists): spec `docs/CONSOLE_COMPACT_SPEC.md`,
   decisions in `CONSOLE_COMPACT_DELTA.md` rounds 1–2 (80 % scale on both widths, page 1600×750).
   T19.1 done (sidebar scroll, TikTok Shop mark, Tokopedia texts, *Sync orders* for both
-  connections), T19.4 done (size setting, default Small 80 %; shell and banners). T19.2 built:
-  **maintainer runs the timestamp probes on the server** (OPERATIONS *Order timestamps*) and
-  pastes the output. T19.5 built: **maintainer checks the Orders head on the operations
-  monitor** (browser at 100 %, console size Small). Open: T19.3 (after the samples), T19.6
+  connections), T19.4 done (size setting, default Small 80 %; shell and banners). T19.2 done (samples in
+  delta round 5). T19.5 built; **the maintainer checks it on the operations monitor
+  together with T19.6** once step 19 is done (browser at 100 %, console size Small); meanwhile
+  the local mock console can be looked at. Open: T19.3, T19.6
   (IMPLEMENTATION_PLAN §2); no questions open (delta round 4).
   Until it ships, the operations monitor can run the console at 80 % browser zoom; back to 100 %
   once it does.

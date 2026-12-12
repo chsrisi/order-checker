@@ -99,9 +99,8 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T17.6 | doing | Console Finder tray docs (UX.md §3.6). | The maintainer's UX acceptance at both widths (best after the v1.0.0 deploy: v0.11.1 fixed the `/v2` proxy, v1.0.0 carries #74's map and layout fixes found on it); then archive the spec and delta. The TODO §5 item and the backlog row were removed on 2026-12-12 (built, only the acceptance waits). |
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
-| T19.2 | built | 2026-12-12 | Probes built (`shopee_order_probe --times`, `tiktok_order_probe`; OPERATIONS *Order timestamps*); waits for the maintainer's server run and samples. |
 | T19.3 | todo | — | Order times (`ready_at` and the rest) stored by both syncs; *Our order created* on the console card. |
-| T19.5 | built | 2026-12-12 | Orders head on two rows per column (title, search, chips, *Sync orders* / couriers, toggle, counts; scans: title, tags, Export / select all, count), phone heads without a title row, Orders font sizes on the scale, slim list tab bar and one-line alerts (`oc-strip`). Firefox at 1600×750, Small: stack 141 px = 18.8 % without banners (target 20 %), about 173 px = 23 % with one (target 25 %; two: 206 px). Waits for the maintainer on the operations monitor. |
+| T19.5 | built | 2026-12-12 | Orders head on two rows per column (title, search, chips, *Sync orders* / couriers, toggle, counts; scans: title, tags, Export / select all, count), phone heads without a title row, Orders font sizes on the scale, slim list tab bar and one-line alerts (`oc-strip`). Firefox at 1600×750, Small: stack 141 px = 18.8 % without banners (target 20 %), about 173 px = 23 % with one (target 25 %; two: 206 px). Accepted on the operations monitor together with T19.6. |
 | T19.6 | todo | — | Every other page at the new density, both widths; spec and delta archived. |
 | T18.12 | doing | The v3 runbook section (DEPLOY_RUNBOOK §4 "v3"); a rollback no longer blocks the next deploy (2026-12-12). | The stages, each on the maintainer's go-ahead: SKUs and dry run, deploy with the sync off, connect, shadow, operators, on, scanner app 3.0.0 (build 11). |
 
@@ -162,8 +161,8 @@ Planned 2026-12-12 from [CONSOLE_COMPACT_SPEC.md](CONSOLE_COMPACT_SPEC.md) and
 widths, with a lighter Orders header, and four small fixes (sidebar scroll, TikTok Shop mark,
 Tokopedia texts, *Sync orders*), plus the time an order became ready to ship. Everything lands
 on `feat/console-compact` and goes to `dev` as **one PR** with the frozen-lists change and the
-spec (delta Q9), each task on the maintainer's go-ahead. Backend 1.1.0, console 0.3.0. T19.1
-and T19.4 are done and archived (2026-12-12).
+spec (delta Q9), each task on the maintainer's go-ahead. Backend 1.1.0, console 0.3.0. T19.1,
+T19.2 and T19.4 are done and archived (2026-12-12).
 
 Planning defaults:
 
@@ -182,8 +181,9 @@ Planning defaults:
 - **P-290** Order times on `marketplace.orders`, all nullable: `marketplace_created_at`,
   `paid_at`, `first_seen_at` (our clock, set on insert), `ready_at` (set once, never moved by a
   later sync). Rule, confirmed by T19.2's samples: Shopee `pay_time`, else `create_time` (COD);
-  TikTok `update_time` the first time we see `AWAITING_SHIPMENT`, if not before `paid_time`,
-  else `paid_time`; anything unsure falls back to `first_seen_at` (Q7). Additive in responses
+  TikTok `update_time` the first time we see `AWAITING_SHIPMENT`, if not before `paid_time`
+  (`create_time` for COD, which has no `paid_time`), else that time; anything unsure falls back
+  to `first_seen_at` (Q7). Confirmed by the samples (delta round 5). Additive in responses
   and frames; the operator app ignores it (Q8).
 - **P-291** The acceptance page is 1600×750 at 100 % zoom (Q11); phone 390 px.
 - **P-292** Carried-over orders are marked (delta round 3, Q13): `ORDER_DAY_CUTOFF` (default
@@ -192,22 +192,6 @@ Planning defaults:
 - **P-293** The size is a per-browser setting like the theme (Q14): *Size* in the account menu,
   Small 80 % (default), Medium 90 %, Large 100 % (delta round 4), `oc.console.size`; the tokens
   are built from that factor.
-
-**T19.2 Timestamp probe** (Q6)
-- Goal: real samples of the times both marketplaces give, before T19.3's rule is final.
-- Refs: spec §3.6, P-290.
-- Change: `scripts/shopee_order_probe.py --times` (adds `pay_time`, `payment_method`,
-  `pickup_done_time` to the optional fields; prints `order_status`, `create_time`, `update_time`,
-  `pay_time`, `pickup_done_time`, `ship_by_date`, `days_to_ship`, `cod`, `payment_method` per
-  order; no buyer data); `scripts/tiktok_order_probe.py` reading orders by id or the latest
-  N awaiting shipment (`status`, `commerce_platform`, `is_cod`, `create_time`, `paid_time`,
-  `update_time`, `rts_time`, `rts_sla_time`, …). Times also on the business clock. Read-only.
-  OPERATIONS *Order timestamps (read-only, T19.2)* for the maintainer.
-- Built (2026-12-12): both scripts, `tests/test_shopee_order_probe.py` (+3),
-  `tests/test_tiktok_order_probe.py` (6).
-- Tests: the printed summary holds no buyer field.
-- Accept: the maintainer's samples (a prepaid and a COD Shopee order, one Tokopedia / TikTok
-  order seen in *awaiting shipment*) recorded in the delta; P-290's rule kept or corrected.
 
 **T19.3 Order times** (Q7, Q8, Q13)
 - Goal: *Our order created* on the console's order card.
@@ -247,7 +231,7 @@ Planning defaults:
 - Tests: existing view tests; every page checked at 1600×750 and 390 px.
 - Accept: definition of done; the maintainer's acceptance on the monitor and a phone.
 
-Dependencies: T19.2 → T19.3; T19.5 → T19.6 (T19.1, T19.4 done).
+Dependencies: T19.5 → T19.6 (T19.1, T19.2, T19.4 done).
 
 ### Earlier steps: acceptance and close-out left
 

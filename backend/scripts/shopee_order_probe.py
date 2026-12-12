@@ -40,7 +40,12 @@ DETAIL_PATH = "/api/v2/order/get_order_detail"
 # --times: the order fields printed (none is buyer data), and the optional ones to ask for.
 TIME_FIELDS = ("create_time", "update_time", "pay_time", "pickup_done_time", "ship_by_date")
 PLAIN_FIELDS = ("cod", "payment_method", "days_to_ship")
-TIMES_OPTIONAL_FIELDS = "package_list,pay_time,payment_method,pickup_done_time"
+# The sync's own fields too, or the answer fails ShopeeResponse's validation (item_list,
+# recipient_address and split_up are required there): seen on the first server run.
+TIMES_OPTIONAL_FIELDS = (
+    "recipient_address,note,item_list,split_up,shipping_carrier,package_list,"
+    "pay_time,payment_method,pickup_done_time"
+)
 
 
 def clock(value: Any) -> Any:

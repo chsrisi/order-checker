@@ -126,3 +126,34 @@ Consequences:
 Consequences: *Size* in the account menu lists Small, Medium and Large (*Kecil*, *Sedang*,
 *Besar*); 70 % is gone, and a browser that stored it reads as Small. Large is the console's size
 before step 19. No questions open.
+
+## Round 5 (2026-12-12): T19.2 samples, ready time rule confirmed
+
+The maintainer ran both probes on the server (12 Dec, evening). No buyer data in them.
+
+**Shopee** (one order, prepaid with ShopeePay Balance, `READY_TO_SHIP`): `create_time` 17:29:48,
+`pay_time` 17:29:59 (11 s later), `update_time` 18:43:46, `pickup_done_time` 0 (not picked up),
+`ship_by_date` 14 Dec 08:45, `days_to_ship` 2, `cod` false. A prepaid order becomes ready to
+ship when it is paid, so `pay_time` is the ready time. The shop takes no (or almost no) COD on
+Shopee, so no COD sample: for a COD order the rule keeps `create_time` (a COD order is ready
+when it is placed), unverified and rare. This order would carry the *After 17:00* mark.
+
+The run also showed a probe bug: with `--times` the probe stopped asking for the sync's own
+optional fields, so the answer failed `ShopeeResponse` validation (`parsed: false`; the raw body
+was complete). Fixed: `--times` asks for the sync's fields too.
+
+**TikTok Shop** (`--awaiting 5`, all `TIKTOK_SHOP`, all *Standard shipping*): four COD orders
+with no `paid_time`, one prepaid with `paid_time` 33 s after `create_time`. On every order
+`update_time` is 502–507 s after `paid_time` (prepaid) or `create_time` (COD): TikTok holds an
+order for about 8½ minutes before it moves to `AWAITING_SHIPMENT`, and that move is the last
+update. `rts_time` is not set yet (it comes when the order is shipped); `rts_sla_time` is the
+deadline (16:00 on day 3 or 4). No Tokopedia order was in the sample; it is the same API and
+the same statuses, so the same rule applies.
+
+| # | Decision | Status |
+|---|---|---|
+| R5.1 | Shopee ready time: `pay_time`, else `create_time` (COD) | ✅ (prepaid sample) |
+| R5.2 | TikTok Shop / Tokopedia ready time: the order's `update_time` when our sync first sees it in `AWAITING_SHIPMENT` (the hold ends with that update); if that is before `paid_time` (or `create_time` for COD), or the order is first seen later than that, `paid_time`, else `create_time` | ✅ |
+| R5.3 | A Tokopedia sample when one comes in is welcome but doesn't block T19.3 | 📌 |
+
+P-290 is kept with R5.2's wording for COD orders.

@@ -114,3 +114,5 @@ async def test_times_asks_shopee_for_the_optional_time_fields(monkeypatch):
     await probe_mod.probe(["251203ABCDEFGH"], times=True)
     fields = seen["params"]["response_optional_fields"].split(",")
     assert {"pay_time", "payment_method", "pickup_done_time", "package_list"} <= set(fields)
+    # and what the sync asks for, so the answer still parses (first server run, 2026-12-12)
+    assert {"item_list", "recipient_address", "split_up"} <= set(fields)

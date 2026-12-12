@@ -6,7 +6,7 @@
 > maintained. The tasks still open that day (rows marked *continued*) are carried in
 > [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md), which wins over this file; their text
 > here is as it stood. Pending work outside the plan: [TODO.md](../../TODO.md).
-> Appended the same day: step 19's finished tasks (T19.1, T19.4), under their own heading and in the
+> Appended the same day: step 19's finished tasks (T19.1, T19.2, T19.4), under their own heading and in the
 > tracker, as plan §1.4 says.
 
 Status (2026-12-05): **v2 is closed** ([V2_DELTA](V2_DELTA.md) Delta 18). Steps 0–13
@@ -2482,6 +2482,22 @@ Intro, planning defaults P-287–P-292 and the open tasks are in
   and read back like the theme; banners fold; existing shell tests.
 - Accept: at 1600×750 and 390 px the shell matches today's at 80 % (screenshots side by side).
 
+**T19.2 Timestamp probe** (Q6)
+- Goal: real samples of the times both marketplaces give, before T19.3's rule is final.
+- Refs: spec §3.6, P-290.
+- Change: `scripts/shopee_order_probe.py --times` (adds `pay_time`, `payment_method`,
+  `pickup_done_time` to the optional fields; prints `order_status`, `create_time`, `update_time`,
+  `pay_time`, `pickup_done_time`, `ship_by_date`, `days_to_ship`, `cod`, `payment_method` per
+  order; no buyer data); `scripts/tiktok_order_probe.py` reading orders by id or the latest
+  N awaiting shipment (`status`, `commerce_platform`, `is_cod`, `create_time`, `paid_time`,
+  `update_time`, `rts_time`, `rts_sla_time`, …). Times also on the business clock. Read-only.
+  OPERATIONS *Order timestamps (read-only, T19.2)* for the maintainer.
+- Built (2026-12-12): both scripts, `tests/test_shopee_order_probe.py` (+3),
+  `tests/test_tiktok_order_probe.py` (6).
+- Tests: the printed summary holds no buyer field.
+- Accept: the maintainer's samples (a prepaid and a COD Shopee order, one Tokopedia / TikTok
+  order seen in *awaiting shipment*) recorded in the delta; P-290's rule kept or corrected.
+
 ## 5. Backlog (not scheduled)
 
 **Moved to [TODO.md](../../TODO.md) §6 (parked) and §7 (backlog) on 2026-12-05**, when v2 closed
@@ -2707,3 +2723,4 @@ same change as the task.
 | T18.13 | done | 2026-12-12: SYSTEM_REFERENCE (history `platform`, import `MarketPlace` column and checks, console marketplaces §12.3, new §12.5 Android mark), KNOWN_LIMITATIONS #20 (what the sync leaves out), PROJECT index, TODO.md (one pending list for step 18; the backlog line removed). Archived with banners and a README section: MARKETPLACE_REVIEW, MARKETPLACE_SANDBOX_SPEC and its findings template. MARKETPLACE_DELTA and MARKETPLACE_SANDBOX_FINDINGS stay active until MQ8 and the live observations are settled (TODO.md). Every relative link in `docs/` checked; 12 links broken since earlier archive moves (`V2_UX`, `V2_SERVER_ADDRESS`) fixed on the way. |
 | T19.1 | done | 2026-12-12: sidebar menu `flex-shrink: 0` (`AppShell.vue`, sidebar and drawer): it shrank to the space above the version line and clipped its items, so the sidebar never scrolled. TikTok Shop mark `#000` / `#fff` by resolved theme (`MarketplaceMark.vue`). `paired.strayNote`, `close.strays`, `history.scanLeft` reworded and `day.straysNote` removed (EN, ID), two comments. `POST /admin/orders/sync` (`admin_orders.sync_router`, no old name; `tiktok.sync.sync_for_console()` → ok/shadow/recent/running/off/failed, `_run_locked` shared with `sync_now`, `_last_ok`; Shopee with `refresh`, a 502/503 reported as `shopee: failed` + code); `OrderSyncResponse`; console `stores/orders.sync()` posts it and keeps the list when Shopee failed, `lib/orders.syncMessage` (green / amber / red, one part per connection). Backend 1.1.0. Tests: `test_admin_order_sync.py` (12), `smallFixes.test.ts` (6). Ruff, ty, 1256 pytest with PostgreSQL, 301 Vitest, typecheck, lint, `check:api`; `route_roles.json` +1, `admin.json`/`schema.d.ts` grown, `v2.json` and both client contracts unchanged. Checked in Firefox: the sidebar scrolls at 1366×500 (last item from 750–792 px to 409–451 px). Not run against a real server (the TikTok outcomes are unit-tested). |
 | T19.4 | done | 2026-12-12: `lib/size.ts` (70/80/90/100 %, default 80, `oc.console.size`, like the theme; delta round 3) and `lib/tokens.ts`: Naive `themeOverrides` built by scaling every pixel-length variable of every component's `self()` (85 components, 628 values; colours and radii untouched, so one set for both themes; text to 0.1 px) plus CSS variables on `<html>` (`--oc-bar-h`, `--oc-side-w`, `--oc-pad`, `--oc-pad-phone`, `--oc-font`, …). *Size* in the account menu. `AppShell`: top bar, sidebar width, content padding and version line on the tokens; on desktop the top bar shows *Order Checker Console / page* and Accounts, Audit and Logs dropped their title rows. Shopee IP banner one line (title, IP, Copy, Details, ✕); the attention banner one line (title leads the summary). `useFillHeight` and the phone sticky offsets (FrozenPage, Stock toolbar) read the padding tokens. Console 0.3.0. Tests: `size.test.ts` (5), `shell.test.ts` (5). 311 Vitest, typecheck, lint, build (+11 kB main chunk). Checked in Firefox at 1600×750: old console at 80 % device scale vs new at 100 %: top bar 38 px both, tab bar 54–88 both, menu items 34 both, text 11.2 px; with the Shopee IP banner and one alert the tab bar starts at 150 px (271 before). Phone 390 px at the tokens. Left for T19.5: the Orders components' own fixed sizes (head 130 px vs 109 px). |
+| T19.2 | done | 2026-12-12: `shopee_order_probe --times` and `tiktok_order_probe` built; the maintainer ran both on the server the same evening (one prepaid Shopee order; five TikTok Shop orders awaiting shipment, four COD). Samples and the confirmed ready-time rule in CONSOLE_COMPACT_DELTA round 5. The run found that `--times` dropped the sync's optional fields, so the answer failed validation; fixed with a test. |
