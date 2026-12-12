@@ -2,9 +2,10 @@
 import { computed } from 'vue'
 import { NCheckbox, NTag, NText, NTooltip } from 'naive-ui'
 import MarketplaceMark from './MarketplaceMark.vue'
-import { isInstant, isLate, livePackages, orderStateLabel, packageCoverage, pickupCode, progress, scansFor, skuLabel, type Order, type Outbound, type PickEntry } from '../../lib/orders'
+import { isInstant, isLate, livePackages, showsAfterCutoff, timeLeft, orderStateLabel, packageCoverage, pickupCode, progress, scansFor, skuLabel, type Order, type Outbound, type PickEntry } from '../../lib/orders'
 import { formatClock, formatShort } from '../../lib/time'
 import { useOrderDayCutoff } from '../../lib/orderDay'
+import { useMinuteClock } from '../../lib/minuteClock'
 import { useOrdersBoard } from '../../stores/ordersBoard'
 import ClaimActions from './ClaimActions.vue'
 import WorkerDot from '../WorkerDot.vue'
@@ -43,7 +44,10 @@ const open = computed(() => board.isOpen(props.order))
 const p = computed(() => progress(props.order, props.picks))
 const code = computed(() => pickupCode(props.order))
 const done = computed(() => props.packed || props.ticked)
-const late = computed(() => isLate(props.order))
+const now = useMinuteClock()
+const late = computed(() => isLate(props.order, now.value))
+const left = computed(() => timeLeft(props.order.ship_by, now.value))
+const nextDay = computed(() => showsAfterCutoff(props.order, now.value))
 const instant = computed(() => isInstant(props.order))
 const coverage = computed(() => (props.partly && props.scans ? packageCoverage(props.order, props.scans) : null))
 const mine = computed(() => (props.showScans && props.scans ? scansFor(props.order, props.scans) : []))
@@ -68,16 +72,19 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
         <NCheckbox v-else :checked="ticked" :aria-label="t('order.tickByHand')" @update:checked="emit('toggleTick')" />
       </div>
       <div class="main">
+        <!-- T19.3: [sn] Created HH:MM · ship by [date] ([left])            [pickup code] -->
         <div class="line1">
           <NText strong class="sn">{{ order.order_sn }}</NText>
-          <span v-if="created" class="created" data-test="order-created">
-            <NText depth="3">{{ t('order.created', { when: formatClock(created) }) }}</NText>
-            <NTag v-if="order.after_cutoff" size="small" type="info" :bordered="false" :title="t('order.afterCutoffTip')" data-test="after-cutoff">
-              {{ t('order.afterCutoff', { time: cutoff }) }}
-            </NTag>
+          <span class="times">
+            <NText v-if="created" depth="3" data-test="order-created">{{ t('order.created', { when: formatClock(created, now) }) }}</NText>
+            <NText depth="3" data-test="ship-by">
+              {{ created ? '· ' : '' }}{{ t('order.shipBy', { date: formatShort(order.ship_by, now) }) }}<template v-if="left"> ({{ t(`order.left.${left.unit}`, { count: left.count }) }})</template>
+            </NText>
+            <NTag v-if="late" size="small" type="error" :bordered="false" :title="t('order.lateTip')">{{ t('order.late') }}</NTag>
           </span>
           <NText v-if="code" type="error" strong class="code">{{ code }}</NText>
         </div>
+        <!-- [marketplace][instant][state][packed…][came in after 17:00] [operator] · [courier] -->
         <div class="line2">
           <MarketplaceMark :platform="order.platform" />
           <NTag v-if="instant" size="small" type="warning" :bordered="false" data-test="instant">{{ t('order.instant') }}</NTag>
@@ -87,9 +94,10 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
             {{ t('order.partlyPacked') }}<template v-if="coverage">{{ t('order.packages', { scanned: coverage.scanned, total: coverage.total }) }}</template>
           </NTag>
           <NTag v-if="ticked && !packed" size="small" round>{{ t('order.ticked') }}</NTag>
+          <NTag v-if="nextDay" size="small" type="info" :bordered="false" :title="t('order.afterCutoffTip')" data-test="after-cutoff">
+            {{ t('order.afterCutoff', { time: cutoff }) }}
+          </NTag>
           <NText depth="3"><WorkerDot :name="order.owner_user" />{{ order.owner_user ?? t('order.unclaimed') }}</NText>
-          <NText depth="3">{{ t('order.shipBy', { date: formatShort(order.ship_by) }) }}</NText>
-          <NTag v-if="late" size="small" type="error" :bordered="false" :title="t('order.lateTip')">{{ t('order.late') }}</NTag>
           <NText v-if="order.shipping_carrier || order.delivery_option" depth="3">· {{ [order.shipping_carrier, order.delivery_option].filter(Boolean).join(' · ') }}</NText>
         </div>
         <NText v-if="order.recipient_address" depth="3" class="recipient">
@@ -154,12 +162,23 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
 .line1 .code {
   margin-left: auto;
 }
-.created {
+.times {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  font-size: calc(12px * var(--oc-scale, 1));
+  gap: 0 6px;
 }
+/* phone: number and pickup code on top, the times on their own row (no dangling "·") */
+@media (max-width: 767px) {
+  .line1 .code {
+    order: 1;
+  }
+  .times {
+    order: 2;
+    flex-basis: 100%;
+  }
+}
+
 .line2 {
   display: flex;
   gap: 6px;

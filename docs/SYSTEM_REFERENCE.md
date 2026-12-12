@@ -202,7 +202,8 @@ minutes ends with that update), the payment (`paid_time`, else `create_time`) wh
 before it or more than an hour after it, or when the order is first seen past awaiting
 shipment; CONSOLE_COMPACT_DELTA round 5). The payload adds the four and `after_cutoff`:
 `ready_at`, else `first_seen_at`, is at or after `ORDER_DAY_CUTOFF` (business time, default
-17:00); `/meta` gives the cut-off as `order_day_cutoff`.
+17:00) on its day; the console shows its chip only while that day is today (`lib/orders.ts`
+`showsAfterCutoff`). `/meta` gives the cut-off as `order_day_cutoff`.
 
 **`marketplace.packages`** (one row per package, unique `(order_sn, package_number)`): `id` PK; `order_sn` FK; `package_number`;
 `logistics_status`; `superseded_at` (nullable: Shopee stopped returning the package, T16.2);

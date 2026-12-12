@@ -259,10 +259,15 @@ their own. The Shopee IP banner is one line (title, IP, *Copy*, *Details* for th
 - **Phone:** tabs *Pesanan · Pengiriman keluar (n) · Riwayat*; a card lists its scans. The
   heads have no title row (the tab names the list): search, chips and *Sync orders* first, then
   couriers, the toggle and the counts.
-- **Order card:** SN, *Our order created 14:05* (T19.3: when the order became processable,
-  else when we first saw it; the date too when not today; nothing for an older order until the
-  next sync), *After 17:00* (`ORDER_DAY_CUTOFF`, *Lewat 17:00*) when that was at or after the
-  day's cut-off, so it is worked on the next day; pickup code, state in words (*Not started*, *Picking n/m*, *Picked*,
+- **Order card:** two head lines (T19.3, maintainer 2026-12-12): *SN · Created 14:05 · ship by
+  13 Dec 08:00 (8 hours)* with the pickup code at the right; then the marketplace mark, *Instant
+  / same day*, the state, packed or ticked, *Came in after 17:00*, the worker and the courier.
+  *Created* (*Masuk*) is when the order became processable, else when we first saw it, the date
+  too when not today, nothing for an older order until its next sync. What is left before
+  ship-by counts whole days, else hours, else minutes (*Late* once passed). *Came in after
+  17:00* (*Masuk setelah 17:00*, `ORDER_DAY_CUTOFF`) marks an order that became processable
+  after the cut-off, only on that day: from the next day it is that day's work and the chip goes.
+  On a phone the times take their own row under the number. Then the state in words (*Not started*, *Picking n/m*, *Picked*,
   *partly packed · 1/2 packages*, counted over live packages only (a superseded, invalid or cancelled package is not a parcel, T16.4), *Late*), worker with colour, ship-by, courier; packed and
   hand-ticked cards start collapsed and sink under *Packed · n*. A claimed card has *Berikan ke…*
   + **Pindahkan** (reassign with its picks) and **Lepas** (release; disabled while it has picks).

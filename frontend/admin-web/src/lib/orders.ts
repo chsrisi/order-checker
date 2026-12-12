@@ -222,6 +222,31 @@ export function isLate(order: Order, now: Date = new Date()): boolean {
   return parseUtc(order.ship_by).getTime() < now.getTime()
 }
 
+/** What is left before [shipBy]: whole days, else whole hours, else minutes; null once passed. */
+export function timeLeft(shipBy: string, now: Date = new Date()): { unit: 'days' | 'hours' | 'minutes'; count: number } | null {
+  const ms = parseUtc(shipBy).getTime() - now.getTime()
+  if (ms < 0) return null
+  const minutes = Math.floor(ms / 60_000)
+  if (minutes >= 24 * 60) return { unit: 'days', count: Math.floor(minutes / (24 * 60)) }
+  if (minutes >= 60) return { unit: 'hours', count: Math.floor(minutes / 60) }
+  return { unit: 'minutes', count: minutes }
+}
+
+/** The day [a] falls on, in the browser's zone (the console runs on the business clock). */
+function sameDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+}
+
+/**
+ * The *Came in after 17:00* chip (T19.3): the order became processable after the day's cut-off
+ * (`after_cutoff`), and that day is still today. From the next day it is that day's work like
+ * any other, so the chip goes.
+ */
+export function showsAfterCutoff(order: Order, now: Date = new Date()): boolean {
+  const when = order.ready_at ?? order.first_seen_at
+  return !!order.after_cutoff && !!when && sameDay(parseUtc(when), now)
+}
+
 export type Category = 'all' | 'instant' | 'regular'
 
 function soundsUrgent(text: string | null | undefined): boolean {

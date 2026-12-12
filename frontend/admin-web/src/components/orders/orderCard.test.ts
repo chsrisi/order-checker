@@ -44,14 +44,14 @@ describe('order card: our order created', () => {
     const ready = new Date()
     ready.setHours(14, 5, 0, 0)
     const root = await card({ ...base, ready_at: ready.toISOString(), first_seen_at: new Date(ready.getTime() + 60_000).toISOString() })
-    expect(root.querySelector('[data-test="order-created"]')?.textContent).toContain('Our order created 14:05')
+    expect(root.querySelector('[data-test="order-created"]')?.textContent).toContain('Created 14:05')
     expect(root.querySelector('[data-test="after-cutoff"]')).toBeNull()
   })
 
   it('falls back to first seen, with the date when not today', async () => {
     const seen = '2026-11-03T03:20:00Z'
     const root = await card({ ...base, first_seen_at: seen })
-    expect(root.querySelector('[data-test="order-created"]')?.textContent).toContain(`Our order created ${formatClock(seen)}`)
+    expect(root.querySelector('[data-test="order-created"]')?.textContent).toContain(`Created ${formatClock(seen)}`)
     expect(formatClock(seen)).toMatch(/Nov/)
   })
 
@@ -60,9 +60,41 @@ describe('order card: our order created', () => {
     expect(root.querySelector('[data-test="order-created"]')).toBeNull()
   })
 
-  it("tags an order past the cut-off with the server's cut-off", async () => {
-    const root = await card({ ...base, ready_at: '2026-12-12T10:29:59Z', after_cutoff: true })
-    expect(root.querySelector('[data-test="after-cutoff"]')?.textContent?.trim()).toBe('After 16:30')
+  it("tags an order that came in after today's cut-off, with the server's cut-off", async () => {
+    const ready = new Date()
+    ready.setHours(17, 29, 0, 0)
+    const root = await card({ ...base, ready_at: ready.toISOString(), after_cutoff: true })
+    expect(root.querySelector('[data-test="after-cutoff"]')?.textContent?.trim()).toBe('Came in after 16:30')
+  })
+
+  it('drops the tag on the next day: the order is then that day\'s work', async () => {
+    const yesterday = new Date(Date.now() - 24 * 3600_000)
+    yesterday.setHours(17, 29, 0, 0)
+    const root = await card({ ...base, ready_at: yesterday.toISOString(), after_cutoff: true })
+    expect(root.querySelector('[data-test="after-cutoff"]')).toBeNull()
+    expect(root.querySelector('[data-test="order-created"]')).not.toBeNull()
+  })
+
+  it('first line: number, created, ship by and what is left', async () => {
+    const shipBy = new Date(Date.now() + 2 * 24 * 3600_000 + 3600_000).toISOString()
+    const root = await card({ ...base, ship_by: shipBy, first_seen_at: new Date().toISOString() })
+    expect(root.querySelector('.line1 .sn')!.textContent).toBe('261212PDNA8H4T')
+    const parts = [...root.querySelectorAll<HTMLElement>('.line1 .times > *')].map((e) => e.textContent!.trim())
+    expect(parts[0]).toMatch(/^Created \d\d:\d\d$/)
+    expect(parts[1]).toMatch(/^· ship by .* \(2 days\)$/)
+    // the operator and the courier are on the second line, after the chips
+    expect(root.querySelector('.line2')!.textContent).toContain('Unclaimed')
+  })
+})
+
+describe('timeLeft', async () => {
+  const { timeLeft } = await import('../../lib/orders')
+  const now = new Date('2026-12-12T08:00:00Z')
+  it('days, else hours, else minutes; nothing once passed', () => {
+    expect(timeLeft('2026-12-14T09:00:00Z', now)).toEqual({ unit: 'days', count: 2 })
+    expect(timeLeft('2026-12-13T07:59:00Z', now)).toEqual({ unit: 'hours', count: 23 })
+    expect(timeLeft('2026-12-12T08:40:30Z', now)).toEqual({ unit: 'minutes', count: 40 })
+    expect(timeLeft('2026-12-12T07:59:00Z', now)).toBeNull()
   })
 })
 
