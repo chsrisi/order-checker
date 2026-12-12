@@ -307,7 +307,7 @@ const countText = computed(() => {
 }
 .count {
   display: block;
-  font-size: 13px;
+  font-size: calc(13px * var(--oc-scale, 1));
   margin-bottom: 8px;
 }
 .row {
@@ -317,10 +317,10 @@ const countText = computed(() => {
   gap: 4px 12px;
   padding: 8px 4px;
   border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
-  font-size: 14px;
+  font-size: calc(14px * var(--oc-scale, 1));
 }
 .meta {
-  font-size: 12px;
+  font-size: calc(12px * var(--oc-scale, 1));
 }
 .mono {
   font-family: ui-monospace, monospace;

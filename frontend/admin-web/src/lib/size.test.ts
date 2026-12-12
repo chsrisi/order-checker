@@ -49,7 +49,7 @@ describe('size tokens', () => {
   })
 
   it("gives the console's own sizes as CSS variables", () => {
-    expect(cssTokens(0.8)).toMatchObject({ '--oc-bar-h': '38px', '--oc-side-w': '168px', '--oc-pad': '16px', '--oc-font': '11.2px' })
+    expect(cssTokens(0.8)).toMatchObject({ '--oc-bar-h': '38px', '--oc-side-w': '168px', '--oc-pad': '16px', '--oc-font': '11.2px', '--oc-font-note': '10.4px' })
     expect(cssTokens(1)).toMatchObject({ '--oc-bar-h': '48px', '--oc-side-w': '210px', '--oc-pad': '20px' })
   })
 })

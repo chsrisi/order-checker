@@ -147,15 +147,15 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
   flex-wrap: wrap;
   align-items: center;
   margin-top: 4px;
-  font-size: 13px;
+  font-size: calc(13px * var(--oc-scale, 1));
 }
 .recipient {
   display: block;
-  font-size: 13px;
+  font-size: calc(13px * var(--oc-scale, 1));
   margin-top: 2px;
 }
 .chevron {
-  font-size: 20px;
+  font-size: calc(20px * var(--oc-scale, 1));
   line-height: 1;
   transition: transform 0.15s;
   opacity: 0.6;
@@ -169,7 +169,7 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
 }
 .block {
   display: block;
-  font-size: 13px;
+  font-size: calc(13px * var(--oc-scale, 1));
   margin-top: 4px;
 }
 .mono {

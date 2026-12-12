@@ -22,7 +22,7 @@ async function copy() {
 </script>
 
 <template>
-  <NAlert v-if="ip.banner" type="warning" closable class="shopee-ip" data-test="shopee-ip-banner" @close="ip.dismiss()">
+  <NAlert v-if="ip.banner" type="warning" closable class="shopee-ip oc-strip" data-test="shopee-ip-banner" @close="ip.dismiss()">
     <div class="row">
       <NText strong>{{ t('shopeeIp.title') }}</NText>
       <NText strong code>{{ ip.status?.ip }}</NText>
@@ -35,7 +35,7 @@ async function copy() {
 
 <style scoped>
 .shopee-ip {
-  margin-bottom: var(--oc-gap);
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .row {
   display: flex;

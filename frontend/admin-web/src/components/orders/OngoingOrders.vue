@@ -22,11 +22,10 @@ const firstPacked = (list: { order_sn: string }[], i: number) => isPacked(list[i
 <template>
   <FrozenPage nested data-testid="ongoing-page">
     <template #header>
-      <div class="toolbar">
-        <NText strong style="font-size: 16px">{{ t('orders.ongoingTitle') }}</NText>
-        <SyncActions />
-      </div>
-      <OrderFilters />
+      <!-- the tab says Orders: no title row (T19.5) -->
+      <OrderFilters>
+        <template #actions><SyncActions /></template>
+      </OrderFilters>
     </template>
 
     <NSpin v-if="!store.loaded.orders" style="display: block; margin: 32px auto" />
@@ -61,12 +60,6 @@ const firstPacked = (list: { order_sn: string }[], i: number) => isPacked(list[i
 </template>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
 .group {
   all: unset;
   box-sizing: border-box;
@@ -82,7 +75,7 @@ const firstPacked = (list: { order_sn: string }[], i: number) => isPacked(list[i
   align-items: center;
   gap: 8px;
   margin: 10px 0 8px;
-  font-size: 12px;
+  font-size: calc(12px * var(--oc-scale, 1));
   opacity: 0.7;
 }
 .divider::before,

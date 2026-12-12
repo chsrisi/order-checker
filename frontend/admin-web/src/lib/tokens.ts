@@ -9,7 +9,8 @@ import { lightTheme, type GlobalThemeOverrides } from 'naive-ui'
  *   12px") are multiplied, colours and everything else left alone, so the same overrides serve the
  *   light and the dark theme. Corner radii stay as they are.
  * - **Ours:** CSS variables on the root for what Naive doesn't draw (top bar, sidebar, content
- *   padding, page titles). Pages use `var(--oc-…)` instead of fixed pixels.
+ *   padding, page titles). Pages use `var(--oc-…)` instead of fixed pixels, and any other length
+ *   as `calc(13px * var(--oc-scale, 1))`.
  *
  * Text keeps a fraction (11.2 px at 80 %, as the browser zoom the maintainer chose draws it);
  * other lengths round to whole pixels.
@@ -65,6 +66,7 @@ export const BASE = {
   contentPadPhone: 12,
   font: 14,
   fontSmall: 12,
+  fontNote: 13,
   title: 16,
   gap: 12,
 } as const
@@ -81,6 +83,7 @@ export function cssTokens(factor: number): Record<string, string> {
     '--oc-pad-phone': px(BASE.contentPadPhone),
     '--oc-font': text(BASE.font),
     '--oc-font-small': text(BASE.fontSmall),
+    '--oc-font-note': text(BASE.fontNote),
     '--oc-title': text(BASE.title),
     '--oc-gap': px(BASE.gap),
   }

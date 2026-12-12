@@ -163,7 +163,7 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
   gap: 4px 16px;
   padding: 6px 0;
   border-bottom: 1px solid rgba(128, 128, 128, 0.15);
-  font-size: 13px;
+  font-size: calc(13px * var(--oc-scale, 1));
 }
 .head-row {
   font-weight: 600;
@@ -176,7 +176,7 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
   margin: 10px 0 4px;
 }
 .meta {
-  font-size: 12px;
+  font-size: calc(12px * var(--oc-scale, 1));
 }
 .mono {
   font-family: ui-monospace, monospace;

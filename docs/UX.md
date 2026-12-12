@@ -68,8 +68,9 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   top bar, padding) is drawn at one factor, chosen per browser in the account menu like the theme:
   **Small** (80 %, default), **Medium** (90 %) or **Large** (100 %, the console's size before). The same sizes on both widths.
   Built from `lib/tokens.ts`: Naive UI's sizes scaled through `themeOverrides`, ours as CSS
-  variables (`--oc-bar-h`, `--oc-pad`, `--oc-font`, …). A page sets no fixed pixel sizes of its
-  own; it uses the variables.
+  variables (`--oc-bar-h`, `--oc-pad`, `--oc-font`, `--oc-font-note`, …). A page sets no fixed
+  pixel sizes of its own: it uses the variables, or `calc(13px * var(--oc-scale, 1))`. A list
+  page's tab bar (`frozen-tabs`) is slim: 6 px around the tab text, and below it on the desktop.
 - **Frozen lists** (2026-12-12; first on the Stock tab, CONSOLE_FINDER_TRAY_DELTA round 4): on
   every page or tab with a list, the page's header (title, toolbar, filters, alerts), its footer
   (pagination, *Load more*, *Show revoked*, *Close…*) and the table's header row stay in place;
@@ -234,7 +235,7 @@ their own. The Shopee IP banner is one line (title, IP, *Copy*, *Details* for th
 
 - **Needs attention** (T18.8), above the tabs at every width: devs first get red alerts about the
   marketplace connections; then, for every console account while something blocks an order, one
-  amber one-line banner (*Orders need attention: n orders can't go ahead as they are · sync
+  amber one-line banner (`oc-strip`: one text line high, like the Shopee IP banner; *Orders need attention: n orders can't go ahead as they are · sync
   problems · lines that match no item*) with *Show*. The list is cards in a wrapping grid (one column on a
   phone): order number, marketplace, what is wrong, since when; for a line, its listing name,
   quantity, SKU and listing id, and a hint on how to fix it.
@@ -249,10 +250,15 @@ their own. The Shopee IP banner is one line (title, IP, *Copy*, *Details* for th
 
 - **Desktop, Ongoing:** paired rows: each ongoing order beside the open scans that pack it; scans
   that match no order first (*⚠ Scans with no ongoing order*); empty slots say why. Inline filter
-  chips; a footer with the counts. The old *two lists* layout and its switch are gone (removed
-  2026-12-06). The board ends at the bottom of the window under the attention block (§1.3; it
+  chips; a footer with the counts. The head is two rows per column (T19.5): *Ongoing orders*,
+  search, type chips, *Sync orders* ⋯ / couriers, marketplace, *Hide packed & ticked*, the count
+  line at the right; *Outbound scans*, tag chips, *Export CSV* / select all, *n shown of m*. At
+  1600×750 and Small size the stack above the rows (top bar, tabs, head) is 141 px without a
+  banner. The old *two lists* layout and its switch are gone (removed 2026-12-06). The board ends at the bottom of the window under the attention block (§1.3; it
   was a fixed `100vh − 140 px`, which a banner pushed off screen).
-- **Phone:** tabs *Pesanan · Pengiriman keluar (n) · Riwayat*; a card lists its scans.
+- **Phone:** tabs *Pesanan · Pengiriman keluar (n) · Riwayat*; a card lists its scans. The
+  heads have no title row (the tab names the list): search, chips and *Sync orders* first, then
+  couriers, the toggle and the counts.
 - **Order card:** SN, pickup code, state in words (*Not started*, *Picking n/m*, *Picked*,
   *partly packed · 1/2 packages*, counted over live packages only (a superseded, invalid or cancelled package is not a parcel, T16.4), *Late*), worker with colour, ship-by, courier; packed and
   hand-ticked cards start collapsed and sink under *Packed · n*. A claimed card has *Berikan ke…*

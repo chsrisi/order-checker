@@ -23,12 +23,12 @@ function warningText(w: MarketplaceWarning): string {
 
 <template>
   <div class="attention" data-test="order-attention">
-    <NAlert v-for="w in attention.warnings" :key="w.code" type="error" class="warning" :data-test="`attention-warning-${w.code}`">
+    <NAlert v-for="w in attention.warnings" :key="w.code" type="error" class="warning oc-strip" :data-test="`attention-warning-${w.code}`">
       {{ warningText(w) }}
     </NAlert>
 
     <!-- one line (T19.4): the title leads the summary instead of a row of its own -->
-    <NAlert v-if="attention.any" type="warning" data-test="attention-banner">
+    <NAlert v-if="attention.any" type="warning" class="oc-strip" data-test="attention-banner">
       <div class="summary">
         <span>
           <strong>{{ t('attention.title') }}:</strong>
@@ -82,8 +82,8 @@ function warningText(w: MarketplaceWarning): string {
 .attention {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: var(--oc-gap);
+  gap: calc(6px * var(--oc-scale, 1));
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .attention:empty {
   display: none;
@@ -97,12 +97,12 @@ function warningText(w: MarketplaceWarning): string {
 }
 .group h3 {
   margin: 8px 0 2px;
-  font-size: 15px;
+  font-size: calc(15px * var(--oc-scale, 1));
 }
 .hint {
   margin: 0 0 8px;
   opacity: 0.75;
-  font-size: 13px;
+  font-size: calc(13px * var(--oc-scale, 1));
 }
 .cards {
   display: grid;
@@ -130,7 +130,7 @@ function warningText(w: MarketplaceWarning): string {
   overflow-wrap: anywhere;
 }
 .muted {
-  font-size: 12px;
+  font-size: calc(12px * var(--oc-scale, 1));
   opacity: 0.7;
   overflow-wrap: anywhere;
 }

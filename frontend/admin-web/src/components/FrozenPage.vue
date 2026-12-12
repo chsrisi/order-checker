@@ -105,6 +105,16 @@ defineExpose({ fill })
   display: flex;
   flex-direction: column;
 }
+/* The tab bar of a list page is slim (T19.5): 6 px around the tab text, and on the desktop below
+   the bar. (On a phone the sticky head reaches up over the pane's top padding, so that stays.) */
+.frozen-tabs.n-tabs,
+.frozen-tabs .n-tabs {
+  --n-tab-padding: calc(6px * var(--oc-scale, 1)) 0 !important;
+}
+.frozen-page.fill .frozen-tabs.n-tabs,
+.frozen-page.fill .frozen-tabs .n-tabs {
+  --n-pane-padding-top: calc(6px * var(--oc-scale, 1)) !important;
+}
 .frozen-page.fill .frozen-tabs .n-tabs-pane-wrapper {
   flex: 1;
   min-height: 0;

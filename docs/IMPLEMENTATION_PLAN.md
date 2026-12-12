@@ -101,7 +101,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T19.2 | built | 2026-12-12 | Probes built (`shopee_order_probe --times`, `tiktok_order_probe`; OPERATIONS *Order timestamps*); waits for the maintainer's server run and samples. |
 | T19.3 | todo | — | Order times (`ready_at` and the rest) stored by both syncs; *Our order created* on the console card. |
-| T19.5 | todo | — | Orders header on two rows; acceptance at 1600×750. |
+| T19.5 | built | 2026-12-12 | Orders head on two rows per column (title, search, chips, *Sync orders* / couriers, toggle, counts; scans: title, tags, Export / select all, count), phone heads without a title row, Orders font sizes on the scale, slim list tab bar and one-line alerts (`oc-strip`). Firefox at 1600×750, Small: stack 141 px = 18.8 % without banners (target 20 %), about 173 px = 23 % with one (target 25 %; two: 206 px). Waits for the maintainer on the operations monitor. |
 | T19.6 | todo | — | Every other page at the new density, both widths; spec and delta archived. |
 | T18.12 | doing | The v3 runbook section (DEPLOY_RUNBOOK §4 "v3"); a rollback no longer blocks the next deploy (2026-12-12). | The stages, each on the maintainer's go-ahead: SKUs and dry run, deploy with the sync off, connect, shadow, operators, on, scanner app 3.0.0 (build 11). |
 
@@ -233,6 +233,11 @@ Planning defaults:
   80 % zoom is 109 px (T19.4's measurement).
 - Tests: the head's structure; measured in a browser at 1600×750.
 - Accept: the measurements, and the maintainer on the operations monitor.
+- Built (2026-12-12): `OrderFilters` is the two-row head with slots for the title and the
+  actions; `ScanToolbar` two rows; `SyncActions` small; `--oc-font-note`; `.n-alert.oc-strip`
+  (App.vue); `frozen-tabs` 6 px tab padding (pane gap on the desktop only, since the phone's
+  sticky head reaches over it). Tests: `views/frozenLists.test.ts` (+2). Measured as in the
+  tracker row.
 
 **T19.6 Every other page, and close** (Q2)
 - Goal: every page at the new density; the step closed.

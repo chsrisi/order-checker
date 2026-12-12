@@ -42,9 +42,9 @@ function confirmReset() {
 
 <template>
   <div class="actions">
-    <NButton type="primary" :loading="store.syncing" @click="sync">{{ t('orders.sync.button') }}</NButton>
+    <NButton type="primary" size="small" :loading="store.syncing" @click="sync">{{ t('orders.sync.button') }}</NButton>
     <NDropdown trigger="click" :options="more" @select="confirmReset">
-      <NButton quaternary :aria-label="t('common.more')">⋯</NButton>
+      <NButton quaternary size="small" :aria-label="t('common.more')">⋯</NButton>
     </NDropdown>
   </div>
 </template>
@@ -53,5 +53,6 @@ function confirmReset() {
 .actions {
   display: flex;
   gap: 4px;
+  margin-left: auto;
 }
 </style>

@@ -179,3 +179,33 @@ describe('frozen lists, phone', () => {
     expect(root.querySelector('[data-testid="history-page"]')!.classList.contains('sticky')).toBe(true)
   })
 })
+
+describe('Orders head on two rows (T19.5)', () => {
+  it('desktop: title, search, type chips and Sync orders, then couriers, toggle and counts; the scans column the same', async () => {
+    width(false)
+    const root = await mount((await import('./OrdersView.vue')).default, '/orders')
+    const head = root.querySelector<HTMLElement>('.phead')!
+    const row1 = head.querySelector<HTMLElement>('[data-test="order-head-row1"]')!
+    const row2 = head.querySelector<HTMLElement>('[data-test="order-head-row2"]')!
+    expect(row1.textContent).toContain('Ongoing orders')
+    expect(row1.querySelector('input')).not.toBeNull()
+    expect(row1.textContent).toContain('Instant / same day')
+    expect(row1.textContent).toContain('Sync orders')
+    expect(row2.textContent).toContain('Hide packed & ticked')
+    expect(row2.querySelector('[data-test="order-count"]')).not.toBeNull()
+    // nothing else stacked under the two rows
+    expect(head.querySelectorAll('[data-test="order-head"] > *').length).toBe(2)
+    const scans1 = head.querySelector<HTMLElement>('[data-test="scan-head-row1"]')!
+    expect(scans1.textContent).toContain('Outbound scans')
+    expect(scans1.textContent).toContain('Export CSV')
+    expect(head.querySelector('[data-test="scan-head-row2"]')).not.toBeNull()
+  })
+
+  it('phone: no title row (the tab names it); Sync orders sits in the first row', async () => {
+    width(true)
+    const root = await mount((await import('./OrdersView.vue')).default, '/orders')
+    const row1 = root.querySelector<HTMLElement>('[data-testid="ongoing-page"] [data-test="order-head-row1"]')!
+    expect(row1.textContent).toContain('Sync orders')
+    expect(root.querySelector('[data-testid="ongoing-page"]')!.textContent).not.toContain('Ongoing orders')
+  })
+})

@@ -50,4 +50,11 @@ body,
   margin: 0;
   height: 100%;
 }
+/* One-line banners (T19.5): the Shopee IP banner and the Orders alerts take one text line,
+   not Naive's 13 px padding around it. */
+.n-alert.oc-strip {
+  --n-padding: calc(5px * var(--oc-scale, 1)) calc(13px * var(--oc-scale, 1)) !important;
+  --n-icon-margin: calc(5px * var(--oc-scale, 1)) calc(8px * var(--oc-scale, 1)) 0 calc(12px * var(--oc-scale, 1)) !important;
+  --n-close-margin: calc(6px * var(--oc-scale, 1)) calc(12px * var(--oc-scale, 1)) 0 0 !important;
+}
 </style>
