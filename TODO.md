@@ -148,6 +148,11 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
     `PARTIALLY_SHIPPING`, rate limits, unpaid and bundle orders. Once these and MQ8 are
     settled, MARKETPLACE_DELTA and the findings move to `docs/archive/` too.
 
+- **Console compact layout and order fixes** (2026-12-12): spec
+  `docs/CONSOLE_COMPACT_SPEC.md`, questions Q1–Q9 open (scale on the monitor, sync endpoint,
+  ready-to-ship time). Found with it: the sidebar doesn't scroll on short windows; *Sync orders*
+  never syncs TikTok Shop / Tokopedia and may answer from Shopee's 2-minute cache. Shell sandbox:
+  `docs/mockups/console-shell.html`.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:
