@@ -2206,6 +2206,12 @@ export interface components {
                 [key: string]: boolean;
             };
             /**
+             * Order Day Cutoff
+             * @description `ORDER_DAY_CUTOFF` as HH:MM, business time (T19.3): an order ready at or after it is worked on the next day (`after_cutoff` on an order).
+             * @default 17:00
+             */
+            order_day_cutoff: string;
+            /**
              * Server Version
              * @description Backend release version (SemVer). Not the contract: see client_contract.
              */
@@ -2511,6 +2517,12 @@ export interface components {
         /** ShopeeOrderResponse */
         ShopeeOrderResponse: {
             /**
+             * After Cutoff
+             * @description `ready_at` (else `first_seen_at`) is at or after `ORDER_DAY_CUTOFF` (business time, default 17:00) on its day: the order is worked on the next day.
+             * @default false
+             */
+            after_cutoff: boolean;
+            /**
              * Delivery Option
              * @description The delivery speed the buyer chose, when the marketplace names it.
              */
@@ -2522,20 +2534,40 @@ export interface components {
             done: boolean;
             /** Done At */
             done_at?: string | null;
+            /**
+             * First Seen At
+             * @description When our sync first stored the order; empty for older orders.
+             */
+            first_seen_at?: string | null;
             /** Info */
             info?: components["schemas"]["ShopeeOrderInfoResponse"][];
             /** Item List */
             item_list?: components["schemas"]["ShopeeOrderItemBOMResponse"][];
+            /**
+             * Marketplace Created At
+             * @description When the buyer placed the order, as the marketplace says.
+             */
+            marketplace_created_at?: string | null;
             /** Order Sn */
             order_sn: string;
             /** Owner User */
             owner_user?: string | null;
+            /**
+             * Paid At
+             * @description When the buyer paid; empty for cash on delivery.
+             */
+            paid_at?: string | null;
             /**
              * Platform
              * @description Where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`. Show an unfamiliar value as it is.
              * @default shopee
              */
             platform: string;
+            /**
+             * Ready At
+             * @description When the order became processable (Shopee ready to ship, TikTok awaiting shipment): the console's *Our order created*. Set once.
+             */
+            ready_at?: string | null;
             recipient_address?: components["schemas"]["ShopeeOrderRecipientResponse"] | null;
             /**
              * Ship By

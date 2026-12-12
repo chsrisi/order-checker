@@ -404,7 +404,7 @@ async def fetch_chunk_details(
             path="/api/v2/order/get_order_detail",
             params={
                 "order_sn_list": sn_str,
-                "response_optional_fields": "recipient_address,note,item_list,split_up,shipping_carrier,package_list,",
+                "response_optional_fields": "recipient_address,note,item_list,split_up,shipping_carrier,package_list,pay_time",
             },
         )
 

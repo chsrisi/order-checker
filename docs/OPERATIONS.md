@@ -270,6 +270,7 @@ If the server stops mid-rotation, it completes the half-written pair and removes
 | `SHOPEE_AUTO_SYNC_SECONDS` | int | `300` | No | Background Shopee sync interval (V2_ORDERS_DELTA Q48). The server syncs on its own every N seconds, as *Sync orders* does, and admins get the update live. `0` turns it off. It skips while a Shopee token error is unresolved (until *Reset sync state* or a token save), and does nothing extra when a sync just ran (cache). Runs in the one backend process (single worker). |
 | `SHOPEE_AUTO_SYNC_PAUSE` | `HH:MM-HH:MM` | `21:00-06:00` | No | Daily rest of the background sync, in business time (start included, end excluded, may pass midnight). Empty = no pause. *Sync orders* and operators' syncs still run. An invalid value logs a warning and uses the default. |
 | `BUSINESS_UTC_OFFSET` | `±HH:MM` | `+07:00` | No | Fixed offset of the business clock: History days, the sync pause, export times. No daylight saving. An invalid value logs a warning and uses the default. |
+| `ORDER_DAY_CUTOFF` | `HH:MM` | `17:00` | No | Business time from which a newly processable order is worked on the next day (T19.3): the console tags such orders *After 17:00*. Read at start-up; an invalid value logs a warning and uses the default. |
 
 ---
 

@@ -2,7 +2,7 @@
 
 Header checked **2026-12-12** at `dev` `f42a752` (release v1.0.0 = v3): backend `1.0.0`
 (`backend/pyproject.toml`), console `0.2.0`, operator client contracts **v1** (root,
-frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `ae3f7b5c9d24`
+frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `bf4a8c6d0e35`
 (`marketplace.order_issues`, T18.8), Android app 3.0.0 (versionCode 11; 2.6.0 is the one in the
 field until switch-on stage 6). Sections carry their own dates where they
 were last brought up to date.
@@ -192,7 +192,17 @@ orders); `platform` (where the buyer ordered, for people: `shopee`, `tokopedia`,
 equivalent); `delivery_option` nullable; `split_up` bool; `ship_by` (from Shopee `ship_by_date`;
 column was `created_at` before migration `bcc1283662c5`); `owner_user` FK → users, nullable
 (claim); `status` (Shopee order status string); `shipping_carrier` nullable (carrier of the
-first package); `done` bool default false; `done_at` nullable.
+first package); `done` bool default false; `done_at` nullable; order times (T19.3, P-290,
+`services/order_times.py`, all nullable): `marketplace_created_at` and `paid_at` (the
+marketplace's; COD has no payment), `first_seen_at` (our clock when a sync first stored the
+order; empty for orders from before `bf4a8c6d0e35`), `ready_at` (when it became processable,
+set once and never moved: Shopee `pay_time`, else `create_time`, once past `UNPAID`; TikTok the
+`update_time` of the first sync that sees it `AWAITING_SHIPMENT` (TikTok's hold of about 8½
+minutes ends with that update), the payment (`paid_time`, else `create_time`) when that update is
+before it or more than an hour after it, or when the order is first seen past awaiting
+shipment; CONSOLE_COMPACT_DELTA round 5). The payload adds the four and `after_cutoff`:
+`ready_at`, else `first_seen_at`, is at or after `ORDER_DAY_CUTOFF` (business time, default
+17:00); `/meta` gives the cut-off as `order_day_cutoff`.
 
 **`marketplace.packages`** (one row per package, unique `(order_sn, package_number)`): `id` PK; `order_sn` FK; `package_number`;
 `logistics_status`; `superseded_at` (nullable: Shopee stopped returning the package, T16.2);
@@ -302,6 +312,8 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `a8c2e4f6b1d3` | `shopee.order_info.superseded_at` (nullable) and unique `(order_sn, package_number)` (T16.2); the upgrade stops with a message if duplicates exist; downgrade drops both |
 | `8c1f5d3e7a92` | Order tables move from schema `shopee` to `marketplace` (`orders`, `packages`, `order_lines`, `recipients`); `warehouse.listing_boms`, `listing_bom_parts` (were `bom_*_marketplace`); marketplace ids as text; drops `warehouse.shopee_items` (T18.1). Code before it can't run on the result; downgrade first (recreates `shopee_items` empty) |
 | `9d2e6f4a8b13` | `marketplace.orders`: `source`, `platform` (existing orders: `shopee`), `marketplace_status`, `delivery_option` (T18.2); the downgrade stops while another marketplace's order is stored |
+| `ae3f7b5c9d24` | `marketplace.order_issues` (T18.5) |
+| `bf4a8c6d0e35` | `marketplace.orders`: `marketplace_created_at`, `paid_at`, `first_seen_at`, `ready_at`, all nullable (T19.3); existing rows stay empty until the next sync fills what it can; downgrade drops them |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -579,7 +591,7 @@ only reads the database.
    answer for a number another source holds is skipped and logged as `marketplace.order_conflict`
    (T18.2).
 5. Fetch details in chunks of `SHOPEE_ORDER_CHUNK_SIZE` (50) via `get_order_detail`
-   (recipient, note, items, split_up, carrier, packages). For orders **not** in
+   (recipient, note, items, split_up, carrier, packages, `pay_time`; T19.3). For orders **not** in
    `READY_TO_SHIP`, fetch tracking numbers via `logistics/get_mass_tracking_number` in chunks
    of `SHOPEE_PACKAGE_CHUNK_SIZE` (50). A failed tracking chunk marks its packages as failed.
 6. Store all successful chunks in one transaction (`sync_shopee_orders_to_db`):
@@ -902,7 +914,8 @@ One TikTok Shop Partner API connection serves Tokopedia and TikTok Shop. Only th
   else as it came. `UNPAID` and `ON_HOLD` are skipped quietly. An unfamiliar status, a virtual
   bundle line or an open order without lines becomes `NEEDS_ATTENTION`: stored, not in
   `active_orders_query`, never closed by itself. `ship_by` is `rts_sla_time`, else
-  `shipping_due_time`; without either an open order is not stored. Lines are folded per
+  `shipping_due_time`; without either an open order is not stored. `create_time`, `paid_time`
+  and `update_time` give the order times (§5 `marketplace.orders`, T19.3). Lines are folded per
   `sku_id` (TikTok sends one line per unit), cancelled lines (`display_status`) left out;
   `product_id`/`sku_id`/`seller_sku` go where Shopee's item id, variant id and SKU go, so a
   listing BOM is keyed `(tiktok, sku_id)` or `(tiktok, product_id)` like Shopee's. One package

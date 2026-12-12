@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import { NCheckbox, NTag, NText, NTooltip } from 'naive-ui'
 import MarketplaceMark from './MarketplaceMark.vue'
 import { isInstant, isLate, livePackages, orderStateLabel, packageCoverage, pickupCode, progress, scansFor, skuLabel, type Order, type Outbound, type PickEntry } from '../../lib/orders'
-import { formatShort } from '../../lib/time'
+import { formatClock, formatShort } from '../../lib/time'
+import { useOrderDayCutoff } from '../../lib/orderDay'
 import { useOrdersBoard } from '../../stores/ordersBoard'
 import ClaimActions from './ClaimActions.vue'
 import WorkerDot from '../WorkerDot.vue'
@@ -47,6 +48,9 @@ const instant = computed(() => isInstant(props.order))
 const coverage = computed(() => (props.partly && props.scans ? packageCoverage(props.order, props.scans) : null))
 const mine = computed(() => (props.showScans && props.scans ? scansFor(props.order, props.scans) : []))
 const packages = computed(() => livePackages(props.order))
+// *Our order created* (T19.3): when it became processable, else when we first saw it.
+const created = computed(() => props.order.ready_at ?? props.order.first_seen_at ?? null)
+const cutoff = useOrderDayCutoff()
 const notes = computed(() => (props.order.info ?? []).map((i) => i.note).filter(Boolean))
 
 const stateType = { not_started: 'default', partial: 'warning', done: 'success', extra: 'error' } as const
@@ -66,7 +70,13 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
       <div class="main">
         <div class="line1">
           <NText strong class="sn">{{ order.order_sn }}</NText>
-          <NText v-if="code" type="error" strong>{{ code }}</NText>
+          <span v-if="created" class="created" data-test="order-created">
+            <NText depth="3">{{ t('order.created', { when: formatClock(created) }) }}</NText>
+            <NTag v-if="order.after_cutoff" size="small" type="info" :bordered="false" :title="t('order.afterCutoffTip')" data-test="after-cutoff">
+              {{ t('order.afterCutoff', { time: cutoff }) }}
+            </NTag>
+          </span>
+          <NText v-if="code" type="error" strong class="code">{{ code }}</NText>
         </div>
         <div class="line2">
           <MarketplaceMark :platform="order.platform" />
@@ -137,9 +147,18 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
 }
 .line1 {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+.line1 .code {
+  margin-left: auto;
+}
+.created {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(12px * var(--oc-scale, 1));
 }
 .line2 {
   display: flex;

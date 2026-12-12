@@ -479,6 +479,9 @@ export const id = {
   'nav.workers': "Pekerja",
 
   // order
+  'order.created': "Pesanan kami dibuat {when}",
+  'order.afterCutoff': "Lewat {time}",
+  'order.afterCutoffTip': "Siap pada atau setelah batas hari: dikerjakan besok",
   'order.late': "Terlambat",
   'order.lateTip': "Batas kirim sudah lewat; Shopee masih mencatatnya belum dikirim",
   'order.noSku': "Tanpa SKU",

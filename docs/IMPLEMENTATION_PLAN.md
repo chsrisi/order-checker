@@ -99,7 +99,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T17.6 | doing | Console Finder tray docs (UX.md §3.6). | The maintainer's UX acceptance at both widths (best after the v1.0.0 deploy: v0.11.1 fixed the `/v2` proxy, v1.0.0 carries #74's map and layout fixes found on it); then archive the spec and delta. The TODO §5 item and the backlog row were removed on 2026-12-12 (built, only the acceptance waits). |
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
-| T19.3 | todo | — | Order times (`ready_at` and the rest) stored by both syncs; *Our order created* on the console card. |
+| T19.3 | built | 2026-12-12 | `services/order_times.py`; migration `bf4a8c6d0e35` (four nullable columns); both syncs store the times, `ready_at` once; payload `marketplace_created_at`, `paid_at`, `first_seen_at`, `ready_at`, `after_cutoff`; `/meta` `order_day_cutoff`; `ORDER_DAY_CUTOFF` (17:00); card *Our order created 14:05* with *After 17:00*. Contracts grew only. Full pytest with PostgreSQL (1277), migration gate, 318 Vitest. Waits for the server check after deploy (card time vs Seller Centre). |
 | T19.5 | built | 2026-12-12 | Orders head on two rows per column (title, search, chips, *Sync orders* / couriers, toggle, counts; scans: title, tags, Export / select all, count), phone heads without a title row, Orders font sizes on the scale, slim list tab bar and one-line alerts (`oc-strip`). Firefox at 1600×750, Small: stack 141 px = 18.8 % without banners (target 20 %), about 173 px = 23 % with one (target 25 %; two: 206 px). Accepted on the operations monitor together with T19.6. |
 | T19.6 | todo | — | Every other page at the new density, both widths; spec and delta archived. |
 | T18.12 | doing | The v3 runbook section (DEPLOY_RUNBOOK §4 "v3"); a rollback no longer blocks the next deploy (2026-12-12). | The stages, each on the maintainer's go-ahead: SKUs and dry run, deploy with the sync off, connect, shadow, operators, on, scanner app 3.0.0 (build 11). |
@@ -207,6 +207,13 @@ Planning defaults:
 - Docs: SYSTEM_REFERENCE (`marketplace.orders`, §7.1, §7.11), UX.md §3.4.
 - Accept: definition of done; on the server after deploy, the card's time matches Seller Centre
   for a few orders.
+- Built (2026-12-12): `services/order_times.py` (rules, `ORDER_DAY_CUTOFF`), migration
+  `bf4a8c6d0e35`, `ShpOrderDetails.create_time`/`pay_time` (`pay_time` added to the sync's
+  optional fields), `MappedOrder.paid_at`/`updated_at`, both stores via `apply_times`, the payload
+  and `/meta` `order_day_cutoff` (additive; client_v1/v2 snapshots and OpenAPI regenerated, only
+  additions). Console: `lib/orderDay.ts`, `formatClock`, the card line and tag. Tests:
+  `test_order_times.py` (7), `test_sync_pg.py` (+3), `test_tiktok_store_pg.py` (+3),
+  `test_meta.py`, `orderCard.test.ts` (5).
 
 **T19.5 Orders header** (spec option C)
 - Goal: the Orders header stack ≤ 20 % of 1600×750 without banners, ≤ 25 % with one.

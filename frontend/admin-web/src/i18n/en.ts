@@ -473,6 +473,9 @@ export const en: Dict = {
   'nav.workers': "Workers",
 
   // order
+  'order.created': "Our order created {when}",
+  'order.afterCutoff': "After {time}",
+  'order.afterCutoffTip': "Ready at or after the day's cut-off: worked on the next day",
   'order.late': "Late",
   'order.lateTip': "Ship-by passed; Shopee still lists it as not shipped",
   'order.noSku': "No SKU",

@@ -26,6 +26,7 @@ from typing import Iterable, Optional
 from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
+from . import order_times
 from ..models import (
     BOMDetail,
     ListingBOMPart,
@@ -259,6 +260,11 @@ def build_order_responses(db: Session, orders: list[MarketplaceOrder]) -> list[S
                 shipping_carrier=order.shipping_carrier,
                 done=order.done,
                 done_at=order.done_at,
+                marketplace_created_at=order.marketplace_created_at,
+                paid_at=order.paid_at,
+                first_seen_at=order.first_seen_at,
+                ready_at=order.ready_at,
+                after_cutoff=order_times.after_cutoff(order_times.shown_time(order)),
                 info=[ShopeeOrderInfoResponse.model_validate(i) for i in infos],
                 recipient_address=(
                     ShopeeOrderRecipientResponse.model_validate(order.recipient_address)

@@ -259,7 +259,10 @@ their own. The Shopee IP banner is one line (title, IP, *Copy*, *Details* for th
 - **Phone:** tabs *Pesanan · Pengiriman keluar (n) · Riwayat*; a card lists its scans. The
   heads have no title row (the tab names the list): search, chips and *Sync orders* first, then
   couriers, the toggle and the counts.
-- **Order card:** SN, pickup code, state in words (*Not started*, *Picking n/m*, *Picked*,
+- **Order card:** SN, *Our order created 14:05* (T19.3: when the order became processable,
+  else when we first saw it; the date too when not today; nothing for an older order until the
+  next sync), *After 17:00* (`ORDER_DAY_CUTOFF`, *Lewat 17:00*) when that was at or after the
+  day's cut-off, so it is worked on the next day; pickup code, state in words (*Not started*, *Picking n/m*, *Picked*,
   *partly packed · 1/2 packages*, counted over live packages only (a superseded, invalid or cancelled package is not a parcel, T16.4), *Late*), worker with colour, ship-by, courier; packed and
   hand-ticked cards start collapsed and sink under *Packed · n*. A claimed card has *Berikan ke…*
   + **Pindahkan** (reassign with its picks) and **Lepas** (release; disabled while it has picks).

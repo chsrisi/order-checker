@@ -16,6 +16,7 @@ def test_meta_is_public_and_minimal(monkeypatch):
         "app_env",
         "stock_location_mode",
         "features",
+        "order_day_cutoff",
     }
     assert body["server_version"] == config.SERVER_VERSION == config.PROJECT_VERSION
     assert body["api_version"] == body["server_version"]  # deprecated alias until v1 sunset
@@ -23,6 +24,7 @@ def test_meta_is_public_and_minimal(monkeypatch):
     assert body["app_env"] == "development"
     assert body["stock_location_mode"] == "single"
     assert all(isinstance(v, bool) for v in body["features"].values())
+    assert body["order_day_cutoff"] == "17:00"  # T19.3: the default cut-off
 
 
 def test_meta_leaks_no_configuration_values():

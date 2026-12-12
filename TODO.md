@@ -155,7 +155,9 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   connections), T19.4 done (size setting, default Small 80 %; shell and banners). T19.2 done (samples in
   delta round 5). T19.5 built; **the maintainer checks it on the operations monitor
   together with T19.6** once step 19 is done (browser at 100 %, console size Small); meanwhile
-  the local mock console can be looked at. Open: T19.3, T19.6
+  the local mock console can be looked at. T19.3 built: **after the deploy, check *Our order created* on a few
+  cards against Seller Centre** (migration `bf4a8c6d0e35`; older orders show it after their next
+  sync). Open: T19.6
   (IMPLEMENTATION_PLAN §2); no questions open (delta round 4).
   Until it ships, the operations monitor can run the console at 80 % browser zoom; back to 100 %
   once it does.

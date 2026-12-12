@@ -257,6 +257,10 @@ async def test_sync_shopee_orders_serves_db_when_bypass_enabled(monkeypatch):
         info=None,
         recipient_address=None,
         item_list=[],
+        marketplace_created_at=None,
+        paid_at=None,
+        first_seen_at=None,
+        ready_at=None,
     )
     monkeypatch.setattr(shopee_service.queries, "get_all_shopee_order_data", lambda: [mock_order])
 

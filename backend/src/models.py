@@ -504,6 +504,12 @@ class MarketplaceOrder(Base):
     shipping_carrier: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     done: Mapped[bool] = mapped_column(Boolean, default=False)
     done_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Order times (T19.3, P-290; src/services/order_times.py): the marketplace's, our first
+    # sight, and when the order became processable (set once).
+    marketplace_created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    paid_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    first_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    ready_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     owner: Mapped[Optional["User"]] = relationship("User", back_populates="orders")
     # Sorted, so "the first line" is the same on every read (BOM_RESOLUTION_TEST_REVIEW Q7).
@@ -1340,6 +1346,26 @@ class ShopeeOrderResponse(BaseModel):
     item_list: List[ShopeeOrderItemBOMResponse] = Field(default_factory=list)
     recipient_address: Optional[ShopeeOrderRecipientResponse] = None
     info: List[ShopeeOrderInfoResponse] = Field(default_factory=list)
+    # Order times (T19.3, P-290, P-292). Additive: the operator app ignores them.
+    marketplace_created_at: Optional[UTCDateTime] = Field(
+        None, description="When the buyer placed the order, as the marketplace says."
+    )
+    paid_at: Optional[UTCDateTime] = Field(
+        None, description="When the buyer paid; empty for cash on delivery."
+    )
+    first_seen_at: Optional[UTCDateTime] = Field(
+        None, description="When our sync first stored the order; empty for older orders."
+    )
+    ready_at: Optional[UTCDateTime] = Field(
+        None,
+        description="When the order became processable (Shopee ready to ship, TikTok awaiting "
+        "shipment): the console's *Our order created*. Set once.",
+    )
+    after_cutoff: bool = Field(
+        False,
+        description="`ready_at` (else `first_seen_at`) is at or after `ORDER_DAY_CUTOFF` "
+        "(business time, default 17:00) on its day: the order is worked on the next day.",
+    )
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -1954,6 +1980,10 @@ class ShpOrderDetails(BaseModel):
     package_list: List[ODPackageList]
     split_up: bool
     recipient_address: ODRecipientAddress
+    # Unix seconds (T19.3): create_time comes by default, pay_time when asked for; 0 or absent
+    # when there is none (COD has no pay_time).
+    create_time: Optional[int] = None
+    pay_time: Optional[int] = None
 
 
 class ShpOrderListItem(BaseModel):
