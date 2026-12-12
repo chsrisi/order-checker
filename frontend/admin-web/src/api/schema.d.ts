@@ -753,6 +753,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/orders/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync every marketplace now
+         * @description The console's *Sync orders*: runs the TikTok Shop / Tokopedia sync (unless it is off, already running, or a run finished in the last 30 seconds), then the Shopee sync with `refresh` (as `GET /orders?refresh=true`), and says what each did. A Shopee failure is reported in the answer (`shopee: failed` and its code), not as an error status, so the TikTok outcome still reaches the console; `orders` is then empty.
+         */
+        post: operations["sync_orders_admin_orders_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orders/{order_sn}/reassign": {
         parameters: {
             query?: never;
@@ -2270,6 +2290,34 @@ export interface components {
         OrderReassignRequest: {
             /** Username */
             username: string;
+        };
+        /**
+         * OrderSyncResponse
+         * @description What the console's *Sync orders* did, per connection (IMPLEMENTATION_PLAN T19.1, P-288).
+         */
+        OrderSyncResponse: {
+            /**
+             * Orders
+             * @description Active orders of every marketplace, as `GET /orders` returns them to an admin.
+             */
+            orders?: components["schemas"]["ShopeeOrderResponse"][];
+            /**
+             * Shopee
+             * @description Whether the Shopee sync went through.
+             * @enum {string}
+             */
+            shopee: "ok" | "failed";
+            /**
+             * Shopee Error
+             * @description The error code when `shopee` is `failed`: `shopee_fetch_failed` or `shopee_reauth_required`.
+             */
+            shopee_error?: string | null;
+            /**
+             * Tiktok
+             * @description The TikTok Shop / Tokopedia sync: `ok` ran; `shadow` ran in shadow mode (nothing shows in the lists); `recent` a run finished less than 30 s ago and went well; `running` one is running now; `off` the sync is switched off (`TIKTOK_SYNC`); `failed` this run, or the one less than 30 s ago, failed (see `tiktok.sync.failed` in the log).
+             * @enum {string}
+             */
+            tiktok: "ok" | "shadow" | "recent" | "running" | "off" | "failed";
         };
         /**
          * OrderTaskResponse
@@ -4568,6 +4616,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_orders_admin_orders_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSyncResponse"];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

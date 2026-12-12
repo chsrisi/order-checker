@@ -5,8 +5,8 @@ active tracker (§2) and the open tasks (§3). A task leaves this file when it i
 Finished steps and tasks are in the dated archives (§4); pending work that isn't planned yet,
 the backlog and open questions are in [TODO.md](../TODO.md).
 
-Status (2026-12-12): steps 0–18 are planned; everything still open is listed in §2. The next
-step is **19**, the next planning default **P-287**.
+Status (2026-12-12): steps 0–19 are planned; everything still open is listed in §2. The next
+step is **20**, the next planning default **P-293**.
 
 ---
 
@@ -99,6 +99,11 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T17.6 | doing | Console Finder tray docs (UX.md §3.6). | The maintainer's UX acceptance at both widths (best after the v1.0.0 deploy: v0.11.1 fixed the `/v2` proxy, v1.0.0 carries #74's map and layout fixes found on it); then archive the spec and delta. The TODO §5 item and the backlog row were removed on 2026-12-12 (built, only the acceptance waits). |
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
+| T19.2 | todo | — | Timestamp probe for Shopee and TikTok Shop orders; the maintainer runs it on the server. |
+| T19.3 | todo | — | Order times (`ready_at` and the rest) stored by both syncs; *Our order created* on the console card. |
+| T19.4 | todo | — | Size tokens at 80 % and the shell (top bar, sidebar, banners). |
+| T19.5 | todo | — | Orders header on two rows; acceptance at 1600×750. |
+| T19.6 | todo | — | Every other page at the new density, both widths; UX.md rule; console 0.3.0. |
 | T18.12 | doing | The v3 runbook section (DEPLOY_RUNBOOK §4 "v3"); a rollback no longer blocks the next deploy (2026-12-12). | The stages, each on the maintainer's go-ahead: SKUs and dry run, deploy with the sync off, connect, shadow, operators, on, scanner app 3.0.0 (build 11). |
 
 ---
@@ -149,6 +154,92 @@ T17.1–T17.5 are done and archived (2026-12-12).
   with a dated banner and a row in its README (planning flow step 6); the strings in EN and ID.
 - Accept: ruff untouched, `npm run typecheck`, lint, Vitest, build and `check:api` green;
   both widths checked; the maintainer's UX acceptance.
+
+### Step 19: Compact console and order fixes
+
+Planned 2026-12-12 from [CONSOLE_COMPACT_SPEC.md](CONSOLE_COMPACT_SPEC.md) and
+[CONSOLE_COMPACT_DELTA.md](CONSOLE_COMPACT_DELTA.md) rounds 1–2, checked against `dev` at
+`42b9b6f` plus `fix/console-frozen-lists`. Delivers a console at 80 % of today's sizes on both
+widths, with a lighter Orders header, and four small fixes (sidebar scroll, TikTok Shop mark,
+Tokopedia texts, *Sync orders*), plus the time an order became ready to ship. Everything lands
+on `feat/console-compact` and goes to `dev` as **one PR** with the frozen-lists change and the
+spec (delta Q9), each task on the maintainer's go-ahead. Backend 1.1.0, console 0.3.0. T19.1
+is done and archived (2026-12-12).
+
+Planning defaults:
+
+- **P-287** Size tokens = today's sizes × 0.8 (delta Q1): Naive `themeOverrides` plus CSS
+  variables for what Naive doesn't own; text keeps its fraction (11.2 px), heights round to whole
+  pixels; one set for both widths (Q2, Q12).
+- **P-288** `POST /admin/orders/sync` (console accounts, `require_admin`): runs the TikTok Shop
+  sync with the button's 30 s guard, then Shopee with `refresh`, and answers `{shopee,
+  shopee_error, tiktok, orders}`; `tiktok` is `ok`, `shadow` (ran in shadow mode), `recent` (a run
+  finished < 30 s ago and went well), `running`, `off` or `failed` (this run, or the one < 30 s
+  ago, failed). A Shopee 502/503 is reported as `shopee: failed` with its code, not as an error
+  status, so the TikTok outcome still reaches the console. On its own router, so it gets no old
+  `/shopee/` name.
+- **P-289** TikTok Shop mark: `#000` in the light theme, `#fff` in the dark one, from the
+  resolved theme (Q3).
+- **P-290** Order times on `marketplace.orders`, all nullable: `marketplace_created_at`,
+  `paid_at`, `first_seen_at` (our clock, set on insert), `ready_at` (set once, never moved by a
+  later sync). Rule, confirmed by T19.2's samples: Shopee `pay_time`, else `create_time` (COD);
+  TikTok `update_time` the first time we see `AWAITING_SHIPMENT`, if not before `paid_time`,
+  else `paid_time`; anything unsure falls back to `first_seen_at` (Q7). Additive in responses
+  and frames; the operator app ignores it (Q8).
+- **P-291** The acceptance page is 1600×750 at 100 % zoom (Q11); phone 390 px.
+- **P-292** Carried-over orders are not marked yet; the card shows the time only (Q13's default).
+
+**T19.2 Timestamp probe** (Q6)
+- Goal: real samples of the times both marketplaces give, before T19.3's rule is final.
+- Refs: spec §3.6, P-290.
+- Change: `scripts/shopee_order_probe.py --times` (adds `pay_time` to the optional fields; prints
+  `order_status`, `create_time`, `update_time`, `pay_time`, `cod` per order; no buyer data); a
+  TikTok equivalent reading one order by id (`status`, `create_time`, `paid_time`,
+  `update_time`, `rts_time`). Read-only. Runbook lines for the maintainer.
+- Tests: the printed summary holds no buyer field.
+- Accept: the maintainer's samples (a prepaid and a COD Shopee order, one Tokopedia / TikTok
+  order seen in *awaiting shipment*) recorded in the delta; P-290's rule kept or corrected.
+
+**T19.3 Order times** (Q7, Q8, Q13)
+- Goal: *Our order created* on the console's order card.
+- Refs: P-290, P-292.
+- Change: migration (four nullable columns, schema-qualified, downgrade); Shopee detail asks for
+  `pay_time`, stores the times; the TikTok mapper and store keep `create_time`, `paid_time` and
+  the first-seen `update_time`; `ready_at` set once; responses and frames gain the fields
+  (additive; contract snapshots grow); console card line *Our order created 14:05* (date when not
+  today), nothing when empty. Backend 1.1.0 (already).
+- Tests: both syncs set the times, `ready_at` is never moved, the fallback; contract snapshots
+  grown only; migration gate; the card line, both languages.
+- Docs: SYSTEM_REFERENCE (`marketplace.orders`, §7.1, §7.11), UX.md §3.4.
+- Accept: definition of done; on the server after deploy, the card's time matches Seller Centre
+  for a few orders.
+
+**T19.4 Size tokens and the shell** (Q1, Q2, Q12)
+- Goal: the console at 100 % zoom looks like today's at 80 %.
+- Refs: spec §3.1 options A and C (shell part), P-287, P-291.
+- Change: `themeOverrides` in `App.vue` and a `tokens.css` of CSS variables; `AppShell.vue` top
+  bar, sidebar and drawer on the tokens; `ShopeeIpBanner` and the attention alerts as one-line
+  strips with *Details*; on desktop the page title in the top bar. Hand-set sizes in the shell
+  move to the tokens.
+- Tests: the overrides hold the 0.8 values; banners fold; existing shell tests.
+- Accept: at 1600×750 and 390 px the shell matches today's at 80 % (screenshots side by side).
+
+**T19.5 Orders header** (spec option C)
+- Goal: the Orders header stack ≤ 20 % of 1600×750 without banners, ≤ 25 % with one.
+- Change: the paired head on two rows (title, *Sync orders*, search and type chips; couriers,
+  toggle, counts; the scans column the same), tab bar at the token height; the phone Orders and
+  Outbound heads the same way.
+- Tests: the head's structure; measured in a browser at 1600×750.
+- Accept: the measurements, and the maintainer on the operations monitor.
+
+**T19.6 Every other page, and close** (Q2)
+- Goal: every page at the new density; the step closed.
+- Change: hand-set sizes in all views and components onto the tokens; UX.md §1.3 density rule;
+  console 0.3.0; spec and delta archived (planning flow step 6).
+- Tests: existing view tests; every page checked at 1600×750 and 390 px.
+- Accept: definition of done; the maintainer's acceptance on the monitor and a phone.
+
+Dependencies: T19.2 → T19.3; T19.4 → T19.5 → T19.6 (T19.1 done).
 
 ### Earlier steps: acceptance and close-out left
 

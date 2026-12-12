@@ -127,7 +127,7 @@ async function onAccount(key: string) {
     </NLayoutHeader>
     <NLayout has-sider class="body">
       <NLayoutSider v-if="!mobile" bordered :width="210" content-style="display: flex; flex-direction: column; min-height: 100%">
-        <NMenu :options="menu" :value="active" />
+        <NMenu class="nav-menu" :options="menu" :value="active" />
         <NText depth="3" class="version" data-test="console-version">{{ t('shell.version', { version: CONSOLE_VERSION }) }}</NText>
       </NLayoutSider>
       <NLayoutContent :content-style="{ padding: mobile ? '12px' : '20px' }">
@@ -137,7 +137,7 @@ async function onAccount(key: string) {
     </NLayout>
     <NDrawer v-model:show="drawer" placement="left" :width="260">
       <NDrawerContent title="Order Checker" body-content-style="padding: 0; display: flex; flex-direction: column; min-height: 100%">
-        <NMenu :options="menu" :value="active" />
+        <NMenu class="nav-menu" :options="menu" :value="active" />
         <NText depth="3" class="version" data-test="console-version">{{ t('shell.version', { version: CONSOLE_VERSION }) }}</NText>
       </NDrawerContent>
     </NDrawer>
@@ -161,6 +161,12 @@ async function onAccount(key: string) {
 }
 .body {
   height: calc(100% - 48px);
+}
+/* The sidebar is a flex column so the version sits at the bottom. The menu must not shrink to
+   the space above it: it clips its own items (overflow hidden) and the sidebar never scrolls
+   (T19.1, spec §3.2). */
+.nav-menu {
+  flex-shrink: 0;
 }
 .version {
   margin-top: auto;

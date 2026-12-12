@@ -6,6 +6,8 @@
 > maintained. The tasks still open that day (rows marked *continued*) are carried in
 > [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md), which wins over this file; their text
 > here is as it stood. Pending work outside the plan: [TODO.md](../../TODO.md).
+> Appended the same day: step 19's finished tasks (T19.1), under their own heading and in the
+> tracker, as plan §1.4 says.
 
 Status (2026-12-05): **v2 is closed** ([V2_DELTA](V2_DELTA.md) Delta 18). Steps 0–13
 are written below; the §7 tracker says which tasks are done. Every task that is not fully done,
@@ -2446,6 +2448,28 @@ T18.13. T18.7 after T18.1. T18.11 waits for MQ8 and blocks nothing.
 
 ---
 
+### Step 19: Compact console and order fixes (CONSOLE_COMPACT_SPEC, CONSOLE_COMPACT_DELTA)
+
+Intro, planning defaults P-287–P-292 and the open tasks are in
+[IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md) until the step's last task is done.
+
+**T19.1 Small fixes** (delta Q3–Q5, Q9)
+- Goal: the sidebar scrolls, the TikTok Shop mark is black/white, no text says Tokopedia isn't
+  integrated, and *Sync orders* syncs both connections and says what it did.
+- Refs: spec §3.2–§3.5, P-288, P-289.
+- Change: `AppShell.vue` menu `flex-shrink: 0`; `MarketplaceMark.vue` theme-aware TikTok colour;
+  `paired.strayNote`, `close.strays`, `day.straysNote`, `history.scanLeft` (EN, ID) and the two
+  comments; backend `tiktok.sync.sync_for_console()` returning an outcome, the endpoint (P-288),
+  route roles snapshot; console `stores/orders.ts` `sync()` calls it, `SyncActions` shows a
+  message per outcome. Backend 1.1.0.
+- Tests: the menu doesn't shrink (CSS rule present, scroll in a short window checked in a
+  browser); the mark's colour per theme; the texts no longer name Tokopedia; backend outcomes
+  (off, ok, recent ok, recent failed, running, failed) and the endpoint (calls both, refresh,
+  answer shape, roles); console message per outcome.
+- Docs: UX.md §3.4 (*Sync orders*), SYSTEM_REFERENCE §7.1 (triggers), OpenAPI regenerated and
+  `check:api`.
+- Accept: definition of done; the sidebar scrolls at 1366×500.
+
 ## 5. Backlog (not scheduled)
 
 **Moved to [TODO.md](../../TODO.md) §6 (parked) and §7 (backlog) on 2026-12-05**, when v2 closed
@@ -2669,3 +2693,4 @@ same change as the task.
 | T18.11 | blocked → **still open on 2026-12-12, continued in [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md)** | MQ8: a real Tokopedia label, on the next device day. |
 | T18.12 | doing → **still open on 2026-12-12, continued in [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md)** | 2026-12-12: runbook section *v3: Tokopedia and TikTok Shop orders* (DEPLOY_RUNBOOK §4): stage 0 (SKUs, workbook dry run, empty secret file, `.env` with `TIKTOK_SYNC=off`), 1 deploy with the sync off (rollback revision `a8c2e4f6b1d3`), 2 connect, 3 shadow for a day (what to compare in `tiktok.sync.done`), 4 tell operators, 5 on (rollback becomes `off`), 6 scanner app once settled. Found while writing it: a rollback after TikTok listing BOMs were imported would have blocked the next deploy (the downgrade wrote `TIKTOK`, which the upgrade refuses). The downgrade now writes `v3:<source>` and the upgrade takes exactly that back, parts included (`test_marketplace_schema_round_trip_keeps_tiktok_listing_boms`, fails without the fix); migration gate passed. Accept: the maintainer's go-ahead at each stage. |
 | T18.13 | done | 2026-12-12: SYSTEM_REFERENCE (history `platform`, import `MarketPlace` column and checks, console marketplaces §12.3, new §12.5 Android mark), KNOWN_LIMITATIONS #20 (what the sync leaves out), PROJECT index, TODO.md (one pending list for step 18; the backlog line removed). Archived with banners and a README section: MARKETPLACE_REVIEW, MARKETPLACE_SANDBOX_SPEC and its findings template. MARKETPLACE_DELTA and MARKETPLACE_SANDBOX_FINDINGS stay active until MQ8 and the live observations are settled (TODO.md). Every relative link in `docs/` checked; 12 links broken since earlier archive moves (`V2_UX`, `V2_SERVER_ADDRESS`) fixed on the way. |
+| T19.1 | done | 2026-12-12: sidebar menu `flex-shrink: 0` (`AppShell.vue`, sidebar and drawer): it shrank to the space above the version line and clipped its items, so the sidebar never scrolled. TikTok Shop mark `#000` / `#fff` by resolved theme (`MarketplaceMark.vue`). `paired.strayNote`, `close.strays`, `history.scanLeft` reworded and `day.straysNote` removed (EN, ID), two comments. `POST /admin/orders/sync` (`admin_orders.sync_router`, no old name; `tiktok.sync.sync_for_console()` → ok/shadow/recent/running/off/failed, `_run_locked` shared with `sync_now`, `_last_ok`; Shopee with `refresh`, a 502/503 reported as `shopee: failed` + code); `OrderSyncResponse`; console `stores/orders.sync()` posts it and keeps the list when Shopee failed, `lib/orders.syncMessage` (green / amber / red, one part per connection). Backend 1.1.0. Tests: `test_admin_order_sync.py` (12), `smallFixes.test.ts` (6). Ruff, ty, 1256 pytest with PostgreSQL, 301 Vitest, typecheck, lint, `check:api`; `route_roles.json` +1, `admin.json`/`schema.d.ts` grown, `v2.json` and both client contracts unchanged. Checked in Firefox: the sidebar scrolls at 1366×500 (last item from 750–792 px to 409–451 px). Not run against a real server (the TikTok outcomes are unit-tested). |

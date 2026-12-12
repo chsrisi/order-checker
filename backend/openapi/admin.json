@@ -1851,6 +1851,59 @@
         "title": "OrderReassignRequest",
         "type": "object"
       },
+      "OrderSyncResponse": {
+        "description": "What the console's *Sync orders* did, per connection (IMPLEMENTATION_PLAN T19.1, P-288).",
+        "properties": {
+          "orders": {
+            "description": "Active orders of every marketplace, as `GET /orders` returns them to an admin.",
+            "items": {
+              "$ref": "#/components/schemas/ShopeeOrderResponse"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "shopee": {
+            "description": "Whether the Shopee sync went through.",
+            "enum": [
+              "ok",
+              "failed"
+            ],
+            "title": "Shopee",
+            "type": "string"
+          },
+          "shopee_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The error code when `shopee` is `failed`: `shopee_fetch_failed` or `shopee_reauth_required`.",
+            "title": "Shopee Error"
+          },
+          "tiktok": {
+            "description": "The TikTok Shop / Tokopedia sync: `ok` ran; `shadow` ran in shadow mode (nothing shows in the lists); `recent` a run finished less than 30 s ago and went well; `running` one is running now; `off` the sync is switched off (`TIKTOK_SYNC`); `failed` this run, or the one less than 30 s ago, failed (see `tiktok.sync.failed` in the log).",
+            "enum": [
+              "ok",
+              "shadow",
+              "recent",
+              "running",
+              "off",
+              "failed"
+            ],
+            "title": "Tiktok",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shopee",
+          "tiktok"
+        ],
+        "title": "OrderSyncResponse",
+        "type": "object"
+      },
       "OrderTaskResponse": {
         "description": "A claimed order that is not *Picked* yet, shown as a task (derived, V2_TASKS_DELTA R1.3).",
         "properties": {
@@ -6333,6 +6386,44 @@
         "tags": [
           "admin",
           "admin \u00b7 tasks"
+        ]
+      }
+    },
+    "/admin/orders/sync": {
+      "post": {
+        "description": "The console's *Sync orders*: runs the TikTok Shop / Tokopedia sync (unless it is off, already running, or a run finished in the last 30 seconds), then the Shopee sync with `refresh` (as `GET /orders?refresh=true`), and says what each did. A Shopee failure is reported in the answer (`shopee: failed` and its code), not as an error status, so the TikTok outcome still reaches the console; `orders` is then empty.",
+        "operationId": "sync_orders_admin_orders_sync_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderSyncResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sync every marketplace now",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
         ]
       }
     },

@@ -150,7 +150,7 @@ export function scansFor(order: Order, scans: Outbound[]): Outbound[] {
   return scans.filter((s) => labels.has(normLabel(s.content)))
 }
 
-/** Scans that match no ongoing order (most often a Tokopedia package, SPEC §2.1). */
+/** Scans that match no ongoing order (not synced yet, a return, a typo; SPEC §2.1). */
 export function strayScans(orders: Order[], scans: Outbound[]): Outbound[] {
   const all = new Set(orders.flatMap(labelsOf))
   return scans.filter((s) => !all.has(normLabel(s.content)))
@@ -341,4 +341,21 @@ export function countByTag(scans: Outbound[], tagsOf: (s: Outbound) => string[] 
     for (const t of own.length ? own : [tr('order.noTag')]) counts.set(t, (counts.get(t) ?? 0) + 1)
   }
   return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([tag, count]) => ({ tag, count }))
+}
+
+export type SyncResult = Schemas['OrderSyncResponse']
+
+/**
+ * What *Sync orders* says (T19.1, P-288): one line per connection, and how bad it is. Shopee
+ * failing is an error; only TikTok Shop / Tokopedia failing is a warning.
+ */
+export function syncMessage(r: SyncResult): { type: 'success' | 'warning' | 'error'; text: string } {
+  const shopee = r.shopee === 'ok' ? tr('orders.sync.shopee.ok') : tr('orders.sync.shopee.failed', { error: shopeeError(r.shopee_error) })
+  const tiktok = tr(`orders.sync.tiktok.${r.tiktok}` as Key)
+  const type = r.shopee !== 'ok' ? 'error' : r.tiktok === 'failed' ? 'warning' : 'success'
+  return { type, text: `${shopee} · ${tiktok}` }
+}
+
+function shopeeError(code: string | null | undefined): string {
+  return code === 'shopee_reauth_required' ? tr('error.shopee_reauth_required') : tr('error.shopee_fetch_failed')
 }

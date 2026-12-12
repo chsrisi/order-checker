@@ -148,12 +148,12 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
     `PARTIALLY_SHIPPING`, rate limits, unpaid and bundle orders. Once these and MQ8 are
     settled, MARKETPLACE_DELTA and the findings move to `docs/archive/` too.
 
-- **Console compact layout and order fixes** (2026-12-12): spec
-  `docs/CONSOLE_COMPACT_SPEC.md`, decisions in `CONSOLE_COMPACT_DELTA.md` (round 1: 80 % scale,
-  phone too). Open: Q3–Q9, Q11 (the monitor's real page size), Q12 (phone tap size). Until it
-  ships, the operations monitor can run the console at 80 % browser zoom. Found with it: the sidebar doesn't scroll on short windows; *Sync orders*
-  never syncs TikTok Shop / Tokopedia and may answer from Shopee's 2-minute cache. Shell sandbox:
-  `docs/mockups/console-shell.html`.
+- **Console compact layout and order fixes** (2026-12-12, step 19, branch
+  `feat/console-compact`, one PR with the frozen lists): spec `docs/CONSOLE_COMPACT_SPEC.md`,
+  decisions in `CONSOLE_COMPACT_DELTA.md` rounds 1–2 (80 % scale on both widths, page 1600×750).
+  T19.1 done (sidebar scroll, TikTok Shop mark, Tokopedia texts, *Sync orders* for both
+  connections). Open: T19.2–T19.6 (IMPLEMENTATION_PLAN §2), Q13 (mark carried-over orders?).
+  Until it ships, the operations monitor can run the console at 80 % browser zoom.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:

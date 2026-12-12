@@ -21,7 +21,7 @@ import re
 import time
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable, Optional
+from typing import Any, Awaitable, Callable, Literal, Optional
 
 import aiohttp
 
@@ -274,6 +274,7 @@ def _add(a: Optional[queries.StoreResult], b: queries.StoreResult) -> queries.St
 _lock = asyncio.Lock()
 _tokens: Optional[TikTokTokens] = None
 _last_finished = 0.0
+_last_ok = True
 
 
 def _app_sync() -> TikTokSync:
@@ -288,33 +289,63 @@ def _app_sync() -> TikTokSync:
 async def sync_now(min_gap: float = 0.0) -> Optional[RunResult]:
     """One run in the configured mode, unless off, already running, or one finished less than
     ``min_gap`` seconds ago. Never raises: a failed run is logged and moves nothing."""
-    global _last_finished
     mode = sync_mode()
     if mode == OFF or _lock.locked():
         return None
     async with _lock:
         if time.monotonic() - _last_finished < min_gap:
             return None
-        try:
-            return await _app_sync().run(mode)
-        except Exception as exc:  # the next run tries again from the same cursor
-            logger.warning(
-                "tiktok_sync_failed",
-                extra={
-                    "event": "tiktok.sync.failed",
-                    "mode": mode,
-                    "error": type(exc).__name__,
-                    "detail": str(exc)[:200] if isinstance(exc, TikTokError) else None,
-                },
-            )
-            return None
-        finally:
-            _last_finished = time.monotonic()
+        return await _run_locked(mode)
+
+
+async def _run_locked(mode: str) -> Optional[RunResult]:
+    """One run; the caller holds ``_lock``. Remembers when it finished and whether it went well."""
+    global _last_finished, _last_ok
+    try:
+        result = await _app_sync().run(mode)
+        _last_ok = True
+        return result
+    except Exception as exc:  # the next run tries again from the same cursor
+        _last_ok = False
+        logger.warning(
+            "tiktok_sync_failed",
+            extra={
+                "event": "tiktok.sync.failed",
+                "mode": mode,
+                "error": type(exc).__name__,
+                "detail": str(exc)[:200] if isinstance(exc, TikTokError) else None,
+            },
+        )
+        return None
+    finally:
+        _last_finished = time.monotonic()
 
 
 async def sync_from_button() -> None:
     """The Sync button: a run unless one finished in the last 30 seconds."""
     await sync_now(min_gap=BUTTON_MIN_GAP_SECONDS)
+
+
+# What the console's *Sync orders* reports for TikTok Shop / Tokopedia (P-288).
+ConsoleOutcome = Literal["ok", "shadow", "recent", "running", "off", "failed"]
+
+
+async def sync_for_console() -> ConsoleOutcome:
+    """The console's *Sync orders* (IMPLEMENTATION_PLAN T19.1, P-288): a run under the button's
+    30-second guard, and what happened, so the console can say so. ``recent``: a run finished
+    less than 30 s ago and went well (one that failed is reported as ``failed``); ``shadow``: it
+    ran in shadow mode, so nothing shows in the lists. Never raises."""
+    mode = sync_mode()
+    if mode == OFF:
+        return "off"
+    if _lock.locked():
+        return "running"
+    async with _lock:
+        if time.monotonic() - _last_finished < BUTTON_MIN_GAP_SECONDS:
+            return "recent" if _last_ok else "failed"
+        if await _run_locked(mode) is None:
+            return "failed"
+        return "shadow" if mode == SHADOW else "ok"
 
 
 def interval_seconds() -> int:

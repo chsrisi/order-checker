@@ -551,7 +551,11 @@ permissions"). The per-route guard table is `backend/tests/contracts/route_roles
 
 ### 7.1 Shopee synchronization (`shopee_service.sync_shopee_orders`)
 
-Triggered by `GET /orders[?refresh=true]` (operator and admin), and by the background
+Triggered by `GET /orders[?refresh=true]` (operator and admin), by the console's *Sync orders*
+(`POST /admin/orders/sync`, T19.1, P-288: `tiktok.sync.sync_for_console()` under the button's 30 s
+guard, then this sync with `refresh`; it answers `{shopee: ok|failed, shopee_error, tiktok:
+ok|shadow|recent|running|off|failed, orders}`, a Shopee 502/503 reported as `failed` with its code
+instead of an error status), and by the background
 `auto_sync_task` every `SHOPEE_AUTO_SYNC_SECONDS` (default 300, 0 = off; V2_ORDERS_DELTA Q48),
 which runs as admin with no requesting user, skips while the token circuit is open and in the nightly
 `SHOPEE_AUTO_SYNC_PAUSE` (default 21:00-06:00 business time, start included, end excluded; other

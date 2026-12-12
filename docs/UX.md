@@ -231,8 +231,8 @@ The account menu has Theme and Language.
   phone): order number, marketplace, what is wrong, since when; for a line, its listing name,
   quantity, SKU and listing id, and a hint on how to fix it.
 - **Marketplace** (T18.9): every order card, paired row and history row carries a small outlined
-  mark in the marketplace's colour (Shopee, Tokopedia, TikTok Shop; an unfamiliar one in grey, as
-  it came). The marketplace filter appears beside the courier filter once the ongoing orders come
+  mark in the marketplace's colour (Shopee orange, Tokopedia green, TikTok Shop black, white in
+  the dark theme (T19.1); an unfamiliar one in grey, as it came). The marketplace filter appears beside the courier filter once the ongoing orders come
   from two marketplaces; History → Orders done has its own (scans and days have no marketplace).
   An instant or same-day order shows an *Instant / same day* tag: the delivery option says so
   (Tokopedia's "Instant", "Same day economy", "Same-day delivery", "Same Day 8 hours"), or the
@@ -255,9 +255,12 @@ The account menu has Theme and Language.
 - **History:** *By day* · *By close* · *Orders done* · *Closed scans*, one server-side search
   (from 2 characters, `/` focuses, Esc clears), a date range, *Load more*; an exact SN, tracking
   number or label answers "did it leave?".
-- *Sync orders* on demand (Shopee, and TikTok Shop / Tokopedia while its sync is on; the button
-  said *Sync Shopee* before T18.9); the server also syncs every `SHOPEE_AUTO_SYNC_SECONDS`, resting
-  21:00–06:00.
+- *Sync orders* on demand (`POST /admin/orders/sync`, T19.1): TikTok Shop / Tokopedia (unless its
+  sync is off, running, or ran less than 30 s ago), then Shopee with a refresh. The message says
+  what each did, e.g. *Shopee synced · TikTok Shop / Tokopedia synced less than 30 seconds ago*: green when
+  all went well, amber when only TikTok Shop / Tokopedia failed, red when Shopee failed (with why).
+  Before T19.1 the button reached neither TikTok nor, within two minutes of a sync, Shopee. The
+  server also syncs every `SHOPEE_AUTO_SYNC_SECONDS`, resting 21:00–06:00.
 
 ### 3.5 Tasks
 

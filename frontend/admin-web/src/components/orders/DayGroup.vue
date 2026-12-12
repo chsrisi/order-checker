@@ -100,7 +100,7 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
         </div>
         <template v-if="shown.strays.length">
           <NText strong class="sub" tag="div">
-            {{ t('day.strays', { n: shown.strays.length }) }}<NText depth="3">{{ t('day.straysNote') }}</NText>
+            {{ t('day.strays', { n: shown.strays.length }) }}
           </NText>
           <div v-for="s in shown.strays" :key="s.id" class="pair">
             <NText depth="3">{{ t('day.noOrder') }}</NText>

@@ -1888,6 +1888,32 @@ class OrderHolderResponse(BaseModel):
     previous_owner: Optional[str] = None
 
 
+class OrderSyncResponse(BaseModel):
+    """What the console's *Sync orders* did, per connection (IMPLEMENTATION_PLAN T19.1, P-288)."""
+
+    shopee: Literal["ok", "failed"] = Field(description="Whether the Shopee sync went through.")
+    shopee_error: Optional[str] = Field(
+        None,
+        description=(
+            "The error code when `shopee` is `failed`: `shopee_fetch_failed` or "
+            "`shopee_reauth_required`."
+        ),
+    )
+    tiktok: Literal["ok", "shadow", "recent", "running", "off", "failed"] = Field(
+        description=(
+            "The TikTok Shop / Tokopedia sync: `ok` ran; `shadow` ran in shadow mode (nothing "
+            "shows in the lists); `recent` a run finished less than 30 s ago and went well; "
+            "`running` one is running now; `off` the sync is switched off (`TIKTOK_SYNC`); "
+            "`failed` this run, or the one less than 30 s ago, failed (see `tiktok.sync.failed` "
+            "in the log)."
+        )
+    )
+    orders: List[ShopeeOrderResponse] = Field(
+        default_factory=list,
+        description="Active orders of every marketplace, as `GET /orders` returns them to an admin.",
+    )
+
+
 class OrderReassignRequest(BaseModel):
     username: Username
 
