@@ -149,8 +149,9 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
     settled, MARKETPLACE_DELTA and the findings move to `docs/archive/` too.
 
 - **Console compact layout and order fixes** (2026-12-12): spec
-  `docs/CONSOLE_COMPACT_SPEC.md`, questions Q1–Q9 open (scale on the monitor, sync endpoint,
-  ready-to-ship time). Found with it: the sidebar doesn't scroll on short windows; *Sync orders*
+  `docs/CONSOLE_COMPACT_SPEC.md`, decisions in `CONSOLE_COMPACT_DELTA.md` (round 1: 80 % scale,
+  phone too). Open: Q3–Q9, Q11 (the monitor's real page size), Q12 (phone tap size). Until it
+  ships, the operations monitor can run the console at 80 % browser zoom. Found with it: the sidebar doesn't scroll on short windows; *Sync orders*
   never syncs TikTok Shop / Tokopedia and may answer from Shopee's 2-minute cache. Shell sandbox:
   `docs/mockups/console-shell.html`.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
