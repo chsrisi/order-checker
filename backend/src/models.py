@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Boolean,
     BigInteger,
     Float,
@@ -60,7 +61,7 @@ class Base(DeclarativeBase):
 class WSMessageType(str, PyEnum):
     OUTBOUNDS = "outbound_update"
     USERS = "users_update"
-    SHOPEE_ORDERS = "shopee_orders_update"
+    ORDERS = "orders_update"  # also sent under its old name: conn_mgr.OLD_FRAME_NAMES
     PICK_ITEM_ENTRIES = "pick_item_entries_update"
     STOCKS = "stocks_update"
     LOGIN_REQUESTS = "login_requests_update"
@@ -109,7 +110,11 @@ class ShopeeLogisticsStatus(str, PyEnum):
 # A package in one of these states was replaced (a re-arranged shipment gets a new
 # `package_number`) or never will ship: it is not a parcel on the shelf (T16.1, P-259).
 DEAD_LOGISTICS_STATUSES = frozenset(
-    {ShopeeLogisticsStatus.INVALID.value, ShopeeLogisticsStatus.REQUEST_CANCELED.value}
+    {
+        ShopeeLogisticsStatus.INVALID.value,
+        ShopeeLogisticsStatus.REQUEST_CANCELED.value,
+        "CANCELLED",  # a TikTok Shop package (findings F26)
+    }
 )
 
 
@@ -138,7 +143,9 @@ class User(Base):
     scope: Mapped[str] = mapped_column(String)  # the role; permissions in src/permissions.py
     language: Mapped[Optional[str]] = mapped_column(String, nullable=True)
 
-    orders: Mapped[List["ShopeeOrder"]] = relationship("ShopeeOrder", back_populates="owner")
+    orders: Mapped[List["MarketplaceOrder"]] = relationship(
+        "MarketplaceOrder", back_populates="owner"
+    )
     pies: Mapped[List["PickItemEntry"]] = relationship("PickItemEntry", back_populates="owner")
     outbounds: Mapped[List["OutboundItem"]] = relationship("OutboundItem", back_populates="owner")
 
@@ -471,11 +478,25 @@ class RefreshToken(Base):
     agent: Mapped[Optional[str]] = mapped_column(String)
 
 
-# shopee
-class ShopeeOrder(Base):
+# The marketplace connection an order or a listing comes from (P-286). A sync only ever touches
+# its own source's orders.
+SOURCE_SHOPEE = "shopee"
+# One TikTok Shop connection brings Tokopedia and TikTok Shop orders (IMPLEMENTATION_PLAN step 18).
+SOURCE_TIKTOK = "tiktok"
+
+
+# marketplace
+class MarketplaceOrder(Base):
     __tablename__ = "orders"
-    __table_args__ = {"schema": "shopee"}
+    __table_args__ = {"schema": "marketplace"}
+    # One number, one order, whatever the marketplace: a scan holds nothing else (P-286).
     order_sn: Mapped[str] = mapped_column(String, index=True, primary_key=True)
+    source: Mapped[str] = mapped_column(String, default=SOURCE_SHOPEE)
+    # Where the buyer ordered, for people: shopee, tokopedia, tiktok_shop, ...
+    platform: Mapped[str] = mapped_column(String, default="shopee")
+    # The marketplace's own status, where ``status`` holds its Shopee equivalent.
+    marketplace_status: Mapped[Optional[str]] = mapped_column(String)
+    delivery_option: Mapped[Optional[str]] = mapped_column(String)
     split_up: Mapped[bool] = mapped_column(Boolean)
     ship_by: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     owner_user: Mapped[Optional[str]] = mapped_column(ForeignKey("auth.users.username"))
@@ -486,29 +507,27 @@ class ShopeeOrder(Base):
 
     owner: Mapped[Optional["User"]] = relationship("User", back_populates="orders")
     # Sorted, so "the first line" is the same on every read (BOM_RESOLUTION_TEST_REVIEW Q7).
-    item_list: Mapped[List["ShopeeOrderItemList"]] = relationship(
-        "ShopeeOrderItemList", back_populates="order", order_by="ShopeeOrderItemList.id"
+    item_list: Mapped[List["MarketplaceOrderLine"]] = relationship(
+        "MarketplaceOrderLine", back_populates="order", order_by="MarketplaceOrderLine.id"
     )
-    recipient_address: Mapped["ShopeeOrderRecipientAddress"] = relationship(
-        "ShopeeOrderRecipientAddress", back_populates="order"
+    recipient_address: Mapped["MarketplaceRecipient"] = relationship(
+        "MarketplaceRecipient", back_populates="order"
     )
     # One row per package; split orders have several (T4.5).
-    info: Mapped[List["ShopeeOrderInfo"]] = relationship(
-        "ShopeeOrderInfo", back_populates="order", order_by="ShopeeOrderInfo.id"
+    info: Mapped[List["MarketplacePackage"]] = relationship(
+        "MarketplacePackage", back_populates="order", order_by="MarketplacePackage.id"
     )
     pies: Mapped[List["PickItemEntry"]] = relationship("PickItemEntry", back_populates="order")
 
 
-class ShopeeOrderInfo(Base):
-    __tablename__ = "order_info"
+class MarketplacePackage(Base):
+    __tablename__ = "packages"
     __table_args__ = (
-        UniqueConstraint(
-            "order_sn", "package_number", name="uq_order_info_order_sn_package_number"
-        ),
-        {"schema": "shopee"},
+        UniqueConstraint("order_sn", "package_number", name="uq_packages_order_sn_package_number"),
+        {"schema": "marketplace"},
     )
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    order_sn: Mapped[str] = mapped_column(ForeignKey("shopee.orders.order_sn"))
+    order_sn: Mapped[str] = mapped_column(ForeignKey("marketplace.orders.order_sn"))
     package_number: Mapped[Optional[str]] = mapped_column(String)
     logistics_status: Mapped[Optional[str]] = mapped_column(String)
     tracking_number: Mapped[Optional[str]] = mapped_column(String, index=True)
@@ -518,7 +537,7 @@ class ShopeeOrderInfo(Base):
     # the row is kept as history (T16.2, P-257). Cleared if the package returns.
     superseded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
-    order: Mapped["ShopeeOrder"] = relationship("ShopeeOrder", back_populates="info")
+    order: Mapped["MarketplaceOrder"] = relationship("MarketplaceOrder", back_populates="info")
 
     @property
     def live(self) -> bool:
@@ -527,32 +546,57 @@ class ShopeeOrderInfo(Base):
         return self.superseded_at is None and self.logistics_status not in DEAD_LOGISTICS_STATUSES
 
 
-class ShopeeOrderRecipientAddress(Base):
-    __tablename__ = "order_recipient_address"
-    __table_args__ = {"schema": "shopee"}
+class MarketplaceRecipient(Base):
+    __tablename__ = "recipients"
+    __table_args__ = {"schema": "marketplace"}
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    order_sn: Mapped[str] = mapped_column(ForeignKey("shopee.orders.order_sn"))
+    order_sn: Mapped[str] = mapped_column(ForeignKey("marketplace.orders.order_sn"))
     name: Mapped[Optional[str]] = mapped_column(String)
     city: Mapped[Optional[str]] = mapped_column(String)
 
-    order: Mapped["ShopeeOrder"] = relationship("ShopeeOrder", back_populates="recipient_address")
+    order: Mapped["MarketplaceOrder"] = relationship(
+        "MarketplaceOrder", back_populates="recipient_address"
+    )
 
 
-class ShopeeOrderItemList(Base):
-    __tablename__ = "order_item_list"
-    __table_args__ = {"schema": "shopee"}
+class MarketplaceOrderLine(Base):
+    __tablename__ = "order_lines"
+    __table_args__ = {"schema": "marketplace"}
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    order_sn: Mapped[str] = mapped_column(ForeignKey("shopee.orders.order_sn"))
-    item_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    order_sn: Mapped[str] = mapped_column(ForeignKey("marketplace.orders.order_sn"))
+    # Ids the marketplace issued are text (P-285). No variant: model_id is NULL.
+    item_id: Mapped[Optional[str]] = mapped_column(String)
     item_name: Mapped[Optional[str]] = mapped_column(String)
     item_sku: Mapped[Optional[str]] = mapped_column(String)
-    model_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    model_id: Mapped[Optional[str]] = mapped_column(String)
     model_name: Mapped[Optional[str]] = mapped_column(String)
     model_sku: Mapped[Optional[str]] = mapped_column(String)
     model_quantity_purchased: Mapped[Optional[int]] = mapped_column(Integer)
     image_url: Mapped[Optional[str]] = mapped_column(String)
 
-    order: Mapped["ShopeeOrder"] = relationship("ShopeeOrder", back_populates="item_list")
+    order: Mapped["MarketplaceOrder"] = relationship("MarketplaceOrder", back_populates="item_list")
+
+
+class MarketplaceOrderIssue(Base):
+    """Something a sync could not handle for one order (IMPLEMENTATION_PLAN T18.5, P-279).
+
+    One row per order and reason; seen again, it is reopened rather than duplicated. Never
+    buyer data: ``detail`` holds a status, a field name or the like."""
+
+    __tablename__ = "order_issues"
+    __table_args__ = (
+        UniqueConstraint("source", "order_id", "reason", name="uq_order_issues_order_reason"),
+        {"schema": "marketplace"},
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String)
+    # Not a foreign key: the order may never have been stored (no deadline, say).
+    order_id: Mapped[str] = mapped_column(String)
+    reason: Mapped[str] = mapped_column(String)
+    detail: Mapped[Optional[str]] = mapped_column(String)
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), index=True)
 
 
 # orders
@@ -610,7 +654,7 @@ class PickItemEntry(Base):
     sku: Mapped[str] = mapped_column(String, index=True)
     qty: Mapped[int] = mapped_column(Integer)
     order_sn: Mapped[Optional[str]] = mapped_column(
-        ForeignKey("shopee.orders.order_sn"), nullable=True
+        ForeignKey("marketplace.orders.order_sn"), nullable=True
     )
     timestamp: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
@@ -624,7 +668,9 @@ class PickItemEntry(Base):
     )
 
     owner: Mapped[Optional["User"]] = relationship("User", back_populates="pies")
-    order: Mapped[Optional["ShopeeOrder"]] = relationship("ShopeeOrder", back_populates="pies")
+    order: Mapped[Optional["MarketplaceOrder"]] = relationship(
+        "MarketplaceOrder", back_populates="pies"
+    )
     allocations: Mapped[List["PickStockAllocation"]] = relationship(
         "PickStockAllocation",
         back_populates="entry",
@@ -861,45 +907,37 @@ class BOMDetail(Base):
     is_not_primary_child: Mapped[Optional[bool]] = mapped_column(Boolean)
 
 
-class BOMHeaderMarketplace(Base):
-    __tablename__ = "bom_headers_marketplace"
+class ListingBOM(Base):
+    """What one listing (a variant, or a listing without variants) sold on a marketplace is
+    made of. ``listing_id`` is the marketplace's own id, as text (P-285)."""
+
+    __tablename__ = "listing_boms"
     __table_args__ = {"schema": "warehouse"}
-    shopee_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    source: Mapped[str] = mapped_column(String, primary_key=True, default=SOURCE_SHOPEE)
+    listing_id: Mapped[str] = mapped_column(String, primary_key=True)
     item_name: Mapped[Optional[str]] = mapped_column(String)
     model_name: Mapped[Optional[str]] = mapped_column(String)
     quantity_standard: Mapped[Optional[int]] = mapped_column(Integer)
-    marketplace: Mapped[Optional[str]] = mapped_column(String)
     created_date: Mapped[Optional[datetime]] = mapped_column(DateTime)
 
 
-class BOMDetailMarketplace(Base):
-    __tablename__ = "bom_details_marketplace"
-    __table_args__ = {"schema": "warehouse"}
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    shopee_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("warehouse.bom_headers_marketplace.shopee_id"),
+class ListingBOMPart(Base):
+    __tablename__ = "listing_bom_parts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["source", "listing_id"],
+            ["warehouse.listing_boms.source", "warehouse.listing_boms.listing_id"],
+            name="fk_listing_bom_parts_listing",
+        ),
+        {"schema": "warehouse"},
     )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source: Mapped[str] = mapped_column(String, default=SOURCE_SHOPEE)
+    listing_id: Mapped[str] = mapped_column(String)
     component_sku: Mapped[str] = mapped_column(String, ForeignKey("warehouse.items.sku"))
     quantity_standard: Mapped[Optional[int]] = mapped_column(Integer)
     is_not_primary_child: Mapped[Optional[bool]] = mapped_column(Boolean)
     created_date: Mapped[Optional[datetime]] = mapped_column(DateTime)
-
-
-class ShopeeItem(Base):
-    __tablename__ = "shopee_items"
-    __table_args__ = {"schema": "warehouse"}
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    item_id: Mapped[Optional[str]] = mapped_column(String)
-    item_name: Mapped[Optional[str]] = mapped_column(String)
-    model_id: Mapped[Optional[str]] = mapped_column(String)
-    model_name: Mapped[Optional[str]] = mapped_column(String)
-    has_variant: Mapped[Optional[bool]] = mapped_column(Boolean)
-    sku: Mapped[Optional[str]] = mapped_column(String, ForeignKey("warehouse.items.sku"))
-    sell_price_factor: Mapped[Optional[int]] = mapped_column(Integer)
-    created_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    factor_x: Mapped[Optional[float]] = mapped_column(Float)
-    factor_plus: Mapped[Optional[float]] = mapped_column(Float)
 
 
 # Pydantic Models ----
@@ -1251,20 +1289,6 @@ class BOMNodeResponse(BaseModel):
     children: List["BOMNodeResponse"] = Field(default_factory=list)
 
 
-class ShopeeOrderItemResponse(BaseModel):
-    id: int
-    item_id: Optional[int] = None
-    item_name: Optional[str] = None
-    item_sku: Optional[str] = None
-    model_id: Optional[int] = None
-    model_name: Optional[str] = None
-    model_sku: Optional[str] = None
-    model_quantity_purchased: Optional[int] = None
-    image_url: Optional[str] = None
-
-    model_config = ConfigDict(from_attributes=True)
-
-
 class ShopeeOrderItemBOMResponse(BaseModel):
     component_sku: str
     component_name: Optional[str] = None
@@ -1298,6 +1322,14 @@ class ShopeeOrderInfoResponse(BaseModel):
 
 class ShopeeOrderResponse(BaseModel):
     order_sn: str
+    platform: str = Field(
+        "shopee",
+        description="Where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`. Show an "
+        "unfamiliar value as it is.",
+    )
+    delivery_option: Optional[str] = Field(
+        None, description="The delivery speed the buyer chose, when the marketplace names it."
+    )
     split_up: Optional[bool] = None
     status: str
     ship_by: UTCDateTime
@@ -1360,13 +1392,16 @@ class ImportIssue(BaseModel):
     code: str = Field(
         description=(
             "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, "
-            "`negative_stock`, `still_referenced`. Warnings: `duplicate_rows`, "
+            "`negative_stock`, `still_referenced`, `id_stored_as_number`, "
+            "`unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, "
+            "`bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs "
+            "involved). Warnings: `duplicate_rows`, "
             "`skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`."
         )
     )
     part: Optional[str] = Field(
         description="`items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, "
-        "`mp_details`, `shopee_items`, `bom`, `bom_marketplace`, or null"
+        "`mp_details`, `bom`, `bom_marketplace`, or null"
     )
     count: int
     values: list[str] = Field(description="Up to 20 of the values concerned")
@@ -1741,6 +1776,62 @@ class LocationCoverageResponse(BaseModel):
     located: int = Field(description="Of those, parts with stock at a location.")
     unrecorded: List[UnrecordedPartResponse] = Field(
         description="The other parts, most order lines first."
+    )
+
+
+class OrderIssueResponse(BaseModel):
+    """One open issue of a marketplace sync (T18.8, P-279). Never buyer data."""
+
+    source: str = Field(description="The connection: `shopee` or `tiktok`.")
+    order_sn: str = Field(
+        description="The marketplace's order number, as text (TikTok: 18 digits)."
+    )
+    reason: str = Field(
+        description="`unknown_status`, `missing_deadline`, `missing_field`, `bundle`, "
+        "`number_conflict`, `not_found`; for devs also `unknown_platform`."
+    )
+    detail: Optional[str] = Field(
+        None, description="The status, field name or source the reason is about."
+    )
+    first_seen: UTCDateTime
+    last_seen: UTCDateTime
+    platform: Optional[str] = Field(None, description="The stored order's platform, if stored.")
+    stored: bool = Field(description="False when the order couldn't be stored (no deadline).")
+
+
+class UnmappedLineResponse(BaseModel):
+    """A line of an open order that resolves to no item: no listing BOM, and its SKU is neither
+    an item nor a standard BOM (T18.8, CATALOG_DATA_DISCUSSION revision 2)."""
+
+    order_sn: str
+    platform: str
+    listing_id: Optional[str] = Field(
+        None, description="The variant (else listing) id, as text: TikTok's have 19 digits."
+    )
+    sku: Optional[str] = Field(None, description="The seller SKU the marketplace sent, if any.")
+    name: Optional[str] = Field(None, description="The listing and variant name.")
+    quantity: int
+
+
+class MarketplaceWarningResponse(BaseModel):
+    """A technical warning about a marketplace connection, for devs (T18.8, LQ1)."""
+
+    code: str = Field(
+        description="`tiktok_not_connected`, `tiktok_authorization_ending` (`days` left, "
+        "`since` = when it ends), `tiktok_sync_failing` (`since` = the last good run), "
+        "`no_tokopedia_orders` (`days` without one, `since` = the last one)."
+    )
+    days: Optional[float] = None
+    since: Optional[UTCDateTime] = None
+
+
+class OrderAttentionResponse(BaseModel):
+    """What needs somebody's attention among the orders (T18.8)."""
+
+    issues: List[OrderIssueResponse]
+    unmapped: List[UnmappedLineResponse]
+    warnings: List[MarketplaceWarningResponse] = Field(
+        description="Only for accounts with `marketplace.alerts` (devs); empty otherwise."
     )
 
 

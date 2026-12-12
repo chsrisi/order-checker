@@ -1,6 +1,6 @@
 """Batched order payloads (IMPLEMENTATION_PLAN T4.5, F-H2).
 
-``build_order_responses`` turns a list of loaded ``ShopeeOrder`` rows into API/WS payloads
+``build_order_responses`` turns a list of loaded ``MarketplaceOrder`` rows into API/WS payloads
 with a bounded number of queries: marketplace BOMs (2), standard BOMs (2 per BOM depth
 level), and warehouse items with their bins (2), independent of the number of orders.
 
@@ -20,17 +20,18 @@ tasks (``expand_lines``, V2_TASKS_DELTA R1.4, P-28). A BOM generalization plugs 
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Iterable, Optional
 
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
 from ..models import (
     BOMDetail,
-    BOMDetailMarketplace,
+    ListingBOMPart,
     BOMHeader,
-    BOMHeaderMarketplace,
-    ShopeeOrder,
+    ListingBOM,
+    MarketplaceOrder,
     ShopeeOrderInfoResponse,
     ShopeeOrderItemBOMResponse,
     ShopeeOrderRecipientResponse,
@@ -39,6 +40,14 @@ from ..models import (
 )
 
 Leaf = tuple[str, str, int, Optional[str]]  # sku, name, quantity, location
+
+ListingKey = tuple[str, str]  # source, listing id
+
+
+def listing_key(source: str, line) -> Optional[ListingKey]:
+    """What a sold line's BOM is stored under: its variant, or the listing without variants."""
+    listing_id = line.model_id or line.item_id
+    return (source, listing_id) if listing_id else None
 
 
 class _Catalog:
@@ -49,19 +58,19 @@ class _Catalog:
         self.items: dict[str, Optional[WarehouseItem]] = {}
         # sku -> [(component_sku, quantity_standard)], [] for an empty BOM, None for no BOM
         self.standard: dict[str, Optional[list[tuple[str, int]]]] = {}
-        # shopee_id -> (name, multiplier, [(component_sku, qty)]), None for no BOM
-        self.marketplace: dict[int, Optional[tuple[str, int, list[tuple[str, int]]]]] = {}
+        # (source, listing id) -> (name, multiplier, [(component_sku, qty)]), None for no BOM
+        self.marketplace: dict[ListingKey, Optional[tuple[str, int, list[tuple[str, int]]]]] = {}
 
-    def load_marketplace(self, ids: Iterable[int | None]) -> None:
-        missing = {i for i in ids if i and i not in self.marketplace}
+    def load_marketplace(self, keys: Iterable[ListingKey | None]) -> None:
+        missing = {k for k in keys if k and k not in self.marketplace}
         if not missing:
             return
         headers = self.db.execute(
-            select(BOMHeaderMarketplace).filter(BOMHeaderMarketplace.shopee_id.in_(missing))
+            select(ListingBOM).filter(tuple_(ListingBOM.source, ListingBOM.listing_id).in_(missing))
         ).scalars()
-        found: dict[int, tuple[str, int, list[tuple[str, int]]]] = {
-            h.shopee_id: (
-                h.item_name or f"Marketplace Item {h.shopee_id}",
+        found: dict[ListingKey, tuple[str, int, list[tuple[str, int]]]] = {
+            (h.source, h.listing_id): (
+                h.item_name or f"Marketplace Item {h.listing_id}",
                 h.quantity_standard or 1,
                 [],
             )
@@ -69,14 +78,16 @@ class _Catalog:
         }
         if found:
             details = self.db.execute(
-                select(BOMDetailMarketplace)
-                .filter(BOMDetailMarketplace.shopee_id.in_(list(found)))
-                .order_by(BOMDetailMarketplace.id)
+                select(ListingBOMPart)
+                .filter(tuple_(ListingBOMPart.source, ListingBOMPart.listing_id).in_(list(found)))
+                .order_by(ListingBOMPart.id)
             ).scalars()
             for d in details:
-                found[d.shopee_id][2].append((d.component_sku, d.quantity_standard or 1))
-        for i in missing:
-            self.marketplace[i] = found.get(i)
+                found[(d.source, d.listing_id)][2].append(
+                    (d.component_sku, d.quantity_standard or 1)
+                )
+        for key in missing:
+            self.marketplace[key] = found.get(key)
 
     def load_standard_closure(self, skus: Iterable[str]) -> None:
         """Load standard BOMs for ``skus`` and, level by level, for all their components."""
@@ -146,14 +157,14 @@ class _Catalog:
         name = (item.item_name if item else None) or fallback_name or sku
         return [(sku, name, qty, self._item_location(sku))]
 
-    def marketplace_leaves(self, shopee_id: int, qty: int) -> Optional[list[Leaf]]:
-        bom = self.marketplace.get(shopee_id)
+    def marketplace_leaves(self, key: ListingKey, qty: int) -> Optional[list[Leaf]]:
+        bom = self.marketplace.get(key)
         if bom is None:
             return None
         name, multiplier, children = bom
         total = qty * multiplier
         if not children:
-            mp_sku = f"MP:{shopee_id}"
+            mp_sku = f"MP:{key[1]}"
             return [(mp_sku, name, total, None)]
         leaves: list[Leaf] = []
         for child, quantity in children:
@@ -169,13 +180,13 @@ def _listing_name(raw) -> Optional[str]:
     return raw.item_name or raw.model_name
 
 
-def _components(order: ShopeeOrder, catalog: _Catalog) -> list[ShopeeOrderItemBOMResponse]:
+def _components(order: MarketplaceOrder, catalog: _Catalog) -> list[ShopeeOrderItemBOMResponse]:
     totals: dict[tuple[str, str, Optional[str]], int] = {}
     for raw in order.item_list or []:
         sku = raw.model_sku or raw.item_sku or ""
-        shopee_id = raw.model_id or raw.item_id
+        listing = listing_key(order.source, raw)
         qty = raw.model_quantity_purchased or 1
-        leaves = catalog.marketplace_leaves(shopee_id, qty) if shopee_id else None
+        leaves = catalog.marketplace_leaves(listing, qty) if listing else None
         if leaves is None:
             leaves = catalog.expand_line(sku, qty, _listing_name(raw))
         for leaf_sku, name, quantity, location in leaves:
@@ -222,10 +233,12 @@ def item_parts(
     return True, [(s, names[s], q) for s, q in totals.items()]
 
 
-def build_order_responses(db: Session, orders: list[ShopeeOrder]) -> list[ShopeeOrderResponse]:
+def build_order_responses(db: Session, orders: list[MarketplaceOrder]) -> list[ShopeeOrderResponse]:
     catalog = _Catalog(db)
     raws = [raw for order in orders for raw in order.item_list or []]
-    catalog.load_marketplace(raw.model_id or raw.item_id for raw in raws)
+    catalog.load_marketplace(
+        listing_key(order.source, raw) for order in orders for raw in order.item_list or []
+    )
     mp_children = [c for bom in catalog.marketplace.values() if bom for c, _ in bom[2]]
     raw_skus = [raw.model_sku or raw.item_sku or "" for raw in raws]
     catalog.load_standard_closure([*mp_children, *raw_skus])
@@ -237,6 +250,8 @@ def build_order_responses(db: Session, orders: list[ShopeeOrder]) -> list[Shopee
         responses.append(
             ShopeeOrderResponse(
                 order_sn=order.order_sn,
+                platform=order.platform,
+                delivery_option=order.delivery_option,
                 split_up=order.split_up,
                 status=order.status,
                 ship_by=order.ship_by,
@@ -254,3 +269,45 @@ def build_order_responses(db: Session, orders: list[ShopeeOrder]) -> list[Shopee
             )
         )
     return responses
+
+
+@dataclass(frozen=True)
+class UnmappedLine:
+    """An order line that resolves to no item (T18.8, CATALOG_DATA_DISCUSSION revision 2): no
+    listing BOM for it, and its SKU is neither an item nor a standard BOM. It shows by its
+    listing name and can't be picked."""
+
+    order_sn: str
+    platform: str
+    listing_id: Optional[str]
+    sku: Optional[str]
+    name: Optional[str]
+    quantity: int
+
+
+def unmapped_lines(db: Session, orders: list[MarketplaceOrder]) -> list[UnmappedLine]:
+    catalog = _Catalog(db)
+    pairs = [(order, raw) for order in orders for raw in order.item_list or []]
+    catalog.load_marketplace(listing_key(order.source, raw) for order, raw in pairs)
+    skus = [raw.model_sku or raw.item_sku or "" for _, raw in pairs]
+    catalog.load_standard_closure(skus)
+    catalog.load_items(skus)
+    found = []
+    for (order, raw), sku in zip(pairs, skus):
+        key = listing_key(order.source, raw)
+        bom = catalog.marketplace.get(key) if key is not None else None
+        if bom is not None and bom[2]:  # a listing BOM without parts resolves to nothing
+            continue
+        if sku and (catalog.items.get(sku) is not None or catalog.standard.get(sku) is not None):
+            continue
+        found.append(
+            UnmappedLine(
+                order_sn=order.order_sn,
+                platform=order.platform,
+                listing_id=key[1] if key else None,
+                sku=sku or None,
+                name=_listing_name(raw),
+                quantity=raw.model_quantity_purchased or 1,
+            )
+        )
+    return found

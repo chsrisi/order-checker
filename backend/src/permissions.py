@@ -26,6 +26,9 @@ class Perm(StrEnum):
     """Read the backend log in the console (T11.5)."""
     WAREHOUSE_IMPORT = "warehouse.import"
     """Import warehouse data from Excel (T11.6)."""
+    MARKETPLACE_ALERTS = "marketplace.alerts"
+    """See the marketplace connections' technical warnings: an unfamiliar platform, the
+    authorization ending, a failing sync, no Tokopedia orders (T18.8, MARKETPLACE_DELTA LQ1)."""
 
 
 # warehouse.import: admins too (DEV_SCOPE_DELTA round 3, DQ19).
@@ -42,6 +45,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
         Perm.ADMINS_MANAGE,
         Perm.AUDIT_READ,
         Perm.LOGS_READ,
+        Perm.MARKETPLACE_ALERTS,
     },
 }
 

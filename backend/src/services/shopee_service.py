@@ -19,7 +19,7 @@ from ..models import (
     OrderListT,
     ShpMassTrackingNumber,
     ShpOrderDetails,
-    ShopeeOrder,
+    MarketplaceOrder,
     ShopeeOrderResponse,
     WSMessageType,
 )
@@ -27,12 +27,15 @@ from ..timezone import SHOPEE_AUTO_SYNC_PAUSE, in_daily_window
 from ..permissions import Perm, has
 from . import queries, shopee_ip
 from .order_payload import build_order_responses
+from .tiktok import sync as tiktok_sync
 
 logger = logging.getLogger("backend.services.shopee")
 
-# What a Shopee order number looks like (YYMMDD + letters and digits). A scan that doesn't
-# match is never sent to Shopee by the claim lookup (P-57).
-ORDER_SN_SHAPE = re.compile(r"\d{6}[0-9A-Z]{2,26}")
+# What a Shopee order number looks like: YYMMDD + 8 letters and digits, 14 characters (F35,
+# P-281). A scan that doesn't match is never sent to Shopee by the claim lookup (P-57).
+ORDER_SN_SHAPE = re.compile(r"\d{6}[0-9A-Z]{8}")
+# Another marketplace's order number: TikTok Shop's are 18 digits, Shopee's 14 characters (F35).
+FOREIGN_ORDER_SN = re.compile(r"\d{15,}")
 # Shopee's answer for an order number it doesn't know (SHOPEE_CLAIM_DELTA CQ8).
 SHOPEE_NOT_FOUND_ERRORS = frozenset({"error_not_found"})
 
@@ -380,7 +383,20 @@ async def fetch_sns_for_status(status: str, time_from: int, now: int) -> list[st
 async def fetch_chunk_details(
     chunk: list[str],
 ) -> tuple[list[ShpOrderDetails], dict[str, tuple[str, str | None]], set[str]]:
-    """Worker to fetch details and tracking numbers for a chunk of 50 orders."""
+    """Worker to fetch details and tracking numbers for a chunk of 50 orders.
+
+    A number that can't be Shopee's is left out (P-272): one unknown number may fail the request
+    for the whole chunk. The callers already ask for Shopee's orders only; this is the last guard.
+    """
+    foreign = [sn for sn in chunk if FOREIGN_ORDER_SN.fullmatch(sn)]
+    if foreign:
+        logger.error(
+            "shopee_foreign_order_sn",
+            extra={"event": "shopee.foreign_order_sn", "order_sns": foreign},
+        )
+        chunk = [sn for sn in chunk if sn not in foreign]
+    if not chunk:
+        return [], {}, set()
     sn_str = ",".join(chunk)
 
     async with SHOPEE_SEMAPHORE:
@@ -455,13 +471,13 @@ async def fetch_chunk_details(
     return order_details_list, tracking_map, fail_pkgs
 
 
-def build_shopee_order_responses(orders: list[ShopeeOrder]) -> list[ShopeeOrderResponse]:
+def build_shopee_order_responses(orders: list[MarketplaceOrder]) -> list[ShopeeOrderResponse]:
     """Batched payloads for many orders (T4.5): bounded queries, independent of len(orders)."""
     with queries.get_db() as db:
         return build_order_responses(db, orders)
 
 
-def build_shopee_order_response(order: ShopeeOrder) -> ShopeeOrderResponse:
+def build_shopee_order_response(order: MarketplaceOrder) -> ShopeeOrderResponse:
     return build_shopee_order_responses([order])[0]
 
 
@@ -556,7 +572,7 @@ async def sync_shopee_orders(
                     if closed["outbound"]:
                         await conn_mgr.broadcast(WSMessageType.OUTBOUNDS, scope="admin")
                     for owner in sorted({*stale, *closed["owners"]}):  # V2_PICKING_DELTA Q81, Q83
-                        await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=owner)
+                        await conn_mgr.send_to_user(WSMessageType.ORDERS, username=owner)
                 if failures:  # partial sync: keep what arrived, never mark it complete
                     logger.warning(
                         "shopee_sync_partial",
@@ -587,9 +603,9 @@ async def sync_shopee_orders(
             )
 
         # Messaging systems
-        await conn_mgr.broadcast(WSMessageType.SHOPEE_ORDERS, scope="admin")
+        await conn_mgr.broadcast(WSMessageType.ORDERS, scope="admin")
         if username is not None:
-            await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=username)
+            await conn_mgr.send_to_user(WSMessageType.ORDERS, username=username)
 
         return await asyncio.to_thread(_orders_visible_to, username or "", scope)
 
@@ -641,11 +657,15 @@ def _log_lookup(order_sn: str, found: bool, **extra: Any) -> None:
 
 
 async def _claim_after_lookup(order_sn: str, username: str) -> bool:
-    """P-57: the database lacks the order; ask Shopee for it alone, store it, claim it.
+    """P-57: the database lacks the order; ask its marketplace for it alone, store it, claim it.
 
-    Runs under the sync lock, so it never races a sync storing the same order. Any Shopee
-    failure leaves the answer at 404 (logged), never a new status on ``acquire``.
+    The code's shape picks the marketplace (P-281): 14 characters starting with six digits
+    asks Shopee, 18 digits asks TikTok Shop, anything else asks nobody. Runs under that sync's
+    lock, so it never races a sync storing the same order. Any failure leaves the answer at
+    404 (logged), never a new status on ``acquire``.
     """
+    if tiktok_sync.ORDER_ID_SHAPE.fullmatch(order_sn):
+        return await _claim_after_tiktok_lookup(order_sn, username)
     if not ORDER_SN_SHAPE.fullmatch(order_sn):
         return False
     if cache_mgr.is_token_fatal():
@@ -696,8 +716,23 @@ async def _claim_after_lookup(order_sn: str, username: str) -> bool:
         claimed = active and await _claim(order_sn, username)
 
     for owner in stale:
-        await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=owner)
+        await conn_mgr.send_to_user(WSMessageType.ORDERS, username=owner)
     return claimed
+
+
+async def _claim_after_tiktok_lookup(order_id: str, username: str) -> bool:
+    """T18.6: the same for a TikTok Shop order, while its sync is on."""
+    async with tiktok_sync.lookup_lock():
+        if await _claim(order_id, username):  # a sync stored it while we waited
+            return True
+        found = await tiktok_sync.lookup_order(order_id)
+        # Only an order stored now and open is claimed; a shipped or cancelled one would be on
+        # nobody's list, so the worker sees "not found" as before.
+        return bool(
+            found
+            and found.status in queries.ACTIVE_ORDER_STATUSES
+            and await _claim(order_id, username)
+        )
 
 
 async def acquire_order(order_sn: str, username: str) -> None:
@@ -711,8 +746,8 @@ async def acquire_order(order_sn: str, username: str) -> None:
 
     cache_mgr.invalidate()
 
-    await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=username)
-    await conn_mgr.broadcast(WSMessageType.SHOPEE_ORDERS, scope="admin")
+    await conn_mgr.send_to_user(WSMessageType.ORDERS, username=username)
+    await conn_mgr.broadcast(WSMessageType.ORDERS, scope="admin")
 
 
 # --------------------------------------------------------------------- takeover (T12.4)
@@ -748,9 +783,9 @@ async def _transfer(order_sn: str, to: Optional[str], actor: str, action: str) -
         )
         cache_mgr.invalidate()
         for user in sorted({u for u in (previous, to) if u}):
-            await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=user)
+            await conn_mgr.send_to_user(WSMessageType.ORDERS, username=user)
             await conn_mgr.send_to_user(WSMessageType.PICK_ITEM_ENTRIES, username=user)
-        await conn_mgr.broadcast(WSMessageType.SHOPEE_ORDERS, scope="admin")
+        await conn_mgr.broadcast(WSMessageType.ORDERS, scope="admin")
         await conn_mgr.broadcast(WSMessageType.PICK_ITEM_ENTRIES, scope="admin")
     return {"order_sn": order_sn, "owner_user": to, "previous_owner": previous}
 

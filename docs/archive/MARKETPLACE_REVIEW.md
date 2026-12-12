@@ -1,8 +1,16 @@
 # Marketplace review: Tokopedia / TikTok Shop integration
 
-> **2026-12-05: active again** ([V2_DELTA](archive/V2_DELTA.md) Delta 18). The TikTok Shop
+> **Archived 2026-12-12**: step 18 (Tokopedia and TikTok Shop orders) is built; this was the review that started step 18.
+> A historical record, not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md);
+> the decisions still open (MQ8, MQ13) are in [MARKETPLACE_DELTA.md](../MARKETPLACE_DELTA.md), what was seen
+> in [MARKETPLACE_SANDBOX_FINDINGS.md](../MARKETPLACE_SANDBOX_FINDINGS.md), and pending work in [TODO.md](../../TODO.md).
+
+> **2026-12-05: active again** ([V2_DELTA](V2_DELTA.md) Delta 18). The TikTok Shop
 > developer approval came through, so real sandbox calls can be made. The "parked" notes
-> below are history; the integration itself stays v3 (Delta 17). Open items: [TODO.md](../TODO.md) §5.
+> below are history; the integration itself stays v3 (Delta 17). Open items: [TODO.md](../../TODO.md) §5.
+>
+> **2026-12-11: decisions are in [MARKETPLACE_DELTA.md](../MARKETPLACE_DELTA.md), which wins over
+> this file.**
 >
 > **Status: draft, not a focus.** Written 2026-11-26 as a first assessment and parked for the
 > maintainer's review. Not planned, no code changes. Checked against commit `30381c5`
@@ -15,8 +23,8 @@
 > is a separate future item (IMPLEMENTATION_PLAN §5).
 >
 > **2026-12-02 (V2_DELTA Delta 17): parked, v3**, together with the Shopee sync refactor
-> ([SHOPEE_SYNC_REVIEW.md](SHOPEE_SYNC_REVIEW.md)). Sandbox findings so far (docs only):
-> [MARKETPLACE_SANDBOX_FINDINGS.md](MARKETPLACE_SANDBOX_FINDINGS.md).
+> ([SHOPEE_SYNC_REVIEW.md](../SHOPEE_SYNC_REVIEW.md)). Sandbox findings so far (docs only):
+> [MARKETPLACE_SANDBOX_FINDINGS.md](../MARKETPLACE_SANDBOX_FINDINGS.md).
 
 ## 1. Summary
 

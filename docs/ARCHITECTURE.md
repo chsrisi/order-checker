@@ -148,8 +148,8 @@ server setting change to running apps live is still open (KNOWN_LIMITATIONS #3; 
 | --- | --- |
 | `auth` | users, refresh tokens |
 | `orders` | outbound scans/tags, pick entries/logs |
-| `shopee` | orders, packages, recipients, sold items |
-| `warehouse` | items, stock, stock logs, standard/marketplace BOMs |
+| `marketplace` | orders, packages, recipients, sold items |
+| `warehouse` | items, stock, stock logs, standard/listing BOMs |
 | `alembic` | migration version |
 
 Redis keys use these namespaces:

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { NCheckbox, NTag, NText, NTooltip } from 'naive-ui'
-import { isLate, livePackages, orderStateLabel, packageCoverage, pickupCode, progress, scansFor, skuLabel, type Order, type Outbound, type PickEntry } from '../../lib/orders'
+import MarketplaceMark from './MarketplaceMark.vue'
+import { isInstant, isLate, livePackages, orderStateLabel, packageCoverage, pickupCode, progress, scansFor, skuLabel, type Order, type Outbound, type PickEntry } from '../../lib/orders'
 import { formatShort } from '../../lib/time'
 import { useOrdersBoard } from '../../stores/ordersBoard'
 import ClaimActions from './ClaimActions.vue'
@@ -42,6 +43,7 @@ const p = computed(() => progress(props.order, props.picks))
 const code = computed(() => pickupCode(props.order))
 const done = computed(() => props.packed || props.ticked)
 const late = computed(() => isLate(props.order))
+const instant = computed(() => isInstant(props.order))
 const coverage = computed(() => (props.partly && props.scans ? packageCoverage(props.order, props.scans) : null))
 const mine = computed(() => (props.showScans && props.scans ? scansFor(props.order, props.scans) : []))
 const packages = computed(() => livePackages(props.order))
@@ -67,6 +69,8 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
           <NText v-if="code" type="error" strong>{{ code }}</NText>
         </div>
         <div class="line2">
+          <MarketplaceMark :platform="order.platform" />
+          <NTag v-if="instant" size="small" type="warning" :bordered="false" data-test="instant">{{ t('order.instant') }}</NTag>
           <NTag size="small" :type="stateType[p.state]" :bordered="false">{{ t('order.skuProgress', { state: orderStateLabel(p.state), done: p.touchedSkus, total: p.requiredSkus }) }}</NTag>
           <NTag v-if="packed" size="small" type="success" round>{{ t('order.packed') }}</NTag>
           <NTag v-else-if="partly" size="small" type="warning" round>
@@ -76,7 +80,7 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
           <NText depth="3"><WorkerDot :name="order.owner_user" />{{ order.owner_user ?? t('order.unclaimed') }}</NText>
           <NText depth="3">{{ t('order.shipBy', { date: formatShort(order.ship_by) }) }}</NText>
           <NTag v-if="late" size="small" type="error" :bordered="false" :title="t('order.lateTip')">{{ t('order.late') }}</NTag>
-          <NText v-if="order.shipping_carrier" depth="3">· {{ order.shipping_carrier }}</NText>
+          <NText v-if="order.shipping_carrier || order.delivery_option" depth="3">· {{ [order.shipping_carrier, order.delivery_option].filter(Boolean).join(' · ') }}</NText>
         </div>
         <NText v-if="order.recipient_address" depth="3" class="recipient">
           {{ order.recipient_address.name ?? '—' }} ({{ order.recipient_address.city ?? '—' }})

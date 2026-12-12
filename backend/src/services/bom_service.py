@@ -14,5 +14,5 @@ def get_standard_bom_node(
     return queries.get_standard_bom_node(sku, qty, is_not_primary_child)
 
 
-def get_marketplace_bom_node(shopee_id: int, qty: int = 1) -> Optional[dict]:
-    return queries.get_marketplace_bom_node(shopee_id, qty)
+def get_marketplace_bom_node(listing_id: str, qty: int = 1) -> Optional[dict]:
+    return queries.get_marketplace_bom_node(listing_id, qty)

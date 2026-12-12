@@ -492,6 +492,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/history/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get completed order history
+         * @description Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).
+         */
+        get: operations["get_orders_history_admin_history_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/history/outbound": {
         parameters: {
             query?: never;
@@ -520,10 +540,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get completed Shopee order history
-         * @description Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, and `q` over order SN, worker, tracking number and pickup code.
+         * Get completed order history
+         * @deprecated
+         * @description Old name of `/admin/history/orders` (T18.3).
          */
-        get: operations["get_shopee_orders_history_admin_history_shopee_orders_get"];
+        get: operations["get_orders_history_admin_history_shopee_orders_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -543,7 +564,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a warehouse workbook (dry run)
-         * @description Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `shopee_items`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.
+         * @description Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.
          */
         post: operations["upload_import_admin_imports_post"];
         delete?: never;
@@ -692,6 +713,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/order-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Orders that need attention
+         * @description Open issues of the marketplace syncs (an unfamiliar status, a bundle, no deadline, a number another marketplace owns, an open order the marketplace no longer returns) and the lines of open orders, from every marketplace, that resolve to no item. Ids are text. Accounts with `marketplace.alerts` (devs) also get the dev-only issues and the connection warnings.
+         */
+        get: operations["get_order_issues_admin_order_issues_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/order-tasks": {
         parameters: {
             query?: never;
@@ -706,6 +747,46 @@ export interface paths {
         get: operations["list_order_tasks_admin_order_tasks_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{order_sn}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a claimed order to another worker
+         * @description The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.
+         */
+        post: operations["reassign_admin_orders__order_sn__reassign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{order_sn}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release a claimed order
+         * @description The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.
+         */
+        post: operations["release_admin_orders__order_sn__release_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -827,9 +908,10 @@ export interface paths {
         put?: never;
         /**
          * Give a claimed order to another worker
-         * @description The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.
+         * @deprecated
+         * @description Old name of `/orders/{order_sn}/reassign`. The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.
          */
-        post: operations["reassign_admin_shopee_orders__order_sn__reassign_post"];
+        post: operations["old_reassign_admin_shopee_orders__order_sn__reassign_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -847,9 +929,10 @@ export interface paths {
         put?: never;
         /**
          * Release a claimed order
-         * @description The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.
+         * @deprecated
+         * @description Old name of `/orders/{order_sn}/release`. The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.
          */
-        post: operations["release_admin_shopee_orders__order_sn__release_post"];
+        post: operations["old_release_admin_shopee_orders__order_sn__release_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1244,6 +1327,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Synchronize active orders
+         * @description Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.
+         */
+        get: operations["get_orders_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/outbound/close": {
         parameters: {
             query?: never;
@@ -1272,10 +1375,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Synchronize active Shopee orders
-         * @description Synchronizes with Shopee, then returns active orders: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization.
+         * Synchronize active orders
+         * @deprecated
+         * @description Old name of `/orders`. Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.
          */
-        get: operations["get_shopee_orders_shopee_orders_get"];
+        get: operations["old_get_orders_shopee_orders_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1833,7 +1937,7 @@ export interface components {
              * Target
              * @enum {string}
              */
-            target: "items" | "stocks" | "bom" | "bom_marketplace" | "shopee_items" | "all";
+            target: "items" | "stocks" | "bom" | "bom_marketplace" | "all";
         };
         /** ContractRange */
         ContractRange: {
@@ -1946,14 +2050,14 @@ export interface components {
         ImportIssue: {
             /**
              * Code
-             * @description Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`. Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`.
+             * @description Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`, `id_stored_as_number`, `unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, `bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs involved). Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`.
              */
             code: string;
             /** Count */
             count: number;
             /**
              * Part
-             * @description `items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, `mp_details`, `shopee_items`, `bom`, `bom_marketplace`, or null
+             * @description `items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, `mp_details`, `bom`, `bom_marketplace`, or null
              */
             part: string | null;
             /**
@@ -2046,6 +2150,21 @@ export interface components {
              */
             next?: string | null;
         };
+        /**
+         * MarketplaceWarningResponse
+         * @description A technical warning about a marketplace connection, for devs (T18.8, LQ1).
+         */
+        MarketplaceWarningResponse: {
+            /**
+             * Code
+             * @description `tiktok_not_connected`, `tiktok_authorization_ending` (`days` left, `since` = when it ends), `tiktok_sync_failing` (`since` = the last good run), `no_tokopedia_orders` (`days` without one, `since` = the last one).
+             */
+            code: string;
+            /** Days */
+            days?: number | null;
+            /** Since */
+            since?: string | null;
+        };
         /** MessageResponse */
         MessageResponse: {
             /** Message */
@@ -2075,6 +2194,21 @@ export interface components {
             stock_location_mode: string;
         };
         /**
+         * OrderAttentionResponse
+         * @description What needs somebody's attention among the orders (T18.8).
+         */
+        OrderAttentionResponse: {
+            /** Issues */
+            issues: components["schemas"]["OrderIssueResponse"][];
+            /** Unmapped */
+            unmapped: components["schemas"]["UnmappedLineResponse"][];
+            /**
+             * Warnings
+             * @description Only for accounts with `marketplace.alerts` (devs); empty otherwise.
+             */
+            warnings: components["schemas"]["MarketplaceWarningResponse"][];
+        };
+        /**
          * OrderHolderResponse
          * @description Who holds an order after a takeover, release or reassign (T12.4).
          */
@@ -2085,6 +2219,52 @@ export interface components {
             owner_user?: string | null;
             /** Previous Owner */
             previous_owner?: string | null;
+        };
+        /**
+         * OrderIssueResponse
+         * @description One open issue of a marketplace sync (T18.8, P-279). Never buyer data.
+         */
+        OrderIssueResponse: {
+            /**
+             * Detail
+             * @description The status, field name or source the reason is about.
+             */
+            detail?: string | null;
+            /**
+             * First Seen
+             * Format: date-time
+             */
+            first_seen: string;
+            /**
+             * Last Seen
+             * Format: date-time
+             */
+            last_seen: string;
+            /**
+             * Order Sn
+             * @description The marketplace's order number, as text (TikTok: 18 digits).
+             */
+            order_sn: string;
+            /**
+             * Platform
+             * @description The stored order's platform, if stored.
+             */
+            platform?: string | null;
+            /**
+             * Reason
+             * @description `unknown_status`, `missing_deadline`, `missing_field`, `bundle`, `number_conflict`, `not_found`; for devs also `unknown_platform`.
+             */
+            reason: string;
+            /**
+             * Source
+             * @description The connection: `shopee` or `tiktok`.
+             */
+            source: string;
+            /**
+             * Stored
+             * @description False when the order couldn't be stored (no deadline).
+             */
+            stored: boolean;
         };
         /** OrderReassignRequest */
         OrderReassignRequest: {
@@ -2283,6 +2463,11 @@ export interface components {
         /** ShopeeOrderResponse */
         ShopeeOrderResponse: {
             /**
+             * Delivery Option
+             * @description The delivery speed the buyer chose, when the marketplace names it.
+             */
+            delivery_option?: string | null;
+            /**
              * Done
              * @default false
              */
@@ -2297,6 +2482,12 @@ export interface components {
             order_sn: string;
             /** Owner User */
             owner_user?: string | null;
+            /**
+             * Platform
+             * @description Where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`. Show an unfamiliar value as it is.
+             * @default shopee
+             */
+            platform: string;
             recipient_address?: components["schemas"]["ShopeeOrderRecipientResponse"] | null;
             /**
              * Ship By
@@ -2558,6 +2749,34 @@ export interface components {
              * @constant
              */
             token_type: "bearer";
+        };
+        /**
+         * UnmappedLineResponse
+         * @description A line of an open order that resolves to no item: no listing BOM, and its SKU is neither
+         *     an item nor a standard BOM (T18.8, CATALOG_DATA_DISCUSSION revision 2).
+         */
+        UnmappedLineResponse: {
+            /**
+             * Listing Id
+             * @description The variant (else listing) id, as text: TikTok's have 19 digits.
+             */
+            listing_id?: string | null;
+            /**
+             * Name
+             * @description The listing and variant name.
+             */
+            name?: string | null;
+            /** Order Sn */
+            order_sn: string;
+            /** Platform */
+            platform: string;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Sku
+             * @description The seller SKU the marketplace sent, if any.
+             */
+            sku?: string | null;
         };
         /**
          * UnrecordedPartResponse
@@ -3769,6 +3988,61 @@ export interface operations {
             };
         };
     };
+    get_orders_history_admin_history_orders_get: {
+        parameters: {
+            query?: {
+                /** @description Page size (newest first). */
+                limit?: number;
+                /** @description Rows to skip. */
+                offset?: number;
+                /** @description Closed at or after this time (inclusive). */
+                closed_from?: string | null;
+                /** @description Closed at or before this time (inclusive). */
+                closed_to?: string | null;
+                /** @description On or after this business day (YYYY-MM-DD). */
+                day_from?: string | null;
+                /** @description On or before this business day (YYYY-MM-DD). */
+                day_to?: string | null;
+                /** @description Case-insensitive substring search. */
+                q?: string | null;
+                /** @description Only orders from this platform (T18.9). */
+                platform?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopeeOrderResponse"][];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_outbound_history_admin_history_outbound_get: {
         parameters: {
             query?: {
@@ -3822,7 +4096,7 @@ export interface operations {
             };
         };
     };
-    get_shopee_orders_history_admin_history_shopee_orders_get: {
+    get_orders_history_admin_history_shopee_orders_get: {
         parameters: {
             query?: {
                 /** @description Page size (newest first). */
@@ -3839,6 +4113,8 @@ export interface operations {
                 day_to?: string | null;
                 /** @description Case-insensitive substring search. */
                 q?: string | null;
+                /** @description Only orders from this platform (T18.9). */
+                platform?: string | null;
             };
             header?: never;
             path?: never;
@@ -4227,6 +4503,35 @@ export interface operations {
             };
         };
     };
+    get_order_issues_admin_order_issues_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderAttentionResponse"];
+                };
+            };
+            /** @description Console account required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_order_tasks_admin_order_tasks_get: {
         parameters: {
             query?: {
@@ -4249,6 +4554,126 @@ export interface operations {
             };
             /** @description Admin scope required */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reassign_admin_orders__order_sn__reassign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_sn: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderReassignRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderHolderResponse"];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order (`order_not_found`) or worker (`worker_not_found`) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order already completed (`order_completed`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_admin_orders__order_sn__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_sn: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderHolderResponse"];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order not found (`order_not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order completed (`order_completed`) or has picks (`order_has_picks`) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4501,7 +4926,7 @@ export interface operations {
             };
         };
     };
-    reassign_admin_shopee_orders__order_sn__reassign_post: {
+    old_reassign_admin_shopee_orders__order_sn__reassign_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4563,7 +4988,7 @@ export interface operations {
             };
         };
     };
-    release_admin_shopee_orders__order_sn__release_post: {
+    old_release_admin_shopee_orders__order_sn__release_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -5613,6 +6038,51 @@ export interface operations {
             };
         };
     };
+    get_orders_orders_get: {
+        parameters: {
+            query?: {
+                refresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopeeOrderResponse"][];
+                };
+            };
+            /** @description Invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Shopee request failed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     close_outbound_period_outbound_close_post: {
         parameters: {
             query?: never;
@@ -5653,7 +6123,7 @@ export interface operations {
             };
         };
     };
-    get_shopee_orders_shopee_orders_get: {
+    old_get_orders_shopee_orders_get: {
         parameters: {
             query?: {
                 refresh?: boolean;

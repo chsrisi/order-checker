@@ -266,7 +266,7 @@ async def delete_user(username: str, actor: str = "admin") -> None:
     # deleted and its claimed orders released.
     await conn_mgr.broadcast(WSMessageType.PICK_ITEM_ENTRIES, scope="admin")
     await conn_mgr.broadcast(WSMessageType.OUTBOUNDS, scope="admin")
-    await conn_mgr.broadcast(WSMessageType.SHOPEE_ORDERS, scope="admin")
+    await conn_mgr.broadcast(WSMessageType.ORDERS, scope="admin")
     await conn_mgr.broadcast(WSMessageType.STOCKS)
 
 

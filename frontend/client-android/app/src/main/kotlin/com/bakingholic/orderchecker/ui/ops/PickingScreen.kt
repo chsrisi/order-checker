@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -357,7 +358,11 @@ private fun OrderCard(
             Column(Modifier.weight(1f).clickable(onClick = onSelect).padding(12.dp)) {
                 Text(code, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.ship_by, order.orderSn, order.shipBy.take(10)), style = MaterialTheme.typography.bodySmall)
-                Text(progressLabel(p).asString(), color = stateColor, fontWeight = FontWeight.SemiBold)
+                // The mark follows the progress line, or drops below it: an 18-digit id needs the title's width.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(progressLabel(p).asString(), color = stateColor, fontWeight = FontWeight.SemiBold)
+                    MarketplaceTag(order.platform)
+                }
             }
             if (onToggle != null) {
                 val toggleLabel = stringResource(if (expanded) R.string.hide_items else R.string.show_items, code)

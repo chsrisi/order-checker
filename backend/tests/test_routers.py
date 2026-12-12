@@ -16,7 +16,18 @@ from src.models import (
     StockCreate,
     UserAuth,
 )
-from src.routers import admin, admin_shopee, auth, bom, items, outbound, pick_items, shopee, stocks
+from src.routers import (
+    admin,
+    admin_shopee,
+    auth,
+    bom,
+    items,
+    orders,
+    outbound,
+    pick_items,
+    shopee,
+    stocks,
+)
 
 
 def actor(username="operator", scope="client", password_hash="hash"):
@@ -113,7 +124,7 @@ def test_admin_history_and_exports(monkeypatch):
     response = Response()
     assert admin.get_outbound_history(response, 500, 0, admin_user) == ["scan"]
     assert response.headers["X-Total-Count"] == "7"
-    assert admin.get_shopee_orders_history(Response(), 500, 0, admin_user) == ["built-order"]
+    assert admin.get_orders_history(Response(), 500, 0, admin_user) == ["built-order"]
     assert admin.export_scanned_items(admin_user).media_type == "text/csv"
     assert admin.export_stocks(admin_user).media_type == "text/csv"
 
@@ -251,10 +262,10 @@ async def test_outbound_router_create_read_and_close(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_shopee_router_operations(monkeypatch):
-    monkeypatch.setattr(shopee.shopee_service, "sync_shopee_orders", AsyncMock(return_value=[]))
-    monkeypatch.setattr(shopee.shopee_service, "acquire_order", AsyncMock())
-    assert await shopee.get_shopee_orders(False, actor()) == []
-    assert (await shopee.acquire_order("ORDER", actor()))["order_sn"] == "ORDER"
+    monkeypatch.setattr(orders.shopee_service, "sync_shopee_orders", AsyncMock(return_value=[]))
+    monkeypatch.setattr(orders.shopee_service, "acquire_order", AsyncMock())
+    assert await orders.get_orders(False, actor()) == []
+    assert (await orders.acquire_order("ORDER", actor()))["order_sn"] == "ORDER"
     shopee.cache_mgr.set_token_fatal(True)
     assert (
         "reset"
@@ -319,7 +330,7 @@ def test_bom_router_selectors(monkeypatch):
     monkeypatch.setattr(bom, "get_marketplace_bom_node", lambda value, *args: {"id": value})
     assert bom.get_bom_headers(actor("admin", "admin"))["standard"] == ["standard"]
     assert bom.get_bom_tree(" SKU ", None, 1, actor("admin", "admin")) == {"sku": "SKU"}
-    assert bom.get_bom_tree(None, 7, 1, actor("admin", "admin")) == {"id": 7}
+    assert bom.get_bom_tree(None, 7, 1, actor("admin", "admin")) == {"id": "7"}
     with pytest.raises(HTTPException) as exc:
         bom.get_bom_tree(None, None, actor("admin", "admin"))
     assert exc.value.status_code == 400

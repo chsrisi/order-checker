@@ -32,7 +32,7 @@ describe('orders board close review', () => {
   })
 })
 
-const order = (sn: string, extra: Partial<Order> = {}): Order => ({ order_sn: sn, ship_by: '2026-11-25T00:00:00Z', status: 'READY_TO_SHIP', done: false, ...extra })
+const order = (sn: string, extra: Partial<Order> = {}): Order => ({ order_sn: sn, platform: 'shopee', ship_by: '2026-11-25T00:00:00Z', status: 'READY_TO_SHIP', done: false, ...extra })
 
 describe('orders board jump to an order (T15.2)', () => {
   beforeEach(() => {
@@ -103,5 +103,24 @@ describe('orders board jump to an order (T15.2)', () => {
     board.tag = 'Morning'
     expect(board.reveal('A').cleared).toBe(false)
     expect(board.tag).toBe('Morning')
+  })
+})
+
+describe('orders board marketplace filter (T18.9)', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('lists the marketplaces, filters by one, and a jump clears it when it hides the order', () => {
+    const data = useOrders()
+    const board = useOrdersBoard()
+    data.orders = [order('S1'), order('579000000000000001', { platform: 'tokopedia' }), order('579000000000000002', { platform: 'tiktok_shop' })]
+    expect(board.platforms).toEqual(['shopee', 'tiktok_shop', 'tokopedia'])
+    board.platform = 'tokopedia'
+    expect(board.filtered.map((o) => o.order_sn)).toEqual(['579000000000000001'])
+    expect(board.filtersActive).toBe(true)
+    expect(board.reveal('S1')).toEqual({ found: true, cleared: true })
+    expect(board.platform).toBeNull()
+    board.platform = 'shopee'
+    board.clearFilters()
+    expect(board.platform).toBeNull()
   })
 })

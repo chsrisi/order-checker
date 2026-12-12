@@ -27,6 +27,7 @@ ADMIN_ROOT_PATHS = {
     "/.well-known/jwks.json",
     "/items/find",
     "/outbound/close",
+    "/orders",
     "/shopee/orders",
     "/shopee/reset-cache-state",
     "/meta",

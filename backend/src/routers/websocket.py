@@ -125,9 +125,9 @@ async def _serve(websocket: WebSocket, user) -> None:
                     username=user.username,
                 )
 
-            elif command == "get_shopee_orders":
+            elif command in ("get_orders", "get_shopee_orders"):  # the second is the old name
                 await conn_mgr.send_to_session(
-                    WSMessageType.SHOPEE_ORDERS,
+                    WSMessageType.ORDERS,
                     websocket=websocket,
                     username=user.username,
                 )

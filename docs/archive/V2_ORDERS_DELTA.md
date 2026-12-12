@@ -6,7 +6,7 @@
 
 This is the side discussion for the console Orders page redesign (planning flow step 3). The
 brainstorm is in [V2_ORDERS_SPEC.md](V2_ORDERS_SPEC.md) (§9–§13; called SPEC.md below, its name in Round 1), and the prototype is `prototypes/orders/admin-orders-r4.html`
-in this folder. The round 1 brief is [V2_UX.md](../V2_UX.md) §2.5, with decisions Q39–Q42 in
+in this folder. The round 1 brief is [V2_UX.md](V2_UX.md) §2.5, with decisions Q39–Q42 in
 [V2_DELTA.md](V2_DELTA.md) Delta 9.
 
 The code was checked against `0b20cf8` (`feat/v2-parity`, PR #6). Where this file and SPEC.md

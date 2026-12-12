@@ -2,6 +2,7 @@
 import { NButton, NInput, NRadioButton, NRadioGroup, NSelect, NSwitch, NText } from 'naive-ui'
 import { useOrders } from '../../stores/orders'
 import { useOrdersBoard } from '../../stores/ordersBoard'
+import { marketplaceName } from '../../lib/orders'
 import { t } from '../../i18n'
 
 /** The inline order filters (A3) and the count line. */
@@ -24,6 +25,16 @@ const board = useOrdersBoard()
       :placeholder="t('orders.filter.allCouriers')"
       clearable
       style="width: 180px"
+    />
+    <NSelect
+      v-if="board.platforms.length > 1 || board.platform"
+      v-model:value="board.platform"
+      size="small"
+      :options="board.platforms.map((p) => ({ label: marketplaceName(p), value: p }))"
+      :placeholder="t('orders.filter.allMarketplaces')"
+      clearable
+      style="width: 170px"
+      data-test="orders-marketplace"
     />
     <label class="switch"><NSwitch v-model:value="board.hideDone" size="small" /> {{ t('orders.filter.hideDone') }}</label>
     <NButton v-if="board.filtersActive" size="small" text type="primary" @click="board.clearFilters()">{{ t('orders.clearFilters') }}</NButton>

@@ -36,7 +36,7 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   cancel with picks, close a period). Actions that are easy to undo act at once with a toast
   (approve a device, log one out).
 - **One way to refresh: live data.** Lists follow the WebSocket events; no refresh buttons except
-  where the server work is explicit (Sync Shopee).
+  where the server work is explicit (Sync orders).
 
 ### 1.2 Scanner app
 
@@ -65,7 +65,9 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   (or scroll sideways when they are a secondary detail table) and filters stack full width.
   A page is checked at 390 px and at desktop width before it is done.
 - **Navigation:** a left sidebar on desktop, the same menu in a ☰ drawer on phones (one menu
-  definition, `src/nav.ts`; pages a role can't use are hidden).
+  definition, `src/nav.ts`; pages a role can't use are hidden). The menu ends with the
+  console's version (*Console 0.2.0* / *Konsol 0.2.0*); the Server page shows it beside the
+  server's.
 - **A page's main action** (New worker, New task, Enroll a device, New admin) is a solid
   `type="primary"` button; `secondary` tints are for row actions and toggles.
 - **Admins look at stock, they don't change it.** Stock changes come from the scanners.
@@ -121,6 +123,11 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   at the bottom. A search bar on top takes typing and scans (SN, pickup code, tracking number,
   SKU, name) and never picks. A tap on any line selects its order; a line with picks offers
   **Remove** → unassign, which returns the stock at once.
+- **Marketplace** (T18.10): every order card here and every order row in Tasks names where the
+  buyer ordered (*Shopee*, *Tokopedia*, *TikTok Shop*, outlined in its colour as in the console;
+  an unfamiliar one in grey as it came) after the progress line, dropping below it when the line
+  is full: an 18-digit TikTok id needs the title's whole width on the MT67. An older server
+  that doesn't send `platform` shows *Shopee*.
 
 ### 2.4 Outbound
 
@@ -208,6 +215,21 @@ The account menu has Theme and Language.
 
 ### 3.4 Orders
 
+- **Needs attention** (T18.8), above the tabs at every width: devs first get red alerts about the
+  marketplace connections; then, for every console account while something blocks an order, one
+  amber banner (*Orders need attention: n orders can't go ahead as they are · sync problems ·
+  lines that match no item*) with *Show*. The list is cards in a wrapping grid (one column on a
+  phone): order number, marketplace, what is wrong, since when; for a line, its listing name,
+  quantity, SKU and listing id, and a hint on how to fix it.
+- **Marketplace** (T18.9): every order card, paired row and history row carries a small outlined
+  mark in the marketplace's colour (Shopee, Tokopedia, TikTok Shop; an unfamiliar one in grey, as
+  it came). The marketplace filter appears beside the courier filter once the ongoing orders come
+  from two marketplaces; History → Orders done has its own (scans and days have no marketplace).
+  An instant or same-day order shows an *Instant / same day* tag: the delivery option says so
+  (Tokopedia's "Instant", "Same day economy", "Same-day delivery", "Same Day 8 hours"), or the
+  courier name does (Shopee's "SPX Instant", "Anteraja Sameday"); hyphens count as spaces. The
+  card shows the delivery option after the courier.
+
 - **Desktop, Ongoing:** paired rows: each ongoing order beside the open scans that pack it; scans
   that match no order first (*⚠ Scans with no ongoing order*); empty slots say why. Inline filter
   chips; a footer with the counts. The old *two lists* layout and its switch are gone (removed
@@ -223,7 +245,8 @@ The account menu has Theme and Language.
 - **History:** *By day* · *By close* · *Orders done* · *Closed scans*, one server-side search
   (from 2 characters, `/` focuses, Esc clears), a date range, *Load more*; an exact SN, tracking
   number or label answers "did it leave?".
-- Sync Shopee on demand; the server also syncs every `SHOPEE_AUTO_SYNC_SECONDS`, resting
+- *Sync orders* on demand (Shopee, and TikTok Shop / Tokopedia while its sync is on; the button
+  said *Sync Shopee* before T18.9); the server also syncs every `SHOPEE_AUTO_SYNC_SECONDS`, resting
   21:00–06:00.
 
 ### 3.5 Tasks

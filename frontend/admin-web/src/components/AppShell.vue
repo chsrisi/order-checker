@@ -29,6 +29,7 @@ import { dashboard, visibleGroups, type NavPage } from '../nav'
 import { useIsMobile } from '../lib/useIsMobile'
 import { themeModes, useTheme, type ThemeMode } from '../lib/theme'
 import { languages, t, useLanguage, type Key, type Lang } from '../i18n'
+import { CONSOLE_VERSION } from '../lib/version'
 
 const session = useSession()
 const live = useLive()
@@ -125,8 +126,9 @@ async function onAccount(key: string) {
       </div>
     </NLayoutHeader>
     <NLayout has-sider class="body">
-      <NLayoutSider v-if="!mobile" bordered :width="210">
+      <NLayoutSider v-if="!mobile" bordered :width="210" content-style="display: flex; flex-direction: column; min-height: 100%">
         <NMenu :options="menu" :value="active" />
+        <NText depth="3" class="version" data-test="console-version">{{ t('shell.version', { version: CONSOLE_VERSION }) }}</NText>
       </NLayoutSider>
       <NLayoutContent :content-style="{ padding: mobile ? '12px' : '20px' }">
         <ShopeeIpBanner v-if="account.can('shopee.ip')" />
@@ -134,8 +136,9 @@ async function onAccount(key: string) {
       </NLayoutContent>
     </NLayout>
     <NDrawer v-model:show="drawer" placement="left" :width="260">
-      <NDrawerContent title="Order Checker" body-content-style="padding: 0">
+      <NDrawerContent title="Order Checker" body-content-style="padding: 0; display: flex; flex-direction: column; min-height: 100%">
         <NMenu :options="menu" :value="active" />
+        <NText depth="3" class="version" data-test="console-version">{{ t('shell.version', { version: CONSOLE_VERSION }) }}</NText>
       </NDrawerContent>
     </NDrawer>
   </NLayout>
@@ -158,5 +161,10 @@ async function onAccount(key: string) {
 }
 .body {
   height: calc(100% - 48px);
+}
+.version {
+  margin-top: auto;
+  padding: 12px 20px;
+  font-size: 12px;
 }
 </style>

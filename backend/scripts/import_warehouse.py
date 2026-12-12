@@ -5,11 +5,11 @@ DQ7-DQ9; replaces ``docs/archive/legacy/db_helper.py``).
         python -m scripts.import_warehouse /data/imports/master.xlsx items [--seed] [--apply]
 
 A dry run unless ``--apply``: the same checks and counts, nothing written. Targets: ``items``,
-``stocks``, ``bom``, ``bom_marketplace``, ``shopee_items``, ``all`` (the legacy aliases such as
+``stocks``, ``bom``, ``bom_marketplace``, ``all`` (the legacy aliases such as
 ``mp`` or ``msbarang`` work too). ``--seed`` replaces the tables the workbook has sheets for;
 outside development a seed apply also needs ``--confirm <target>``. ``--sheet part=Name`` picks
-a sheet by hand (parts: items, stocks, bom_headers, bom_details, mp_headers, mp_details,
-shopee_items). ``--json`` prints the report the console shows. Exit code 1 when it found errors.
+a sheet by hand (parts: items, stocks, bom_headers, bom_details, mp_headers, mp_details).
+``--json`` prints the report the console shows. Exit code 1 when it found errors.
 The same service as Warehouse → Import in the console; audited with actor ``cli``.
 """
 

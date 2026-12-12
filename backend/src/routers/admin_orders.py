@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Path
 from ..dependencies import require_admin
 from ..models import ORDER_SN_MAX_LENGTH, OrderHolderResponse, OrderReassignRequest, User
 from ..services import shopee_service
+from .old_names import old_names
 
 orders_router = APIRouter(tags=["admin · orders"])
 
@@ -19,7 +20,7 @@ NOT_FOUND = {404: {"description": "Order not found (`order_not_found`)"}}
 
 
 @orders_router.post(
-    "/shopee/orders/{order_sn}/release",
+    "/orders/{order_sn}/release",
     response_model=OrderHolderResponse,
     summary="Release a claimed order",
     description=(
@@ -40,7 +41,7 @@ async def release(order_sn: OrderSn, current_user: User = Depends(require_admin)
 
 
 @orders_router.post(
-    "/shopee/orders/{order_sn}/reassign",
+    "/orders/{order_sn}/reassign",
     response_model=OrderHolderResponse,
     summary="Give a claimed order to another worker",
     description=(
@@ -57,3 +58,6 @@ async def reassign(
     order_sn: OrderSn, body: OrderReassignRequest, current_user: User = Depends(require_admin)
 ):
     return await shopee_service.reassign_order(order_sn, body.username, current_user.username)
+
+
+old_orders_router = old_names(orders_router, "/orders", "/shopee/orders")

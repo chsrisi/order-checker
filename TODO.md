@@ -1,9 +1,10 @@
 # TODO
 
 Everything that is **pending**: not done, not accepted, or not decided. Collected when v2 closed
-(2026-12-05, V2_DELTA Delta 18) from the plan's tracker (`docs/IMPLEMENTATION_PLAN.md` §7), its
-backlog (§5), the device-day checklist, every delta's open questions and the reviews. For the
-maintainer to review.
+(2026-12-05, V2_DELTA Delta 18) from the plan's tracker, its backlog, the device-day checklist,
+every delta's open questions and the reviews. For the maintainer to review. Planned tasks that are
+still open are in `docs/IMPLEMENTATION_PLAN.md` §2 (only open tasks stay there; done ones are in
+its dated archives).
 
 Rules for this file:
 
@@ -20,7 +21,7 @@ Rules for this file:
 
 Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracker-rows) ·
 [3. Acceptance waits](#3-acceptance-waits) · [4. Open questions](#4-open-questions) ·
-[5. Active work](#5-active-work-not-planned) · [6. Parked](#6-parked) ·
+[5. Active work](#5-active-work) · [6. Parked](#6-parked) ·
 [7. Backlog](#7-backlog)
 
 ---
@@ -37,13 +38,11 @@ release. If the server's `.env` has a `TUNNEL_IP_RANGE` line, remove it. Checkli
       (release branch → `dev`) and #73 (`dev` → `master`) merged, tag `v0.11.1` on `63100b0`.
 - [ ] **Deploy** with the tunnel override; smoke test in the runbook section.
 
-**Next release** (not versioned yet; fixes from the review of the Sonnet commits, 2026-12-07):
-
-- `compose.tunnel.yaml` pins `server` (`.2`) and `admin-web` (`.3`) on the `tunnel` network, next
-  to cloudflared (`.6`). **Deploy note for its runbook section:** the running containers hold
-  `.2`/`.3` in either order, so run `docker compose -f compose.yaml -f compose.prod.yaml -f
-  compose.tunnel.yaml down` before `up -d` (brief reconnect), then
-  `docker network inspect backend_tunnel` shows server `.2`, admin-web `.3`, cloudflared `.6`.
+**Next release: v3 = v1.0.0** (step 18 on `feat/marketplace-tables`, not pushed; backend
+1.0.0, console 0.2.0; scanner app 3.0.0 / versionCode 11, published later).
+Three migrations; staged switch-on in `docs/DEPLOY_RUNBOOK.md` §4 "v3", which also carries the
+fixed tunnel addresses (`server` `.2`, `admin-web` `.3`: `down` before `up -d`). What it waits
+for: §5.
 
 **v0.10.0 and v0.11.0 are deployed** (2026-12-07): the tunnel runs with cloudflared at `.6`,
 Android 2.6.0 is published, the Cloudflare client secret is a file secret, the domain access
@@ -63,9 +62,8 @@ windows:
 
 ## 2. Open tracker rows
 
-Rows of `docs/IMPLEMENTATION_PLAN.md` §7 whose status is not plain `done`, and `done` rows whose
-notes still name something open, grouped by what they wait for. What is left, in short; the
-row has the detail.
+The rows of `docs/IMPLEMENTATION_PLAN.md` §2 (the active tracker), grouped by what they wait
+for. What is left, in short; the plan has the detail.
 
 ### 2.1 To close or decide
 
@@ -74,7 +72,7 @@ Close it, or say what keeps it open.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T6.15 | in progress | T6.15d Finder round 1: V2_STOCK_DELTA round 3 decided the Finder tray (T13.4) *is* Finder round 1 ✔? Also folded into T6.11/T6.15 and never ticked item by item: the old backlog's "Client v2" list (unlimited reconnect backoff F-H8, URL-encoded queries, WS frames parsed by `type`, no Register button, `/meta`, a typed client, resolved SKUs in the over-quantity warning, orders cleared on logout). Close the row. |
+| T6.15 | doing | T6.15d Finder round 1: V2_STOCK_DELTA round 3 decided the Finder tray (T13.4) *is* Finder round 1 ✔? Also folded into T6.11/T6.15 and never ticked item by item: the old backlog's "Client v2" list (unlimited reconnect backoff F-H8, URL-encoded queries, WS frames parsed by `type`, no Register button, `/meta`, a typed client, resolved SKUs in the over-quantity warning, orders cleared on logout). Close the row. |
 
 ### 2.2 Waiting for a check on the server
 
@@ -84,7 +82,8 @@ Run by the maintainer after the release is deployed (§3 "On the server").
 |---|---|---|
 | T11.4 | built, acceptance open | A real Shopee code exchange; whether Shopee accepts the console URL as `redirect`. |
 | T11.6 | built, acceptance open | Your dry run of an import on a copy of real data before the first apply. |
-| T12.1 | done | Accept open: on the server, claim a made-up SN (404, one `shopee.claim_lookup` `found: false`); later, an order older than 2 days. |
+| T18.7 | built, acceptance open | The same dry run, with the real workbook and the import's new checks (`MarketPlace` column). |
+| T12.1 | built, acceptance open | Accept open: on the server, claim a made-up SN (404, one `shopee.claim_lookup` `found: false`); later, an order older than 2 days. |
 
 ### 2.3 Waiting for your UX acceptance
 
@@ -94,11 +93,15 @@ A look in the console or on the emulator.
 |---|---|---|
 | T13.8 | built, acceptance open (build 9) | Your UX acceptance, then the floor trial on the MT67 with `WAREHOUSE_MAP` on. Not built: the optional *Full map* screen (MQ1). |
 
-### 2.4 Waiting for v3
+| T17.6 | doing | Console Finder tray: your UX acceptance at both widths after the v0.11.1 deploy (§5). |
+
+### 2.4 Waiting for v3, or for device day
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T7.11 | todo | Retire the Flutter admin: waits for the v1 retirement, now with v3 (Delta 18). |
+| T7.11 | todo | Retire the Flutter admin: waits for the v1 clean-up, after v3 (MARKETPLACE_DELTA Round 10). |
+| T18.12 | doing | The v3 switch-on stages, each on your go-ahead (§5). |
+| T18.11 | blocked | MQ8: a real Tokopedia label, next device day. |
 
 ## 3. Acceptance waits
 
@@ -109,12 +112,14 @@ The same waits as §2, grouped by where they happen.
 Device day 2 is done (2026-12-06; checklist archived, `docs/archive/V2_DEVICE_DAY_TODO.md`).
 
 - [ ] The map (T13.8): UX acceptance, then the floor trial once `WAREHOUSE_MAP` is on.
+- [ ] MQ8 / T18.11: a photo or scan of a real Tokopedia label (ideally one per courier, J&T Cargo
+      first).
 
 ### On the server (maintainer)
 
 - [ ] T13.5/T13.6: layout files copied to `data/warehouse/` (2026-12-05); still to check on the
       screens: the labels and floors (console Stock & finder, the Finder tray).
-- [ ] T11.6: import dry run on a copy.
+- [ ] T11.6 / T18.7: import dry run on a copy, with the real workbook.
 - [ ] T11.4: a real Shopee code exchange.
 - [ ] T12.1: claim a made-up SN.
 - [ ] CQ9 (§4): the two-SN probe.
@@ -138,23 +143,31 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 | Q22 | Newland broadcast scan API | Later, optional; wedge stays | V2_DELTA |
 | Q43 | "Disable worker" that keeps history | Kept as is; needs an additive column | V2_DELTA |
 | Q84 | Finder: who uses it and for what (F1) | The tray answered most of it; ask operators | V2_DELTA, V2_UX §3.1 |
+| MQ8 | What does a Tokopedia label carry: the order id as a barcode? | Until known, operators type the 18-digit order id; T18.11 waits | MARKETPLACE_DELTA |
+| MQ13 | Should the sync respect partly cancelled lines? | Cancelled lines are left out of the quantity; revisit with the Shopee sync refactor, once it is seen to happen | MARKETPLACE_DELTA |
 | UX-T6, T7 | Count screen: skip the location scan? Task screens iterated once used | No for now; revisit after use | V2_UX §2.9, V2_TASKS_DELTA |
-| Marketplace | Is the integration still v3 (Delta 17), now that the review and sandbox continue (Delta 18)? | v3 | V2_DELTA Delta 18 |
 
-## 5. Active work (not planned)
+## 5. Active work
 
-- **Marketplace review and sandbox (resumed, Delta 18).** The TikTok Shop developer approval is
-  in. Next: real sandbox calls with the harness (`tools/marketplace-sandbox/`), ticking
-  MARKETPLACE_SANDBOX_SPEC §4–§5 and filling MARKETPLACE_SANDBOX_FINDINGS (still ❓ there:
-  dead refresh token behaviour, real `product_id`/`sku_id` values, the status when the
-  tracking number appears, which `district_info` level is the city). Then MARKETPLACE_REVIEW §5
-  questions MQ1–MQ6 and SQ1–SQ6 as a delta round. Label findings feed the barcode-rules spec.
+- **Tokopedia and TikTok Shop orders (v3, step 18): built, not live.** Closed out 2026-12-12
+  (T18.1–T18.10, T18.12's runbook, T18.13; branch `feat/marketplace-tables`, not pushed).
+  Pending:
+  - the release v1.0.0 (versions are set: backend 1.0.0, console 0.2.0, scanner app 3.0.0 /
+    versionCode 11, published at switch-on stage 6): release branch and PRs;
+  - the maintainer's dry run of the real workbook with the import's new checks (T18.7);
+  - SKUs: 6 Shopee listings without a SKU or BOM, up to 34 TikTok Shop / Tokopedia listings
+    without a SKU;
+  - the switch-on stages (DEPLOY_RUNBOOK "v3"), each on the maintainer's go-ahead;
+  - T18.11 and MQ8 (can a Tokopedia label be claimed), next device day; MQ13 (§4);
+  - still unseen live (MARKETPLACE_SANDBOX_FINDINGS): dead refresh token behaviour,
+    `PARTIALLY_SHIPPING`, rate limits, unpaid and bundle orders. Once these and MQ8 are
+    settled, MARKETPLACE_DELTA and the findings move to `docs/archive/` too.
 
-- **Console Finder tray in Stock & finder** (built 2026-12-06, T17.1–T17.5; **waiting for the
-  maintainer's UX acceptance** at both widths; on the server it **does not show up** (2026-12-07,
-  §1) and it is not checked on a phone; then T17.6 closes it: archive
-  `docs/CONSOLE_FINDER_TRAY_SPEC.md` and `_DELTA.md`, remove this item and the backlog row
-  "A map in the console"). Ships in v0.11.0.
+- **Console Finder tray in Stock & finder** (built 2026-12-06, T17.1–T17.5, shipped in v0.11.0;
+  **waiting for the maintainer's UX acceptance** at both widths). On the server it did not show
+  up (2026-12-07): the `/v2` proxy fix goes out with the v0.11.1 deploy (§1); not checked on a
+  phone yet. Then T17.6 closes it: archive `docs/CONSOLE_FINDER_TRAY_SPEC.md` and `_DELTA.md`,
+  remove this item and the backlog row "A map in the console".
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:
@@ -168,22 +181,24 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 
 ## 6. Parked
 
-### v3 (with the v1 retirement, Delta 18)
+### v3, and the v1 clean-up after it
 
-- **Retire v1** at the v3 release: the root operator routes and their contract tests, the Flutter
+- **Retire v1** after the v3 release (MARKETPLACE_DELTA Round 10; operations already use only
+  v2): the old order route, command and frame names kept in v3 (P-283), the root operator routes and their contract tests, the Flutter
   operator client (`frontend/client/`), the Flutter admin (T7.11, `frontend/admin/`), the console
   moving from `/console/` to `/` (Delta 15), and the versioning leftovers (KNOWN_LIMITATIONS #8
   "Cleanup when v1 is sunset": `api_version`, `config.API_VERSION`, `API_VERSION`).
+- **Old order names** (T18.3): remove `routers/old_names.py`, `OLD_FRAME_NAMES` and
+  `get_shopee_orders`, once every scanner runs the v3 app (its older versions call them).
 - **Picking clean-up at v1 retirement** (V2_PICKING_DELTA R1.4): stop the last v1 device, run
   `scripts.release_unassigned_picks --confirm`; `pick_item_entries.order_sn NOT NULL` and unique
   `(order_sn, sku)`; remove the v1 `/pick-items` routes and `move_pick_quantity`; rename the table
   and `pick_item_entries_update`; remove admin order work on root routes (Q74); remove the release
   script and the v1 lock caveat.
-- **Marketplace integration** (Tokopedia / TikTok Shop; Delta 17, see §4 "Marketplace").
 - **Shopee sync refactor** (SHOPEE_SYNC_REVIEW S2–S12, SR1–SR7; RR4): measure first, incremental
   sync, KNOWN_LIMITATIONS #17, one sync loop shared with TikTok (S12). S5 is done (T12.1).
 - **Tasks BOM review** (V2_TASKS_DELTA T13): no BOM generalization pulled forward; review with
-  the marketplace milestone.
+  the marketplace milestone. Due now: step 18 keyed listing BOMs by `(source, listing_id)`.
 
 ### Parked until something else happens
 
@@ -195,11 +210,11 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 
 ## 7. Backlog
 
-Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by area.
+Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs, by area.
 
 ### Devices and the Android app
 
-- **Operations phones as devices, camera scanning** (plan §5; DC12, DC14): own spec; CameraX +
+- **Operations phones as devices, camera scanning** (plan §5, now in the plan archive; DC12, DC14): own spec; CameraX +
   `zxing-cpp` recommended (no Play Services), alternative ML Kit bundled; phone layouts; a phone
   on mobile data uses the domain (live since 2026-12-06).
 - **Stockkeeping "not on the map" warning** (V2_UX §2.10, ex T6.26): when a layout is loaded, a
@@ -221,12 +236,14 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
   catalog SKU for no-SKU lines).
 - **Show automatic closes in History** (Q55: logged only; needs an additive column).
 - **Shopee order list step can miss orders** (KNOWN_LIMITATIONS #18, countermeasure not applied).
-- **Admin shortfall / reconciliation report** (plan §5, Q5).
+- **Admin shortfall / reconciliation report** (plan §5, now in the plan archive, Q5).
 - **Headless shipping-label printing** (proof of concept done 2026-12-06, operational use
   parked): can a label be printed without the seller dashboard? Findings:
   `docs/LABEL_PRINTING_FINDINGS.md`; the barcode facts feed MARKETPLACE_SANDBOX_SPEC §5.4. Needs
   its own spec if it goes ahead.
-- **Barcode rules as configuration** (V2_ORDERS_SPEC §12; Delta 13): before marketplaces and UOM.
+- **Barcode rules as configuration** (V2_ORDERS_SPEC §12; Delta 13). Step 18 went without them
+  (P-281: the server tells a code's marketplace by its shape); revisit if a label needs a rule
+  (MQ8).
 - Orders spec ideas for later (V2_ORDERS_SPEC): "last synced" time, a per-device default for
   card expansion, keeping a moved card in place until the next interaction.
 
@@ -255,7 +272,7 @@ Not scheduled. Moved from `docs/IMPLEMENTATION_PLAN.md` §5 and the specs, by ar
 
 ### Backend, operations and infrastructure
 
-- **Shopee sync off the request path** (plan §5): auto-sync runs in the background; a requested
+- **Shopee sync off the request path** (plan §5, now in the plan archive): auto-sync runs in the background; a requested
   sync still runs on the request path. With the sync refactor (§6).
 - **Multi-worker readiness**: Redis pub/sub fan-out and a distributed sync lock for the Shopee fetch (ARCHITECTURE; the database upsert is already serialized by an advisory lock).
 - **Push server setting changes to the apps live** (KNOWN_LIMITATIONS #3; `/v2/meta` and the

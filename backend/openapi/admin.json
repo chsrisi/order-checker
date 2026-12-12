@@ -1151,7 +1151,6 @@
               "stocks",
               "bom",
               "bom_marketplace",
-              "shopee_items",
               "all"
             ],
             "title": "Target",
@@ -1409,7 +1408,7 @@
       "ImportIssue": {
         "properties": {
           "code": {
-            "description": "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`. Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`.",
+            "description": "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`, `id_stored_as_number`, `unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, `bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs involved). Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`.",
             "title": "Code",
             "type": "string"
           },
@@ -1426,7 +1425,7 @@
                 "type": "null"
               }
             ],
-            "description": "`items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, `mp_details`, `shopee_items`, `bom`, `bom_marketplace`, or null",
+            "description": "`items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, `mp_details`, `bom`, `bom_marketplace`, or null",
             "title": "Part"
           },
           "values": {
@@ -1604,6 +1603,44 @@
         "title": "LogPage",
         "type": "object"
       },
+      "MarketplaceWarningResponse": {
+        "description": "A technical warning about a marketplace connection, for devs (T18.8, LQ1).",
+        "properties": {
+          "code": {
+            "description": "`tiktok_not_connected`, `tiktok_authorization_ending` (`days` left, `since` = when it ends), `tiktok_sync_failing` (`since` = the last good run), `no_tokopedia_orders` (`days` without one, `since` = the last one).",
+            "title": "Code",
+            "type": "string"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "MarketplaceWarningResponse",
+        "type": "object"
+      },
       "MessageResponse": {
         "properties": {
           "message": {
@@ -1660,6 +1697,40 @@
         "title": "MetaResponse",
         "type": "object"
       },
+      "OrderAttentionResponse": {
+        "description": "What needs somebody's attention among the orders (T18.8).",
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/OrderIssueResponse"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "unmapped": {
+            "items": {
+              "$ref": "#/components/schemas/UnmappedLineResponse"
+            },
+            "title": "Unmapped",
+            "type": "array"
+          },
+          "warnings": {
+            "description": "Only for accounts with `marketplace.alerts` (devs); empty otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceWarningResponse"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "issues",
+          "unmapped",
+          "warnings"
+        ],
+        "title": "OrderAttentionResponse",
+        "type": "object"
+      },
       "OrderHolderResponse": {
         "description": "Who holds an order after a takeover, release or reassign (T12.4).",
         "properties": {
@@ -1694,6 +1765,75 @@
           "order_sn"
         ],
         "title": "OrderHolderResponse",
+        "type": "object"
+      },
+      "OrderIssueResponse": {
+        "description": "One open issue of a marketplace sync (T18.8, P-279). Never buyer data.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The status, field name or source the reason is about.",
+            "title": "Detail"
+          },
+          "first_seen": {
+            "format": "date-time",
+            "title": "First Seen",
+            "type": "string"
+          },
+          "last_seen": {
+            "format": "date-time",
+            "title": "Last Seen",
+            "type": "string"
+          },
+          "order_sn": {
+            "description": "The marketplace's order number, as text (TikTok: 18 digits).",
+            "title": "Order Sn",
+            "type": "string"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stored order's platform, if stored.",
+            "title": "Platform"
+          },
+          "reason": {
+            "description": "`unknown_status`, `missing_deadline`, `missing_field`, `bundle`, `number_conflict`, `not_found`; for devs also `unknown_platform`.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "source": {
+            "description": "The connection: `shopee` or `tiktok`.",
+            "title": "Source",
+            "type": "string"
+          },
+          "stored": {
+            "description": "False when the order couldn't be stored (no deadline).",
+            "title": "Stored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "order_sn",
+          "reason",
+          "first_seen",
+          "last_seen",
+          "stored"
+        ],
+        "title": "OrderIssueResponse",
         "type": "object"
       },
       "OrderReassignRequest": {
@@ -2158,6 +2298,18 @@
       },
       "ShopeeOrderResponse": {
         "properties": {
+          "delivery_option": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The delivery speed the buyer chose, when the marketplace names it.",
+            "title": "Delivery Option"
+          },
           "done": {
             "default": false,
             "title": "Done",
@@ -2203,6 +2355,12 @@
               }
             ],
             "title": "Owner User"
+          },
+          "platform": {
+            "default": "shopee",
+            "description": "Where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`. Show an unfamiliar value as it is.",
+            "title": "Platform",
+            "type": "string"
           },
           "recipient_address": {
             "anyOf": [
@@ -2942,6 +3100,66 @@
           "refresh_token"
         ],
         "title": "Token",
+        "type": "object"
+      },
+      "UnmappedLineResponse": {
+        "description": "A line of an open order that resolves to no item: no listing BOM, and its SKU is neither\nan item nor a standard BOM (T18.8, CATALOG_DATA_DISCUSSION revision 2).",
+        "properties": {
+          "listing_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The variant (else listing) id, as text: TikTok's have 19 digits.",
+            "title": "Listing Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The listing and variant name.",
+            "title": "Name"
+          },
+          "order_sn": {
+            "title": "Order Sn",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The seller SKU the marketplace sent, if any.",
+            "title": "Sku"
+          }
+        },
+        "required": [
+          "order_sn",
+          "platform",
+          "quantity"
+        ],
+        "title": "UnmappedLineResponse",
         "type": "object"
       },
       "UnrecordedPartResponse": {
@@ -4952,6 +5170,200 @@
         ]
       }
     },
+    "/admin/history/orders": {
+      "get": {
+        "description": "Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).",
+        "operationId": "get_orders_history_admin_history_orders_get",
+        "parameters": [
+          {
+            "description": "Page size (newest first).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Page size (newest first).",
+              "maximum": 2000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Closed at or after this time (inclusive).",
+            "in": "query",
+            "name": "closed_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Closed at or after this time (inclusive).",
+              "title": "Closed From"
+            }
+          },
+          {
+            "description": "Closed at or before this time (inclusive).",
+            "in": "query",
+            "name": "closed_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Closed at or before this time (inclusive).",
+              "title": "Closed To"
+            }
+          },
+          {
+            "description": "On or after this business day (YYYY-MM-DD).",
+            "in": "query",
+            "name": "day_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "On or after this business day (YYYY-MM-DD).",
+              "title": "Day From"
+            }
+          },
+          {
+            "description": "On or before this business day (YYYY-MM-DD).",
+            "in": "query",
+            "name": "day_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "On or before this business day (YYYY-MM-DD).",
+              "title": "Day To"
+            }
+          },
+          {
+            "description": "Case-insensitive substring search.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Case-insensitive substring search.",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Only orders from this platform (T18.9).",
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only orders from this platform (T18.9).",
+              "title": "Platform"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShopeeOrderResponse"
+                  },
+                  "title": "Response Get Orders History Admin History Orders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin scope required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get completed order history",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/history/outbound": {
       "get": {
         "description": "Returns only scans that have been closed by an administrator. Optional filters: close time range, day range (scan time), and `q` over label, worker and tags.",
@@ -5129,8 +5541,9 @@
     },
     "/admin/history/shopee/orders": {
       "get": {
-        "description": "Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, and `q` over order SN, worker, tracking number and pickup code.",
-        "operationId": "get_shopee_orders_history_admin_history_shopee_orders_get",
+        "deprecated": true,
+        "description": "Old name of `/admin/history/orders` (T18.3).",
+        "operationId": "get_orders_history_admin_history_shopee_orders_get",
         "parameters": [
           {
             "description": "Page size (newest first).",
@@ -5253,6 +5666,25 @@
               "description": "Case-insensitive substring search.",
               "title": "Q"
             }
+          },
+          {
+            "description": "Only orders from this platform (T18.9).",
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only orders from this platform (T18.9).",
+              "title": "Platform"
+            }
           }
         ],
         "responses": {
@@ -5263,7 +5695,7 @@
                   "items": {
                     "$ref": "#/components/schemas/ShopeeOrderResponse"
                   },
-                  "title": "Response Get Shopee Orders History Admin History Shopee Orders Get",
+                  "title": "Response Get Orders History Admin History Shopee Orders Get",
                   "type": "array"
                 }
               }
@@ -5296,7 +5728,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Get completed Shopee order history",
+        "summary": "Get completed order history",
         "tags": [
           "admin"
         ]
@@ -5304,7 +5736,7 @@
     },
     "/admin/imports": {
       "post": {
-        "description": "Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `shopee_items`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.",
+        "description": "Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.",
         "operationId": "upload_import_admin_imports_post",
         "requestBody": {
           "content": {
@@ -5795,6 +6227,44 @@
         ]
       }
     },
+    "/admin/order-issues": {
+      "get": {
+        "description": "Open issues of the marketplace syncs (an unfamiliar status, a bundle, no deadline, a number another marketplace owns, an open order the marketplace no longer returns) and the lines of open orders, from every marketplace, that resolve to no item. Ids are text. Accounts with `marketplace.alerts` (devs) also get the dev-only issues and the connection warnings.",
+        "operationId": "get_order_issues_admin_order_issues_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderAttentionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console account required"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Orders that need attention",
+        "tags": [
+          "admin",
+          "admin"
+        ]
+      }
+    },
     "/admin/order-tasks": {
       "get": {
         "description": "Read-only: each worker's claimed active orders that are not *Picked* yet, with progress (SKUs picked exactly of required). Derived, never stored.",
@@ -5863,6 +6333,178 @@
         "tags": [
           "admin",
           "admin \u00b7 tasks"
+        ]
+      }
+    },
+    "/admin/orders/{order_sn}/reassign": {
+      "post": {
+        "description": "The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.",
+        "operationId": "reassign_admin_orders__order_sn__reassign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderReassignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderHolderResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order (`order_not_found`) or worker (`worker_not_found`) not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order already completed (`order_completed`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Give a claimed order to another worker",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
+        ]
+      }
+    },
+    "/admin/orders/{order_sn}/release": {
+      "post": {
+        "description": "The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.",
+        "operationId": "release_admin_orders__order_sn__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderHolderResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order not found (`order_not_found`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order completed (`order_completed`) or has picks (`order_has_picks`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Release a claimed order",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
         ]
       }
     },
@@ -6224,8 +6866,9 @@
     },
     "/admin/shopee/orders/{order_sn}/reassign": {
       "post": {
-        "description": "The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.",
-        "operationId": "reassign_admin_shopee_orders__order_sn__reassign_post",
+        "deprecated": true,
+        "description": "Old name of `/orders/{order_sn}/reassign`. The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.",
+        "operationId": "old_reassign_admin_shopee_orders__order_sn__reassign_post",
         "parameters": [
           {
             "in": "path",
@@ -6315,8 +6958,9 @@
     },
     "/admin/shopee/orders/{order_sn}/release": {
       "post": {
-        "description": "The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.",
-        "operationId": "release_admin_shopee_orders__order_sn__release_post",
+        "deprecated": true,
+        "description": "Old name of `/orders/{order_sn}/release`. The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.",
+        "operationId": "old_release_admin_shopee_orders__order_sn__release_post",
         "parameters": [
           {
             "in": "path",
@@ -7902,6 +8546,65 @@
         ]
       }
     },
+    "/orders": {
+      "get": {
+        "description": "Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.",
+        "operationId": "get_orders_orders_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Refresh",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShopeeOrderResponse"
+                  },
+                  "title": "Response Get Orders Orders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Invalid bearer token"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "Shopee request failed"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Synchronize active orders",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
     "/outbound/close": {
       "post": {
         "description": "Closes matching open scans and completes orders found by order or tracking number. Duplicate input values are counted once.",
@@ -7960,8 +8663,9 @@
     },
     "/shopee/orders": {
       "get": {
-        "description": "Synchronizes with Shopee, then returns active orders: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization.",
-        "operationId": "get_shopee_orders_shopee_orders_get",
+        "deprecated": true,
+        "description": "Old name of `/orders`. Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.",
+        "operationId": "old_get_orders_shopee_orders_get",
         "parameters": [
           {
             "in": "query",
@@ -7982,7 +8686,7 @@
                   "items": {
                     "$ref": "#/components/schemas/ShopeeOrderResponse"
                   },
-                  "title": "Response Get Shopee Orders Shopee Orders Get",
+                  "title": "Response Old Get Orders Shopee Orders Get",
                   "type": "array"
                 }
               }
@@ -8011,9 +8715,9 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Synchronize active Shopee orders",
+        "summary": "Synchronize active orders",
         "tags": [
-          "Shopee"
+          "Orders"
         ]
       }
     },

@@ -65,6 +65,7 @@ Docker Compose supports supplying secrets either as **Environment-Backed Secrets
 | `app_password` | **Super Sensitive** | **File-backed** (`.secrets/app_password`) | `file: ./.secrets/app_password` | same | Application role (`bh_backend`) database password used by `init.sql`. |
 | `database_url` | **Super Sensitive** | **File-backed** (`.secrets/database_url`) | `environment: DATABASE_URL` | `file: ./.secrets/database_url` | Full connection URI containing credentials, database name, and port. |
 | `partner_key` | **Super Sensitive** | **File-backed** (`.secrets/partner_key`) | `environment: PARTNER_KEY` | `file: ./.secrets/partner_key` | Shopee OpenAPI HMAC cryptographic signing secret key. |
+| `tiktok_app_secret` | **Super Sensitive** | **File-backed** (`.secrets/tiktok_app_secret`) | `environment: TIKTOK_APP_SECRET` | `file: ./.secrets/tiktok_app_secret` | TikTok Shop app secret: signs every call and, with a refresh token, mints new tokens. The file must exist in production even before TikTok is connected (empty is fine). |
 | `admin_password` | **Super Sensitive** | **File-backed** (`.secrets/admin_password`) | `environment: ADMIN_PASSWORD` | `file: ./.secrets/admin_password` | Initial admin password seeded into the database on first startup. |
 | `device_access_client_secret` | **Super Sensitive** | **File-backed** (`.secrets/device_access_client_secret`) | not used | `compose.tunnel.yaml`: `file: ./.secrets/device_access_client_secret` | Cloudflare Access service-token secret pushed to devices (T8.5, stage 2); with it anyone reaches the device API through Access. Its Client ID (`DEVICE_ACCESS_CLIENT_ID`) stays in `.env`. |
 | RSA Key Pairs (`.key`) | **Super Sensitive** | **Volume Mount** (`KEYS_VOLUME`) | Mounted `./data/keys` -> `/app/data/keys` | same | Asymmetric RS256 private keys generated/rotated by `KeyManager`. |
@@ -266,8 +267,8 @@ If the server stops mid-rotation, it completes the half-written pair and removes
 | `SHOPEE_ORDER_CHUNK_SIZE` | int | `50` | No | Maximum number of order SNs per batch detail lookup (`/api/v2/order/get_order_detail`). |
 | `SHOPEE_PACKAGE_CHUNK_SIZE` | int | `50` | No | Maximum number of packages per batch tracking lookup (`/api/v2/logistics/get_mass_tracking_number`). |
 | `SHOPEE_SYNC_WINDOW_DAYS` | int | `2` | No | Time window in days backwards from `now` to pull active/recent Shopee orders (default: 2 days). |
-| `SHOPEE_AUTO_SYNC_SECONDS` | int | `300` | No | Background Shopee sync interval (V2_ORDERS_DELTA Q48). The server syncs on its own every N seconds, as *Sync Shopee* does, and admins get the update live. `0` turns it off. It skips while a Shopee token error is unresolved (until *Reset sync state* or a token save), and does nothing extra when a sync just ran (cache). Runs in the one backend process (single worker). |
-| `SHOPEE_AUTO_SYNC_PAUSE` | `HH:MM-HH:MM` | `21:00-06:00` | No | Daily rest of the background sync, in business time (start included, end excluded, may pass midnight). Empty = no pause. *Sync Shopee* and operators' syncs still run. An invalid value logs a warning and uses the default. |
+| `SHOPEE_AUTO_SYNC_SECONDS` | int | `300` | No | Background Shopee sync interval (V2_ORDERS_DELTA Q48). The server syncs on its own every N seconds, as *Sync orders* does, and admins get the update live. `0` turns it off. It skips while a Shopee token error is unresolved (until *Reset sync state* or a token save), and does nothing extra when a sync just ran (cache). Runs in the one backend process (single worker). |
+| `SHOPEE_AUTO_SYNC_PAUSE` | `HH:MM-HH:MM` | `21:00-06:00` | No | Daily rest of the background sync, in business time (start included, end excluded, may pass midnight). Empty = no pause. *Sync orders* and operators' syncs still run. An invalid value logs a warning and uses the default. |
 | `BUSINESS_UTC_OFFSET` | `±HH:MM` | `+07:00` | No | Fixed offset of the business clock: History days, the sync pause, export times. No daylight saving. An invalid value logs a warning and uses the default. |
 
 ---
@@ -329,10 +330,10 @@ If the project no longer requires the mock order bypass mechanism and you wish t
 3. **Purge Seeded Database Mock Orders**:
    - Run the following SQL statements against PostgreSQL:
      ```sql
-     DELETE FROM shopee.order_recipient_address WHERE order_sn = '250801MOCK0001';
-     DELETE FROM shopee.order_info               WHERE order_sn = '250801MOCK0001';
-     DELETE FROM shopee.order_item_list          WHERE order_sn = '250801MOCK0001';
-     DELETE FROM shopee.orders                   WHERE order_sn = '250801MOCK0001';
+     DELETE FROM marketplace.recipients WHERE order_sn = '250801MOCK0001';
+     DELETE FROM marketplace.packages               WHERE order_sn = '250801MOCK0001';
+     DELETE FROM marketplace.order_lines          WHERE order_sn = '250801MOCK0001';
+     DELETE FROM marketplace.orders                   WHERE order_sn = '250801MOCK0001';
      ```
 4. **Remove the Mock Seed Script**:
    - Remove seeded rows with `python -m scripts.seed_dev --reset` (development only).
@@ -454,6 +455,19 @@ status (no buyer data). Without an argument it asks for a made-up SN, which show
 answers for an unknown or mistyped order (SHOPEE_CLAIM_DELTA CQ8). It stores nothing; an expired
 access token is renewed as the server would.
 
+### Shopee format report (read-only)
+What Shopee ids, tracking numbers and scanned labels look like, and how clean the item and BOM
+data is (MARKETPLACE_DELTA Round 6). Prints counts and formats only. The database part runs in a
+read-only transaction; the Shopee part never renews the token, so it can't race the server's
+renewal. It needs no deploy. With the file copied to the server, from its `backend` directory:
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml exec -T server \
+    python - --days 30 < shopee_format_report.py
+```
+
+`--no-api` skips Shopee; `--max-orders` (1000) limits how many orders it asks Shopee for.
+
 ### Cutover of legacy pick entries (one time)
 Entries created before the allocation table existed cannot be restored correctly. The release
 that ships it clears them once, without touching stock (`docs/DEPLOY_RUNBOOK.md` "Step 4", delta D5):
@@ -463,7 +477,7 @@ that ships it clears them once, without touching stock (`docs/DEPLOY_RUNBOOK.md`
 
 ## Importing warehouse data
 
-Items, stock, BOMs and Shopee items come from the shop's Excel master workbook (T11.6). This
+Items, stock and BOMs come from the shop's Excel master workbook (T11.6). This
 replaces the legacy `db_helper.py` (kept in `docs/archive/legacy/` for history). One service,
 two doors, same checks, same report, both audited (`warehouse.import.dry_run`,
 `warehouse.import`; actor `cli` for the script):
@@ -498,7 +512,6 @@ with a single sheet serves any one-sheet target whatever its name.
 | `stocks` | `Stocks`, `Stock`, `LocDef` | `IDBrng` (+ `LocDef`) |
 | `bom` | `BOM Header` (`bom_headers`, `BomHdr`) and `BOM Detail` (`bom_details`, `BomDtl`); details optional in update mode | `IDParent`; detail `IDParent` + `IDBB` |
 | `bom_marketplace` | `Header` (`bhm`, `mph`) and `Detail` (`bdm`, `mpd`), both required | see below |
-| `shopee_items` | `MsBarangShopee`, `Shopee`, `ShopeeItems` | none (always replaced) |
 | `all` | whichever of the above the workbook has | |
 
 Columns use the legacy names (`IDBrng`, `NmBrng`, `HargaJual`, `Stok`, `LocDef`, `QtyStdr`,
@@ -508,13 +521,26 @@ Rows marked `Discontinued?` are skipped (items, BOM headers, marketplace headers
 keep the order of their `ID` column.
 
 **Marketplace BOM key.** A header row with a `Varian` is keyed by `IDVarian`, one without by
-`IDParent` (each falls back to the other). Detail rows may point at a header by either id.
+`IDParent` (each falls back to the other). Detail rows may point at a header by either id. Ids are
+kept as text (T18.1): **format those columns as text in Excel**, which keeps only 15 digits of a
+number and TikTok's ids have 19. An id Excel holds as a number of 16 or more digits, or as text
+like `1.72958E+18`, has lost its real digits: the import refuses it and names the row (T18.7).
+Shopee's ids (9 to 12 digits) import as numbers as before. A `MsBarangShopee` sheet is ignored
+since T18.1.
+
+**Which marketplace a listing belongs to** (T18.7): the `MarketPlace` column on the header (and,
+optionally, the detail) sheet. `Shopee` or empty → Shopee; `TikTok`, `TikTok Shop` or
+`Tokopedia` → TikTok Shop (one connection sells on both); anything else is an error. A TikTok
+listing is keyed by its `sku_id` (the variant) the way a Shopee one is keyed by `IDVarian`. The
+same id may exist for both marketplaces: they are two listings. A detail row without its own
+`MarketPlace` belongs to the header it points at. Only sets and multiples need a listing BOM: a
+single item sold under its own SKU in Seller Center is found by that SKU.
 
 **Modes.**
 - `update`: upsert by key. Standard BOM details are replaced for the parents the detail sheet
   names; marketplace details for the headers in the sheet. Other rows stay.
 - `seed`: the tables the workbook has sheets for are replaced; the others stay. Items the sheet
-  no longer has are deleted, which is refused while stock, a BOM or a Shopee item still uses
+  no longer has are deleted, which is refused while stock or a BOM still uses
   them (unless that table is replaced in the same run). Stock the sheet doesn't name is set to
   0 through the stock log.
 - Stock goes through the same code as a count in the app: logged (`adjust_set`,
@@ -522,8 +548,20 @@ keep the order of their `ID` column.
   rows of a SKU are added up). An items import doesn't create stock rows.
 
 **Errors that block** (fix the workbook and upload again): a sheet missing, an SKU that
-isn't an item, a detail without its header, negative stock, items still in use (seed). The
-legacy `--force` is gone.
+isn't an item, a detail without its header, negative stock, items still in use (seed). Since
+T18.7 also, each listed with its sheet row where it has one:
+
+| Error | Fix |
+|---|---|
+| `id_stored_as_number` | Format the id column as text and type the id again (copying the cell keeps the lost digits) |
+| `unknown_marketplace` | `MarketPlace` must be Shopee, TikTok or Tokopedia, or empty for Shopee |
+| `sku_spaces` | Remove the spaces before or after the item's SKU |
+| `sku_case_clash` | Two SKUs differ only in upper/lower case (in the sheet, or the sheet against stored items in update mode): keep one spelling |
+| `item_without_name` | Give the item a name (`NmBrng`) |
+| `bad_quantity` | BOM quantities (`QtyStdr`, `QtyBBStdr`) must be whole numbers above 0; empty in a detail means 1 |
+| `item_twice` | A listing names the same item twice: one row with the total quantity |
+
+The legacy `--force` is gone.
 
 ## Data Retention
 
@@ -537,7 +575,7 @@ Policy allows keeping it for at most **90 days**; this deployment keeps it for *
 
 The purge task:
 
-- **deletes** `shopee.order_recipient_address` rows and **clears** `shopee.order_info.note`
+- **deletes** `marketplace.recipients` rows and **clears** `marketplace.packages.note`
 - covers orders completed (`done_at`) more than N days ago, and orders never completed whose
   `ship_by` is more than N days ago
 - **keeps** order numbers, items, status and tracking numbers (outbound matching and history
@@ -607,6 +645,60 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
 | `SHOPEE_ACCESS_TOKEN` | `ACCESS_TOKEN` | Redis `shopee:access_token` | Optional initial access token seed value for cold startup |
 | `SHOPEE_REFRESH_TOKEN` | `REFRESH_TOKEN` | Redis `shopee:refresh_token` | Optional initial refresh token seed value for cold startup |
 
+
+## TikTok Shop connection (Tokopedia and TikTok Shop)
+
+One TikTok Shop Partner API app reads both Tokopedia and TikTok Shop orders (step 18 of the
+plan). Settings, all from the app page in Partner
+Center: `TIKTOK_APP_KEY`, `TIKTOK_SERVICE_ID` in `.env`; the app secret in
+`.secrets/tiktok_app_secret` (production) or `TIKTOK_APP_SECRET` (development).
+`TIKTOK_API_URL` and `TIKTOK_AUTH_URL` stay empty unless TikTok moves its hosts.
+
+**Connecting, or renewing before the authorization ends** (every ~90 days; the server warns
+from 14 days before):
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.tiktok_connect
+```
+
+1. Open the printed link in a browser signed in to the shop's Seller Center and approve.
+2. TikTok sends the browser to the app's redirect address. Copy that whole address from the
+   address bar and paste it when the script asks; it isn't shown while you type. The code in
+   it works once and only for 30 minutes.
+3. The script prints the shop and how many days the authorization lasts. It never prints a
+   token. If several shops are authorized, run it again with `--shop-id`.
+
+`--status` shows the stored shop and the days left. A Development Shop (testing) is authorized
+from the link its own console generates: run with `--dev-shop`, which skips our link and its
+`state` check.
+
+The server refreshes the 7-day access token by itself. A failed refresh is retried every 10
+minutes and changes nothing while the current token works; the log shows
+`tiktok.token.refresh_failed`. Only the seller authorizing again extends the ~90 days, which is
+why the script has to be run again before then. The server may call TikTok for five things only
+(tokens, shops, order search, order detail); anything else is refused before it leaves the
+server, whatever the app's permissions in Partner Center allow. To cut the connection off
+completely, cancel the app's access in Seller Center.
+
+**The order sync.** `TIKTOK_SYNC` in `.env` decides what the server does with the connection,
+read at each run (a restart applies a change):
+
+| Value | What happens |
+|---|---|
+| `off` (default) | Nothing: TikTok isn't called. Orders already stored stay. |
+| `shadow` | Every 5 minutes the server reads the orders and logs what it would store (`tiktok.sync.done`: counts per status, marketplace and problem), but stores nothing. Use it to compare with Seller Center before going live. |
+| `on` | Orders are stored and change by themselves: they appear for claiming, close when shipped, and the Sync button reads TikTok too. |
+
+`TIKTOK_AUTO_SYNC_SECONDS` (300) sets the interval; the sync rests in `SHOPEE_AUTO_SYNC_PAUSE`
+like Shopee's. Unpaid and on-hold orders are left out until they can be shipped. An order the
+server can't handle (an unfamiliar status, a bundle, no deadline, a number Shopee already
+uses) is never dropped silently: it is logged as `marketplace.order_issue` and kept in
+`marketplace.order_issues` until it is understood, and shown above the console's Orders page
+(*Orders need attention*, with order lines that match no item, from every marketplace). Devs
+also see red warnings there: TikTok not connected, its authorization ending within 14 days, its
+sync failing, or no Tokopedia order for 2 whole days while the sync works. Such
+an order can't be claimed meanwhile. A failed run is logged as `tiktok.sync.failed` and the
+next one starts from the same point, so nothing is missed.
 
 ---
 
@@ -778,7 +870,7 @@ fallback. The design and its decisions are in
   first: a running container may still hold it.
 - **Cloudflare limits:**
   - ~100 s to the first response byte, else **524**. The only long call is a requested Shopee
-    sync (`GET /shopee/orders?refresh=true`, 4–5 s on average when measured); watch
+    sync (`GET /orders?refresh=true`, 4–5 s on average when measured); watch
     `duration_ms` in the request log.
   - WebSocket idle timeout ~100 s. Uvicorn pings every 20 s, and the app reconnects without a
     limit after an edge restart.
