@@ -1,7 +1,7 @@
 # UX guide: the scanner app and the console
 
-Maintained. Header checked **2026-12-12** at `dev` `f42a752` (Android 3.0.0 / versionCode 11,
-console 0.2.0 in backend 1.0.0). How the screens behave and the rules every screen follows. The code wins; this
+Maintained. Header checked **2026-12-13** at `dev` `c746bc2` (Android 3.1.0 / versionCode 12,
+console 0.4.0 at `/` in backend 2.0.0). How the screens behave and the rules every screen follows. The code wins; this
 guide follows it.
 
 The design history is in [archive/V2_UX.md](archive/V2_UX.md): the v1 problem list (C1–C16,

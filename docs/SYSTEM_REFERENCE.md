@@ -1,10 +1,9 @@
 # System reference
 
-Header checked **2026-12-12** at `dev` `f42a752` (release v1.0.0 = v3): backend `1.0.0`
-(`backend/pyproject.toml`), console `0.2.0`, operator client contracts **v1** (root,
-frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `bf4a8c6d0e35`
-(`marketplace.order_issues`, T18.8), Android app 3.0.0 (versionCode 11; 2.6.0 is the one in the
-field until switch-on stage 6). Sections carry their own dates where they
+Header checked **2026-12-13** at `dev` `c746bc2` (release v2.0.0): backend `2.0.0`
+(`backend/pyproject.toml`), console `0.4.0` (at `/`), operator client contract **v2** only
+(`/v2`, §10A; v1 removed, §10), Alembic head `c4a7e2f9d1b6` (the picks table's v2 shape,
+T21.3), Android app 3.1.0 (versionCode 12; 3.0.0 in the field until it is published). Sections carry their own dates where they
 were last brought up to date.
 
 This file describes what the code does now, precisely enough to reason about behaviour
