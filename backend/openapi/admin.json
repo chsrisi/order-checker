@@ -3750,26 +3750,6 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/.well-known/jwks.json": {
-      "get": {
-        "description": "Returns public RSA keys used to verify Order Checker access tokens.",
-        "operationId": "jwks_endpoint__well_known_jwks_json_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get JSON Web Key Set",
-        "tags": [
-          "authentication"
-        ]
-      }
-    },
     "/admin/bom/headers": {
       "get": {
         "description": "Returns standard warehouse BOM headers and Shopee marketplace BOM headers.",
@@ -9154,65 +9134,6 @@
         ]
       }
     },
-    "/orders": {
-      "get": {
-        "description": "Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.",
-        "operationId": "get_orders_orders_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "refresh",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Refresh",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ShopeeOrderResponse"
-                  },
-                  "title": "Response Get Orders Orders Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "description": "Invalid bearer token"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "502": {
-            "description": "Shopee request failed"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Synchronize active orders",
-        "tags": [
-          "Orders"
-        ]
-      }
-    },
     "/outbound/close": {
       "post": {
         "description": "Closes matching open scans and completes orders found by order or tracking number. Duplicate input values are counted once.",
@@ -9266,66 +9187,6 @@
         "summary": "Close an outbound period",
         "tags": [
           "outbound"
-        ]
-      }
-    },
-    "/shopee/orders": {
-      "get": {
-        "deprecated": true,
-        "description": "Old name of `/orders`. Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.",
-        "operationId": "old_get_orders_shopee_orders_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "refresh",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Refresh",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ShopeeOrderResponse"
-                  },
-                  "title": "Response Old Get Orders Shopee Orders Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "description": "Invalid bearer token"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "502": {
-            "description": "Shopee request failed"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Synchronize active orders",
-        "tags": [
-          "Orders"
         ]
       }
     },

@@ -43,7 +43,7 @@ async def test_clear_outbounds_returns_count_and_broadcasts(monkeypatch):
     [(LookupError("missing"), 404), (ValueError("bad"), 400)],
 )
 async def test_stock_errors_become_domain_errors(monkeypatch, error, status_code):
-    def fail(**_):
+    def fail(*_a, **_k):
         raise error
 
     monkeypatch.setattr(stock_service.queries, "update_or_move_stock", fail)
@@ -54,20 +54,12 @@ async def test_stock_errors_become_domain_errors(monkeypatch, error, status_code
 
 @pytest.mark.asyncio
 async def test_pick_missing_item_becomes_not_found(monkeypatch):
-    def fail(**_):
+    def fail(*_a, **_k):
         raise LookupError("missing")
 
-    monkeypatch.setattr(pick_item_service.queries, "create_pick_item_entry", fail)
+    monkeypatch.setattr(pick_item_service.queries, "pick_for_order", fail)
     with pytest.raises(DomainException) as exc:
-        await pick_item_service.create_pick_item_entry("SKU", 1, "operator")
-    assert exc.value.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_delete_pick_enforces_query_result(monkeypatch):
-    monkeypatch.setattr(pick_item_service.queries, "delete_pie", lambda **_: False)
-    with pytest.raises(DomainException) as exc:
-        await pick_item_service.delete_pie(1, "operator")
+        await pick_item_service.pick_for_order("ORD", "SKU", 1, "operator")
     assert exc.value.status_code == 404
 
 

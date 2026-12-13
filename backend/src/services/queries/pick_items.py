@@ -4,10 +4,10 @@ Every public function is one transaction: it commits once at the end or changes 
 Lock order: the order (contract v2 only), the pick entry, its allocations, then stock rows (see
 queries/stocks.py).
 
-Two models share the table until v1 retires (V2_PICKING_DELTA): contract v1 keeps a pool of
-entries without an order (``create/assign/unassign_pick_item_entry``, ``delete_pie``); contract
-v2 picks straight into an order and returns stock on unassign (``pick_for_order``,
-``unassign_from_order``) and never writes ``order_sn = NULL``.
+Contract v2 picks straight into an order and returns stock on unassign (``pick_for_order``,
+``unassign_from_order``) and never writes ``order_sn = NULL``. The v1 routes are gone (T21.1);
+``create_pick_item_entry`` (which may still make a pool entry) and the pool release go with the
+table's v2 shape (T21.3).
 
 Task picks (``task_line_id`` set, queries/tasks.py) share the table and the stock engine but
 none of these paths: every query here filters them out (``NOT_TASK``), so they are never
@@ -136,59 +136,6 @@ def create_pick_item_entry(
         entry.qty += qty
         deduct_for_pick(db, entry, qty, actor=username)
         return _commit(db, entry)
-
-
-def assign_pick_item_entry(
-    entry_id: int, order_sn: str, qty: Optional[int], username: str
-) -> PickItemEntry:
-    with get_db() as db:
-        entry = _locked_entry(db, id=entry_id, owner_user=username)
-        if entry is None:
-            raise with_code(LookupError("Entry or Order not found"), "pick_entry_not_found")
-        _active_order(db, order_sn, username)
-
-        total_qty = entry.qty or 0
-        assign_qty = min(qty if qty is not None else total_qty, total_qty)
-        if assign_qty <= 0:
-            raise with_code(ValueError("Invalid quantity"), "invalid_quantity")
-        if entry.order_sn == order_sn:
-            return _commit(db, entry)
-
-        target = _entry_for(db, entry.sku, order_sn, username)
-        move_pick_quantity(db, entry, target, assign_qty)
-        if entry.qty <= 0:
-            db.delete(entry)
-        return _commit(db, target)
-
-
-def unassign_pick_item_entry(order_sn: str, sku: str, qty: int, username: str) -> bool:
-    with get_db() as db:
-        entry = _locked_entry(db, sku=sku, order_sn=order_sn, owner_user=username)
-        if entry is None:
-            raise with_code(LookupError("Entry not found"), "pick_entry_not_found")
-        take_qty = min(qty, entry.qty or 0)
-        target = _entry_for(db, sku, None, username)
-        move_pick_quantity(db, entry, target, take_qty)
-        if entry.qty <= 0:
-            db.delete(entry)
-        if target.qty <= 0:
-            db.delete(target)
-        _commit(db)
-    return True
-
-
-def delete_pie(pie_id: int, username: str, is_admin: bool = False) -> bool:
-    """Delete an entry and return its allocated stock (D1.4.2). The actor is the deleting
-    user, also when an admin deletes someone else's entry."""
-    with get_db() as db:
-        filters = {"id": pie_id} if is_admin else {"id": pie_id, "owner_user": username}
-        entry = _locked_entry(db, **filters)
-        if entry is None:
-            return False
-        restore_for_pick(db, entry, actor=username)
-        db.delete(entry)
-        _commit(db)
-        return True
 
 
 # ----------------------------------------------------------------------- contract v2

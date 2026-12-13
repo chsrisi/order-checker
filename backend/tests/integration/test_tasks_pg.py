@@ -265,7 +265,7 @@ def test_strict_stock_rejects_a_task_pick_larger_than_the_stock(db, mode, monkey
 
 
 # ---------------------------------------------------------- kept out of order paths
-def test_task_picks_never_reach_v1_payloads_or_the_release_script(db, mode):
+def test_task_picks_never_reach_pick_payloads_or_the_release_script(db, mode):
     task = _pick_task()
     tasks.pick_for_task(task.id, "eko", FLOUR, 2)
     (entry,) = _task_entries(db)
@@ -274,11 +274,6 @@ def test_task_picks_never_reach_v1_payloads_or_the_release_script(db, mode):
     assert queries.get_pie_data(username="eko") == []
     assert queries.count_unassigned_picks() == 0
     assert queries.release_unassigned_picks(actor="script") == 0
-    assert queries.delete_pie(entry.id, "eko") is False
-    assert queries.delete_pie(entry.id, "boss", is_admin=True) is False
-    with pytest.raises(LookupError):
-        queries.assign_pick_item_entry(entry.id, "260101X", None, "eko")
-
     v1 = queries.create_pick_item_entry(FLOUR, 1, "eko")  # a v1 pool pick stays separate
     assert v1.id != entry.id and v1.task_line_id is None
     assert [e.id for e in queries.get_pie_data(username="eko")] == [v1.id]

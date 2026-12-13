@@ -5,7 +5,8 @@ The development base URL is `http://localhost:8000`. Swagger UI is available at
 
 ## Authentication
 
-Use `POST /auth/login` for operators and `POST /auth/admin` for administrators.
+Operators log in with `POST /v2/auth/login` (the operator app), the console with
+`POST /auth/admin`.
 Send the returned access token on protected routes:
 
 ```http
@@ -17,8 +18,8 @@ of every access and refresh token of that login (required since v0.6.0). `POST /
 consumes a stored refresh token and rotates both tokens within the same session. Each request
 checks that the token's session is still live, so ending a session (logout, password reset,
 "log out everywhere", user deletion) makes its access **and** refresh tokens fail with 401 on
-the next request and closes its WebSocket connections (code 1008). Public signing keys are at
-`GET /.well-known/jwks.json`.
+the next request and closes its WebSocket connections (code 1008). (The public key endpoint
+`/.well-known/jwks.json` left with v1 in 2.0.0: no app verifies tokens itself.)
 
 Access tokens also carry **`lang`**, the account's language (`id` or `en`; `id` when the account
 never chose one). The apps read it at session start and switch to it (V2_LOCALIZATION_DELTA
@@ -29,15 +30,12 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 
 | Method | Path | Scope | Purpose |
 | --- | --- | --- | --- |
-| POST | `/auth/register` | Public | Create client account and tokens. **403** "Registration is disabled" unless `ALLOW_REGISTRATION` is on (off under production rules) |
-| POST | `/auth/login` | Public | Operator login. **429** after 10 failed attempts for a username within 15 minutes |
-| POST | `/auth/admin` | Public | Admin-only login (same 429 throttle) |
+| POST | `/auth/admin` | Public | Console login (accounts with the console permission). **429** after 10 failed attempts for a username within 15 minutes |
 | POST | `/auth/refresh` | Public | Rotate refresh token pair |
 | POST | `/auth/logout` | Public | End the refresh token's session (its tokens stop working at once, its sockets close) |
 | POST | `/auth/ws-token` | User | Create 30-second one-use WS ticket |
-| GET | `/.well-known/jwks.json` | Public | Token verification keys |
-| GET | `/meta` | Public | `{server_version, api_version, client_contract: {min, max}, app_env, stock_location_mode, features}`. `server_version` is the backend release (SemVer); the contract version is `client_contract`, not a SemVer. `api_version` is a deprecated alias of `server_version`, removed when v1 is sunset; `client_contract` is `{min: 1, max: 2}` since v0.6.0. No secrets or hostnames. New clients read it to negotiate the contract and adapt the stock UX. `features.worker_language` (T10.7): the server has the `lang` claim and `PUT /v2/me/language` |
-| GET/DELETE | `/admin/users` | Admin | List (`{username, scope, language}`)/delete client users. Delete restores the stock of the user's pick entries (like `DELETE /pick-items/{id}`), deletes its scans and tokens, releases its orders and closes its WebSocket sessions |
+| GET | `/meta` | Public | `{server_version, api_version, client_contract: {min, max}, app_env, stock_location_mode, features}`. `server_version` is the backend release (SemVer); the contract version is `client_contract`, not a SemVer. `api_version` is an alias of `server_version`, kept because the app 3.0.0 requires it; `client_contract` is `{min: 2, max: 2}` since 2.0.0 (`{1, 2}` from v0.6.0). `features.self_registration` is always `false` since 2.0.0. No secrets or hostnames. New clients read it to negotiate the contract and adapt the stock UX. `features.worker_language` (T10.7): the server has the `lang` claim and `PUT /v2/me/language` |
+| GET/DELETE | `/admin/users` | Admin | List (`{username, scope, language}`)/delete client users. Delete restores the stock of the user's pick entries, deletes its scans and tokens, releases its orders and closes its WebSocket sessions |
 | POST | `/admin/users` | Admin | Create a client-scope operator `{username, password}`; 409 if the username exists |
 | POST | `/admin/users/{username}/password` | Admin | Reset a client password `{password}`; revokes all sessions and closes sockets; 404 for unknown or admin accounts |
 | GET | `/admin/devices` | Admin | v2 devices, most recently seen first: `id`, `status` (`pending`/`active`/`revoked`), `current_username`, `model`, `android_version`, `app_version_code`, `enrolled_at`, `last_seen_at`, `online`, `reachable` (polled from its login screen within 30 s), `assignment` (`{username, mode, admin, created_at, expires_at}` or null), `last_assignment` (`{username, mode, admin, outcome, at}`, outcome `collected`/`expired`/`replaced`/`cancelled`/`invalid`, kept 1 h), `has_update_token` (T8.2), `config` (the pushed settings, T8.5, or null), `commands` (waiting, `[{id, kind, admin, created_at, expires_at}]`, T8.4b), `last_command` (`{id, kind, admin, outcome: done\|failed\|cancelled, detail, at}`, kept 1 h). Live: WS `devices_update` |
@@ -98,41 +96,38 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | GET | `/admin/dev/shopee/auth-link?redirect=` | Dev (`shopee.credentials`) | Signed `/api/v2/shop/auth_partner` URL; Shopee sends the owner back to `redirect` (`http(s)://…`) with `code` and `shop_id`. 503 `shopee_not_configured` |
 | POST | `/admin/shopee-config/lock` | Dev + `X-Config-Token` header | End config session |
 | GET | `/admin/shopee-config/ip` | Admin (no unlock) | The server IP as Shopee last saw it: `{ip, undeclared_since, last_seen_at}` (all null until Shopee first refused an IP). `undeclared_since` is set while Shopee answers `source_ip_undeclared` and cleared by the next answer with any other result (T11.1). Live: WS `shopee_ip_update` |
-| GET/POST | `/outbound` | User | List/create open scans |
 | POST | `/outbound/close` | Admin | Close scans and complete orders |
 | GET | `/items/find` | User | Search SKU, name, or barcode (uses barcode resolution pipeline) |
-| GET | `/stocks` | User | List inventory; `?join_warehouse=true` adds `item_name` |
-| POST | `/stocks/update` | User | Set/add/transfer inventory |
-| GET | `/orders` (old name `/shopee/orders`) | User | Synchronize active orders; returns all for admins, only the caller's claimed orders for operators. `refresh=true` also runs the TikTok Shop sync first when it is on (skipped within 30 s of a run; its failure never fails the request) |
-| POST | `/orders/acquire` | User | Atomically claim an order. An order the database lacks is fetched from Shopee by its number first (T12.1). 404 if neither has it, or Shopee couldn't be asked; 409 if another operator owns it or it is already completed |
 | POST | `/shopee/reset-cache-state` | Admin | Reset sync circuit/cache |
-| GET/POST | `/pick-items` | User | List/create pick entries (POST deducts stock bin by bin; a shortfall never fails the pick; `order_sn` must be claimed by the caller and not done: 404/409) |
-| POST | `/pick-items/{id}/assign` | User | Assign quantity to a claimed, unfinished order (404/409); stock unchanged |
-| POST | `/pick-items/unassign` | User | Return quantity to general picks |
-| DELETE | `/pick-items/{id}` | User | Delete owned entry (admin: any) and return its deducted stock |
+
+These and `/admin/*` are all the root holds: what the console calls (IMPLEMENTATION_PLAN
+P-299). The operator API is under `/v2` (below); its old root copies (contract v1: `/auth/login`,
+`/auth/register`, `/orders`, `/outbound`, `/stocks`, `/pick-items`, JWKS) were removed in 2.0.0
+and answer 404.
 
 Request and response fields, examples, constraints, and error responses are kept
 in OpenAPI so generated clients do not need to duplicate this table.
 
-**Old names (T18.3).** Until the v1 clean-up after v3, every `/orders…` path here, under `/v2` and
-under `/admin` also answers with `shopee/` before `orders`; the command `get_shopee_orders` still
+**Old names (T18.3).** Until T21.5 (once every scanner runs 3.0.0), every `/orders…` path under
+`/v2` and under `/admin` also answers with `shopee/` before `orders`; the command `get_shopee_orders` still
 works, and each `orders_update` frame is followed by the same one named `shopee_orders_update`.
 Use the new names.
 
 ## Operator-client contract v2 (`/v2`)
 
-The root routes above are contract v1 (frozen, KNOWN_LIMITATIONS #8). Since v0.6.0 the same
-operations are also served under `/v2` for the v2 operator app, by **the same handlers**
-(identical request, response and error behaviour):
+The operator app's API (KNOWN_LIMITATIONS #8: it only grows). Some operations share their handler
+with a root route the console uses (identical request, response and error behaviour):
 
-| v2 path | Same as |
+| v2 path | Purpose |
 |---|---|
-| `POST /v2/auth/login`, `/v2/auth/refresh`, `/v2/auth/logout`, `/v2/auth/ws-token` | `/auth/...` |
-| `POST /v2/outbound` | `POST /outbound`, but 403 for admins |
-| `GET /v2/orders`, `POST /v2/orders/acquire` | `/orders...`, but acquire answers 403 to admins |
-| `GET /v2/items/find` | `GET /items/find` |
-| `POST /v2/stocks/update` | `POST /stocks/update` |
-| `GET /v2/meta` | `GET /meta` |
+| `POST /v2/auth/login` | Operator login (any account; same 429 throttle as `/auth/admin`) |
+| `POST /v2/auth/refresh`, `/v2/auth/logout`, `/v2/auth/ws-token` | As `/auth/...` |
+| `POST /v2/outbound` | Record an outbound scan (a duplicate open scan of the caller: 409); 403 for admins |
+| `GET /v2/orders` | Synchronize active orders; returns all for admins, only the caller's claimed orders for operators. `refresh=true` also runs the TikTok Shop sync first when it is on (skipped within 30 s of a run; its failure never fails the request) |
+| `POST /v2/orders/acquire` | Atomically claim an order. An order the database lacks is fetched from Shopee by its number first (T12.1). 404 if neither has it, or Shopee couldn't be asked; 409 if another operator owns it or it is already completed; 403 for admins |
+| `GET /v2/items/find` | As `GET /items/find` |
+| `POST /v2/stocks/update` | Set/add/transfer inventory |
+| `GET /v2/meta` | As `GET /meta` |
 
 v2 only (V2_PICKING_DELTA; admins get 403):
 
@@ -171,7 +166,7 @@ The worker's own settings (T10.7; any logged-in account):
 |---|---|
 | `PUT /v2/me/language` `{language: "id" \| "en"}` | Set your own language (Device info) → `{username, scope, language}`. 422 for any other value. `GET /v2/meta` announces it with `features.worker_language: true` |
 
-Not under `/v2`: the v1 `/pick-items` operations, registration, JWKS (the v2 app does not verify tokens locally), and every
+Not under `/v2`: registration, JWKS (the app does not verify tokens locally), and every
 admin operation (the admin API stays at the root).
 
 **Version gate.** Every `/v2` operation except `/v2/meta` (and the update and device-registration
@@ -285,20 +280,19 @@ Request bodies are bounded to stop abusive input; anything larger returns `422`.
 
 | Field | Limit |
 |---|---|
-| `content` (`POST /outbound`), `sku` (pick, unassign, stock update) | 1024 characters |
-| `order_sn` (pick, assign, unassign) | 64 characters |
+| `content` (`POST /v2/outbound`), `sku` (pick, unassign, stock update) | 1024 characters |
+| `order_sn` (pick, unassign) | 64 characters |
 | `location`, `move_to` (stock update) | 128 characters |
-| `tags` (`POST /outbound`) | 16 items × 64 characters |
+| `tags` (`POST /v2/outbound`) | 16 items × 64 characters |
 | `POST /outbound/close` body (admin) | 10,000 items × 1024 characters |
 
-These are the only deliberate narrowings of client contract v1 (snapshot updated in T2.14).
-They sit far above real scanner payloads.
+They date from contract v1 (T2.14) and sit far above real scanner payloads.
 
 ## Errors
 
 Validation failures use FastAPI's `422` response. Authentication failures use
 `401`; insufficient scope uses `403`; missing resources use `404`; ownership or
-duplicate conflicts use `409`. Shopee synchronization (`GET /orders`) uses
+duplicate conflicts use `409`. Shopee synchronization (`GET /v2/orders`) uses
 `502` when Shopee fails or returns an incomplete answer, and `503` while the Shopee
 token circuit is open (re-authorization needed). Before v0.5 these were `400`/`500`. The
 operator client only checks for `200`, so the change is client-safe. A failed sync is never
@@ -314,8 +308,8 @@ Domain errors have one stable envelope:
 On `/v2/…`, `/admin/…` and the console login `POST /auth/admin`, an error the operator or admin
 can see also carries a stable `code`, and `params` for the values its message names
 (T10.3, V2_LOCALIZATION_DELTA LQ4, P-38). The apps show their own text for a code they know
-and fall back to `detail`, which stays English and unchanged. v1 root routes never get these
-fields (contract v1 is frozen). OpenAPI documents the body as `ErrorBody`.
+and fall back to `detail`, which stays English and unchanged. The console's other root routes
+don't carry them. OpenAPI documents the body as `ErrorBody`.
 
 ```json
 {"detail": "Only 1 of A01_001 picked, 3 requested", "code": "pick_quantity_exceeded",
@@ -419,8 +413,8 @@ that header to correlate a client failure with server logs.
 ## WebSocket protocol
 
 OpenAPI does not describe WebSockets. Request a ticket with `/auth/ws-token`, then
-connect to `WS_URL/ws?token=<ticket>` before its 30-second expiry. Tickets are
-deleted on first use.
+connect to `WS_URL/ws?token=<ticket>` (the console; console accounts only since 2.0.0) or
+`/v2/ws` (the operator app, below) before its 30-second expiry. Tickets are deleted on first use.
 
 Commands:
 
@@ -456,9 +450,9 @@ same events, same `data` payloads as v1 (built once per audience for both). Diff
   (admins: as `GET /admin/tasks` without filters). Order-tasks follow the order and pick events.
 
 
-**Frame rule (client contract v1):** `data` is always a JSON array of objects, for every
-type and every audience, because the v1 apps parse `data` before they read `type`. Error
-frames follow the rule too:
+**Frame rule (`/ws`, the console's socket):** `data` is always a JSON array of objects, for
+every type (a rule from the v1 apps, kept). Only console accounts connect (P-299; an operator's
+ticket gets HTTP 403 like a bad one). Error frames follow the rule too:
 
 ```json
 {"type": "error", "data": [{"detail": "Unknown command: foo"}]}

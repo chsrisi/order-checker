@@ -383,8 +383,10 @@ def deduct_for_pick(db: Session, entry: PickItemEntry, qty: int, actor: str) -> 
 
 
 def move_pick_quantity(db: Session, src: PickItemEntry, dst: PickItemEntry, qty: int) -> None:
-    """Move ``qty`` from ``src`` to ``dst`` (assign/unassign split, Q1). Deducted quantity
-    moves first, FIFO by allocation id; shortfall stays with the remainder. No stock change."""
+    """Move ``qty`` from ``src`` to ``dst``: now only the merge of a duplicate order line that v1
+    raced in (``queries.pick_items._order_line``); goes with the unique ``(order_sn, sku)``
+    (T21.3). Deducted quantity moves first, FIFO by allocation id; shortfall stays with the
+    remainder. No stock change."""
     remaining = qty
     for alloc in list(src.allocations):
         if remaining <= 0:

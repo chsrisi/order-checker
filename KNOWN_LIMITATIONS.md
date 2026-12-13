@@ -31,7 +31,7 @@ This document tracks known architectural, library, and system limitations within
 ### 2. API Stability & Production Hardening
 - **Issue**: The admin API and backend internals still change between releases. Production hardening is tracked in `docs/IMPLEMENTATION_PLAN.md`. Startup rules per environment (`APP_ENV`), the production compose override, Redis auth, login throttling and request size limits are in place (step 2).
 - **Countermeasure / Impact**:
-  - The **operator client** API is frozen as contract v1 and protected by contract tests (see #8). Only the admin app and backend internals may change.
+  - The **operator client** API is contract v2, which only grows and is protected by contract tests (see #8). Only the admin API and backend internals may change freely.
   - When making backend changes, keep `docs/API.md` updated with the latest endpoint specifications to prevent contract mismatches.
 - **Code References**:
   - Backend API routers: `backend/`
@@ -46,11 +46,10 @@ This document tracks known architectural, library, and system limitations within
   - Developers and operators testing the system must ensure frontend workflows align with the server's configured `.env` flags.
 - **Partly resolved (v0.5, T4.7)**: the backend now publishes `GET /meta`: API version,
   supported client contract range, `app_env`, `stock_location_mode` and feature flags. The
-  frozen v1 client does not read it. The admin app and the next client major (contract v2)
-  can. Pushing changes in real time remains open.
+  console and the operator app (`/v2/meta`) read it. Pushing changes in real time remains open.
 - **OTA resolved for the v2 operator app (v0.6.0, T6.5)**: the backend serves
   `GET /v2/client/latest` and the APK; `min_supported_version_code` forces updates (426 /
-  close 4426). The v1 Flutter client cannot update itself and is replaced by v2 by hand once.
+  close 4426). (The v1 Flutter client, which could not, was removed in 2.0.0.)
 - **Future High-Level Plan & Context**:
   - Resolving this synchronization gap is scheduled as a primary objective of the upcoming **Sync Milestone**.
   - In the Sync Milestone, the architecture will introduce:
@@ -58,7 +57,7 @@ This document tracks known architectural, library, and system limitations within
     - **Dynamic Settings Synchronization**: Real-time broadcast and REST query capabilities for server-side settings, feature flags, and active bypass schemes, allowing frontends to dynamically adapt their UI and display active bypass states.
 - **Code References**:
   - Backend configuration: `backend/src/config.py`, `backend/src/services/queries/stocks.py`, `backend/src/services/shopee_service.py`
-  - Frontend state management: `frontend/client/lib/app_state.dart`, `frontend/admin/lib/app_state.dart`
+  - Frontend state: `frontend/admin-web/src/stores/`, `frontend/client-android/app/src/main/kotlin/com/bakingholic/orderchecker/meta/`
 
 ---
 
@@ -69,9 +68,7 @@ This document tracks known architectural, library, and system limitations within
   - Build composite cards so that the entire card scrolls as a single unified scroll view (e.g. placing header padding, dividers, and item tiles together in a `ListView` or `SingleChildScrollView`). This allows the header to scroll out of view when operators need to inspect long item/BOM lists.
   - Maintain compact vertical padding and prioritize whole-card scrolling across all client scanner views.
 - **Code References**:
-  - Client orders view: `frontend/client/lib/screens/orders_view.dart`
-  - Client scanner view: `frontend/client/lib/screens/scanner_view.dart`
-  - Client stocks view: `frontend/client/lib/screens/stocks_view.dart`
+  - Operator app screens: `frontend/client-android/app/src/main/kotlin/com/bakingholic/orderchecker/ui/`
 
 ---
 
@@ -107,7 +104,7 @@ This document tracks known architectural, library, and system limitations within
   - Active `.env` files are strictly reserved for production use and manual local deployment.
 - **Code References**:
   - Backend configuration template: `backend/.env.example`
-  - Frontend configuration templates: `frontend/admin/.env.example`, `frontend/client/.env.example`
+  - Frontend configuration template: `frontend/admin/.env.example`
   - Agent instruction files (`CLAUDE.md`) point here; this file is the source of the rule.
 
 ---
@@ -124,46 +121,54 @@ This document tracks known architectural, library, and system limitations within
 
 ---
 
-### 8. Operator Client API Is Frozen (Manual Client Updates)
-- **Issue**: The operator client (`frontend/client`, Android scanners) is distributed and updated manually. It cannot be updated over the air, and its `BASE_URL`/`WS_URL` are baked into each build. Every backend version must keep working with every client build still in the field.
+### 8. Operator Client API: Contract v2 Only Grows
+- **Issue**: The operator app (`frontend/client-android`) updates over the air, but not every
+  scanner installs an update at once: a backend release must keep working with every app build
+  still in use (down to the published `min_supported_version_code`).
 - **Policy**:
-  - The client-facing API is **contract v1**. The exact surface is listed in `docs/SYSTEM_REFERENCE.md` §10 (originally `docs/archive/BRANCH_SPLIT_REVIEW.md` §2).
-  - Keep client API changes to a minimum. Only **additive** changes are allowed: new optional response fields, new endpoints, timezone offsets on datetimes, and new WebSocket event types whose `data` is a JSON **array of objects**.
-  - **Breaking changes require a major version bump** and a manual client rollout. Examples: renaming or removing a path, field, or WS command; success codes other than `200`; making a field nullable; sending non-list WS `data` to client sockets; changing `acquire` 404 semantics. During the rollout the backend must serve the old and new contracts side by side, using path-versioned `/v2/...` routes that mirror the whole operator-client surface (V2-5 + `docs/archive/V2_DELTA.md` D1, superseding A-5's "changed operations only"). Contract v2 is guarded by `tests/test_client_contract_v2.py` (snapshot `tests/contracts/client_v2.json`).
-  - Supported targets: operator client on **Android** only (the client web and Windows builds are dropped); admin on **web only** (the admin Windows build is dropped). The admin app ships with the backend, so the whole admin API may change as needed between releases. Backend internals may change freely too.
-  - **Production is not strictly uptime-sensitive.** Short outages and maintenance windows are acceptable. After a backend restart longer than about 10 s, the client WebSocket stops retrying, and operators must tap *retry* on the connection banner. This is an operational note, not a deploy constraint.
-  - Deploy constraints that still apply: keep the WS handshake rejection as HTTP 403. Do not change `JWT_ISSUER`/`JWT_AUDIENCE` (or `APP_ENV`, which sets their defaults) and do not replace `data/keys` outside a planned forced-relogin window (`docs/DEPLOY_RUNBOOK.md`). Backend version bumps no longer change token identity (T3.1). **Exception: v0.6.0** adds sessions and makes the `sid` claim required, so every device logs in once in that window (DEPLOY_RUNBOOK.md "v0.6.0").
-  - Decisions after the initial review are recorded in `docs/archive/BRANCH_SPLIT_DELTA.md` (archived 2026-11-21).
-- **Future Path**: v0.6.0 serves contract v2 under `/v2` for the Kotlin operator app, which updates over the air (OPERATIONS "Publishing a client release") and negotiates via `/v2/meta` and `X-Client-Version`. v1 stays frozen until no v1 build remains in the field. **Status 2026-11-28:** both scanners run v2 (build 3). **2026-12-05 (V2_DELTA Delta 18): v1 retires with the v3 release** (replacing Delta 15's "after one observed operating week"); the clean-up below and V2_PICKING_DELTA R1.4 go with it (TODO.md §6). **2026-12-11 (MARKETPLACE_DELTA Round 10):** operations have used only v2 for two weeks; v1 is removed **after** the v3 release. v1 clients will never call `/meta`.
-- **Versioning**: the backend (server) version and the API contract version are separate. The server version is SemVer per release (`pyproject.toml`, `server_version` in `/meta`); the contract version is an integer (`/v1`, `/v2`, `client_contract` in `/meta`) that changes only on a breaking operator-API change. The admin API is unversioned (it ships with the backend).
-- **Cleanup when v1 is sunset** (versioning will be entirely cleaned up then): remove the deprecated `api_version` field from `/meta` and `/v2/meta` (a coordinated v2 snapshot change), the `config.API_VERSION` alias, and the `API_VERSION` environment name (rename the dev override to `SERVER_VERSION`).
+  - The operator API is **contract v2**, under `/v2` (`docs/API.md`, `docs/SYSTEM_REFERENCE.md`
+    §10). Only **additive** changes: new optional response fields, new endpoints, new WebSocket
+    event types. Guarded by `tests/test_client_contract_v2.py` (snapshot
+    `tests/contracts/client_v2.json`) and `tests/test_ws_contract_v2.py`.
+  - **Breaking changes need a new contract** served side by side (as v1 and v2 were from v0.6.0
+    to 2.0.0), or a forced update through `min_supported_version_code` once every device can take
+    it. One planned narrowing: the old "shopee" order names (T18.3), removed by T21.5 once every
+    scanner runs 3.0.0.
+  - Supported targets: the operator app on **Android** only; the console in a browser (desktop
+    and phone). The console ships with the backend, so the admin API and the root routes it uses
+    (`/auth/admin`, `/auth/refresh`, `/auth/logout`, `/auth/ws-token`, `/meta`, `/items/find`,
+    `/outbound/close`, `/shopee/reset-cache-state`, `/ws`) may change between releases.
+  - **Production is not strictly uptime-sensitive.** Short outages and maintenance windows are
+    acceptable.
+  - Deploy constraints: do not change `JWT_ISSUER`/`JWT_AUDIENCE` (or `APP_ENV`, which sets their
+    defaults) and do not replace `data/keys` outside a planned forced-relogin window
+    (`docs/DEPLOY_RUNBOOK.md`).
+- **History**: contract v1 (the root operator routes, the Flutter client, frozen since
+  `docs/archive/BRANCH_SPLIT_DELTA.md`) was served beside v2 from v0.6.0 and **removed in
+  2.0.0** (IMPLEMENTATION_PLAN step 21, `V1_CLEANUP_DELTA.md`), with registration and the public
+  JWKS endpoint.
+- **Versioning**: the backend (server) version and the API contract version are separate. The
+  server version is SemVer per release (`pyproject.toml`, `server_version` in `/meta`); the
+  contract version is an integer (`client_contract` in `/meta`, now `{min: 2, max: 2}`) that
+  changes only on a breaking operator-API change. The admin API is unversioned.
+- **Cleanup when v1 is sunset**: the `config.API_VERSION` alias and the `API_VERSION`
+  environment name (renamed `SERVER_VERSION`) go with T21.4. `api_version` stays in `/meta` and
+  `/v2/meta` as a permanent alias of `server_version` (V1_CLEANUP_DELTA Q8): the app 3.0.0
+  requires it.
 - **Code References**:
-  - Client API calls and WS parser: `frontend/client/lib/app_state.dart`, `frontend/client/lib/models.dart`
-  - Contract inventory: `docs/SYSTEM_REFERENCE.md` §10; original review: `docs/archive/BRANCH_SPLIT_REVIEW.md`
-  - Contract tests: `backend/tests/test_client_contract_v1.py` (HTTP snapshot `tests/contracts/client_v1.json`) and `backend/tests/test_ws_contract_v1.py` (WS frame rules, 403 handshake)
+  - Contract inventory: `docs/SYSTEM_REFERENCE.md` §10
+  - Contract tests: `backend/tests/test_client_contract_v2.py`, `backend/tests/test_ws_contract_v2.py`;
+    the console socket: `backend/tests/test_ws_console.py`
 
 ### 9. Dormant Password Minimum Length (Admin-Created Accounts)
 - **Issue**: Passwords set through the admin app (`POST /admin/users`, `POST /admin/users/{username}/password`) accept any length from 1 character. A minimum length rule is written in the code but **commented out**.
 - **Countermeasure**: The rule is a dormant hardening switch tagged `HARDENING(password-min-length)` in `backend/src/models.py` (`AdminUserCreate`, `AdminPasswordReset`), with a matching commented-out test in `backend/tests/test_admin_users.py`. Enable it by following `docs/OPERATIONS.md` → "Dormant Hardening Switches". Enabling it is a normal backend release with no client impact.
-- **Scope**: It applies only to **new or reset** passwords. Existing passwords keep working at login, and the operator client's login/register requests (`UserAuth`, contract v1) are unaffected.
+- **Scope**: It applies only to **new or reset** passwords. Existing passwords keep working at login, and the login requests (`UserAuth`) are unaffected.
 - **Code References**: `backend/src/models.py`, `backend/tests/test_admin_users.py`
 
-### 10. Operator Client Release Builds Have No Network (v1 Runs as a Debug Build)
-- **Issue**: A release build of the Flutter operator client cannot reach the server. The devices
-  therefore run a **debug** build: JIT-compiled (slower), `debuggable` (app data readable over
-  `adb run-as`), signed with a developer machine's debug key.
-- **Cause**: A misconfiguration, not an Android limit. `android.permission.INTERNET` is
-  declared only in `src/debug` and `src/profile/AndroidManifest.xml` (Flutter's template, for
-  hot reload). `src/main/AndroidManifest.xml` lacks it, so release builds get no network. The
-  cleartext rule for the LAN IP (`res/xml/network_security_config.xml`) is in `main` and works
-  in both build types.
-- **Countermeasure**: Declare `INTERNET` in `src/main/AndroidManifest.xml` before building a v1
-  release APK (V2_DELTA Q23). The release build type is also signed with the debug key
-  (`build.gradle.kts`), so it installs over a debug build only if built on the same machine;
-  otherwise uninstall first (the operator logs in again). The v2 client declares `INTERNET` in
-  its main manifest, and its OTA rehearsal uses the **signed release** APK.
-- **Code References**: `frontend/client/android/app/src/main/AndroidManifest.xml`,
-  `frontend/client/android/app/build.gradle.kts`
+### 10. (Removed) v1 Operator Client Ran as a Debug Build
+- Resolved by removal: the Flutter operator client left in 2.0.0 (IMPLEMENTATION_PLAN T21.1).
+  The Kotlin app declares `INTERNET` in its main manifest and ships signed release APKs.
 
 ### 11. Console Sends a Wrong Shopee-Config Password Twice
 - **Issue**: In the Vue console (Settings), one wrong admin password at "Unlock" reaches

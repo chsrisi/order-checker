@@ -43,7 +43,6 @@ Under production rules the server **refuses to start**, listing every problem at
 - `MOCK_ORDER_BYPASS` is on
 - `DATABASE_URL` is missing or SQLite (no silent SQLite fallback)
 - `REDIS_URL` has no password
-- `ALLOW_REGISTRATION` is on
 - `RECIPIENT_RETENTION_DAYS` is above 90 (Shopee DPP maximum)
 
 `STOCK_LOCATION_MODE` is deliberately **not** checked: both modes are valid in production.
@@ -386,7 +385,7 @@ first Count or Receive creates a row again.
 ## Inventory
 
 ### Picks, allocations and restores
-- A pick (`POST /pick-items`) deducts stock bin by bin, in location order with unlocated
+- A pick (`POST /v2/orders/{order_sn}/picks`, or a task pick) deducts stock bin by bin, in location order with unlocated
   stock last. For each bin it records an **allocation** (`orders.pick_stock_allocations`).
   The schema has no per-item default bin, so location order is the whole rule.
 - If there is not enough stock, the pick still succeeds (HTTP 200). The unmet quantity is
@@ -423,8 +422,8 @@ ref_type, ref_id`. Rows from before v0.5 have only `message`. Reasons:
 |---|---|
 | `adjust_set`, `adjust_add` | `POST /stocks/update` without `move_to`; a task count (`adjust_set`, `ref_type=task`) |
 | `transfer_out`, `transfer_in` | `POST /stocks/update` with `move_to` |
-| `pick`, `pick_shortfall` | a pick, v1 or v2 (`ref_type=pick_entry`); a task pick (`ref_type=task`, `ref_id` = the task) |
-| `pick_restore` | v2 unassign, `DELETE /pick-items/{id}`, worker deletion, `scripts.release_unassigned_picks` (actor = the deleting user, admin included); task unassign and cancel with return (`ref_type=task`) |
+| `pick`, `pick_shortfall` | an order pick (`ref_type=pick_entry`; also v1 picks before 2.0.0); a task pick (`ref_type=task`, `ref_id` = the task) |
+| `pick_restore` | v2 unassign, worker deletion, `scripts.release_unassigned_picks` (v1's `DELETE /pick-items/{id}` before 2.0.0) (actor = the deleting user, admin included); task unassign and cancel with return (`ref_type=task`) |
 | `task_cancel_keep` | a task cancelled **keeping** its picked stock deducted: one row per picked SKU, `delta = 0` (`ref_type=task`) |
 | `mode_merge` | `single` mode merging bins, or `scripts.stock_merge_single` |
 | `cutover_clear` | `scripts.clear_open_pick_entries` (one row; `ref_id` = entries deleted) |

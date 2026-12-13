@@ -82,8 +82,6 @@ from .stocks import (
 )
 from .pick_items import (
     create_pick_item_entry,
-    assign_pick_item_entry,
-    unassign_pick_item_entry,
     get_pie_data,
     clear_open_pick_entries,
     pick_for_order,
@@ -92,7 +90,6 @@ from .pick_items import (
     release_unassigned_picks,
     OrderClosedError,
     PickQuantityError,
-    delete_pie,
 )
 from .warehouse import (
     resolve_barcode_to_item,
@@ -194,8 +191,6 @@ __all__ = [
     "location_policy",
     "merge_all_to_single",
     "create_pick_item_entry",
-    "assign_pick_item_entry",
-    "unassign_pick_item_entry",
     "pick_for_order",
     "unassign_from_order",
     "count_unassigned_picks",
@@ -205,7 +200,6 @@ __all__ = [
     "get_pie_data",
     "clear_open_pick_entries",
     "OrderClosedError",
-    "delete_pie",
     "resolve_barcode_to_item",
     "item_names_for",
     "find_warehouse_items",

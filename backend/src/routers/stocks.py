@@ -1,31 +1,16 @@
 import logging
-from typing import List
 from fastapi import APIRouter, Depends
-from ..models import StockCreate, StockResponse, StockUpdateResponse, User
+from ..models import StockCreate, StockUpdateResponse, User
 from ..dependencies import get_current_user
-from ..services import stock_service, queries
+from ..services import stock_service
 
 logger = logging.getLogger("backend.routers.stocks")
 
-router = APIRouter(prefix="/stocks", tags=["stocks"])
+# Served only under /v2 (routers/v2, P-299).
+v2_source = APIRouter(prefix="/stocks", tags=["stocks"])
 
 
-@router.get(
-    "",
-    response_model=List[StockResponse],
-    summary="List inventory",
-    description="Returns stock by SKU and location; optionally includes the warehouse item name.",
-    responses={401: {"description": "Invalid bearer token"}},
-)
-def get_stocks(
-    join_warehouse: bool = False,
-    current_user: User = Depends(get_current_user),
-):
-    items = queries.get_stocks_data(join_warehouse=join_warehouse)
-    return [StockResponse.model_validate(dict(i._mapping)) for i in items]
-
-
-@router.post(
+@v2_source.post(
     "/update",
     response_model=StockUpdateResponse,
     summary="Adjust or transfer inventory",

@@ -18,14 +18,14 @@ schemas.
 
 ### Client contracts and OpenAPI exports
 
-- **Contract v1** (frozen, root routes): `tests/test_client_contract_v1.py`, snapshot
-  `tests/contracts/client_v1.json`, plus `tests/test_ws_contract_v1.py`. Additive changes only;
-  never regenerate the snapshot to make a breaking change pass.
-- **Contract v2** (`/v2`, not frozen): `tests/test_client_contract_v2.py`, snapshot
-  `tests/contracts/client_v2.json`. Changes must be deliberate and coordinated with an app
-  release: a non-additive change fails until the snapshot is regenerated, and the snapshot must
-  list exactly `CLIENT_V2_OPERATIONS`.
-- Both use `tests/contract_harness.py` (`build_contract(app, operations)`, `diff_contract`).
+- **Contract v2** (`/v2`, the operator app; only grows, KNOWN_LIMITATIONS #8):
+  `tests/test_client_contract_v2.py`, snapshot `tests/contracts/client_v2.json`, plus
+  `tests/test_ws_contract_v2.py`. A non-additive change fails until the snapshot is regenerated,
+  and the snapshot must list exactly `CLIENT_V2_OPERATIONS`; never regenerate it to make a
+  breaking change pass without an app plan. It uses `tests/contract_harness.py`.
+- **Root routes** (the console, P-299): `tests/test_v2_routes.py` pins them and checks that the
+  removed contract v1 routes answer 404; `tests/test_ws_console.py` guards `/ws`. (Contract v1
+  and its tests were removed in 2.0.0, T21.1.)
 - **OpenAPI exports** `backend/openapi/v2.json` and `backend/openapi/admin.json` are the sources
   for the generated Kotlin and TypeScript types. `tests/test_openapi_exports.py` fails when they
   differ from `app.openapi()`.
@@ -119,7 +119,6 @@ uv run python -m pytest --cov-report=html
 Flutter checks run separately:
 
 ```bash
-cd frontend/client && flutter analyze && flutter test
 cd frontend/admin && flutter analyze && flutter test
 ```
 
@@ -212,7 +211,7 @@ add security scans, `ty`, the format check, console lint and a manual integratio
 | `migrations` | `backend/scripts/ci_migration_gate.sh`: empty → head, and previous `v*` tag → head |
 | `android (client-android)` | Gradle `lint`, unit tests, debug build, unsigned release build |
 | `admin-web (Vue console)` | ESLint (`npm run lint`), API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |
-| `flutter (client/admin)` | `flutter analyze` and `flutter test` (with `.env` copied from `.env.example`). Frozen v1 apps: not path-filtered, **not part of `ci-ok`** (CI_HARDENING_DELTA CQ4) |
+| `flutter (admin)` | `flutter analyze` and `flutter test` (with `.env` copied from `.env.example`). The Flutter admin: not path-filtered, **not part of `ci-ok`** (CI_HARDENING_DELTA CQ4); goes with it (T21.2). `flutter (client)` left with the client (T21.1) |
 | `security (gitleaks)` | Secret scan, redacted: a PR's own commits; pushes and manual runs the full history. Config `.gitleaks.toml` (default rules; `docs/external/` allowlisted: vendor doc examples) |
 | `security (semgrep)` | SAST, `p/default`. Ignored paths in `.semgrepignore` (generated code, tests, archive, vendor docs, the v1 Flutter code). A false positive gets an inline `nosemgrep: <rule-id>` comment with the reason; in HTML/XML/Vue templates the comment must start with `nosemgrep`. Markdown in `docs/` is scanned too: a literal WebSocket URL scheme without TLS (`ws` followed by `://`) fails `detect-insecure-websocket`, so write it as "`http` → `ws`" |
 | `security (pip-audit)` | Backend runtime dependencies from `uv.lock` (`uv export`, then `pip-audit --disable-pip --no-deps`) |

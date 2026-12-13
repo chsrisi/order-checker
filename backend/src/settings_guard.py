@@ -29,7 +29,6 @@ class GuardInputs:
     mock_order_bypass: bool
     database_url: Optional[str]
     redis_url: Optional[str]
-    allow_registration: bool
     retention_days: int
     shopee_url: Optional[str] = None
     allow_live_shopee_in_nonprod: bool = False
@@ -48,7 +47,6 @@ def load_inputs() -> GuardInputs:
         mock_order_bypass=get_config_bool("MOCK_ORDER_BYPASS", False),
         database_url=get_config_value("DATABASE_URL"),
         redis_url=get_config_value("REDIS_URL"),
-        allow_registration=config.ALLOW_REGISTRATION,
         retention_days=config.RECIPIENT_RETENTION_DAYS,
         shopee_url=get_config_value("SHOPEE_URL"),
         allow_live_shopee_in_nonprod=get_config_bool("ALLOW_LIVE_SHOPEE_IN_NONPROD", False),
@@ -97,8 +95,6 @@ def collect_violations(cfg: GuardInputs) -> list[str]:
         problems.append("DATABASE_URL must point at PostgreSQL (no SQLite fallback)")
     if not cfg.redis_url or not _redis_has_credentials(cfg.redis_url):
         problems.append("REDIS_URL must include a password (redis://:<password>@host:6379/0)")
-    if cfg.allow_registration:
-        problems.append("ALLOW_REGISTRATION must be off; create operators via the admin app")
     if cfg.retention_days > config.RECIPIENT_RETENTION_MAX_DAYS:
         problems.append(
             f"RECIPIENT_RETENTION_DAYS may not exceed {config.RECIPIENT_RETENTION_MAX_DAYS}"

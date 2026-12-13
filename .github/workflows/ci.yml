@@ -212,14 +212,15 @@ jobs:
       - run: npx vite build
 
   flutter:
-    # Frozen v1 apps: not path-filtered and not part of ci-ok (CI_HARDENING_DELTA CD2, CQ4);
-    # removed with v1 at the v3 release. Actions SHA-pinned at the versions the tags pointed to.
+    # The Flutter admin: not path-filtered and not part of ci-ok (CI_HARDENING_DELTA CD2, CQ4);
+    # the operator client left with v1 (T21.1), this job goes with the admin (T21.2). Actions
+    # SHA-pinned at the versions the tags pointed to.
     name: flutter (${{ matrix.app }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        app: [client, admin]
+        app: [admin]
     defaults:
       run:
         working-directory: frontend/${{ matrix.app }}

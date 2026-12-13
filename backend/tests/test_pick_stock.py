@@ -12,7 +12,6 @@ from src.models import (
     StocksLog,
     PickItemEntry,
     WSMessageType,
-    PickItemEntryCreate,
     MarketplaceOrder,
     User,
 )
@@ -20,7 +19,6 @@ from src.services.queries import stocks as stock_queries
 from src.services.queries import pick_items as pick_queries
 from src.services.queries import warehouse as warehouse_queries
 from src.services import pick_item_service
-from src.routers import pick_items as pick_router
 
 
 @pytest.fixture
@@ -170,24 +168,25 @@ def test_pick_for_unknown_or_foreign_order_is_404_and_done_order_409(sqlite_test
     assert _stocks(sqlite_test_db) == {"LOC-1": 5}  # nothing half-applied (T4.2)
 
 
+def _restore(session_factory, entry_id: int, actor: str) -> None:
+    with session_factory() as db:
+        entry = db.get(PickItemEntry, entry_id)
+        stock_queries.restore_for_pick(db, entry, actor=actor)
+        db.delete(entry)
+        db.commit()
+
+
 @pytest.mark.parametrize("mode", ["multi", "single"])
-def test_split_then_delete_restores_deducted_amounts(sqlite_test_db, monkeypatch, mode):
+def test_restore_returns_deducted_amounts_only(sqlite_test_db, monkeypatch, mode):
+    """``restore_for_pick`` (worker deletion; was v1's delete) recreates the emptied bin and adds
+    no phantom stock for the shortfall."""
     monkeypatch.setenv("STOCK_LOCATION_MODE", mode)
     _seed_stock(sqlite_test_db, ("LOC-A", 4))
-    _seed_order(sqlite_test_db, "ORD-1")
     pie = pick_queries.create_pick_item_entry("SKU-PICK-001", 6, "operator_1")  # 4 + 2 short
+    assert _stocks(sqlite_test_db) == {}
 
-    assigned = pick_queries.assign_pick_item_entry(pie.id, "ORD-1", 3, "operator_1")
-    assert assigned.qty == 3 and sum(a.qty for a in assigned.allocations) == 3  # deducted first
-    with sqlite_test_db() as db:
-        remainder = db.get(PickItemEntry, pie.id)
-        assert remainder.qty == 3 and sum(a.qty for a in remainder.allocations) == 1
-    assert _stocks(sqlite_test_db) == {}  # assign never touches stock
-
-    assert pick_queries.delete_pie(assigned.id, "operator_1")
-    assert _stocks(sqlite_test_db) == {"LOC-A": 3}  # bin recreated
-    assert pick_queries.delete_pie(pie.id, "operator_1")
-    assert _stocks(sqlite_test_db) == {"LOC-A": 4}  # no phantom stock from the shortfall
+    _restore(sqlite_test_db, pie.id, "operator_1")
+    assert _stocks(sqlite_test_db) == {"LOC-A": 4}  # bin recreated, no phantom stock
     assert {log.actor for log in _logs(sqlite_test_db, "pick_restore")} == {"operator_1"}
 
 
@@ -199,22 +198,10 @@ def test_restore_target_differs_per_mode(sqlite_test_db, monkeypatch):
 
     monkeypatch.setenv("STOCK_LOCATION_MODE", "single")
     stock_queries.update_or_move_stock("SKU-PICK-001", 5, "admin", location="LOC-Z")
-    assert pick_queries.delete_pie(pie.id, "admin_user", is_admin=True)
+    _restore(sqlite_test_db, pie.id, "admin_user")
     assert _stocks(sqlite_test_db) == {"LOC-Z": 7}  # single: the current sole location
     (restore,) = _logs(sqlite_test_db, "pick_restore")
     assert restore.actor == "admin_user"
-
-
-def test_unassign_moves_quantity_without_stock_change(sqlite_test_db):
-    _seed_stock(sqlite_test_db, ("LOC-A", 10))
-    _seed_order(sqlite_test_db, "ORD-1")
-    pie = pick_queries.create_pick_item_entry("SKU-PICK-001", 4, "operator_1", order_sn="ORD-1")
-    assert pick_queries.unassign_pick_item_entry("ORD-1", "SKU-PICK-001", 1, "operator_1")
-    assert _stocks(sqlite_test_db) == {"LOC-A": 6}
-    with sqlite_test_db() as db:
-        entries = {e.order_sn: e.qty for e in db.execute(select(PickItemEntry)).scalars()}
-    assert entries == {"ORD-1": 3, None: 1}
-    assert pie.id
 
 
 def test_create_pick_item_entry_merges_existing_pie(sqlite_test_db):
@@ -233,62 +220,3 @@ def test_create_pick_item_entry_merges_existing_pie(sqlite_test_db):
         records = db.execute(select(Stock).filter(Stock.sku == "SKU-PICK-001")).scalars().all()
         assert len(records) == 1
         assert records[0].stock == 13
-
-
-@pytest.mark.asyncio
-async def test_pick_service_create_broadcasts_stocks_and_pie(monkeypatch):
-    pie_mock = PickItemEntry(
-        id=1, sku="SKU-PICK-001", qty=3, owner_user="operator_1", order_sn=None
-    )
-    monkeypatch.setattr(pick_item_service.queries, "create_pick_item_entry", lambda **_: pie_mock)
-    monkeypatch.setattr(pick_item_service.conn_mgr, "send_to_user", AsyncMock())
-    monkeypatch.setattr(pick_item_service.conn_mgr, "broadcast", AsyncMock())
-
-    result = await pick_item_service.create_pick_item_entry(
-        sku="SKU-PICK-001", qty=3, username="operator_1"
-    )
-    assert result is pie_mock
-
-    # Verify user send and broadcasts
-    pick_item_service.conn_mgr.send_to_user.assert_awaited_once_with(
-        WSMessageType.PICK_ITEM_ENTRIES, username="operator_1"
-    )
-    assert pick_item_service.conn_mgr.broadcast.await_count == 2
-    pick_item_service.conn_mgr.broadcast.assert_any_await(
-        WSMessageType.PICK_ITEM_ENTRIES, scope="admin"
-    )
-    pick_item_service.conn_mgr.broadcast.assert_any_await(WSMessageType.STOCKS)
-
-
-@pytest.mark.asyncio
-async def test_pick_router_create_pie_success_when_insufficient_stock(monkeypatch):
-    from datetime import datetime, UTC
-
-    pie_mock = PickItemEntry(
-        id=1,
-        sku="SKU-PICK-001",
-        qty=10,
-        owner_user="operator_1",
-        order_sn=None,
-        timestamp=datetime.now(UTC),
-    )
-    monkeypatch.setattr(
-        pick_router.pick_item_service,
-        "create_pick_item_entry",
-        AsyncMock(return_value=pie_mock),
-    )
-    monkeypatch.setattr(
-        pick_router.queries,
-        "resolve_barcode_to_item",
-        lambda _: WarehouseItem(sku="SKU-PICK-001", item_name="Pickable Item 001"),
-    )
-
-    user = User(username="operator_1", password_hash="hash", scope="client")
-    response = await pick_router.create_pie(
-        PickItemEntryCreate(sku="SKU-PICK-001", qty=10),
-        current_user=user,
-    )
-
-    assert response.sku == "SKU-PICK-001"
-    assert response.qty == 10
-    assert response.item_name == "Pickable Item 001"

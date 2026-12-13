@@ -39,9 +39,10 @@ async def websocket_endpoint(
     websocket: WebSocket,
     token: Optional[str] = Query(None),
 ):
-    # Contract v1: every rejection happens before accept, as HTTP 403 (frozen).
+    """The console's socket. Every rejection happens before accept, as HTTP 403; only console
+    accounts are let in (operators use ``/v2/ws``; IMPLEMENTATION_PLAN P-299)."""
     user, sid = await _authenticate(token)
-    if not user:
+    if not user or not has(user, Perm.CONSOLE):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Forbidden",

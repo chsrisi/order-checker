@@ -11,14 +11,9 @@ def test_openapi_has_product_metadata():
 
 def test_regression_routes_are_exposed():
     paths = app.openapi()["paths"]
-    assert "/.well-known/jwks.json" in paths
     assert "/auth/admin" in paths
-    assert "/pick-items/unassign" in paths
+    assert "/v2/orders/{order_sn}/picks/unassign" in paths
     assert "/admin/clear/outbound-items" in paths
-
-
-def test_jwks_is_not_nested_under_auth():
-    assert "/auth/.well-known/jwks.json" not in app.openapi()["paths"]
 
 
 def test_every_http_operation_has_summary_and_description():
@@ -32,9 +27,9 @@ def test_every_http_operation_has_summary_and_description():
 
 def test_protected_operations_advertise_bearer_security():
     schema = app.openapi()
-    assert schema["paths"]["/outbound"]["post"]["security"]
+    assert schema["paths"]["/v2/outbound"]["post"]["security"]
     assert schema["paths"]["/admin/users"]["get"]["security"]
-    assert "security" not in schema["paths"]["/.well-known/jwks.json"]["get"]
+    assert "security" not in schema["paths"]["/meta"]["get"]
 
 
 def test_user_schema_never_exposes_password_hash():

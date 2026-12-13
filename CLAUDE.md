@@ -54,7 +54,7 @@ one-line pointer here.
 ### Read first
 
 1. `KNOWN_LIMITATIONS.md`, especially #6 (never read, grep or print active `.env` files; only
-   `*.env.example`) and #8 (operator client contract v1 is frozen: additive changes only).
+   `*.env.example`) and #8 (operator client contract v2: additive changes only).
 2. `docs/SYSTEM_REFERENCE.md` for current behaviour, §15 for the change checklist.
 3. Task-specific guides via `docs/PROJECT.md`. `docs/archive/` is history, not current state.
 
@@ -67,10 +67,10 @@ released and deployed; device day 2 ran on 2026-12-06 and is closed. The Shopee 
 reconciliation (step 16) went out in v0.10.0 and the console Finder tray (step 17) in v0.11.0;
 v0.11.1 (deployed) fixes its nginx `/v2` proxy and the tunnel address; the map defects found
 on it are fixed in #74. The tray's UX acceptance is open (TODO.md §5). **v3 = v1.0.0** (step 18,
-Tokopedia and TikTok Shop orders, #75, plus #74) is merged to `dev` and in release
-(`release/v1.0.0`, TODO.md §1); its staged switch-on waits for the maintainer (DEPLOY_RUNBOOK
-"v1.0.0 (v3)"). v1 is out of use and is removed after the v3
-release. New features are normal features of the current version: no `V2_` prefix.
+Tokopedia and TikTok Shop orders) is deployed and switched on (2026-12-13). Steps 19–20 are on
+`dev`; **step 21, the v1 clean-up** (`docs/V1_CLEANUP_DELTA.md`, branch `chore/v1-cleanup`) ships
+with them as backend 2.0.0: the root operator routes, the Flutter apps and contract v1 are gone,
+the console moves to `/`. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
 
@@ -83,7 +83,7 @@ release. New features are normal features of the current version: no `V2_` prefi
   work is done. Before removing, check `git status --ignored` in it and ask peer sessions, since
   ignored files (`.env`, `node_modules`, local data) are lost with it.
 - Ask before adding a runtime dependency, dropping a table or column, or changing anything the
-  operator client calls (`backend/tests/contracts/client_v1.json` must stay unchanged or grow
+  operator client calls (`backend/tests/contracts/client_v2.json` must stay unchanged or grow
   additively).
 - The console (`frontend/admin-web`) is used on desktop **and** on phones: every console screen
   needs both layouts (below 768 px: cards and stacked controls, not a squeezed table) and is

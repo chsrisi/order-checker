@@ -13,12 +13,13 @@ from ..models import (
 from ..services import auth_service
 from ..permissions import Perm
 from ..services.auth_service import Principal, get_current_principal
-from ..services.managers import ticket_mgr, key_mgr
+from ..services.managers import ticket_mgr
 
 logger = logging.getLogger("backend.routers.auth")
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
-public_router = APIRouter(tags=["authentication"])
+# Served only under /v2 (routers/v2, P-299): the operator login left the root with v1.
+v2_source = APIRouter(prefix="/auth", tags=["authentication"])
 
 
 def _client_info(request: Request) -> dict:
@@ -29,25 +30,7 @@ def _client_info(request: Request) -> dict:
     }
 
 
-@router.post(
-    "/register",
-    response_model=Token,
-    summary="Register an operator account",
-    description=(
-        "Creates a client-scoped account and returns a new access/refresh token pair. "
-        "Disabled (403) unless ALLOW_REGISTRATION is on; production creates operator "
-        "accounts through POST /admin/users."
-    ),
-    responses={
-        400: {"description": "Username already exists"},
-        403: {"description": "Registration is disabled"},
-    },
-)
-async def register_client(auth: UserAuth):
-    return await auth_service.register_client(auth.username, auth.password)
-
-
-@router.post(
+@v2_source.post(
     "/login",
     response_model=Token,
     summary="Log in an operator",
@@ -116,16 +99,6 @@ async def create_ws_token(
             code="ws_ticket_unavailable",
         ) from exc
     return {"token": ticket, "expires_in": ttl}
-
-
-@public_router.get(
-    "/.well-known/jwks.json",
-    summary="Get JSON Web Key Set",
-    description="Returns public RSA keys used to verify Order Checker access tokens.",
-)
-def jwks_endpoint():
-    """Returns the JSON Web Key Set containing the public key for verifying JWTs."""
-    return {"keys": key_mgr.get_jwks()}
 
 
 @router.post(

@@ -99,8 +99,8 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T17.6 | doing | Console Finder tray docs (UX.md §3.6). | The maintainer's UX acceptance at both widths (best after the v1.0.0 deploy: v0.11.1 fixed the `/v2` proxy, v1.0.0 carries #74's map and layout fixes found on it); then archive the spec and delta. The TODO §5 item and the backlog row were removed on 2026-12-12 (built, only the acceptance waits). |
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
-| T21.1 | todo | — | Wave A: the v1 operator API, the Flutter client, JWKS, the v1 contract tests (waits for the go-ahead). |
-| T21.2 | todo | — | Wave B: the Flutter admin retired, the console at `/` (closes T7.11). |
+| T21.1 | built | The v1 operator API, registration, JWKS, the Flutter client and the v1 contract tests removed; `/ws` for console accounts; `client_contract` `{2, 2}`; backend 2.0.0 (2026-12-13). | Ships with T21.2 (the Flutter admin can't work without root `/orders` and JWKS). Acceptance with the step. |
+| T21.2 | doing | — | Wave B: the Flutter admin retired, the console at `/` (closes T7.11). |
 | T21.3 | todo | — | Wave D: picking migration, `order_picks` / `order_picks_update`. |
 | T21.4 | todo | — | Wave E: versioning leftovers; scanner app 3.1.0 reads `server_version`. |
 | T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
@@ -120,8 +120,10 @@ each task on the maintainer's go-ahead; T21.5 follows in a later release.
 
 Planning defaults:
 
-- **P-298** Versions (spec F7, delta): backend **2.0.0** (routes removed), console **0.5.0**
-  (moves to `/`, reads the renamed frame), scanner app **3.1.0** / versionCode 12 (T21.4).
+- **P-298** Versions (spec F7, delta): backend **2.0.0** (routes removed), scanner app **3.1.0** /
+  versionCode 12 (T21.4). The console stays **0.4.0**: already raised for steps 19–20 and
+  unreleased, and step 21 ships in the same release (the bump rule; corrected 2026-12-13, was
+  0.5.0).
 - **P-299** What stays at the root (Q3): `/auth/admin`, `/auth/refresh`, `/auth/logout`,
   `/auth/ws-token`, `/meta`, `/items/find`, `/outbound/close`, `/shopee/reset-cache-state`, `/ws`.
   `/ws` accepts console accounts only (permission `console`); anyone else's ticket is refused at
@@ -149,8 +151,9 @@ Planning defaults:
 - Refs: P-299, spec F2, delta Q2, Q9.
 - Change: remove `POST /auth/login`, `POST /auth/register`, `GET /.well-known/jwks.json`,
   `GET /orders`, `POST /orders/acquire`, `GET /outbound`, `POST /outbound` (not `/close`),
-  `GET /stocks`, `POST /stocks/update`, the five `/pick-items` routes and `move_pick_quantity`
-  (keep `restore_for_pick`); `/ws` for console accounts only; `frontend/client/`; the v1 contract
+  `GET /stocks`, `POST /stocks/update`, the five `/pick-items` routes with their v1-only queries
+  (assign, unassign to the pool, delete; keep `restore_for_pick`); `/ws` for console accounts
+  only; `frontend/client/`; the v1 contract
   tests (`test_client_contract_v1.py`, `client_v1.json`, `test_ws_contract_v1.py`); nginx's root
   route list; CI's Flutter client job; the smoke test's JWKS probe. Backend 2.0.0.
 - Tests: the removed routes answer 404; an operator ticket is refused on `/ws`, an admin's
@@ -174,7 +177,9 @@ Planning defaults:
 **T21.3 Wave D: picks table**
 - Goal: the picks table in its v2 shape.
 - Refs: P-301, V2_PICKING_DELTA R1.4, delta Q7, Q10.
-- Change: the migration (P-301); the model and queries renamed; the frame `order_picks_update`
+- Change: the migration (P-301); the model and queries renamed; `move_pick_quantity` and the
+  duplicate merge in `_order_line` (they only exist for v1 duplicates), `create_pick_item_entry`
+  (the last path that can make a pool entry; tests use it for setup); the frame `order_picks_update`
   (the console's `orders` store follows); `scripts.release_unassigned_picks` and its query helpers
   removed; the v1 lock caveat (V2_PICKING_SPEC §4.3) out of the docs.
 - Tests: the migration on a database with a NULL row (fails, nothing changed), with mergeable

@@ -11,6 +11,7 @@ from sqlalchemy import select, text
 from src.models import PickItemEntry, PickStockAllocation, Stock, StocksLog
 from src.services import queries
 from src.services.queries import pick_items as pick_queries
+from src.services.queries.stocks import restore_for_pick
 
 from .conftest import alembic_config
 from .factories import add_item, add_order, add_stock, add_user
@@ -90,29 +91,20 @@ def test_concurrent_picks_by_one_user_merge_into_one_entry(pg_session_factory, m
     assert _bins(pg_session_factory) == {"A-01": 13}
 
 
+def _restore(session_factory, entry_id: int, actor: str = "op") -> None:
+    """What worker deletion does with an open pick (was also v1's delete, T21.1)."""
+    with session_factory() as db:
+        entry = db.get(PickItemEntry, entry_id)
+        restore_for_pick(db, entry, actor=actor)
+        db.delete(entry)
+        db.commit()
+
+
 def test_restore_after_shortfall_creates_no_phantom_stock(pg_session_factory, mode):
     _seed(pg_session_factory, bins=(("A-01", 2),))
     pie = queries.create_pick_item_entry(SKU, 5, "op")
-    assert queries.delete_pie(pie.id, "op")
+    _restore(pg_session_factory, pie.id)
     assert _bins(pg_session_factory) == {"A-01": 2}
-
-
-def test_split_then_delete_restores_the_right_amounts(pg_session_factory, mode):
-    _seed(
-        pg_session_factory, bins=(("A-01", 3), ("B-02", 2)) if mode == "multi" else (("A-01", 5),)
-    )
-    with pg_session_factory() as db:
-        add_order(db, "ORD-1", owner="op")
-        db.commit()
-    pie = queries.create_pick_item_entry(SKU, 7, "op")  # 5 deducted, 2 short
-    assigned = queries.assign_pick_item_entry(pie.id, "ORD-1", 4, "op")
-    assert sum(a.qty for a in assigned.allocations) == 4
-
-    assert queries.delete_pie(assigned.id, "op")
-    expected = {"A-01": 3, "B-02": 1} if mode == "multi" else {"A-01": 4}
-    assert _bins(pg_session_factory) == expected
-    assert queries.delete_pie(pie.id, "op")
-    assert sum(_bins(pg_session_factory).values()) == 5
 
 
 def test_multi_restore_recreates_original_bin(pg_session_factory, monkeypatch):
@@ -120,7 +112,7 @@ def test_multi_restore_recreates_original_bin(pg_session_factory, monkeypatch):
     _seed(pg_session_factory, bins=(("A-01", 2), ("B-02", 9)))
     pie = queries.create_pick_item_entry(SKU, 2, "op")
     assert _bins(pg_session_factory) == {"B-02": 9}
-    assert queries.delete_pie(pie.id, "op")
+    _restore(pg_session_factory, pie.id)
     assert _bins(pg_session_factory) == {"A-01": 2, "B-02": 9}
 
 

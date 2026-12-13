@@ -1,6 +1,7 @@
 """T18.3 / P-283: apps that only know the "shopee" names keep working beside the new ones."""
 
 import json
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -8,12 +9,11 @@ import pytest
 from src.models import WSMessageType
 from src.services.managers.connection_manager import ConnectionManager
 
-from test_client_contract_v1 import SNAPSHOT_PATH as V1_CONTRACT
-from test_ws_contract_v1 import _client_with_ticket, _fake_queries
+from test_ws_console import _client_with_ticket, _fake_queries
+
+ROUTE_ROLES = Path(__file__).parent / "contracts" / "route_roles.json"
 
 PAIRS = [
-    ("/orders", "/shopee/orders"),
-    ("/orders/acquire", "/shopee/orders/acquire"),
     ("/v2/orders", "/v2/shopee/orders"),
     ("/v2/orders/acquire", "/v2/shopee/orders/acquire"),
     ("/v2/orders/{order_sn}/picks", "/v2/shopee/orders/{order_sn}/picks"),
@@ -59,7 +59,7 @@ def test_every_old_name_has_a_new_one():
 
 
 def test_both_names_are_open_to_the_same_roles():
-    roles = json.loads((V1_CONTRACT.parent / "route_roles.json").read_text())
+    roles = json.loads(ROUTE_ROLES.read_text())
     for new, old in PAIRS:
         keys = [m for m in ("GET", "POST") if f"{m} {old}" in roles]
         assert keys
