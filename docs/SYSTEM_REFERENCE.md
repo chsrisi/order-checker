@@ -524,7 +524,9 @@ with a one-time `state` kept in Redis 30 minutes for the requesting account
 takes that state once (this account's, unless `dev_shop`), exchanges the code with the
 server's own token store (`tiktok.sync.app_tokens()`, shared with the sync, so the refresh
 back-off resets) and audits `tiktok.connect` like `scripts.tiktok_connect`. Console: Dev →
-Marketplaces (`DevMarketplacesView`, `TikTokConnectionCard`, `lib/redirectAddress.ts`).
+Marketplaces (`DevMarketplacesView`; one card per marketplace, `ShopeeConnectionCard` and
+`TikTokConnectionCard`, both on the shared `MarketplaceConnectionCard` layout;
+`lib/redirectAddress.ts`).
 
 **Shopee IP status (T11.1, DEV_SCOPE_DELTA R1–R2).** Shopee Open API only accepts declared
 IPs and the server's IP isn't fixed. `services/shopee_ip.note_response(error, message)` runs on

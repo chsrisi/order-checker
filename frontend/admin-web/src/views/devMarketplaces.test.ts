@@ -72,6 +72,7 @@ describe('redirect addresses', () => {
     expect(redirectParams('?code=C&shop_id=88')).toEqual({ code: 'C', state: null, shopId: '88' })
     expect(redirectParams('code=C')).toEqual({ code: 'C', state: null, shopId: null })
     expect(redirectParams('https://x.example/cb?state=S')).toBeNull()
+    expect(redirectParams(' BARECODE ')).toEqual({ code: 'BARECODE', state: null, shopId: null })
     expect(redirectParams('  ')).toBeNull()
     expect(redirectSource({ code: 'C', state: 'S', shopId: null })).toBe('tiktok')
     expect(redirectSource({ code: 'C', state: null, shopId: '88' })).toBe('shopee')
@@ -81,12 +82,14 @@ describe('redirect addresses', () => {
 describe('Dev → Marketplaces', () => {
   it('shows Shopee and TikTok Shop; the TikTok status loads without the unlock', async () => {
     const { root } = await mount('/dev/marketplaces')
-    expect(root.textContent).toContain('Shopee')
+    expect(root.querySelector('[data-test="shopee-card"]')?.textContent).toContain('Shopee')
     expect(root.querySelector('[data-test="tiktok-card"]')?.textContent).toContain('Not connected')
     expect(calls.some((c) => c.path === '/admin/tiktok-connection')).toBe(true)
     // locked: nothing can be started
     expect(root.querySelector<HTMLButtonElement>('[data-test="tiktok-authorize"]')!.disabled).toBe(true)
     expect(root.querySelector<HTMLButtonElement>('[data-test="tiktok-connect"]')!.disabled).toBe(true)
+    expect(root.querySelector<HTMLButtonElement>('[data-test="shopee-authorize"]')!.disabled).toBe(true)
+    expect(root.querySelector<HTMLButtonElement>('[data-test="shopee-connect"]')!.disabled).toBe(true)
   })
 
   it("TikTok's redirect back to the page fills the TikTok form, not Shopee's, and leaves the address bar", async () => {
@@ -97,20 +100,46 @@ describe('Dev → Marketplaces', () => {
     expect(shopeeCode).toBeUndefined()
   })
 
-  it("an old Dev → Shopee link or Shopee's redirect still lands here with the code for Shopee", async () => {
-    const { root, router } = await mount('/dev/shopee?code=SHCODE&shop_id=88')
-    expect(router.currentRoute.value.name).toBe('devMarketplaces')
-    expect([...root.querySelectorAll<HTMLInputElement>('input')].some((i) => i.value === 'SHCODE')).toBe(true)
-    expect(root.querySelector('[data-test="tiktok-arrived"]')).toBeNull()
+  it('both marketplaces use the same card: status, Authorize, address, shop, Connect', async () => {
+    const { root } = await mount('/dev/marketplaces')
+    for (const id of ['shopee', 'tiktok']) {
+      for (const part of ['card', 'authorize', 'address', 'shop', 'connect']) {
+        expect(root.querySelector(`[data-test="${id}-${part}"]`), `${id}-${part}`).not.toBeNull()
+      }
+    }
+    expect(root.querySelector('[data-test="shopee-tokens"]')).not.toBeNull()
+    expect(root.querySelector('[data-test="tiktok-tokens"]')).toBeNull()
   })
 
-  it('a pasted Shopee address fills the code and the shop', async () => {
+  it("an old Dev → Shopee link or Shopee's redirect lands here; Connect exchanges its code and shop", async () => {
+    const { root, router } = await mount('/dev/shopee?code=SHCODE&shop_id=88')
+    expect(router.currentRoute.value.name).toBe('devMarketplaces')
+    expect(root.querySelector('[data-test="shopee-arrived"]')).not.toBeNull()
+    expect(root.querySelector('[data-test="tiktok-arrived"]')).toBeNull()
+    expect(root.querySelector<HTMLInputElement>('[data-test="shopee-shop"] input')!.value).toBe('88')
+    const { useShopeeConfig } = await import('../stores/shopeeConfig')
+    await useShopeeConfig().unlock('pw')
+    await settle()
+    root.querySelector<HTMLButtonElement>('[data-test="shopee-connect"]')!.click()
+    await settle()
+    const sent = calls.find((c) => c.path === '/admin/shopee-config/exchange')!
+    expect(sent.body).toEqual({ code: 'SHCODE', shop_id: 88 })
+    expect(sent.headers).toEqual({ 'X-Config-Token': 'CFG' })
+  })
+
+  it('a pasted Shopee address brings its shop; a shop that is not a number blocks Connect', async () => {
     const { root } = await mount('/dev/marketplaces')
+    const { useShopeeConfig } = await import('../stores/shopeeConfig')
+    await useShopeeConfig().unlock('pw')
+    await settle()
     type(root, 'shopee-address', 'https://ops.example/console/dev/marketplaces?code=PASTED&shop_id=4242')
     await settle()
-    const values = [...root.querySelectorAll<HTMLInputElement>('input')].map((i) => i.value)
-    expect(values).toContain('PASTED')
-    expect(values).toContain('4242')
+    expect(root.querySelector<HTMLInputElement>('[data-test="shopee-shop"] input')!.value).toBe('4242')
+    const connect = root.querySelector<HTMLButtonElement>('[data-test="shopee-connect"]')!
+    expect(connect.disabled).toBe(false)
+    type(root, 'shopee-shop', '42a')
+    await settle()
+    expect(connect.disabled).toBe(true)
   })
 
   it('TikTok: unlock, paste the address, Connect sends code and state with the unlock token', async () => {

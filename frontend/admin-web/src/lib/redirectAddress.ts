@@ -1,7 +1,8 @@
 /**
  * What a marketplace's authorization redirect carries (Dev → Marketplaces): read from a pasted
  * address, or from this page's own query when the redirect points at it. TikTok's carries `code`
- * and our `state`; Shopee's `code` and `shop_id`. Anything else in it is ignored.
+ * and our `state`; Shopee's `code` and `shop_id`. Anything else in it is ignored. A bare code
+ * (no `=` anywhere) counts as the code alone.
  */
 export interface RedirectParams {
   code: string
@@ -12,6 +13,7 @@ export interface RedirectParams {
 export function redirectParams(address: string): RedirectParams | null {
   const text = address.trim()
   if (!text) return null
+  if (!/[=?]/.test(text)) return { code: text, state: null, shopId: null }
   let query: URLSearchParams
   try {
     query = new URL(text).searchParams

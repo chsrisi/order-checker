@@ -347,11 +347,15 @@ their own. The Shopee IP banner is one line (title, IP, *Copy*, *Details* for th
   apply; seeding outside development needs a typed confirmation.
 - **Dev → Accounts** (admin accounts), **Marketplaces** (was *Shopee*, `/dev/shopee` still
   leads there; one password unlock for both connections, a window that keeps edits when it
-  ends): *Shopee* (tokens and the authorization-code exchange) and *TikTok Shop / Tokopedia*
-  (the shop, the authorization's and the access token's days left, never a token; *Authorize on
-  TikTok*, then Connect). A redirect back to the page fills the right form (TikTok's carries our
-  `state`, Shopee's `shop_id`) and leaves the address bar; either can be pasted as the whole
-  address instead. **Logs** (a card opens the full JSON line), **Audit log**.
+  ends). Every marketplace is one card in the same layout (`MarketplaceConnectionCard`), top to
+  bottom: title and state tag, what is connected (label/value rows, never a token), problems,
+  how to connect, *Authorize on …*, the address the marketplace sent you to (pasted; a bare
+  code works too), the shop ID, *Connect*. *TikTok Shop / Tokopedia* shows the shop and the
+  authorization's and access token's days left, and adds *Development Shop*. *Shopee* has no
+  status rows yet (they wait for what the maintainer wants shown) and keeps the tokens by hand
+  in a closed *Tokens by hand* section below its form. A redirect back to the page fills the
+  right card (TikTok's carries our `state`, Shopee's `shop_id`) and leaves the address bar;
+  pasting is the tested way. **Logs** (a card opens the full JSON line), **Audit log**.
 
 ---
 

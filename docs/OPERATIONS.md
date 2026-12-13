@@ -645,8 +645,9 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
    - The dev account views and updates tokens live at runtime in the console (Dev → Marketplaces, behind a password unlock; `/admin/shopee-config`) without restarting the service. Admins only see the server IP (Settings).
    - **First tokens, or after the refresh token expired** (T11.4): in Dev → Marketplaces, unlock,
      then "Authorize on Shopee". The shop owner logs in and approves; Shopee comes back to that
-     page with a one-time code already filled in (or paste the whole address it sent you to);
-     press Exchange. From the server shell instead:
+     page with a one-time code already filled in (or paste the whole address it sent you to,
+     which brings the shop ID with it); press Connect. The tokens themselves are under
+     *Tokens by hand* in the same card. From the server shell instead:
      `python -m scripts.shopee_get_token <code> [--shop-id N]` (prints only "saved"; if the sync
      had stopped after a token error, restart the server afterwards or save once from the
      console). This replaces the old `shopee_get_token.py` helper
