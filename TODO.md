@@ -80,7 +80,7 @@ A look in the console or on the emulator.
 | Task | Tracker status | What is left |
 |---|---|---|
 | T7.11 | built | Retire the Flutter admin: done by T21.2; closes with step 21's acceptance. |
-| T21.1–T21.4 | built / doing | The v1 clean-up (step 21): T21.1 and T21.2 built, T21.3 and T21.4 in progress (go-ahead 2026-12-13). |
+| T21.1–T21.4 | built | The v1 clean-up (step 21), 2026-12-13: your acceptance; the console at `/` at both widths and the scanner Home screen at the MT67 size are still to check. |
 | T21.5 | waiting | The old v3 names: when every scanner runs 3.0.0 (Q6). |
 | T18.11 | blocked | MQ8: a real Tokopedia label, on device day 3. |
 
@@ -158,20 +158,11 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 
 ### v3, and the v1 clean-up after it
 
-- **Retire v1**: planned as **step 21** (spec and [delta](docs/V1_CLEANUP_DELTA.md) round 1,
-  2026-12-13; IMPLEMENTATION_PLAN §2–§3, branch `chore/v1-cleanup`), waiting for the go-ahead.
-  T21.5 (the old v3 names) waits until every scanner runs 3.0.0. It covers this item and the two
-  below; they stay here until their task is done: the old order route, command and frame names kept in v3 (P-283), the root operator routes and their contract tests, the Flutter
-  operator client (`frontend/client/`), the Flutter admin (T7.11, `frontend/admin/`), the console
-  moving from `/console/` to `/` (Delta 15), and the versioning leftovers (KNOWN_LIMITATIONS #8
-  "Cleanup when v1 is sunset": `api_version`, `config.API_VERSION`, `API_VERSION`).
-- **Old order names** (T18.3): remove `routers/old_names.py`, `OLD_FRAME_NAMES` and
-  `get_shopee_orders`, once every scanner runs the v3 app (its older versions call them).
-- **Picking clean-up at v1 retirement** (V2_PICKING_DELTA R1.4): stop the last v1 device, run
-  `scripts.release_unassigned_picks --confirm`; `pick_item_entries.order_sn NOT NULL` and unique
-  `(order_sn, sku)`; remove the v1 `/pick-items` routes and `move_pick_quantity`; rename the table
-  and `pick_item_entries_update`; remove admin order work on root routes (Q74); remove the release
-  script and the v1 lock caveat.
+- **Retire v1**: step 21 (V1_CLEANUP_DELTA rounds 1–2), T21.1–T21.4 built on `chore/v1-cleanup`
+  (2026-12-13; the picking clean-up of V2_PICKING_DELTA R1.4 included, without renames); waits
+  for your acceptance (§2).
+- **Old order names** (T18.3 → T21.5): remove `routers/old_names.py`, `OLD_FRAME_NAMES` and
+  `get_shopee_orders` once every scanner runs 3.0.0 or later (Devices page; delta Q6).
 - **Shopee sync refactor** (SHOPEE_SYNC_REVIEW S2–S12, SR1–SR7; RR4): measure first, incremental
   sync, KNOWN_LIMITATIONS #17, one sync loop shared with TikTok (S12). S5 is done (T12.1).
 - **Tasks BOM review** (V2_TASKS_DELTA T13): no BOM generalization pulled forward; review with

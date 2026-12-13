@@ -101,7 +101,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T21.1 | built | The v1 operator API, registration, JWKS, the Flutter client and the v1 contract tests removed; `/ws` for console accounts; `client_contract` `{2, 2}`; backend 2.0.0 (2026-12-13). | Ships with T21.2 (the Flutter admin can't work without root `/orders` and JWKS). Acceptance with the step. |
 | T21.2 | built | The Flutter admin removed (`frontend/admin` = Dockerfile + nginx), the console at `/`, `/console/*` → 301 and a self-removing Flutter service worker for one release, CI's Flutter job gone (2026-12-13). | Acceptance with the step; on the server, TikTok's Redirect URL changed (DEPLOY_RUNBOOK v2.0.0). |
-| T21.3 | doing | Migration `c4a7e2f9d1b6`: CHECK an order or a task line, unique `(order_sn, sku)`, same-owner duplicates merged; v1 pool code, the duplicate merge, `move_pick_quantity`, `create_pick_item_entry` and the release script removed (2026-12-13). | The renames wait for the maintainer: the table also holds task picks, and app 3.0.0 reads `pick_item_entries_update` (see the step's P-301 note). |
+| T21.3 | built | Migration `c4a7e2f9d1b6`: CHECK an order or a task line, unique `(order_sn, sku)`, same-owner duplicates merged; v1 pool code, the duplicate merge, `move_pick_quantity`, `create_pick_item_entry` and the release script removed (2026-12-13). No renames (V1_CLEANUP_DELTA round 2). | Acceptance with the step. |
 | T21.4 | built | Backend: `config.API_VERSION` gone, `SERVER_VERSION` env name (`API_VERSION` still read with a warning); `api_version` documented as a permanent alias; scanner app 3.1.0 / build 12 shows `server_version` (`meta.serverLine`) (2026-12-13). | The Home screen at the MT67 size (only its server line changed); acceptance with the step. |
 | T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
 
@@ -136,9 +136,9 @@ Planning defaults:
   account menu.
 - **P-301 (revised 2026-12-13, built):** `order_sn NOT NULL` can't hold: task picks (T9.1,
   after R1.4) have no order. Instead CHECK exactly one of `order_sn` / `task_line_id` and a
-  partial unique index on `(order_sn, sku)`. The renames below wait for the maintainer: the table
-  holds task picks too, and the scanner app 3.0.0 reads `pick_item_entries_update` on `/v2/ws`
-  (contract v2), so renaming the frame breaks every installed app.
+  partial unique index on `(order_sn, sku)`. **No renames** (V1_CLEANUP_DELTA round 2): the
+  table holds task picks too, and the scanner app 3.0.0 reads `pick_item_entries_update` on
+  `/v2/ws` (contract v2). The renames in the planned text below are void.
 - **P-301** (as planned) Picking migration (Q7, Q10, V2_PICKING_DELTA R1.4): rename `pick_item_entries` →
   `order_picks`; `order_sn` NOT NULL (the migration fails, changing nothing, if any row has NULL:
   Q7 counted 0); rows with the same `(order_sn, sku)` merge into the oldest (quantities added,
