@@ -19,11 +19,11 @@ from .model import (
     ASCENT,
     LINE_HEIGHT,
     Code128Element,
-    Layout,
+    LabelLayout,
     LabelType,
     QrElement,
     RuleElement,
-    Stock,
+    LabelStock,
     TextElement,
     format_fields,
 )
@@ -173,7 +173,7 @@ def _code128(el: Code128Element, data: str, label: Label) -> None:
 
 
 def build(
-    layout: Layout,
+    layout: LabelLayout,
     label_type: LabelType,
     fields: Mapping[str, str],
     payload_format: str | None = None,
@@ -205,7 +205,7 @@ def build(
     return label
 
 
-def rows(labels: list[Label], stock: Stock, odd: str) -> list[Row]:
+def rows(labels: list[Label], stock: LabelStock, odd: str) -> list[Row]:
     """Labels in rows of ``stock.columns``; the last row's gaps blank or a copy of its last."""
     out: list[Row] = []
     for start in range(0, len(labels), stock.columns):
@@ -216,7 +216,7 @@ def rows(labels: list[Label], stock: Stock, odd: str) -> list[Row]:
     return out
 
 
-def column_x(stock: Stock, column: int) -> float:
+def column_x(stock: LabelStock, column: int) -> float:
     """Left edge of a column on the roll (mm)."""
     return stock.left_offset + column * (stock.label_w + stock.column_gap)
 

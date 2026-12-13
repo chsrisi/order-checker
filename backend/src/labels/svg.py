@@ -10,7 +10,7 @@ from xml.sax.saxutils import escape
 
 from .layout import ASCENT, DOTS_PER_MM, BarcodeOp, QrOp, Row, RuleOp, TextOp, column_x
 from . import code128
-from .model import Stock
+from .model import LabelStock
 
 FONT = "Helvetica, Arial, 'Liberation Sans', 'Nimbus Sans', sans-serif"
 
@@ -69,7 +69,7 @@ def _outline(x: float, y: float, w: float, h: float) -> str:
     )
 
 
-def render_row(row: Row, stock: Stock) -> str:
+def render_row(row: Row, stock: LabelStock) -> str:
     w, h = stock.row_w, stock.label_h
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{_n(w)}mm" height="{_n(h)}mm" viewBox="0 0 {_n(w)} {_n(h)}">',

@@ -1,0 +1,219 @@
+"""Label jobs for the console (IMPLEMENTATION_PLAN T22.3; LABEL_PRINTING_DELTA D2-D14, D19).
+
+A job names a layout, a payload and the items or locations; this module fills each label's
+values from the item master or the stored locations, builds the labels once, and hands them to
+a renderer (:mod:`labels`) or the printer (:mod:`services.label_print`).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from ..exceptions import DomainException
+from ..labels import config as label_config
+from ..labels import data as label_data
+from ..labels import layout as label_layout
+from ..labels import pdf, svg, zpl
+from ..labels.model import FIELDS, LabelType, LabelLayout, LabelStock
+from ..models import LabelJob, LabelResult
+from . import label_print, layout_service, queries
+
+MAX_LABELS = 1000
+
+
+def _bad(detail: str) -> DomainException:
+    return DomainException(status_code=400, detail=detail, code="labels_bad_request")
+
+
+@dataclass
+class BuiltJob:
+    kind: str
+    layout: LabelLayout
+    stock: LabelStock  # what the labels are drawn on (the edited copy, if any)
+    print_stock: LabelStock  # the same, with the configured queue
+    label_type: LabelType
+    payload: str
+    labels: list[label_layout.Label]
+    subjects: list[str]
+    results: list[LabelResult]
+
+    @property
+    def ok(self) -> bool:
+        return all(not r.errors for r in self.results)
+
+    @property
+    def rows(self) -> list[label_layout.Row]:
+        return label_layout.rows(self.labels, self.stock, self.label_type.odd)
+
+
+def _payload(label_type: LabelType, requested: str | None) -> str:
+    if not requested:
+        return label_type.payload
+    if requested in label_type.presets:
+        return label_type.presets[requested]
+    try:
+        LabelType(kind=label_type.kind, name=label_type.name, payload=requested)
+    except ValueError as exc:
+        raise _bad(f"payload {requested!r}: {exc}") from exc
+    return requested
+
+
+def _values(kind: str, values: dict[str, str | None]) -> dict[str, str | None]:
+    unknown = sorted(set(values) - set(FIELDS[kind]))
+    if unknown:
+        raise _bad(f"unknown value(s) for a {kind} label: {', '.join(unknown)}")
+    return values
+
+
+def build(job: LabelJob) -> BuiltJob:
+    cfg = label_config.current()
+    try:
+        layout = job.layout_override or cfg.layout(job.layout)
+        if layout.kind != job.kind:
+            raise ValueError(f"layout {layout.id} is for {layout.kind} labels, not {job.kind}")
+        configured = cfg.stock(layout.stock)
+        stock = job.stock_override or configured
+        if stock.id != configured.id:
+            raise ValueError(f"the edited stock must keep the id {configured.id}")
+        layout.check(stock)
+    except ValueError as exc:
+        raise _bad(str(exc)) from exc
+    label_type = cfg.type(job.kind)
+    payload = _payload(label_type, job.payload)
+
+    entries = job.locations if job.kind == "location" else job.items
+    if not entries:
+        raise _bad("nothing to draw: add items or locations")
+    if sum(e.count for e in entries) > MAX_LABELS:
+        raise _bad(f"at most {MAX_LABELS} labels per job")
+
+    labels: list[label_layout.Label] = []
+    subjects: list[str] = []
+    results: list[LabelResult] = []
+    if job.kind == "location":
+        label_of = layout_service.label_lookup()
+        for entry in job.locations:
+            location = label_data.clean(entry.location)
+            fields = {"location": location, "cluster": label_data.clean(label_of(location))}
+            fields.update(
+                {k: label_data.clean(v) for k, v in _values("location", entry.values).items()}
+            )
+            label = label_layout.build(layout, label_type, fields, payload)
+            labels += [label] * entry.count
+            subjects.append(location)
+            results.append(
+                LabelResult(subject=location, warnings=label.warnings, errors=label.errors)
+            )
+    else:
+        found = queries.label_items(e.sku for e in job.items)
+        for entry in job.items:
+            values = _values(job.kind, entry.values)
+            item = found.get(entry.sku)
+            if item is None:
+                results.append(LabelResult(subject=entry.sku, warnings=[], errors=["unknown SKU"]))
+                continue
+            fields = label_data.item_fields(item, job.kind, values)
+            label = label_layout.build(layout, label_type, fields, payload)
+            labels += [label] * entry.count
+            subjects.append(fields["sku"])
+            results.append(
+                LabelResult(subject=fields["sku"], warnings=label.warnings, errors=label.errors)
+            )
+
+    return BuiltJob(
+        kind=job.kind,
+        layout=layout,
+        stock=stock,
+        print_stock=stock.model_copy(update={"queue": configured.queue}),
+        label_type=label_type,
+        payload=payload,
+        labels=labels,
+        subjects=subjects,
+        results=results,
+    )
+
+
+def preview(job: LabelJob) -> dict:
+    built = build(job)
+    stock = built.stock
+    return {
+        "rows": [svg.render_row(row, stock) for row in built.rows],
+        "row_w": stock.row_w,
+        "label_w": stock.label_w,
+        "label_h": stock.label_h,
+        "columns": stock.columns,
+        "column_gap": stock.column_gap,
+        "left_offset": stock.left_offset,
+        "labels": len(built.labels),
+        "results": built.results,
+        "payload": built.payload,
+        "ok": built.ok,
+    }
+
+
+def _require_ok(built: BuiltJob) -> None:
+    if not built.ok:
+        problems = [f"{r.subject}: {e}" for r in built.results for e in r.errors]
+        raise DomainException(
+            status_code=422,
+            detail="Some labels can't be drawn: " + "; ".join(problems[:10]),
+            code="labels_invalid",
+        )
+
+
+def render(job: LabelJob, fmt: str) -> tuple[bytes, str, str]:
+    """``(body, media type, file name)``."""
+    built = build(job)
+    _require_ok(built)
+    name = f"labels-{built.kind}-{built.layout.id}"
+    if fmt == "pdf":
+        return pdf.render(built.rows, built.stock), "application/pdf", f"{name}.pdf"
+    return zpl.render(built.rows, built.stock), "text/plain; charset=utf-8", f"{name}.zpl"
+
+
+async def print_job(built: BuiltJob, copies: int, actor: str) -> label_print.PrintResult:
+    _require_ok(built)
+    body = zpl.render(built.rows, built.print_stock, copies)
+    try:
+        return await label_print.send(
+            body,
+            built.print_stock,
+            actor=actor,
+            kind=built.kind,
+            layout=built.layout.id,
+            subjects=built.subjects,
+            labels=len(built.labels) * copies,
+        )
+    except label_print.PrintingOff as exc:
+        raise DomainException(status_code=409, detail=str(exc), code="printing_off") from exc
+    except label_print.PrintFailed as exc:
+        raise DomainException(status_code=502, detail=str(exc), code="print_failed") from exc
+
+
+def locations() -> list[dict]:
+    label_of = layout_service.label_lookup()
+    return [
+        {"location": loc, "cluster": label_of(loc), "skus": count}
+        for loc, count in queries.stock_locations()
+    ]
+
+
+def config_view() -> dict:
+    cfg = label_config.current()
+    return {
+        "types": list(cfg.types.values()),
+        "layouts": list(cfg.layouts.values()),
+        "stocks": list(cfg.stocks.values()),
+        "fields": {k: list(v) for k, v in FIELDS.items()},
+        "printing": label_print.print_mode(),
+    }
+
+
+async def queues() -> list[dict]:
+    out = []
+    for stock in label_config.current().stocks.values():
+        state = await label_print.queue_state(stock)
+        out.append(
+            {"stock": stock.id, "queue": state.queue, "state": state.state, "detail": state.detail}
+        )
+    return out

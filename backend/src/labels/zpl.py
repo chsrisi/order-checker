@@ -9,7 +9,7 @@ own, and ``^FB`` is used only to align a single line, never to wrap.
 from __future__ import annotations
 
 from .layout import DOTS_PER_MM, BarcodeOp, QrOp, Row, RuleOp, TextOp, column_x, dots
-from .model import Stock
+from .model import LabelStock
 
 MEDIA = {"thermal_transfer": "^MTT", "direct_thermal": "^MTD"}
 JUSTIFY = {"left": "L", "center": "C", "right": "R"}
@@ -47,7 +47,7 @@ def _ops(ops, dx: float) -> list[str]:
     return out
 
 
-def _header(stock: Stock) -> list[str]:
+def _header(stock: LabelStock) -> list[str]:
     out = [
         "^XA",
         "^CI28",
@@ -64,7 +64,7 @@ def _header(stock: Stock) -> list[str]:
     return out
 
 
-def _body(row: Row, stock: Stock) -> list[str]:
+def _body(row: Row, stock: LabelStock) -> list[str]:
     out: list[str] = []
     for col, label in enumerate(row):
         if label is not None:
@@ -72,7 +72,7 @@ def _body(row: Row, stock: Stock) -> list[str]:
     return out
 
 
-def render(rows: list[Row], stock: Stock, copies: int = 1) -> bytes:
+def render(rows: list[Row], stock: LabelStock, copies: int = 1) -> bytes:
     """The whole job; ``copies`` repeats it."""
     copies = max(1, min(int(copies), MAX_COPIES))
     blocks: list[tuple[list[str], int]] = []

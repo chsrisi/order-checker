@@ -1289,3 +1289,115 @@ class OrderSyncResponse(BaseModel):
 
 class OrderReassignRequest(BaseModel):
     username: Username
+
+
+# ------------------------------------------------------------------------------
+# Labels (IMPLEMENTATION_PLAN T22.3; LABEL_PRINTING_DELTA)
+# ------------------------------------------------------------------------------
+from ..labels.model import FIELDS as LABEL_FIELDS  # noqa: E402
+from ..labels.model import LabelKind, LabelLayout, LabelStock, LabelType  # noqa: E402
+
+LabelValues = Annotated[
+    dict[str, Optional[str]],
+    Field(
+        default_factory=dict,
+        max_length=20,
+        description="Values typed on the page; they win over the item's (an empty one clears it).",
+    ),
+]
+
+
+class LabelItemEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sku: str = Field(min_length=1, max_length=64)
+    count: int = Field(1, ge=1, le=500, description="Labels of this item.")
+    values: LabelValues
+
+
+class LabelLocationEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    location: str = Field(min_length=1, max_length=80)
+    count: int = Field(1, ge=1, le=500)
+    values: LabelValues
+
+
+class LabelJob(BaseModel):
+    """What to draw: the layout, the code's payload and the items or locations (T22.3)."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: LabelKind
+    layout: str = Field(min_length=1, max_length=40, description="A layout id of this kind.")
+    payload: Optional[str] = Field(
+        None,
+        max_length=80,
+        description="A preset name of the label type, or a payload format such as `{sku}`. "
+        "Default: the type's payload.",
+    )
+    items: List[LabelItemEntry] = Field(default_factory=list, max_length=200)
+    locations: List[LabelLocationEntry] = Field(default_factory=list, max_length=500)
+    layout_override: Optional[LabelLayout] = Field(
+        None, description="An edited copy of the layout, for this preview only (P-305)."
+    )
+    stock_override: Optional[LabelStock] = Field(
+        None,
+        description="An edited copy of the layout's stock (same id), for this job only; its "
+        "queue is ignored, printing always uses the configured one.",
+    )
+
+
+class LabelRenderRequest(LabelJob):
+    format: Literal["pdf", "zpl"]
+
+
+class LabelPrintRequest(LabelJob):
+    copies: int = Field(1, ge=1, le=50, description="Repeats the whole job.")
+
+
+class LabelResult(BaseModel):
+    subject: str = Field(description="The entry's SKU or location.")
+    warnings: List[str]
+    errors: List[str]
+
+
+class LabelPreviewResponse(BaseModel):
+    rows: List[str] = Field(description="One SVG per row of labels, true size in mm.")
+    row_w: float
+    label_w: float
+    label_h: float
+    columns: int
+    column_gap: float
+    left_offset: float
+    labels: int = Field(description="Labels in the job (rows x columns, blanks not counted).")
+    results: List[LabelResult] = Field(description="Per entry, in request order.")
+    payload: str = Field(description="The payload format used.")
+    ok: bool = Field(description="No entry has an error; only then can the job print.")
+
+
+class LabelPrintResponse(BaseModel):
+    mode: Literal["dry_run", "cups"]
+    job_id: str
+    labels: int
+
+
+class LabelConfigResponse(BaseModel):
+    types: List[LabelType]
+    layouts: List[LabelLayout]
+    stocks: List[LabelStock]
+    fields: dict[str, List[str]] = Field(description="The fields each label kind can show.")
+    printing: Literal["off", "dry_run", "cups"]
+
+
+class LabelLocation(BaseModel):
+    location: str
+    cluster: Optional[str] = None
+    skus: int = Field(description="SKUs stored there.")
+
+
+class LabelQueue(BaseModel):
+    stock: str
+    queue: str
+    state: Literal["idle", "printing", "disabled", "unknown"]
+    detail: str
+
+
+_ = LABEL_FIELDS  # re-exported for the router

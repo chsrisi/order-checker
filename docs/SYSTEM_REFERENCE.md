@@ -385,7 +385,7 @@ session applies to the very next HTTP request (401). Endpoints that need the ses
 **Roles and permissions** (T11.2, DEV_SCOPE_DELTA DQ1, P-47). `auth.users.scope` is the
 account's role; `src/permissions.py` maps each role to fixed permissions (`ROLE_PERMISSIONS`,
 code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`,
-`warehouse.import` (DQ19); `dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
+`warehouse.import` (DQ19), `labels.print` (T22.3, LABEL_PRINTING_DELTA D12); `dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
 `admins.manage`, `audit.read` (T11.3), `logs.read` (T11.5: `services/log_service.py` reads
 `$LOG_DIR/backend.log*` backwards, masked), `marketplace.alerts` (T18.8: the marketplace
 connections' technical warnings). Imports (T11.6, `warehouse.import`, admins and devs):
@@ -1006,6 +1006,17 @@ millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
   `^XA` block per row at 8 dots/mm: `^CI28`, `^MTT`/`^MTD`, `^MNY`, `^PW` = row width, `^LL` =
   label height; each text line placed with `^A0`, `^FB` only to centre or right-align a single
   line; consecutive identical rows folded with `^PQ`).
+- **Printing** (`services/label_print.py`, T22.2): `LABEL_PRINT` `off` (default) / `dry_run` /
+  `cups`; ZPL to the stock's raw queue on `LABEL_CUPS_SERVER` with `lp -o raw`, CUPS's job id
+  answered; one `labels.print` log line per job, no table. OPERATIONS "Label printers".
+- **API** (`routers/admin_labels.py`, `services/label_service.py`, T22.3; API.md): `/admin/labels`
+  config, locations, preview, render, print and queues, all behind `labels.print`. A job names a
+  layout, a payload (default, preset or format) and items (by SKU, exact, case ignored;
+  `queries.label_items`) or locations (`queries.stock_locations`, cluster labels from
+  `layout_service.label_lookup`), each with a count and typed values. An edited copy of the
+  layout or the stock (same id) applies to that request only, and printing always uses the
+  configured queue. At most 1000 labels per job. Render and print refuse a job with an entry
+  error (422 `labels_invalid`).
 
 ---
 

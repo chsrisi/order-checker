@@ -16,7 +16,7 @@ from pydantic import ValidationError
 from src.labels import code128, config, data, layout, pdf, svg, zpl
 from src.labels.fit import ELLIPSIS, fit, wrap
 from src.labels.metrics import text_width
-from src.labels.model import Stocks, Templates
+from src.labels.model import LabelStocks, LabelTemplates
 
 GOLDEN = Path(__file__).parent / "labels_golden"
 
@@ -111,36 +111,36 @@ def test_element_outside_the_label_is_refused():
         40  # a 31 mm wide text from 40 mm on a 48 mm label
     )
     with pytest.raises(ValueError, match="outside"):
-        config.check(Templates.model_validate(templates), Stocks.model_validate(stocks))
+        config.check(LabelTemplates.model_validate(templates), LabelStocks.model_validate(stocks))
 
 
 def test_unknown_field_is_refused():
     templates, stocks = _raw()
     templates["layouts"][0]["elements"][0]["format"] = "{price}"
     with pytest.raises(ValueError, match="unknown field"):
-        config.check(Templates.model_validate(templates), Stocks.model_validate(stocks))
+        config.check(LabelTemplates.model_validate(templates), LabelStocks.model_validate(stocks))
 
 
 def test_format_with_a_spec_is_refused():
     templates, _ = _raw()
     templates["layouts"][0]["elements"][0]["format"] = "{desc!r}"
     with pytest.raises(ValueError):
-        templates_model = Templates.model_validate(templates)
-        config.check(templates_model, Stocks.model_validate(_raw()[1]))
+        templates_model = LabelTemplates.model_validate(templates)
+        config.check(templates_model, LabelStocks.model_validate(_raw()[1]))
 
 
 def test_payload_must_name_a_field():
     templates, _ = _raw()
     templates["types"][0]["payload"] = "FIXED"
     with pytest.raises(ValidationError, match="names no field"):
-        Templates.model_validate(templates)
+        LabelTemplates.model_validate(templates)
 
 
 def test_stock_wider_than_the_roll_is_refused():
     _, stocks = _raw()
     stocks["stocks"][0]["label_w"] = 60  # 2 x 60 + 4 > 120
     with pytest.raises(ValidationError, match="wider than 120"):
-        Stocks.model_validate(stocks)
+        LabelStocks.model_validate(stocks)
 
 
 # --- values ----------------------------------------------------------------------------------

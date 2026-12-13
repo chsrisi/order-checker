@@ -8,7 +8,7 @@ import functools
 from dataclasses import dataclass
 from pathlib import Path
 
-from .model import LabelKind, LabelType, Layout, Stock, Stocks, Templates
+from .model import LabelKind, LabelType, LabelLayout, LabelStock, LabelStocks, LabelTemplates
 
 HERE = Path(__file__).parent
 
@@ -16,16 +16,16 @@ HERE = Path(__file__).parent
 @dataclass(frozen=True)
 class LabelConfig:
     types: dict[str, LabelType]
-    layouts: dict[str, Layout]
-    stocks: dict[str, Stock]
+    layouts: dict[str, LabelLayout]
+    stocks: dict[str, LabelStock]
 
-    def layout(self, layout_id: str) -> Layout:
+    def layout(self, layout_id: str) -> LabelLayout:
         try:
             return self.layouts[layout_id]
         except KeyError:
             raise ValueError(f"unknown layout {layout_id}") from None
 
-    def stock(self, stock_id: str) -> Stock:
+    def stock(self, stock_id: str) -> LabelStock:
         try:
             return self.stocks[stock_id]
         except KeyError:
@@ -35,9 +35,9 @@ class LabelConfig:
         return self.types[kind]
 
 
-def check(templates: Templates, stocks: Stocks) -> LabelConfig:
+def check(templates: LabelTemplates, stocks: LabelStocks) -> LabelConfig:
     """Cross-check the two files; raises ``ValueError``."""
-    stock_map: dict[str, Stock] = {}
+    stock_map: dict[str, LabelStock] = {}
     for stock in stocks.stocks:
         if stock.id in stock_map:
             raise ValueError(f"stock {stock.id} twice")
@@ -50,7 +50,7 @@ def check(templates: Templates, stocks: Stocks) -> LabelConfig:
     missing = {"item", "carton", "location"} - set(types)
     if missing:
         raise ValueError(f"label type(s) missing: {', '.join(sorted(missing))}")
-    layouts: dict[str, Layout] = {}
+    layouts: dict[str, LabelLayout] = {}
     for layout in templates.layouts:
         if layout.id in layouts:
             raise ValueError(f"layout {layout.id} twice")
@@ -62,10 +62,12 @@ def check(templates: Templates, stocks: Stocks) -> LabelConfig:
 
 
 def load(directory: Path = HERE) -> LabelConfig:
-    templates = Templates.model_validate_json(
+    templates = LabelTemplates.model_validate_json(
         (directory / "templates.json").read_text(encoding="utf-8")
     )
-    stocks = Stocks.model_validate_json((directory / "stocks.json").read_text(encoding="utf-8"))
+    stocks = LabelStocks.model_validate_json(
+        (directory / "stocks.json").read_text(encoding="utf-8")
+    )
     return check(templates, stocks)
 
 

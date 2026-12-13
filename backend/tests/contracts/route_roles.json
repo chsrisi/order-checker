@@ -113,6 +113,24 @@
     "admin": true,
     "dev": true
   },
+  "GET /admin/labels/config": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/labels/locations": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/labels/queues": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "GET /admin/login-requests": {
     "login": true,
     "client": false,
@@ -336,6 +354,24 @@
     "dev": true
   },
   "POST /admin/imports/{import_id}/apply": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/labels/preview": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/labels/print": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/labels/render": {
     "login": true,
     "client": false,
     "admin": true,

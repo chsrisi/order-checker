@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from .layout import ASCENT, DOTS_PER_MM, BarcodeOp, QrOp, Row, RuleOp, TextOp, column_x
 from . import code128
-from .model import Stock
+from .model import LabelStock
 
 PT_PER_MM = 72 / 25.4
 
@@ -15,7 +15,7 @@ def _str(s: str) -> str:
     return raw.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
 
-def _page(row: Row, stock: Stock) -> bytes:
+def _page(row: Row, stock: LabelStock) -> bytes:
     h_page = stock.label_h
 
     def P(mm: float) -> float:
@@ -52,7 +52,7 @@ def _page(row: Row, stock: Stock) -> bytes:
     return "\n".join(cs).encode("latin-1")
 
 
-def render(rows: list[Row], stock: Stock) -> bytes:
+def render(rows: list[Row], stock: LabelStock) -> bytes:
     w, h = stock.row_w * PT_PER_MM, stock.label_h * PT_PER_MM
     streams = [_page(row, stock) for row in rows] or [b""]
     n = len(streams)

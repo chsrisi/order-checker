@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Literal
 
 from ..config import get_config_value
-from ..labels.model import Stock
+from ..labels.model import LabelStock
 
 logger = logging.getLogger("backend.services.label_print")
 
@@ -91,7 +91,7 @@ async def _run(args: list[str], stdin: bytes | None = None) -> tuple[int, str, s
 
 async def send(
     zpl: bytes,
-    stock: Stock,
+    stock: LabelStock,
     *,
     actor: str,
     kind: str,
@@ -152,7 +152,7 @@ class QueueState:
     detail: str
 
 
-async def queue_state(stock: Stock) -> QueueState:
+async def queue_state(stock: LabelStock) -> QueueState:
     """What ``lpstat`` says about the stock's queue; ``unknown`` when CUPS can't be asked."""
     if print_mode() != CUPS:
         return QueueState(stock.queue, "unknown", f"printing is {print_mode()}")

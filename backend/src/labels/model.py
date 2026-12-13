@@ -59,7 +59,7 @@ def format_fields(fmt: str) -> list[str]:
     return names
 
 
-class Stock(_Strict):
+class LabelStock(_Strict):
     """A label roll on one printer (P-306)."""
 
     id: str = Field(pattern=_ID)
@@ -79,7 +79,7 @@ class Stock(_Strict):
         return self.left_offset + self.columns * self.label_w + (self.columns - 1) * self.column_gap
 
     @model_validator(mode="after")
-    def _fits_the_roll(self) -> Stock:
+    def _fits_the_roll(self) -> LabelStock:
         if self.row_w > 120:
             raise ValueError("the labels across are wider than 120 mm")
         return self
@@ -137,7 +137,7 @@ Element = Annotated[
 ]
 
 
-class Layout(_Strict):
+class LabelLayout(_Strict):
     """Where each element goes on one label of one stock (P-305)."""
 
     id: str = Field(pattern=_ID)
@@ -146,7 +146,7 @@ class Layout(_Strict):
     stock: str = Field(pattern=_ID)
     elements: list[Element] = Field(max_length=40)
 
-    def check(self, stock: Stock) -> None:
+    def check(self, stock: LabelStock) -> None:
         """Raise ``ValueError`` when an element leaves the label or names an unknown field."""
         if stock.id != self.stock:
             raise ValueError(f"layout {self.id} is for stock {self.stock}, not {stock.id}")
@@ -199,12 +199,12 @@ class LabelType(_Strict):
         return self
 
 
-class Templates(_Strict):
+class LabelTemplates(_Strict):
     version: Literal[1]
     types: list[LabelType]
-    layouts: list[Layout]
+    layouts: list[LabelLayout]
 
 
-class Stocks(_Strict):
+class LabelStocks(_Strict):
     version: Literal[1]
-    stocks: list[Stock]
+    stocks: list[LabelStock]
