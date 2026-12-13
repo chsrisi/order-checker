@@ -13,6 +13,7 @@ from .admin_orders import new_router as new_orders_router, old_orders_router, or
 from .admin_dev import dev_router
 from .admin_imports import imports_router
 from .admin_labels import labels_router
+from .admin_items import items_router as admin_items_router
 from .admin_order_issues import order_issues_router
 from ..models import (
     AdminDayDetailResponse,
@@ -63,6 +64,7 @@ router.include_router(tiktok_connection_router)
 router.include_router(dev_router)
 router.include_router(imports_router)
 router.include_router(labels_router)
+router.include_router(admin_items_router)
 router.include_router(order_issues_router)
 router.include_router(tasks_router)
 router.include_router(orders_router)

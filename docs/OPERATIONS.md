@@ -508,6 +508,12 @@ two doors, same checks, same report, both audited (`warehouse.import.dry_run`,
   that same upload (kept on the server for an hour under `IMPORTS_DIR`, default
   `data/imports`, deleted once applied). A seed outside `APP_ENV=development` asks you to type
   the target's name first.
+- **Fields edited in the console** (Labels or Stock → edit item, T22.4): the label fields an
+  admin saved there (`desc_label`, item name, UoM, category, qty per pack and per carton, whole
+  UoM and count) belong to the console for that item. The import keeps them and lists each value
+  it would have changed as the warning `console_owned_kept` (`A01_009 desc_label: kept 'CH41
+  tutup', workbook 'CH41+TUTUP'`). To let the workbook win again, hand the field back in the
+  edit dialog (or `DELETE /admin/items/{sku}/console-fields/{field}`), then import.
 - **Server script**, a dry run unless `--apply`:
 
   ```bash

@@ -259,7 +259,12 @@ per SKU after BOM expansion, stored at creation.
 
 **`warehouse.items`**: `sku` PK plus ~60 descriptive columns imported from the ERP (names,
 prices, dimensions, packing, flags). Columns the code reads: `sku`, `item_name`,
-`supplier_barcode` (barcode pipeline), `note` (BOM headers). `location` is **not** a column:
+`supplier_barcode` (barcode pipeline), `note` (BOM headers), the label fields (§7.12:
+`desc_label`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`) and
+`console_fields` (T22.4: which of those eight, with `item_name`, the console owns; the import's
+upsert keeps an owned column, `CASE WHEN '<col>' = ANY(console_fields)`, and reports
+`console_owned_kept`; `services/item_edit_service.py`, `PATCH /admin/items/{sku}`, audited
+`item.edit` and `item.console_field.release`). `location` is **not** a column:
 it is a Python property joining the item's distinct non-null bin names with `", "`.
 
 **`warehouse.stocks`**: `id` PK; `sku` FK → items; `stock` int; `location` nullable. Unique
@@ -324,6 +329,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `ae3f7b5c9d24` | `marketplace.order_issues` (T18.5) |
 | `bf4a8c6d0e35` | `marketplace.orders`: `marketplace_created_at`, `paid_at`, `first_seen_at`, `ready_at`, all nullable (T19.3); existing rows stay empty until the next sync fills what it can; downgrade drops them |
 | `c4a7e2f9d1b6` | `orders.pick_item_entries`: CHECK `ck_pick_item_entries_target` (an order or a task line, not both) and unique `(order_sn, sku)` where `order_sn` is set (T21.3). The upgrade stops, changing nothing, on a v1 pool pick, a pick with both, or an order line picked twice by different owners; same-owner duplicates merge into the oldest (quantities added, allocations moved). Downgrade drops both; merged rows stay merged |
+| `d5e8a1c3f7b2` | `warehouse.items.console_fields` `text[] NOT NULL DEFAULT '{}'`: the label fields edited in the console, kept by the import (T22.4, P-312). Downgrade drops it; the edited values stay |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the

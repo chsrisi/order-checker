@@ -20,7 +20,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import relationship, Mapped, mapped_column, DeclarativeBase
 from sqlalchemy.ext.associationproxy import association_proxy, AssociationProxy
 
@@ -504,6 +504,14 @@ class WarehouseItem(Base):
     lid_type: Mapped[Optional[str]] = mapped_column(String)
     category: Mapped[Optional[str]] = mapped_column(String)
     desc_label: Mapped[Optional[str]] = mapped_column(String)
+    # The label fields edited in the console; the import keeps them (T22.4, P-312). An array on
+    # PostgreSQL (the migration), JSON where unit tests build the schema on SQLite.
+    console_fields: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(ARRAY(String), "postgresql"),
+        default=list,
+        server_default=text("'{}'"),
+        nullable=False,
+    )
     supplier_barcode: Mapped[Optional[str]] = mapped_column(String)
     item_value_intv: Mapped[Optional[float]] = mapped_column(Float)
     item_value_target: Mapped[Optional[float]] = mapped_column(Float)

@@ -1495,7 +1495,7 @@
       "ImportIssue": {
         "properties": {
           "code": {
-            "description": "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`, `id_stored_as_number`, `unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, `bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs involved). Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`.",
+            "description": "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`, `id_stored_as_number`, `unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, `bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs involved). Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`, `console_owned_kept` (`SKU field: kept X, workbook Y` for fields edited in the console, T22.4).",
             "title": "Code",
             "type": "string"
           },
@@ -1605,6 +1605,233 @@
           "warnings"
         ],
         "title": "ImportReport",
+        "type": "object"
+      },
+      "ItemDetail": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "console_fields": {
+            "description": "Fields edited in the console; the workbook import keeps their values.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Console Fields",
+            "type": "array"
+          },
+          "desc_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desc Label"
+          },
+          "item_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Name"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "qty_per_box": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Per Box"
+          },
+          "qty_per_pack": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Per Pack"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "uom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uom"
+          },
+          "whole_deno": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Deno"
+          },
+          "whole_uom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Uom"
+          }
+        },
+        "required": [
+          "sku",
+          "console_fields"
+        ],
+        "title": "ItemDetail",
+        "type": "object"
+      },
+      "ItemEdit": {
+        "additionalProperties": false,
+        "description": "Only the fields sent are saved (and become owned by the console); null clears one.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "desc_label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desc Label"
+          },
+          "item_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Name"
+          },
+          "qty_per_box": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Per Box"
+          },
+          "qty_per_pack": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Per Pack"
+          },
+          "uom": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uom"
+          },
+          "whole_deno": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Deno"
+          },
+          "whole_uom": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Uom"
+          }
+        },
+        "title": "ItemEdit",
         "type": "object"
       },
       "LabelConfigResponse": {
@@ -7355,6 +7582,186 @@
         "tags": [
           "admin",
           "imports"
+        ]
+      }
+    },
+    "/admin/items/{sku}": {
+      "get": {
+        "description": "Exact SKU, case ignored. 404 `item_not_found`.",
+        "operationId": "get_item_admin_items__sku__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Sku",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "An item's label fields",
+        "tags": [
+          "admin",
+          "items"
+        ]
+      },
+      "patch": {
+        "description": "Saves the fields sent (null clears one) and makes them owned by the console: the workbook import keeps them and reports `console_owned_kept`. Audited `item.edit` with before and after. 404 `item_not_found`.",
+        "operationId": "edit_item_admin_items__sku__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Sku",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit an item's label fields",
+        "tags": [
+          "admin",
+          "items"
+        ]
+      }
+    },
+    "/admin/items/{sku}/console-fields/{field}": {
+      "delete": {
+        "description": "The next import overwrites it again; the value stays until then. Idempotent. Audited `item.console_field.release`. 404 `item_not_found`.",
+        "operationId": "release_item_field_admin_items__sku__console_fields__field__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "field",
+            "required": true,
+            "schema": {
+              "enum": [
+                "desc_label",
+                "item_name",
+                "uom",
+                "category",
+                "qty_per_pack",
+                "qty_per_box",
+                "whole_uom",
+                "whole_deno"
+              ],
+              "title": "Field",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Sku",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Hand a field back to the import",
+        "tags": [
+          "admin",
+          "items"
         ]
       }
     },

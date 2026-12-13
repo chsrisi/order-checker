@@ -84,6 +84,12 @@ finished before the release PR.
   and restart the server.
 - The image now installs `cups-client` (the build needs the Debian mirrors), and the server
   service gains `extra_hosts: host.docker.internal:host-gateway`.
+- Item editing (T22.4): label fields saved in the console are kept by the workbook import
+  (warning `console_owned_kept` in its report).
+
+**Migration:** `d5e8a1c3f7b2` adds `warehouse.items.console_fields` (an empty array for every
+item; additive, quick). Rollback revision: **`c4a7e2f9d1b6`** (v2.0.0's head); the downgrade drops
+the column, edited values stay in their columns.
 
 ### v2.0.0: the console's new shell and overviews, order times, v1 removed (two migrations, no relogin)
 

@@ -770,7 +770,9 @@ class ImportIssue(BaseModel):
             "`unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, "
             "`bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs "
             "involved). Warnings: `duplicate_rows`, "
-            "`skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`."
+            "`skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`, "
+            "`console_owned_kept` (`SKU field: kept X, workbook Y` for fields edited in the "
+            "console, T22.4)."
         )
     )
     part: Optional[str] = Field(
@@ -1401,3 +1403,47 @@ class LabelQueue(BaseModel):
 
 
 _ = LABEL_FIELDS  # re-exported for the router
+
+
+# ------------------------------------------------------------------------------
+# Item editing (IMPLEMENTATION_PLAN T22.4, P-312; LABEL_PRINTING_DELTA D20)
+# ------------------------------------------------------------------------------
+_ItemText = Annotated[Optional[str], Field(None, max_length=200)]
+
+
+class ItemEdit(BaseModel):
+    """Only the fields sent are saved (and become owned by the console); null clears one."""
+
+    model_config = ConfigDict(extra="forbid")
+    desc_label: _ItemText
+    item_name: _ItemText
+    uom: Annotated[Optional[str], Field(None, max_length=40)]
+    category: Annotated[Optional[str], Field(None, max_length=80)]
+    qty_per_pack: Optional[float] = Field(None, ge=0, le=1_000_000)
+    qty_per_box: Annotated[Optional[str], Field(None, max_length=40)]
+    whole_uom: Annotated[Optional[str], Field(None, max_length=40)]
+    whole_deno: Optional[float] = Field(None, ge=0, le=1_000_000)
+
+    @field_validator("desc_label", "item_name", "uom", "category", "qty_per_box", "whole_uom")
+    @classmethod
+    def _trimmed(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        v = " ".join(v.split())
+        return v or None
+
+
+class ItemDetail(BaseModel):
+    sku: str
+    desc_label: Optional[str] = None
+    item_name: Optional[str] = None
+    uom: Optional[str] = None
+    category: Optional[str] = None
+    qty_per_pack: Optional[float] = None
+    qty_per_box: Optional[str] = None
+    whole_uom: Optional[str] = None
+    whole_deno: Optional[float] = None
+    location: Optional[str] = None
+    console_fields: List[str] = Field(
+        description="Fields edited in the console; the workbook import keeps their values."
+    )

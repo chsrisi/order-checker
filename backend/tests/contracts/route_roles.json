@@ -23,6 +23,12 @@
     "admin": true,
     "dev": true
   },
+  "DELETE /admin/items/{sku}/console-fields/{field}": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "DELETE /admin/users": {
     "login": true,
     "client": false,
@@ -108,6 +114,12 @@
     "dev": true
   },
   "GET /admin/history/shopee/orders": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/items/{sku}": {
     "login": true,
     "client": false,
     "admin": true,
@@ -294,6 +306,12 @@
     "dev": false
   },
   "PATCH /admin/devices/{device_id}": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "PATCH /admin/items/{sku}": {
     "login": true,
     "client": false,
     "admin": true,

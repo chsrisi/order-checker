@@ -115,6 +115,8 @@ from .api import (  # noqa: F401
     ImportIssue,
     ImportReport,
     ItemPartResponse,
+    ItemDetail,
+    ItemEdit,
     ItemPartsResponse,
     LABEL_FIELDS,
     LabelConfigResponse,
