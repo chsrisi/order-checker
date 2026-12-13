@@ -218,8 +218,9 @@ async def test_shopee_token_seeds_from_shopee_prefix(monkeypatch):
 
 def test_versioning_and_jwt_config_defaults():
     """T3.1: one version from pyproject; token identity per environment."""
-    assert config.API_VERSION == config.PROJECT_VERSION == config.read_project_version()
-    assert config.CLIENT_CONTRACT == 2  # /v2 since v0.6.0 (T6.3); root routes stay v1
+    assert config.SERVER_VERSION == config.PROJECT_VERSION == config.read_project_version()
+    assert not hasattr(config, "API_VERSION")  # the alias left with v1 (T21.4)
+    assert config.CLIENT_CONTRACT == 2  # /v2 since v0.6.0 (T6.3); contract v1 left in 2.0.0
     assert (config.CLIENT_CONTRACT_MIN, config.CLIENT_CONTRACT_MAX) == (2, 2)
     assert config.DEFAULT_JWT_AUDIENCE == f"api.bakingholic:{config.APP_ENV}"
     assert config.DEFAULT_JWT_ISSUER == f"auth.bakingholic:{config.APP_ENV}"
@@ -227,6 +228,23 @@ def test_versioning_and_jwt_config_defaults():
     assert config.JWT_LEEWAY_SECONDS == 30.0
     assert config.REFRESH_TTL_SECONDS == 86400
     assert config.REFRESH_CLEANUP_INTERVAL_SECONDS == 3600
+
+
+@pytest.mark.parametrize(
+    "env, app_env, expected, warns",
+    [
+        ({"SERVER_VERSION": "9.9.9-dev"}, "development", "9.9.9-dev", False),
+        ({"API_VERSION": "8.8.8-dev"}, "development", "8.8.8-dev", True),  # old name, one release
+        ({"SERVER_VERSION": "9.9.9", "API_VERSION": "8.8.8"}, "development", "9.9.9", False),
+        ({"SERVER_VERSION": "9.9.9"}, "production", None, True),
+        ({}, "development", None, False),
+    ],
+)
+def test_server_version_override(env, app_env, expected, warns, caplog):
+    """P-303: SERVER_VERSION in development only; API_VERSION still read, with a warning."""
+    with caplog.at_level("WARNING", logger=config.logger.name):
+        assert config.server_version_override(app_env, get=env.get) == expected
+    assert bool(caplog.records) is warns
 
 
 def test_project_version_reader(tmp_path):

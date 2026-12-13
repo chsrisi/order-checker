@@ -250,15 +250,29 @@ def read_project_version(pyproject: Path | None = None) -> str:
 
 
 PROJECT_VERSION: str = read_project_version()
-_api_version_override = get_config_value("API_VERSION")
-if _api_version_override and APP_ENV != "development":
-    logger.warning("API_VERSION is ignored outside development; the version comes from pyproject")
-    _api_version_override = None
+
+
+def server_version_override(app_env: str, get=get_config_value) -> str | None:
+    """``SERVER_VERSION`` from the environment, honoured in development only. Its old name
+    ``API_VERSION`` is still read for one release, with a warning (IMPLEMENTATION_PLAN P-303)."""
+    value = get("SERVER_VERSION")
+    if not value:
+        value = get("API_VERSION")
+        if value:
+            logger.warning(
+                "API_VERSION is now SERVER_VERSION; the old name goes in a later release"
+            )
+    if value and app_env != "development":
+        logger.warning(
+            "SERVER_VERSION is ignored outside development; the version comes from pyproject"
+        )
+        return None
+    return value or None
+
+
 # The backend (server) version, SemVer per release. It is not the operator API contract version,
-# which is the integer range in GET /meta ``client_contract`` (v1, v2). The env name
-# ``API_VERSION`` and the constant alias below are legacy; both go when v1 is sunset.
-SERVER_VERSION: str = _api_version_override or PROJECT_VERSION
-API_VERSION: str = SERVER_VERSION  # legacy alias, removed when v1 is sunset
+# which is the integer range in GET /meta ``client_contract``.
+SERVER_VERSION: str = server_version_override(APP_ENV) or PROJECT_VERSION
 
 # Token identity is per environment, not per release: a dev token is never accepted by
 # production, and upgrading the backend no longer logs everyone out. Explicit

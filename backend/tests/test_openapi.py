@@ -1,11 +1,11 @@
-from src.config import API_VERSION
+from src.config import SERVER_VERSION
 from src.main import app
 
 
 def test_openapi_has_product_metadata():
     schema = app.openapi()
     assert schema["info"]["title"] == "Bakingholic Order Checker API"
-    assert schema["info"]["version"] == API_VERSION
+    assert schema["info"]["version"] == SERVER_VERSION
     assert len(schema["tags"]) >= 8
 
 
