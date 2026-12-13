@@ -22,8 +22,8 @@ class MetaResponse(BaseModel):
     api_version: str = Field(
         deprecated=True,
         description=(
-            "Deprecated: the same value as server_version, kept for compatibility. "
-            "Removed when v1 is sunset."
+            "The same value as server_version, kept as a permanent alias (scanner app 3.0.0 "
+            "requires it). Read server_version."
         ),
     )
     client_contract: ContractRange

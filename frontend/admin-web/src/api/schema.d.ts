@@ -2214,7 +2214,7 @@ export interface components {
             /**
              * Api Version
              * @deprecated
-             * @description Deprecated: the same value as server_version, kept for compatibility. Removed when v1 is sunset.
+             * @description The same value as server_version, kept as a permanent alias (scanner app 3.0.0 requires it). Read server_version.
              */
             api_version: string;
             /** App Env */

@@ -76,8 +76,9 @@ sections are the record of what was run.
 
 ### v2.0.0: the console's new shell and overviews, order times, v1 removed (two migrations, no relogin)
 
-Backend 2.0.0, console 0.4.0 (shown at the foot of its menu). Steps 19, 20 and 21
-(IMPLEMENTATION_PLAN; step 21 = `V1_CLEANUP_DELTA.md`). T21.3 and T21.4 add their notes here.
+Backend 2.0.0, console 0.4.0 (shown at the foot of its menu), scanner app 3.1.0 (versionCode 12,
+published after the server has settled; 3.0.0 keeps working with 2.0.0). Steps 19, 20 and 21
+(IMPLEMENTATION_PLAN; step 21 = `V1_CLEANUP_DELTA.md`).
 
 What changes:
 
@@ -93,6 +94,9 @@ What changes:
 - v1's pool of picks without an order is gone, with `scripts.release_unassigned_picks`
   (T21.3).
 - `ALLOW_REGISTRATION` is no longer read (remove it from `.env` if present; harmless if left).
+  `API_VERSION` is now `SERVER_VERSION` (development only; the old name still works this release).
+- Scanner app 3.1.0: the Home info row shows `server_version` (T21.4). Publish it as usual
+  (OPERATIONS "Publishing a client release") once the server runs 2.0.0.
 
 **Migrations:** `bf4a8c6d0e35` (order times), `c4a7e2f9d1b6` (the picks table's v2 shape, T21.3:
 every pick has an order or a task line, one line per order and SKU). The second **stops with the

@@ -1658,7 +1658,7 @@
         "properties": {
           "api_version": {
             "deprecated": true,
-            "description": "Deprecated: the same value as server_version, kept for compatibility. Removed when v1 is sunset.",
+            "description": "The same value as server_version, kept as a permanent alias (scanner app 3.0.0 requires it). Read server_version.",
             "title": "Api Version",
             "type": "string"
           },
