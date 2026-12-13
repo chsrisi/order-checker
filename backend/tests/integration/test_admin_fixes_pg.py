@@ -42,12 +42,13 @@ def test_deleting_a_user_restores_its_picked_stock(pg_session_factory, monkeypat
         add_stock(db, "A01_001", 2, "B-02")
         add_stock(db, "B01_001", 5, None)
         add_order(db, "ORD-1", owner="op")
+        add_order(db, "ORD-2", owner="other")
         db.add(OutboundItem(content="label", owner_user="op"))
         db.commit()
-    queries.create_pick_item_entry("A01_001", 4, "op")  # 3 from A-01, 1 from B-02
-    queries.create_pick_item_entry("A01_001", 1, "op", order_sn="ORD-1")
-    queries.create_pick_item_entry("B01_001", 7, "op")  # 5 deducted, 2 short
-    queries.create_pick_item_entry("B01_001", 1, "other")  # stock is 0: all shortfall
+    queries.pick_for_order("ORD-1", "A01_001", 4, "op")  # 3 from A-01, 1 from B-02
+    queries.pick_for_order("ORD-1", "A01_001", 1, "op")
+    queries.pick_for_order("ORD-1", "B01_001", 7, "op")  # 5 deducted, 2 short
+    queries.pick_for_order("ORD-2", "B01_001", 1, "other")  # stock is 0: all shortfall
 
     assert queries.delete_user_by_username("op", actor="boss")
 

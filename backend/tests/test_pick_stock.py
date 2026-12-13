@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy import create_engine, event, select
 from sqlalchemy.pool import StaticPool
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import selectinload, sessionmaker
 from src.models import (
     Base,
     WarehouseItem,
@@ -103,9 +103,30 @@ def _seed_order(db_factory, order_sn="240830123", owner="operator_1", done=False
         db.commit()
 
 
+ORDER = "240830123"
+
+
+def _pick(db_factory, qty, username="operator_1", order_sn=ORDER):
+    """Pick into ``order_sn`` (claimed by ``username``, created if missing): the only kind of
+    pick since v1's pool left (T21.3). Returns the stored order line with its allocations."""
+    with db_factory() as db:
+        exists = db.execute(
+            select(MarketplaceOrder).filter(MarketplaceOrder.order_sn == order_sn)
+        ).scalar_one_or_none()
+    if exists is None:
+        _seed_order(db_factory, order_sn, owner=username)
+    pick_queries.pick_for_order(order_sn, "SKU-PICK-001", qty, username)
+    with db_factory() as db:
+        return db.execute(
+            select(PickItemEntry)
+            .options(selectinload(PickItemEntry.allocations))
+            .filter(PickItemEntry.order_sn == order_sn, PickItemEntry.sku == "SKU-PICK-001")
+        ).scalar_one()
+
+
 def test_pick_deducts_bins_in_location_order_with_allocations(sqlite_test_db):
     _seed_stock(sqlite_test_db, ("LOC-B", 7), ("LOC-A", 3))
-    pie = pick_queries.create_pick_item_entry(sku="SKU-PICK-001", qty=5, username="tester")
+    pie = _pick(sqlite_test_db, 5, username="tester")
 
     assert _stocks(sqlite_test_db) == {"LOC-B": 5}  # LOC-A emptied first, then LOC-B
     assert [(a.location, a.qty) for a in pie.allocations] == [("LOC-A", 3), ("LOC-B", 2)]
@@ -117,13 +138,10 @@ def test_pick_deducts_bins_in_location_order_with_allocations(sqlite_test_db):
     assert all(log.actor == "tester" and log.ref_id == str(pie.id) for log in picks)
 
 
-def test_create_pick_item_entry_reduces_stock(sqlite_test_db):
+def test_pick_reduces_stock(sqlite_test_db):
     _seed_stock(sqlite_test_db, ("LOC-1", 15))
-    _seed_order(sqlite_test_db)
 
-    pie = pick_queries.create_pick_item_entry(
-        sku="SKU-PICK-001", qty=5, username="operator_1", order_sn="240830123"
-    )
+    pie = _pick(sqlite_test_db, 5)
 
     assert pie.sku == "SKU-PICK-001"
     assert pie.qty == 5
@@ -132,11 +150,11 @@ def test_create_pick_item_entry_reduces_stock(sqlite_test_db):
     assert _stocks(sqlite_test_db) == {"LOC-1": 10}
 
 
-def test_create_pick_item_entry_insufficient_stock_succeeds_with_warning(sqlite_test_db, caplog):
+def test_pick_with_insufficient_stock_succeeds_with_warning(sqlite_test_db, caplog):
     _seed_stock(sqlite_test_db, ("LOC-1", 2))
 
     with caplog.at_level(logging.WARNING):
-        pie = pick_queries.create_pick_item_entry(sku="SKU-PICK-001", qty=5, username="operator_1")
+        pie = _pick(sqlite_test_db, 5)
 
     # Pick entry is created despite insufficient stock; only 2 are allocated.
     assert pie.qty == 5
@@ -148,7 +166,7 @@ def test_create_pick_item_entry_insufficient_stock_succeeds_with_warning(sqlite_
 
 
 def test_pick_with_no_stock_records_allocates_nothing(sqlite_test_db):
-    pie = pick_queries.create_pick_item_entry(sku="SKU-PICK-001", qty=2, username="operator_1")
+    pie = _pick(sqlite_test_db, 2)
     assert pie.qty == 2 and pie.allocations == []
     assert len(_logs(sqlite_test_db, "pick_shortfall")) == 1
 
@@ -158,13 +176,11 @@ def test_pick_for_unknown_or_foreign_order_is_404_and_done_order_409(sqlite_test
     _seed_order(sqlite_test_db, "OWNED-BY-OTHER", owner="someone_else")
     _seed_order(sqlite_test_db, "DONE-ORDER", owner="operator_1", done=True)
     with pytest.raises(LookupError):
-        pick_queries.create_pick_item_entry("SKU-PICK-001", 1, "operator_1", order_sn="MISSING")
+        pick_queries.pick_for_order("MISSING", "SKU-PICK-001", 1, "operator_1")
     with pytest.raises(LookupError):
-        pick_queries.create_pick_item_entry(
-            "SKU-PICK-001", 1, "operator_1", order_sn="OWNED-BY-OTHER"
-        )
+        pick_queries.pick_for_order("OWNED-BY-OTHER", "SKU-PICK-001", 1, "operator_1")
     with pytest.raises(pick_queries.OrderClosedError):
-        pick_queries.create_pick_item_entry("SKU-PICK-001", 1, "operator_1", order_sn="DONE-ORDER")
+        pick_queries.pick_for_order("DONE-ORDER", "SKU-PICK-001", 1, "operator_1")
     assert _stocks(sqlite_test_db) == {"LOC-1": 5}  # nothing half-applied (T4.2)
 
 
@@ -182,7 +198,7 @@ def test_restore_returns_deducted_amounts_only(sqlite_test_db, monkeypatch, mode
     no phantom stock for the shortfall."""
     monkeypatch.setenv("STOCK_LOCATION_MODE", mode)
     _seed_stock(sqlite_test_db, ("LOC-A", 4))
-    pie = pick_queries.create_pick_item_entry("SKU-PICK-001", 6, "operator_1")  # 4 + 2 short
+    pie = _pick(sqlite_test_db, 6)  # 4 + 2 short
     assert _stocks(sqlite_test_db) == {}
 
     _restore(sqlite_test_db, pie.id, "operator_1")
@@ -192,7 +208,7 @@ def test_restore_returns_deducted_amounts_only(sqlite_test_db, monkeypatch, mode
 
 def test_restore_target_differs_per_mode(sqlite_test_db, monkeypatch):
     _seed_stock(sqlite_test_db, ("LOC-A", 2))
-    pie = pick_queries.create_pick_item_entry("SKU-PICK-001", 2, "operator_1")
+    pie = _pick(sqlite_test_db, 2)
     # stock later moved/recounted at another bin
     stock_queries.update_or_move_stock("SKU-PICK-001", 5, "admin", location="LOC-Z")
 
@@ -204,15 +220,15 @@ def test_restore_target_differs_per_mode(sqlite_test_db, monkeypatch):
     assert restore.actor == "admin_user"
 
 
-def test_create_pick_item_entry_merges_existing_pie(sqlite_test_db):
+def test_a_second_pick_adds_to_the_order_line(sqlite_test_db):
     with sqlite_test_db() as db:
         db.add(Stock(sku="SKU-PICK-001", stock=20, location="LOC-1"))
         db.commit()
 
-    pie1 = pick_queries.create_pick_item_entry(sku="SKU-PICK-001", qty=3, username="operator_1")
+    pie1 = _pick(sqlite_test_db, 3)
     assert pie1.qty == 3
 
-    pie2 = pick_queries.create_pick_item_entry(sku="SKU-PICK-001", qty=4, username="operator_1")
+    pie2 = _pick(sqlite_test_db, 4)
     assert pie2.qty == 7
     assert pie2.id == pie1.id
 

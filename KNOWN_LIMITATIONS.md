@@ -91,7 +91,7 @@ This document tracks known architectural, library, and system limitations within
   - A concurrent restore that recreates the same deleted bin can fail one request on the
     unique index. It is rare; retrying succeeds.
 - **Code References**: `queries/stocks.py` (`apply_stock_update`, `deduct_for_pick`,
-  `move_pick_quantity`, `restore_for_pick`), `queries/pick_items.py`,
+  `restore_for_pick`), `queries/pick_items.py`,
   `tests/integration/test_stock_engine_pg.py`.
 
 ---
@@ -222,7 +222,7 @@ This document tracks known architectural, library, and system limitations within
 - **Countermeasure**: `STOCK_STRICT=1` rejects such picks (off by default, OPERATIONS "Strict
   stock"). v2 unassign removes the shortfall first, so undoing a mistyped quantity is exact.
 - **Code References**: `backend/src/services/queries/stocks.py` (`deduct_for_pick`,
-  `move_pick_quantity`, `restore_for_pick`)
+  `restore_pick_quantity`, `restore_for_pick`)
 
 ### 15. Picks of a Cancelled Order Keep Their Stock Deducted
 - **Issue**: An order cancelled on Shopee leaves the operator's list with its picks still on it.

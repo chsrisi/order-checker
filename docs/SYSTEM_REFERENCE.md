@@ -39,7 +39,7 @@ and the implementation plan.
 | **Package / info** | One Shopee package of an order (`marketplace.packages`). A real split has several *live* packages; a re-arranged shipment leaves a dead or superseded one beside the live one (T16.3). Carries tracking number, pickup code, logistics status and buyer note. |
 | **Active order** | `done = false` AND `status IN (READY_TO_SHIP, PROCESSED, RETRY_SHIP)` (`queries/orders.py: active_orders_query`). Only active orders appear in order lists. There is no ship-by cutoff (V2_ORDERS_DELTA F4): a late order stays active until the sync sees it leave those statuses. |
 | **Claim / acquire** | Setting `marketplace.orders.owner_user` to an operator. Atomic; see §7.2. |
-| **Pick entry (PIE)** | Row in `orders.pick_item_entries`: "user U picked `qty` of resolved SKU S, optionally for order O". One row per `(sku, order_sn, owner_user)` by construction (not by constraint). `order_sn = NULL` means a *general* (unassigned) pick, unless `task_line_id` is set: then it is a **task pick** (§7.10), which no order or unassigned path ever sees. |
+| **Pick entry (PIE)** | Row in `orders.pick_item_entries`: "user U picked `qty` of resolved SKU S" for an order O (one row per order and SKU, unique index since T21.3) or for a task line (`task_line_id`: a **task pick**, §7.10, which no order path ever sees); exactly one of the two (CHECK). v1's general (unassigned) picks without either are gone (2.0.0). |
 | **Allocation** | Row in `orders.pick_stock_allocations`: which bin a pick's deducted stock came from. Sum of allocations ≤ entry qty; the difference is a *shortfall*. |
 | **Bin / location** | `warehouse.stocks.location` (free text, may be `NULL` = "unlocated"). At most one row per `(sku, coalesce(location, ''))`. |
 | **Outbound scan** | Row in `orders.outbound_items`: a scanned shipping label (`content`), with tags. *Open* until closed by period closure. |
@@ -235,7 +235,9 @@ Exposed as `OutboundItem.tags: list[str]` (association proxy, eager-joined).
 `qty`; `order_sn` FK → marketplace.orders, nullable; `timestamp` (bumped on every change);
 `owner_user` FK, nullable since T9.1 for task picks only (CHECK `ck_pick_item_entries_owner`:
 `owner_user IS NOT NULL OR task_line_id IS NOT NULL`); `task_line_id` FK → task_lines, nullable
-(indexed): set on a task pick.
+(indexed): set on a task pick. Since T21.3: exactly one of `order_sn` and `task_line_id` (CHECK
+`ck_pick_item_entries_target`) and one row per `(order_sn, sku)` (partial unique index
+`uq_pick_item_entries_order_sku`, `WHERE order_sn IS NOT NULL`).
 
 **`orders.tasks`** (T9.1): `id` PK; `type` `count` | `pick`; `status` `open` | `blocked` |
 `done` | `cancelled` (CHECKs; indexed); `assigned_to` FK → auth.users `ON DELETE SET NULL`
@@ -316,6 +318,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `9d2e6f4a8b13` | `marketplace.orders`: `source`, `platform` (existing orders: `shopee`), `marketplace_status`, `delivery_option` (T18.2); the downgrade stops while another marketplace's order is stored |
 | `ae3f7b5c9d24` | `marketplace.order_issues` (T18.5) |
 | `bf4a8c6d0e35` | `marketplace.orders`: `marketplace_created_at`, `paid_at`, `first_seen_at`, `ready_at`, all nullable (T19.3); existing rows stay empty until the next sync fills what it can; downgrade drops them |
+| `c4a7e2f9d1b6` | `orders.pick_item_entries`: CHECK `ck_pick_item_entries_target` (an order or a task line, not both) and unique `(order_sn, sku)` where `order_sn` is set (T21.3). The upgrade stops, changing nothing, on a v1 pool pick, a pick with both, or an order line picked twice by different owners; same-owner duplicates merge into the oldest (quantities added, allocations moved). Downgrade drops both; merged rows stay merged |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -749,9 +752,10 @@ name contains the query (`ILIKE`, with `\ % _` escaped).
 
 Lock order everywhere: order (v2 picks and worker deletion) → pick entry → allocations → stock
 rows. Every query in this module filters out task picks (`task_line_id IS NULL`, `NOT_TASK`):
-they are never listed, released or cleared here (§7.10). The v1 operations (`/pick-items`: the
-pool, assign, unassign to the pool, delete) left in 2.0.0 (T21.1); a pool entry without an order
-can't be made any more, and none was left (V1_CLEANUP_DELTA Q7).
+they are never listed or cleared here (§7.10). The v1 operations (`/pick-items`: the pool,
+assign, unassign to the pool, delete) left in 2.0.0 (T21.1); since T21.3 the table can't hold a
+pick without an order or task, nor two lines of one order and SKU, so a pick adds to the one line
+(none was left in the pool, V1_CLEANUP_DELTA Q7).
 
 **Contract v2** (`pick_for_order`, `unassign_from_order`; V2_PICKING_DELTA): the order is locked
 `FOR NO KEY UPDATE`, so picks, unassigns and closes of one order run one at a time. Entries never
@@ -872,8 +876,8 @@ with `ref_type = task`, `ref_id` = its id (`pick_ref` for task picks).
 Another worker's task is "not found" (404); a wrong state is `TaskStateError`, a wrong scan
 `TaskScanError` (both 409); other `ValueError`s are 400. "In progress" is derived from the picks, never stored.
 Claimed orders show as tasks too, derived, never stored (P-30). Done and cancelled tasks keep
-their picks as history; task picks never reach `get_pie_data`, v1 pick payloads,
-`count_unassigned_picks`, `release_unassigned_picks` or `clear_open_pick_entries`.
+their picks as history; task picks never reach `get_pie_data`, order pick payloads or
+`clear_open_pick_entries`.
 
 ### 7.11 TikTok Shop connection (`services/tiktok/`, T18.4)
 
@@ -1177,7 +1181,6 @@ unless regenerated on purpose) and the committed export `backend/openapi/v2.json
 | `clear_open_pick_entries --confirm` | one-time T4.4 cutover: delete all order and v1 pick entries and their allocations **without** restoring stock (task picks are kept); logs `cutover_clear` |
 | `stock_merge_single [--confirm]` | merge multi-bin SKUs onto their first bin before switching to `single` (dry run without `--confirm`) |
 | `stock_drop_empty [--confirm]` | remove stock rows at exactly 0 with no location, each logged `drop_empty`; counts (and the kept negatives and located zeros) only without `--confirm` (T13.1) |
-| `release_unassigned_picks [--confirm]` | delete pick entries without an order (v1's pool; never task picks) and **restore** their stock; counts only without `--confirm` |
 | `shopee_order_probe [--times] [ORDER_SN ...]` | read-only: ask Shopee's `get_order_detail` for the given SNs (default a made-up one) and print the error envelope and each order's number and status, never buyer data (SHOPEE_CLAIM_DELTA CQ8); `--times` adds its timestamps, `cod` and `payment_method` (T19.2, OPERATIONS) |
 | `tiktok_order_probe [--awaiting N] [ORDER_ID ...]` | read-only: TikTok Shop / Tokopedia orders by id, and/or the N latest awaiting shipment: status, marketplace, COD and timestamps, never buyer data (T19.2, OPERATIONS) |
 | `shopee_format_report [--days N] [--no-api]` | read-only: formats of Shopee ids, tracking numbers and outbound scans, and the state of item and BOM data, all masked (OPERATIONS) |

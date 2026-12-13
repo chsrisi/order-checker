@@ -74,7 +74,7 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
-### v2.0.0: the console's new shell and overviews, order times, v1 removed (one migration so far, no relogin)
+### v2.0.0: the console's new shell and overviews, order times, v1 removed (two migrations, no relogin)
 
 Backend 2.0.0, console 0.4.0 (shown at the foot of its menu). Steps 19, 20 and 21
 (IMPLEMENTATION_PLAN; step 21 = `V1_CLEANUP_DELTA.md`). T21.3 and T21.4 add their notes here.
@@ -90,10 +90,16 @@ What changes:
 - Steps 19–20 (#83): the console's compact sizes, title bar with the app switcher, overview
   pages per app and the new Dashboard; order times ("Our order created", *After 17:00*); Dev →
   Marketplaces with the Shopee connection card.
+- v1's pool of picks without an order is gone, with `scripts.release_unassigned_picks`
+  (T21.3).
 - `ALLOW_REGISTRATION` is no longer read (remove it from `.env` if present; harmless if left).
 
-**Migrations:** `bf4a8c6d0e35` (order times). The rollback revision is **`ae3f7b5c9d24`**
-(v1.0.0's head).
+**Migrations:** `bf4a8c6d0e35` (order times), `c4a7e2f9d1b6` (the picks table's v2 shape, T21.3:
+every pick has an order or a task line, one line per order and SKU). The second **stops with the
+rows named and changes nothing** if a v1 pool pick is left (counted 0 on 2026-12-13) or an order
+line was picked twice by two owners; duplicates of one owner are merged. If it stops: keep 1.0.0
+running (downgrade not needed, nothing changed), send the log line, and wait. The rollback
+revision is **`ae3f7b5c9d24`** (v1.0.0's head).
 
 Steps:
 

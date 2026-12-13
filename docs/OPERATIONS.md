@@ -315,7 +315,7 @@ It creates:
 
 With `--scenario picking`: orders `991231DEVPK01`–`08` (scannable in the v2 app) for `dev_op1`:
 unclaimed, partly picked from two bins, picked, over-picked, with a shortfall, with an extra SKU,
-cancelled with picks, done with picks; plus one v1 pool row, which v2 hides.
+cancelled with picks, done with picks.
 
 The old untracked `temp/seed_mock_order.py` is superseded.
 
@@ -423,7 +423,7 @@ ref_type, ref_id`. Rows from before v0.5 have only `message`. Reasons:
 | `adjust_set`, `adjust_add` | `POST /stocks/update` without `move_to`; a task count (`adjust_set`, `ref_type=task`) |
 | `transfer_out`, `transfer_in` | `POST /stocks/update` with `move_to` |
 | `pick`, `pick_shortfall` | an order pick (`ref_type=pick_entry`; also v1 picks before 2.0.0); a task pick (`ref_type=task`, `ref_id` = the task) |
-| `pick_restore` | v2 unassign, worker deletion, `scripts.release_unassigned_picks` (v1's `DELETE /pick-items/{id}` before 2.0.0) (actor = the deleting user, admin included); task unassign and cancel with return (`ref_type=task`) |
+| `pick_restore` | v2 unassign, worker deletion (before 2.0.0 also v1's `DELETE /pick-items/{id}` and `scripts.release_unassigned_picks`) (actor = the deleting user, admin included); task unassign and cancel with return (`ref_type=task`) |
 | `task_cancel_keep` | a task cancelled **keeping** its picked stock deducted: one row per picked SKU, `delta = 0` (`ref_type=task`) |
 | `mode_merge` | `single` mode merging bins, or `scripts.stock_merge_single` |
 | `cutover_clear` | `scripts.clear_open_pick_entries` (one row; `ref_id` = entries deleted) |
@@ -432,11 +432,6 @@ ref_type, ref_id`. Rows from before v0.5 have only `message`. Reasons:
 
 Each `(sku, location)` pair, including an unlocated one, has at most one stock row (unique
 index `uq_stocks_sku_location`). A row that reaches 0 is deleted, and a restore recreates it.
-
-### Releasing unassigned picks (when v1 retires)
-The v2 app has no picks without an order and does not show v1's. `python -m
-scripts.release_unassigned_picks` counts them; `--confirm` deletes them and returns their stock
-(`pick_restore`). Unlike the cutover script below, it leaves order picks alone.
 
 ### Reconciling stale packages (after the step 16 migration)
 A re-arranged Shopee shipment gets a new package number; before T16.3 the old row stayed.
