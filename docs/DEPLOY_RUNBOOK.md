@@ -74,6 +74,17 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
+### Next release (draft): item, carton and location labels
+
+Backend 2.1.0, console 0.5.0 (IMPLEMENTATION_PLAN step 22). Filled in as the step's tasks land;
+finished before the release PR.
+
+- **Printing starts off** (`LABEL_PRINT=off`): the console's Labels page previews and downloads.
+  To print, set up the host's CUPS once (OPERATIONS "Label printers"), then `LABEL_PRINT=cups`
+  and restart the server.
+- The image now installs `cups-client` (the build needs the Debian mirrors), and the server
+  service gains `extra_hosts: host.docker.internal:host-gateway`.
+
 ### v2.0.0: the console's new shell and overviews, order times, v1 removed (two migrations, no relogin)
 
 Backend 2.0.0, console 0.4.0 (shown at the foot of its menu), scanner app 3.1.0 (versionCode 12,

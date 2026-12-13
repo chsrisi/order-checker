@@ -100,7 +100,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
 | T22.1 | doing | `backend/src/labels/` (model, config, fitting, payloads, SVG / PDF / ZPL), shipped templates and stocks, `segno`, golden tests; backend 2.1.0; SYSTEM_REFERENCE §7.12. | The maintainer's look at the golden SVGs (`backend/tests/labels_golden/`). |
-| T22.2 | todo | — | Print path: CUPS on the host, dry run, print log; setup notes. |
+| T22.2 | doing | `services/label_print.py` (`LABEL_PRINT` off / dry_run / cups, `lp` and `lpstat` on the host's CUPS, job id, `labels.print` log line), `cups-client` in the image, compose `extra_hosts`, `.env.example`; OPERATIONS "Label printers", DEPLOY_RUNBOOK draft, TESTING. | The maintainer's read of the setup notes; the host setup itself with T22.7. |
 | T22.3 | todo | — | Labels API (`labels.print`). |
 | T22.4 | todo | — | Item editing API and the import's console-owned fields (migration). |
 | T22.5 | todo | — | Console Labels page (`/warehouse/labels`). |
