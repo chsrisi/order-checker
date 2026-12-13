@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="150mm" viewBox="0 0 100 150">
+<rect width="100" height="150" fill="#fff"/>
+<g fill="#000" font-family="Helvetica, Arial, 'Liberation Sans', 'Nimbus Sans', sans-serif">
+<rect class="oc-label-outline" x="0" y="0" width="100" height="150" fill="none" stroke="none" stroke-width="0.3" stroke-dasharray="1 1"/>
+<text x="5" y="13.36" font-size="12" font-weight="bold" xml:space="preserve">A01_009</text>
+<rect class="oc-element-outline" x="5" y="4" width="70" height="13.8" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="5" y="23.18" font-size="6" font-weight="bold" xml:space="preserve">CH41+TUTUP</text>
+<rect class="oc-element-outline" x="5" y="18.5" width="90" height="6.9" fill="none" stroke="none" stroke-width="0.2"/>
+<rect x="2.5" y="33" width="95" height="0.5"/>
+<path d="M5 37h8.75v1.25h-8.75zM16.25 37h1.25v1.25h-1.25zM18.75 37h1.25v1.25h-1.25zM22.5 37h8.75v1.25h-8.75zM5 38.25h1.25v1.25h-1.25zM12.5 38.25h1.25v1.25h-1.25zM16.25 38.25h2.5v1.25h-2.5zM20 38.25h1.25v1.25h-1.25zM22.5 38.25h1.25v1.25h-1.25zM30 38.25h1.25v1.25h-1.25zM5 39.5h1.25v1.25h-1.25zM7.5 39.5h3.75v1.25h-3.75zM12.5 39.5h1.25v1.25h-1.25zM17.5 39.5h1.25v1.25h-1.25zM20 39.5h1.25v1.25h-1.25zM22.5 39.5h1.25v1.25h-1.25zM25 39.5h3.75v1.25h-3.75zM30 39.5h1.25v1.25h-1.25zM5 40.75h1.25v1.25h-1.25zM7.5 40.75h3.75v1.25h-3.75zM12.5 40.75h1.25v1.25h-1.25zM16.25 40.75h5v1.25h-5zM22.5 40.75h1.25v1.25h-1.25zM25 40.75h3.75v1.25h-3.75zM30 40.75h1.25v1.25h-1.25zM5 42h1.25v1.25h-1.25zM7.5 42h3.75v1.25h-3.75zM12.5 42h1.25v1.25h-1.25zM16.25 42h5v1.25h-5zM22.5 42h1.25v1.25h-1.25zM25 42h3.75v1.25h-3.75zM30 42h1.25v1.25h-1.25zM5 43.25h1.25v1.25h-1.25zM12.5 43.25h1.25v1.25h-1.25zM15 43.25h1.25v1.25h-1.25zM22.5 43.25h1.25v1.25h-1.25zM30 43.25h1.25v1.25h-1.25zM5 44.5h8.75v1.25h-8.75zM15 44.5h1.25v1.25h-1.25zM17.5 44.5h1.25v1.25h-1.25zM20 44.5h1.25v1.25h-1.25zM22.5 44.5h8.75v1.25h-8.75zM16.25 45.75h1.25v1.25h-1.25zM5 47h1.25v1.25h-1.25zM8.75 47h1.25v1.25h-1.25zM11.25 47h2.5v1.25h-2.5zM15 47h7.5v1.25h-7.5zM23.75 47h1.25v1.25h-1.25zM8.75 48.25h1.25v1.25h-1.25zM11.25 48.25h1.25v1.25h-1.25zM15 48.25h1.25v1.25h-1.25zM18.75 48.25h1.25v1.25h-1.25zM21.25 48.25h1.25v1.25h-1.25zM23.75 48.25h1.25v1.25h-1.25zM26.25 48.25h1.25v1.25h-1.25zM30 48.25h1.25v1.25h-1.25zM10 49.5h1.25v1.25h-1.25zM12.5 49.5h1.25v1.25h-1.25zM16.25 49.5h3.75v1.25h-3.75zM21.25 49.5h2.5v1.25h-2.5zM27.5 49.5h3.75v1.25h-3.75zM5 50.75h3.75v1.25h-3.75zM10 50.75h1.25v1.25h-1.25zM13.75 50.75h1.25v1.25h-1.25zM16.25 50.75h2.5v1.25h-2.5zM20 50.75h3.75v1.25h-3.75zM30 50.75h1.25v1.25h-1.25zM10 52h1.25v1.25h-1.25zM12.5 52h1.25v1.25h-1.25zM15 52h5v1.25h-5zM22.5 52h1.25v1.25h-1.25zM26.25 52h1.25v1.25h-1.25zM30 52h1.25v1.25h-1.25zM15 53.25h1.25v1.25h-1.25zM17.5 53.25h1.25v1.25h-1.25zM21.25 53.25h2.5v1.25h-2.5zM26.25 53.25h1.25v1.25h-1.25zM5 54.5h8.75v1.25h-8.75zM16.25 54.5h1.25v1.25h-1.25zM18.75 54.5h2.5v1.25h-2.5zM22.5 54.5h1.25v1.25h-1.25zM25 54.5h1.25v1.25h-1.25zM27.5 54.5h2.5v1.25h-2.5zM5 55.75h1.25v1.25h-1.25zM12.5 55.75h1.25v1.25h-1.25zM15 55.75h2.5v1.25h-2.5zM22.5 55.75h2.5v1.25h-2.5zM30 55.75h1.25v1.25h-1.25zM5 57h1.25v1.25h-1.25zM7.5 57h3.75v1.25h-3.75zM12.5 57h1.25v1.25h-1.25zM20 57h3.75v1.25h-3.75zM26.25 57h2.5v1.25h-2.5zM30 57h1.25v1.25h-1.25zM5 58.25h1.25v1.25h-1.25zM7.5 58.25h3.75v1.25h-3.75zM12.5 58.25h1.25v1.25h-1.25zM15 58.25h1.25v1.25h-1.25zM17.5 58.25h1.25v1.25h-1.25zM21.25 58.25h2.5v1.25h-2.5zM25 58.25h6.25v1.25h-6.25zM5 59.5h1.25v1.25h-1.25zM7.5 59.5h3.75v1.25h-3.75zM12.5 59.5h1.25v1.25h-1.25zM17.5 59.5h2.5v1.25h-2.5zM21.25 59.5h2.5v1.25h-2.5zM25 59.5h2.5v1.25h-2.5zM30 59.5h1.25v1.25h-1.25zM5 60.75h1.25v1.25h-1.25zM12.5 60.75h1.25v1.25h-1.25zM16.25 60.75h1.25v1.25h-1.25zM18.75 60.75h2.5v1.25h-2.5zM23.75 60.75h3.75v1.25h-3.75zM5 62h8.75v1.25h-8.75zM15 62h1.25v1.25h-1.25zM17.5 62h1.25v1.25h-1.25zM21.25 62h1.25v1.25h-1.25zM25 62h1.25v1.25h-1.25zM28.75 62h1.25v1.25h-1.25z"/>
+<rect class="oc-element-outline" x="5" y="37" width="26.25" height="26.25" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="45" y="41.12" font-size="4" xml:space="preserve">UoM</text>
+<rect class="oc-element-outline" x="45" y="38" width="27" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="73" y="41.12" font-size="4" font-weight="bold" xml:space="preserve">Pcs</text>
+<rect class="oc-element-outline" x="73" y="38" width="22" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="45" y="48.12" font-size="4" xml:space="preserve">Qty per carton</text>
+<rect class="oc-element-outline" x="45" y="45" width="27" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="73" y="48.12" font-size="4" font-weight="bold" xml:space="preserve">1000</text>
+<rect class="oc-element-outline" x="73" y="45" width="22" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="45" y="55.12" font-size="4" xml:space="preserve">Qty per pack</text>
+<rect class="oc-element-outline" x="45" y="52" width="27" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="73" y="55.12" font-size="4" font-weight="bold" xml:space="preserve">25</text>
+<rect class="oc-element-outline" x="73" y="52" width="22" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="45" y="62.12" font-size="4" xml:space="preserve">Packs/carton</text>
+<rect class="oc-element-outline" x="45" y="59" width="27" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="73" y="62.12" font-size="4" font-weight="bold" xml:space="preserve">40</text>
+<rect class="oc-element-outline" x="73" y="59" width="22" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<rect x="2.5" y="76" width="95" height="0.5"/>
+<path d="M15 80h1.25v18h-1.25zM16.875 80h0.625v18h-0.625zM18.75 80h0.625v18h-0.625zM21.875 80h0.625v18h-0.625zM23.125 80h0.625v18h-0.625zM25.625 80h1.25v18h-1.25zM28.75 80h0.625v18h-0.625zM30.625 80h1.875v18h-1.875zM33.125 80h1.25v18h-1.25zM35.625 80h0.625v18h-0.625zM37.5 80h1.875v18h-1.875zM40.625 80h1.25v18h-1.25zM42.5 80h0.625v18h-0.625zM43.75 80h0.625v18h-0.625zM45.625 80h1.25v18h-1.25zM49.375 80h0.625v18h-0.625zM51.25 80h1.875v18h-1.875zM53.75 80h1.25v18h-1.25zM56.25 80h0.625v18h-0.625zM58.125 80h1.875v18h-1.875zM60.625 80h1.25v18h-1.25zM63.125 80h1.875v18h-1.875zM66.25 80h0.625v18h-0.625zM67.5 80h1.25v18h-1.25zM70 80h2.5v18h-2.5zM73.125 80h0.625v18h-0.625zM74.375 80h1.875v18h-1.875zM76.875 80h1.25v18h-1.25zM80 80h1.875v18h-1.875zM82.5 80h0.625v18h-0.625zM83.75 80h1.25v18h-1.25z"/>
+<rect class="oc-element-outline" x="15" y="80" width="70" height="18" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="40.993" y="102.51" font-size="4.5" xml:space="preserve">A01_009</text>
+<rect class="oc-element-outline" x="5" y="99" width="90" height="5.175" fill="none" stroke="none" stroke-width="0.2"/>
+<rect x="2.5" y="106" width="95" height="0.5"/>
+<text x="5" y="112.51" font-size="4.5" xml:space="preserve">Location 203</text>
+<rect class="oc-element-outline" x="5" y="109" width="90" height="5.175" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="5" y="119.51" font-size="4.5" xml:space="preserve">Note: +tutup</text>
+<rect class="oc-element-outline" x="5" y="116" width="90" height="5.175" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="5" y="139.12" font-size="4" xml:space="preserve">Received 2026-12-13</text>
+<rect class="oc-element-outline" x="5" y="136" width="45" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="5" y="144.62" font-size="4" xml:space="preserve">Batch B12</text>
+<rect class="oc-element-outline" x="5" y="141.5" width="45" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="64.99" y="140.9" font-size="5" font-weight="bold" xml:space="preserve">Carton 3 / 12</text>
+<rect class="oc-element-outline" x="55" y="137" width="40" height="5.75" fill="none" stroke="none" stroke-width="0.2"/>
+</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="150mm" viewBox="0 0 100 150">
+<rect width="100" height="150" fill="#fff"/>
+<g fill="#000" font-family="Helvetica, Arial, 'Liberation Sans', 'Nimbus Sans', sans-serif">
+<rect class="oc-label-outline" x="0" y="0" width="100" height="150" fill="none" stroke="none" stroke-width="0.3" stroke-dasharray="1 1"/>
+<text x="5" y="13.36" font-size="12" font-weight="bold" xml:space="preserve">G07_023</text>
+<rect class="oc-element-outline" x="5" y="4" width="70" height="13.8" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="5" y="21.815" font-size="4.25" font-weight="bold" xml:space="preserve">Paper Box BH1375 brown kraft with window,</text>
+<text x="5" y="26.702" font-size="4.25" font-weight="bold" xml:space="preserve">a very long name for the small roll</text>
+<rect class="oc-element-outline" x="5" y="18.5" width="90" height="9.775" fill="none" stroke="none" stroke-width="0.2"/>
+<rect x="2.5" y="33" width="95" height="0.5"/>
+<path d="M5 37h8.75v1.25h-8.75zM17.5 37h1.25v1.25h-1.25zM22.5 37h8.75v1.25h-8.75zM5 38.25h1.25v1.25h-1.25zM12.5 38.25h1.25v1.25h-1.25zM15 38.25h1.25v1.25h-1.25zM17.5 38.25h1.25v1.25h-1.25zM22.5 38.25h1.25v1.25h-1.25zM30 38.25h1.25v1.25h-1.25zM5 39.5h1.25v1.25h-1.25zM7.5 39.5h3.75v1.25h-3.75zM12.5 39.5h1.25v1.25h-1.25zM17.5 39.5h1.25v1.25h-1.25zM20 39.5h1.25v1.25h-1.25zM22.5 39.5h1.25v1.25h-1.25zM25 39.5h3.75v1.25h-3.75zM30 39.5h1.25v1.25h-1.25zM5 40.75h1.25v1.25h-1.25zM7.5 40.75h3.75v1.25h-3.75zM12.5 40.75h1.25v1.25h-1.25zM16.25 40.75h1.25v1.25h-1.25zM18.75 40.75h1.25v1.25h-1.25zM22.5 40.75h1.25v1.25h-1.25zM25 40.75h3.75v1.25h-3.75zM30 40.75h1.25v1.25h-1.25zM5 42h1.25v1.25h-1.25zM7.5 42h3.75v1.25h-3.75zM12.5 42h1.25v1.25h-1.25zM15 42h2.5v1.25h-2.5zM18.75 42h2.5v1.25h-2.5zM22.5 42h1.25v1.25h-1.25zM25 42h3.75v1.25h-3.75zM30 42h1.25v1.25h-1.25zM5 43.25h1.25v1.25h-1.25zM12.5 43.25h1.25v1.25h-1.25zM18.75 43.25h1.25v1.25h-1.25zM22.5 43.25h1.25v1.25h-1.25zM30 43.25h1.25v1.25h-1.25zM5 44.5h8.75v1.25h-8.75zM15 44.5h1.25v1.25h-1.25zM17.5 44.5h1.25v1.25h-1.25zM20 44.5h1.25v1.25h-1.25zM22.5 44.5h8.75v1.25h-8.75zM16.25 45.75h2.5v1.25h-2.5zM5 47h1.25v1.25h-1.25zM7.5 47h1.25v1.25h-1.25zM10 47h1.25v1.25h-1.25zM12.5 47h1.25v1.25h-1.25zM16.25 47h1.25v1.25h-1.25zM20 47h1.25v1.25h-1.25zM25 47h1.25v1.25h-1.25zM28.75 47h1.25v1.25h-1.25zM7.5 48.25h3.75v1.25h-3.75zM15 48.25h1.25v1.25h-1.25zM17.5 48.25h2.5v1.25h-2.5zM21.25 48.25h1.25v1.25h-1.25zM23.75 48.25h1.25v1.25h-1.25zM26.25 48.25h1.25v1.25h-1.25zM30 48.25h1.25v1.25h-1.25zM5 49.5h1.25v1.25h-1.25zM7.5 49.5h2.5v1.25h-2.5zM12.5 49.5h1.25v1.25h-1.25zM16.25 49.5h3.75v1.25h-3.75zM22.5 49.5h1.25v1.25h-1.25zM25 49.5h1.25v1.25h-1.25zM27.5 49.5h1.25v1.25h-1.25zM30 49.5h1.25v1.25h-1.25zM6.25 50.75h1.25v1.25h-1.25zM10 50.75h1.25v1.25h-1.25zM13.75 50.75h2.5v1.25h-2.5zM18.75 50.75h3.75v1.25h-3.75zM25 50.75h2.5v1.25h-2.5zM30 50.75h1.25v1.25h-1.25zM5 52h3.75v1.25h-3.75zM12.5 52h3.75v1.25h-3.75zM18.75 52h1.25v1.25h-1.25zM22.5 52h1.25v1.25h-1.25zM25 52h2.5v1.25h-2.5zM28.75 52h2.5v1.25h-2.5zM15 53.25h1.25v1.25h-1.25zM22.5 53.25h1.25v1.25h-1.25zM25 53.25h1.25v1.25h-1.25zM28.75 53.25h1.25v1.25h-1.25zM5 54.5h8.75v1.25h-8.75zM17.5 54.5h1.25v1.25h-1.25zM20 54.5h1.25v1.25h-1.25zM25 54.5h2.5v1.25h-2.5zM28.75 54.5h2.5v1.25h-2.5zM5 55.75h1.25v1.25h-1.25zM12.5 55.75h1.25v1.25h-1.25zM16.25 55.75h1.25v1.25h-1.25zM22.5 55.75h3.75v1.25h-3.75zM30 55.75h1.25v1.25h-1.25zM5 57h1.25v1.25h-1.25zM7.5 57h3.75v1.25h-3.75zM12.5 57h1.25v1.25h-1.25zM15 57h1.25v1.25h-1.25zM20 57h1.25v1.25h-1.25zM22.5 57h1.25v1.25h-1.25zM25 57h6.25v1.25h-6.25zM5 58.25h1.25v1.25h-1.25zM7.5 58.25h3.75v1.25h-3.75zM12.5 58.25h1.25v1.25h-1.25zM18.75 58.25h1.25v1.25h-1.25zM21.25 58.25h1.25v1.25h-1.25zM25 58.25h1.25v1.25h-1.25zM27.5 58.25h2.5v1.25h-2.5zM5 59.5h1.25v1.25h-1.25zM7.5 59.5h3.75v1.25h-3.75zM12.5 59.5h1.25v1.25h-1.25zM15 59.5h1.25v1.25h-1.25zM17.5 59.5h2.5v1.25h-2.5zM21.25 59.5h2.5v1.25h-2.5zM25 59.5h2.5v1.25h-2.5zM30 59.5h1.25v1.25h-1.25zM5 60.75h1.25v1.25h-1.25zM12.5 60.75h1.25v1.25h-1.25zM16.25 60.75h6.25v1.25h-6.25zM23.75 60.75h1.25v1.25h-1.25zM26.25 60.75h1.25v1.25h-1.25zM28.75 60.75h1.25v1.25h-1.25zM5 62h8.75v1.25h-8.75zM15 62h2.5v1.25h-2.5zM18.75 62h1.25v1.25h-1.25zM21.25 62h2.5v1.25h-2.5zM25 62h2.5v1.25h-2.5zM28.75 62h2.5v1.25h-2.5z"/>
+<rect class="oc-element-outline" x="5" y="37" width="26.25" height="26.25" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="45" y="41.12" font-size="4" xml:space="preserve">UoM</text>
+<rect class="oc-element-outline" x="45" y="38" width="27" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="73" y="41.12" font-size="4" font-weight="bold" xml:space="preserve">Pcs</text>
+<rect class="oc-element-outline" x="73" y="38" width="22" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="45" y="48.12" font-size="4" xml:space="preserve">Qty per carton</text>
+<rect class="oc-element-outline" x="45" y="45" width="27" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="73" y="48.12" font-size="4" font-weight="bold" xml:space="preserve">20x50</text>
+<rect class="oc-element-outline" x="73" y="45" width="22" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="45" y="55.12" font-size="4" xml:space="preserve">Qty per pack</text>
+<rect class="oc-element-outline" x="45" y="52" width="27" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="73" y="55.12" font-size="4" font-weight="bold" xml:space="preserve">50</text>
+<rect class="oc-element-outline" x="73" y="52" width="22" height="4.6" fill="none" stroke="none" stroke-width="0.2"/>
+<rect x="2.5" y="76" width="95" height="0.5"/>
+<path d="M15 80h1.25v18h-1.25zM16.875 80h0.625v18h-0.625zM18.75 80h0.625v18h-0.625zM21.875 80h1.25v18h-1.25zM23.75 80h0.625v18h-0.625zM26.25 80h0.625v18h-0.625zM28.75 80h0.625v18h-0.625zM30.625 80h1.875v18h-1.875zM33.125 80h1.25v18h-1.25zM35.625 80h1.875v18h-1.875zM38.125 80h1.25v18h-1.25zM40 80h1.875v18h-1.875zM42.5 80h0.625v18h-0.625zM43.75 80h0.625v18h-0.625zM45.625 80h1.25v18h-1.25zM49.375 80h0.625v18h-0.625zM51.25 80h1.875v18h-1.875zM53.75 80h1.25v18h-1.25zM56.25 80h1.25v18h-1.25zM58.75 80h1.875v18h-1.875zM61.875 80h0.625v18h-0.625zM63.125 80h1.25v18h-1.25zM65.625 80h0.625v18h-0.625zM66.875 80h1.875v18h-1.875zM70 80h0.625v18h-0.625zM71.25 80h2.5v18h-2.5zM75.625 80h0.625v18h-0.625zM76.875 80h1.25v18h-1.25zM80 80h1.875v18h-1.875zM82.5 80h0.625v18h-0.625zM83.75 80h1.25v18h-1.25z"/>
+<rect class="oc-element-outline" x="15" y="80" width="70" height="18" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="40.743" y="102.51" font-size="4.5" xml:space="preserve">G07_023</text>
+<rect class="oc-element-outline" x="5" y="99" width="90" height="5.175" fill="none" stroke="none" stroke-width="0.2"/>
+<rect x="2.5" y="106" width="95" height="0.5"/>
+</g></svg>

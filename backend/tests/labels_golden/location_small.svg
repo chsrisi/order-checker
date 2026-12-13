@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="25mm" viewBox="0 0 100 25">
+<rect width="100" height="25" fill="#fff"/>
+<g fill="#000" font-family="Helvetica, Arial, 'Liberation Sans', 'Nimbus Sans', sans-serif">
+<rect class="oc-label-outline" x="0" y="0" width="48" height="25" fill="none" stroke="none" stroke-width="0.3" stroke-dasharray="1 1"/>
+<text x="1.5" y="8.02" font-size="9" font-weight="bold" xml:space="preserve">203</text>
+<rect class="oc-element-outline" x="1.5" y="1" width="45" height="10.35" fill="none" stroke="none" stroke-width="0.2"/>
+<text x="1.5" y="13.996" font-size="3.2" xml:space="preserve">L2 Cluster 1</text>
+<rect class="oc-element-outline" x="1.5" y="11.5" width="45" height="3.68" fill="none" stroke="none" stroke-width="0.2"/>
+<path d="M1.5 16h0.75v7.5h-0.75zM2.625 16h0.375v7.5h-0.375zM3.75 16h0.375v7.5h-0.375zM5.625 16h0.75v7.5h-0.75zM7.125 16h1.125v7.5h-1.125zM9 16h0.375v7.5h-0.375zM9.75 16h0.375v7.5h-0.375zM10.875 16h1.125v7.5h-1.125zM12.375 16h0.75v7.5h-0.75zM13.875 16h0.75v7.5h-0.75zM15.375 16h0.375v7.5h-0.375zM16.125 16h1.125v7.5h-1.125zM18 16h0.375v7.5h-0.375zM19.5 16h0.375v7.5h-0.375zM20.625 16h0.75v7.5h-0.75zM22.125 16h0.75v7.5h-0.75zM24 16h1.125v7.5h-1.125zM25.5 16h0.375v7.5h-0.375zM26.25 16h0.75v7.5h-0.75z"/>
+<rect class="oc-element-outline" x="1.5" y="16" width="25.5" height="7.5" fill="none" stroke="none" stroke-width="0.2"/>
+<rect class="oc-label-outline" x="52" y="0" width="48" height="25" fill="none" stroke="none" stroke-width="0.3" stroke-dasharray="1 1"/>
+<text x="53.5" y="8.02" font-size="9" font-weight="bold" xml:space="preserve">204</text>
+<rect class="oc-element-outline" x="53.5" y="1" width="45" height="10.35" fill="none" stroke="none" stroke-width="0.2"/>
+<path d="M53.5 16h0.75v7.5h-0.75zM54.625 16h0.375v7.5h-0.375zM55.75 16h0.375v7.5h-0.375zM57.625 16h0.75v7.5h-0.75zM59.125 16h1.125v7.5h-1.125zM61 16h0.375v7.5h-0.375zM61.75 16h0.375v7.5h-0.375zM62.875 16h1.125v7.5h-1.125zM64.375 16h0.75v7.5h-0.75zM65.875 16h0.75v7.5h-0.75zM67.375 16h0.375v7.5h-0.375zM68.5 16h1.125v7.5h-1.125zM70 16h0.375v7.5h-0.375zM71.5 16h0.75v7.5h-0.75zM73 16h0.375v7.5h-0.375zM74.125 16h0.75v7.5h-0.75zM76 16h1.125v7.5h-1.125zM77.5 16h0.375v7.5h-0.375zM78.25 16h0.75v7.5h-0.75z"/>
+<rect class="oc-element-outline" x="53.5" y="16" width="25.5" height="7.5" fill="none" stroke="none" stroke-width="0.2"/>
+</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="25mm" viewBox="0 0 100 25">
+<rect width="100" height="25" fill="#fff"/>
+<g fill="#000" font-family="Helvetica, Arial, 'Liberation Sans', 'Nimbus Sans', sans-serif">
+<rect class="oc-label-outline" x="0" y="0" width="48" height="25" fill="none" stroke="none" stroke-width="0.3" stroke-dasharray="1 1"/>
+<text x="1.5" y="8.02" font-size="9" font-weight="bold" xml:space="preserve">101</text>
+<rect class="oc-element-outline" x="1.5" y="1" width="45" height="10.35" fill="none" stroke="none" stroke-width="0.2"/>
+<path d="M1.5 16h0.75v7.5h-0.75zM2.625 16h0.375v7.5h-0.375zM3.75 16h0.375v7.5h-0.375zM5.625 16h0.375v7.5h-0.375zM6.75 16h1.125v7.5h-1.125zM8.625 16h0.75v7.5h-0.75zM9.75 16h0.375v7.5h-0.375zM10.875 16h1.125v7.5h-1.125zM12.375 16h0.75v7.5h-0.75zM13.875 16h0.375v7.5h-0.375zM15 16h1.125v7.5h-1.125zM16.875 16h0.75v7.5h-0.75zM18 16h1.125v7.5h-1.125zM19.5 16h0.375v7.5h-0.375zM20.25 16h1.5v7.5h-1.5zM22.125 16h0.75v7.5h-0.75zM24 16h1.125v7.5h-1.125zM25.5 16h0.375v7.5h-0.375zM26.25 16h0.75v7.5h-0.75z"/>
+<rect class="oc-element-outline" x="1.5" y="16" width="25.5" height="7.5" fill="none" stroke="none" stroke-width="0.2"/>
+<rect class="oc-label-outline" x="52" y="0" width="48" height="25" fill="none" stroke="none" stroke-width="0.3" stroke-dasharray="1 1"/>
+</g></svg>

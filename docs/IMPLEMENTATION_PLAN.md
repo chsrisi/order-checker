@@ -99,7 +99,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
-| T22.1 | todo | — | Label core: layouts, text fitting, code payloads, SVG / PDF / ZPL. |
+| T22.1 | doing | `backend/src/labels/` (model, config, fitting, payloads, SVG / PDF / ZPL), shipped templates and stocks, `segno`, golden tests; backend 2.1.0; SYSTEM_REFERENCE §7.12. | The maintainer's look at the golden SVGs (`backend/tests/labels_golden/`). |
 | T22.2 | todo | — | Print path: CUPS on the host, dry run, print log; setup notes. |
 | T22.3 | todo | — | Labels API (`labels.print`). |
 | T22.4 | todo | — | Item editing API and the import's console-owned fields (migration). |
@@ -144,17 +144,16 @@ Planning defaults:
 - **P-308** Text fitting (D18, starter D2): one step, in the layout, with fixed Helvetica metrics:
   shrink to the element's minimum size, then wrap to `max_lines`, then cut with "…" and a warning
   in the preview. Every renderer draws the lines it is given; ZPL places each line with its own
-  `^FO` / `^A0` (font 0 at the computed height), never `^FB`, so preview and print break lines
-  at the same places. Raster `^GFA` only if T22.7 shows the difference matters.
+  `^FO` / `^A0` (font 0 at the computed height) and uses `^FB` only to centre or right-align a
+  single line, never to wrap, so preview and print break lines at the same places. Raster `^GFA` only if T22.7 shows the difference matters.
 - **P-309** Print path (D10): CUPS on the host. Two raw queues `labels_small`, `labels_big` whose
   device URIs name the printer's serial number; CUPS listens on localhost and the Compose network's
   gateway only, and allows only those. The container reaches it as `host.docker.internal:631`
   (`extra_hosts: host-gateway`). `LABEL_PRINT` = `off` (default: preview and download only),
   `dry_run` (writes the job to `/app/data/labels/`) or `cups`; `LABEL_CUPS_SERVER` defaults to
   `host.docker.internal:631`. Documented-block pattern (§1.1) with an OPERATIONS section.
-- **P-310** The CUPS client: Debian's `cups-client` in the image, for `lp -h` and `lpstat -h`. A
-  system package, so **it needs the maintainer's yes**, as a runtime dependency would; the
-  alternative is IPP sent with `aiohttp` (already a dependency) and no package.
+- **P-310** The CUPS client: Debian's `cups-client` in the image, for `lp -h` and `lpstat -h`
+  (accepted 2026-12-13).
 - **P-311** Permissions (D12): `labels.print` (new; admin and dev) for every `/admin/labels`
   route. Item editing (D16) uses `warehouse.import`, which already governs item data.
 - **P-312** Console-owned fields (D16, D20, D21): `warehouse.items.console_fields text[] NOT NULL

@@ -971,6 +971,42 @@ One TikTok Shop Partner API connection serves Tokopedia and TikTok Shop. Only th
   The console shows them above Orders (`OrderAttention.vue`, reloaded after `orders_update`
   frames at most every 10 s and on reconnect).
 
+### 7.12 Labels (`backend/src/labels/`, step 22)
+
+*Added 2026-12-13 (T22.1).* Item, carton and location labels drawn from one layout in
+millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
+
+- **Configuration**, versioned beside the code and read-only on the server: `stocks.json` (per
+  roll: label size, labels across, gap, left offset, `thermal_transfer` / `direct_thermal`,
+  optional darkness and speed, the CUPS queue; `small` = 48 x 25 mm 2 across until device day 3
+  measures it, `big` = 100 x 150 mm) and `templates.json` (per label type the code payload, its
+  presets and how a short last row is filled; layouts per type and stock: `text`, `qr`,
+  `code128` and `rule` elements). `labels/config.py` checks both together (`model.py`):
+  elements inside the label, only the type's fields (`model.FIELDS`), plain `{field}`
+  placeholders. An element is hidden when disabled or when a field it names (or lists in
+  `requires`) is empty.
+- **Values** (`data.py`): every value is cleaned once (control characters, `^`, `~`, at most 120
+  characters). Item and carton labels: `desc` = `desc_label`, else `item_name`; `qty` =
+  `qty_per_pack` on an item label, `qty_per_box` (text as stored) on a carton label;
+  `packs_per_carton` only when `qty_per_box` is a plain number that `qty_per_pack` divides.
+  Values typed on the page override them. Location labels: `location` as stored, `cluster` from
+  the warehouse layout.
+- **Code payload**: default `{sku}` (locations `{location}`); preset `access` =
+  `{sku}*{qty}*{uom}***`, the old MS Access format. A value with anything but
+  `A-Z a-z 0-9 space _ - . / : # + , ( ) &`, or an empty one, is an error and the label isn't
+  drawn. §7.4's resolver reads both formats. QR at error level M, the largest module that fits
+  (2–10 dots); Code 128 subset B, the widest module from the element's `max_module` down to 2
+  dots that fits, else an error.
+- **Text fitting** (`fit.py`, Helvetica widths from `metrics.py`): one line at the largest size
+  from `size` down to `min_size` (0.25 mm steps), else wrapped into `max_lines`, else cut at
+  `min_size` with "…" and a warning. Line pitch 1.15 x size.
+- **Renderers** draw what the layout step decided: `svg.py` (one SVG per row, true size, outline
+  rectangles with `stroke="none"` and classes `oc-label-outline` / `oc-element-outline`),
+  `pdf.py` (one page per row, Helvetica, vector shapes, standard library only), `zpl.py` (one
+  `^XA` block per row at 8 dots/mm: `^CI28`, `^MTT`/`^MTD`, `^MNY`, `^PW` = row width, `^LL` =
+  label height; each text line placed with `^A0`, `^FB` only to centre or right-align a single
+  line; consecutive identical rows folded with `^PQ`).
+
 ---
 
 ## 8. WebSocket protocol in detail

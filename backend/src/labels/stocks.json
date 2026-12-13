@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "stocks": [
+    {
+      "id": "small",
+      "name": "Item roll, 2 across (thermal transfer)",
+      "label_w": 48,
+      "label_h": 25,
+      "columns": 2,
+      "column_gap": 4,
+      "left_offset": 0,
+      "media": "thermal_transfer",
+      "darkness": null,
+      "speed": null,
+      "queue": "labels_small"
+    },
+    {
+      "id": "big",
+      "name": "Big label 100 x 150 mm (direct thermal)",
+      "label_w": 100,
+      "label_h": 150,
+      "columns": 1,
+      "column_gap": 0,
+      "left_offset": 0,
+      "media": "direct_thermal",
+      "darkness": null,
+      "speed": null,
+      "queue": "labels_big"
+    }
+  ]
+}
