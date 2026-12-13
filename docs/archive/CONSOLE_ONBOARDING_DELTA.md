@@ -1,5 +1,11 @@
 # Console onboarding pages and a new Dashboard: decisions
 
+> **Archived 2026-12-13.** Step 20 is built and accepted (IMPLEMENTATION_PLAN archive
+> [2026-12-13](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md)); current behaviour is in
+> [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) and [UX.md](../UX.md). A historical record, not
+> maintained.
+
+
 Decisions on [CONSOLE_ONBOARDING_SPEC.md](CONSOLE_ONBOARDING_SPEC.md), one round per maintainer
 reply. Later rounds win over earlier ones; this file wins over the spec (delta > plan > spec).
 
@@ -26,6 +32,15 @@ Consequences:
 - The step 19 PR becomes the step 19 + 20 PR; the acceptance of both can be one round on the
   monitor and a phone.
 - The draft page lines (Q9) come with T20.1; the maintainer's edits go into a later round here.
+
+## Round 2 (2026-12-13): accepted, closed
+
+The maintainer accepted step 20 (T20.1–T20.4) together with step 19.
+
+| # | Decision | Status |
+|---|---|---|
+| R2.1 | Step 20 accepted, the page lines (Q9) as drafted; spec and delta to the archive, step 20 closed | ✅ |
+| Q8 | *Workers logged in* and *changes today* stay in the backlog (TODO.md §7) | 📌 |
 
 ## Open questions
 

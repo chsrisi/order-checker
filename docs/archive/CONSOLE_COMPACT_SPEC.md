@@ -1,5 +1,11 @@
 # Console compact layout and order fixes: spec
 
+> **Archived 2026-12-13.** Step 19 is built and accepted (IMPLEMENTATION_PLAN archive
+> [2026-12-13](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md)); current behaviour is in
+> [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) and [UX.md](../UX.md). A historical record, not
+> maintained.
+
+
 > **Decisions in [CONSOLE_COMPACT_DELTA.md](CONSOLE_COMPACT_DELTA.md), which wins over this file.**
 > Round 1 (2026-12-12): the scale is 80 %, the phone changes too, and the real page is shorter
 > than the 900 px measured here (header share about 50 % or more).

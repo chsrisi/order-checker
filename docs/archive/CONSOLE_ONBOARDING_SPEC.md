@@ -1,5 +1,11 @@
 # Console onboarding pages and a new Dashboard: spec
 
+> **Archived 2026-12-13.** Step 20 is built and accepted (IMPLEMENTATION_PLAN archive
+> [2026-12-13](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md)); current behaviour is in
+> [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) and [UX.md](../UX.md). A historical record, not
+> maintained.
+
+
 > **Decisions in [CONSOLE_ONBOARDING_DELTA.md](CONSOLE_ONBOARDING_DELTA.md), which wins over this
 > file.** Round 1 (2026-12-13): every question answered; the page is *Overview*; planned as
 > step 20 (IMPLEMENTATION_PLAN §3).

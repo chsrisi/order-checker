@@ -1,5 +1,11 @@
 # Console compact layout and order fixes: decisions
 
+> **Archived 2026-12-13.** Step 19 is built and accepted (IMPLEMENTATION_PLAN archive
+> [2026-12-13](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md)); current behaviour is in
+> [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) and [UX.md](../UX.md). A historical record, not
+> maintained.
+
+
 Decisions on [CONSOLE_COMPACT_SPEC.md](CONSOLE_COMPACT_SPEC.md), one round per maintainer reply.
 Later rounds win over earlier ones; this file wins over the spec (delta > plan > spec).
 
@@ -157,3 +163,16 @@ the same statuses, so the same rule applies.
 | R5.3 | A Tokopedia sample when one comes in is welcome but doesn't block T19.3 | 📌 |
 
 P-290 is kept with R5.2's wording for COD orders.
+
+## Round 6 (2026-12-13): accepted, closed
+
+The maintainer accepted step 19 (T19.3, T19.5, T19.6 and the later T19.7, the title bar with the
+app switcher) on the operations monitor and a phone.
+
+| # | Decision | Status |
+|---|---|---|
+| R6.1 | Step 19 accepted; spec and delta to the archive, step 19 closed (IMPLEMENTATION_PLAN archive 2026-12-13) | ✅ |
+| R6.2 | T19.3's check against Seller Centre after the deploy stays open as a server check (TODO.md §3) | 📌 |
+| R5.3 | A Tokopedia sample is still welcome; it blocks nothing | 📌 |
+
+Open questions: none.
