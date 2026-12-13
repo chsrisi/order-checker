@@ -11,11 +11,13 @@ import { redirectParams, redirectSource } from '../lib/redirectAddress'
  */
 const calls: { method: string; path: string; body?: unknown; headers?: Record<string, string> }[] = []
 const STATUS = { configured: true, service_id_set: true, connected: false, shop_id: null, shop_name: null, shop_region: null, access_days_left: null, authorization_days_left: null }
+const SHOPEE_STATUS = { configured: true, connected: true, reauth_required: false, shop_id: '77', shop_name: 'Toko Shopee', shop_region: 'ID', authorization_days_left: 300.4, refresh_days_left: 29.9, access_days_left: 0.125 }
 vi.mock('../api', () => ({
   api: () => ({
     get: async (path: string) => {
       calls.push({ method: 'get', path })
       if (path === '/admin/tiktok-connection') return STATUS
+      if (path === '/admin/shopee-connection') return SHOPEE_STATUS
       if (path === '/admin/shopee-config') return { access_token: 'a', refresh_token: 'r', current_ip: 'x' }
       return {}
     },
@@ -79,6 +81,19 @@ describe('redirect addresses', () => {
   })
 })
 
+describe('time left', () => {
+  it('says days, then hours, then minutes, or expired; a dash when unknown', async () => {
+    const { leftText } = await import('../lib/connectionTime')
+    expect(leftText(11.4)).toBe('11 days left')
+    expect(leftText(1)).toBe('1 day left')
+    expect(leftText(0.125)).toBe('3 hours left')
+    expect(leftText(0.02)).toBe('28 minutes left')
+    expect(leftText(0.0001)).toBe('1 minute left')
+    expect(leftText(0)).toBe('expired')
+    expect(leftText(null)).toBe('—')
+  })
+})
+
 describe('Dev → Marketplaces', () => {
   it('shows Shopee and TikTok Shop; the TikTok status loads without the unlock', async () => {
     const { root } = await mount('/dev/marketplaces')
@@ -109,6 +124,28 @@ describe('Dev → Marketplaces', () => {
     }
     expect(root.querySelector('[data-test="shopee-tokens"]')).not.toBeNull()
     expect(root.querySelector('[data-test="tiktok-tokens"]')).toBeNull()
+  })
+
+  it('Shopee shows its shop and what is left, loaded without the unlock', async () => {
+    const { root } = await mount('/dev/marketplaces')
+    const status = root.querySelector('[data-test="shopee-status"]')?.textContent ?? ''
+    expect(status).toContain('Toko Shopee (77, ID)')
+    expect(status).toContain('300 days left')
+    expect(status).toContain('29 days left')
+    expect(status).toContain('3 hours left')
+    expect(root.querySelector('[data-test="shopee-card"]')?.textContent).toContain('Connected')
+  })
+
+  it('Shopee asks to authorize again when the refresh token was refused', async () => {
+    Object.assign(SHOPEE_STATUS, { reauth_required: true })
+    try {
+      const { root } = await mount('/dev/marketplaces')
+      const card = root.querySelector('[data-test="shopee-card"]')?.textContent ?? ''
+      expect(card).toContain('Authorize again')
+      expect(card).toContain('the order sync stopped')
+    } finally {
+      Object.assign(SHOPEE_STATUS, { reauth_required: false })
+    }
   })
 
   it("an old Dev → Shopee link or Shopee's redirect lands here; Connect exchanges its code and shop", async () => {

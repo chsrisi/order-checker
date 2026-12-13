@@ -351,9 +351,11 @@ their own. The Shopee IP banner is one line (title, IP, *Copy*, *Details* for th
   bottom: title and state tag, what is connected (label/value rows, never a token), problems,
   how to connect, *Authorize on …*, the address the marketplace sent you to (pasted; a bare
   code works too), the shop ID, *Connect*. *TikTok Shop / Tokopedia* shows the shop and the
-  authorization's and access token's days left, and adds *Development Shop*. *Shopee* has no
-  status rows yet (they wait for what the maintainer wants shown) and keeps the tokens by hand
-  in a closed *Tokens by hand* section below its form. A redirect back to the page fills the
+  authorization's and access token's time left, and adds *Development Shop*. *Shopee* shows the
+  shop, the authorization's, the refresh token's and the access token's time left (tag
+  *Authorize again* and a warning when Shopee refused the refresh token), and keeps the tokens
+  by hand in a closed *Tokens by hand* section below its form. Time left reads the same
+  everywhere: days, then hours, then minutes, or *expired*. A redirect back to the page fills the
   right card (TikTok's carries our `state`, Shopee's `shop_id`) and leaves the address bar;
   pasting is the tested way. **Logs** (a card opens the full JSON line), **Audit log**.
 

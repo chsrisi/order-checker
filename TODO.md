@@ -164,9 +164,9 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   Also on the branch: **Dev → Marketplaces** (was Dev → Shopee) with the TikTok Shop /
   Tokopedia connect flow in the console; both marketplaces share one card layout. Shopee's
   redirect carries `code` and `shop_id` (confirmed against Shopee's docs, 2026-12-13). Pasting
-  is the way used for now; the redirect back to the page stays built but untested. Open: the
-  maintainer sends the **params and response wanted** for the marketplace cards (Shopee has no
-  status rows yet).
+  is the way used for now; the redirect back to the page stays built but untested. Shopee's
+  card shows the shop (GetShopInfo) and the authorization's and tokens' time left; check it
+  against Seller Centre after deploy.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:

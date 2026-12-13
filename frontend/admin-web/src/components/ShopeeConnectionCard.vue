@@ -3,8 +3,10 @@ import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref, watch } from 'vue'
 import { NButton, NCollapse, NCollapseItem, NForm, NFormItem, NInput, NSpace, NText, useMessage } from 'naive-ui'
 import { useRouter } from 'vue-router'
-import MarketplaceConnectionCard from './MarketplaceConnectionCard.vue'
+import MarketplaceConnectionCard, { type StatusRow } from './MarketplaceConnectionCard.vue'
 import { shopeeAuthLink, useShopeeConfig } from '../stores/shopeeConfig'
+import { useShopeeConnection } from '../stores/shopeeConnection'
+import { leftText } from '../lib/connectionTime'
 import { redirectParams, type RedirectParams } from '../lib/redirectAddress'
 import { errorText } from '../lib/errors'
 import { t } from '../i18n'
@@ -13,7 +15,8 @@ import { t } from '../i18n'
  * Dev → Marketplaces, Shopee (T11.4, DEV_SCOPE_DELTA DQ5-DQ6), in the layout every marketplace
  * shares (`MarketplaceConnectionCard`). *Authorize on Shopee* opens the signed link; Shopee sends
  * the browser back here with `code` and `shop_id` ([arrived]), or that address is pasted.
- * Connect exchanges the code for new tokens. Below, the tokens by hand, as before: shown, changed
+ * Connect exchanges the code for new tokens. The status (shop, authorization from GetShopInfo,
+ * the tokens' time left) loads without the unlock and shows no token. Below, the tokens by hand, as before: shown, changed
  * or replaced only inside the unlock window (A9); edits survive an expired window.
  */
 const props = defineProps<{ arrived?: RedirectParams | null }>()
@@ -29,6 +32,47 @@ const shopId = ref(props.arrived?.shopId ?? '')
 const linking = ref(false)
 const connecting = ref(false)
 const cardEl = ref<{ $el?: HTMLElement } | null>(null)
+const shopee = useShopeeConnection()
+const loadError = ref<string | null>(null)
+const s = computed(() => shopee.status)
+const ending = computed(() => (s.value?.authorization_days_left ?? 99) < 14)
+// Shopee's refresh token lasts 30 days and every refresh renews it: short means the sync stalled.
+const refreshShort = computed(() => (s.value?.refresh_days_left ?? 99) < 7)
+
+const tag = computed(() => {
+  const v = s.value
+  if (!v) return null
+  if (v.reauth_required) return { text: t('devShopee.reauthTag'), type: 'error' as const }
+  return v.connected
+    ? { text: t('devMarketplaces.connected'), type: ending.value || refreshShort.value ? ('warning' as const) : ('success' as const) }
+    : { text: t('devMarketplaces.notConnected'), type: 'error' as const }
+})
+const rows = computed<StatusRow[]>(() => {
+  const v = s.value
+  if (!v?.connected) return []
+  const where = [v.shop_id, v.shop_region].filter(Boolean).join(', ')
+  return [
+    { label: t('devMarketplaces.shop'), value: `${v.shop_name || '—'}${where ? ` (${where})` : ''}` },
+    { label: t('devMarketplaces.authorization'), value: leftText(v.authorization_days_left), warn: ending.value, note: ending.value ? t('devMarketplaces.renewSoon') : undefined },
+    { label: t('devMarketplaces.refreshToken'), value: leftText(v.refresh_days_left), warn: refreshShort.value, note: t('devShopee.refreshNote') },
+    { label: t('devMarketplaces.accessToken'), value: leftText(v.access_days_left), note: t('devMarketplaces.autoRenew') },
+  ]
+})
+const warning = computed(() => {
+  if (loadError.value) return loadError.value
+  if (s.value && !s.value.configured) return t('devShopee.notConfigured')
+  if (s.value?.reauth_required) return t('devShopee.reauth')
+  return null
+})
+
+async function loadStatus() {
+  try {
+    await shopee.load()
+    loadError.value = null
+  } catch (e) {
+    loadError.value = errorText(e)
+  }
+}
 
 const pasted = computed(() => redirectParams(address.value))
 const params = computed(() => pasted.value ?? props.arrived ?? null)
@@ -40,6 +84,7 @@ const shopIdValid = computed(() => !shopId.value.trim() || /^\d+$/.test(shopId.v
 
 onMounted(() => {
   if (props.arrived) cardEl.value?.$el?.scrollIntoView?.({ block: 'start' })
+  void loadStatus()
 })
 
 async function authorize() {
@@ -64,6 +109,7 @@ async function connect() {
     await config.exchange(p.code, shop ? Number(shop) : null)
     address.value = ''
     message.success(t('devShopee.exchanged'))
+    void loadStatus()
   } catch (e) {
     if (!config.expired) message.error(errorText(e))
   } finally {
@@ -95,6 +141,7 @@ async function save() {
   try {
     await config.save(accessToken.value.trim(), refreshToken.value.trim())
     message.success(t('settings.saved'))
+    void loadStatus()
   } catch (e) {
     if (!config.expired) message.error(errorText(e))
   } finally {
@@ -116,6 +163,9 @@ function revert() {
     v-model:address="address"
     v-model:shop-id="shopId"
     :title="t('devShopee.title')"
+    :tag="tag"
+    :rows="rows"
+    :warning="warning"
     :intro="t('devShopee.intro')"
     :authorize-label="t('devShopee.authorize')"
     :linking="linking"

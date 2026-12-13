@@ -1386,6 +1386,34 @@ class ShopeeConfigUnlockRequest(BaseModel):
     )
 
 
+class ShopeeConnectionStatus(BaseModel):
+    """Dev → Marketplaces (Shopee): what is connected and how long it lasts. Never a token."""
+
+    configured: bool = Field(
+        description="`SHOPEE_URL`, `PARTNER_ID`, `PARTNER_KEY`, `SHOP_ID` set."
+    )
+    connected: bool = Field(description="An access and a refresh token are stored.")
+    reauth_required: bool = Field(
+        description="The refresh token was refused: the sync stopped until the shop authorizes again."
+    )
+    shop_id: Optional[str] = None
+    shop_name: Optional[str] = None
+    shop_region: Optional[str] = None
+    authorization_days_left: Optional[float] = Field(
+        None, description="Days until the seller must authorize again (GetShopInfo `expire_time`)."
+    )
+    refresh_days_left: Optional[float] = Field(
+        None,
+        description="Days the refresh token still works (30 from when it was issued; each "
+        "refresh issues a new one). Unknown for tokens saved by hand.",
+    )
+    access_days_left: Optional[float] = Field(
+        None,
+        description="Days (a fraction: 4 hours at most) the access token still works; the "
+        "server renews it by itself. Unknown for tokens saved by hand.",
+    )
+
+
 class TikTokConnectionStatus(BaseModel):
     """Dev → Marketplaces (TikTok Shop / Tokopedia): what is connected. Never a token."""
 
@@ -2107,3 +2135,13 @@ class ShopeeResponse(BaseModel):
     request_id: str
     response: Optional[PayloadType] = None
     warning: Optional[str] = None
+
+
+class ShopeeShopInfo(ShopeeResponse):
+    """GetShopInfo (`/api/v2/shop/get_shop_info`): its fields are top-level, not in `response`.
+    Only what Dev → Marketplaces shows is kept."""
+
+    shop_name: Optional[str] = None
+    region: Optional[str] = None
+    auth_time: Optional[int] = None
+    expire_time: Optional[int] = Field(None, description="When the authorization ends (epoch s).")

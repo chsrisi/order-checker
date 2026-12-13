@@ -516,6 +516,16 @@ server shell; it can't clear a stopped sync in the running server's memory (save
 console, or restart, for that). Saves and exchanges are audited (`shopee.tokens.save`,
 `shopee.code_exchange`; never the code or the tokens).
 
+**Shopee connection status** (Dev → Marketplaces, `GET /admin/shopee-connection`, dev only, no
+unlock, never a token): the shop name, region and authorization end come from GetShopInfo
+(`/api/v2/shop/get_shop_info`, `services/shopee_shop.py`; its fields are top-level, so
+`shopee_request(model=ShopeeShopInfo)`). The read is read-only (`retry_on_expiry=False`, no 429
+retries, nothing while the sync's circuit is open) and cached in Redis `shopee:shop_info` for
+6 hours; a code exchange or a save drops it. The tokens' time left: a code exchange and every
+refresh note `shopee:access_expires_at` (now + `expire_in`, 4 hours) and
+`shopee:refresh_issued_at` (the refresh token lasts 30 days from it; every refresh issues a new
+one, so it stays near 30 while the sync runs); a save by hand forgets both (unknown).
+
 **TikTok Shop connection from the console** (`routers/admin_tiktok.py`, dev only like the
 Shopee tokens): `GET /admin/tiktok-connection` answers the stored shop and the days left (no
 unlock, no token). Under the same `X-Config-Token` unlock, `POST …/auth-link` makes our link

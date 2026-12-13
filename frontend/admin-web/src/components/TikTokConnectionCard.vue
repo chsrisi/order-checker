@@ -7,6 +7,7 @@ import { useShopeeConfig } from '../stores/shopeeConfig'
 import { useTikTokConnection } from '../stores/tiktokConnection'
 import { redirectParams, type RedirectParams } from '../lib/redirectAddress'
 import { errorText } from '../lib/errors'
+import { leftText } from '../lib/connectionTime'
 import { t } from '../i18n'
 
 /**
@@ -47,12 +48,11 @@ const tag = computed(() => {
 const rows = computed<StatusRow[]>(() => {
   const v = s.value
   if (!v?.connected) return []
-  const days = (n: number | null | undefined) => t('devMarketplaces.daysLeft', { n: n ?? '—' })
   const where = [v.shop_id, v.shop_region].filter(Boolean).join(', ')
   return [
     { label: t('devMarketplaces.shop'), value: `${v.shop_name || '—'}${where ? ` (${where})` : ''}` },
-    { label: t('devMarketplaces.authorization'), value: days(v.authorization_days_left), warn: ending.value, note: ending.value ? t('devTiktok.renewSoon') : undefined },
-    { label: t('devMarketplaces.accessToken'), value: days(v.access_days_left), note: t('devTiktok.autoRenew') },
+    { label: t('devMarketplaces.authorization'), value: leftText(v.authorization_days_left), warn: ending.value, note: ending.value ? t('devMarketplaces.renewSoon') : undefined },
+    { label: t('devMarketplaces.accessToken'), value: leftText(v.access_days_left), note: t('devMarketplaces.autoRenew') },
   ]
 })
 const warning = computed(() => {

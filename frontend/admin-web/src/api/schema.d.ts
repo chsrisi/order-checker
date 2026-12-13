@@ -917,6 +917,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/shopee-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shopee connection
+         * @description The authorized shop (GetShopInfo, cached for a few hours) and how long the authorization and the tokens last. No unlock: no secret. A status read never refreshes a token; what Shopee cannot answer is null.
+         */
+        get: operations["shopee_connection_admin_shopee_connection_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/shopee/orders/{order_sn}/reassign": {
         parameters: {
             query?: never;
@@ -2510,6 +2530,48 @@ export interface components {
              * @description Shopee refresh token; never returned in logs.
              */
             refresh_token: string;
+        };
+        /**
+         * ShopeeConnectionStatus
+         * @description Dev → Marketplaces (Shopee): what is connected and how long it lasts. Never a token.
+         */
+        ShopeeConnectionStatus: {
+            /**
+             * Access Days Left
+             * @description Days (a fraction: 4 hours at most) the access token still works; the server renews it by itself. Unknown for tokens saved by hand.
+             */
+            access_days_left?: number | null;
+            /**
+             * Authorization Days Left
+             * @description Days until the seller must authorize again (GetShopInfo `expire_time`).
+             */
+            authorization_days_left?: number | null;
+            /**
+             * Configured
+             * @description `SHOPEE_URL`, `PARTNER_ID`, `PARTNER_KEY`, `SHOP_ID` set.
+             */
+            configured: boolean;
+            /**
+             * Connected
+             * @description An access and a refresh token are stored.
+             */
+            connected: boolean;
+            /**
+             * Reauth Required
+             * @description The refresh token was refused: the sync stopped until the shop authorizes again.
+             */
+            reauth_required: boolean;
+            /**
+             * Refresh Days Left
+             * @description Days the refresh token still works (30 from when it was issued; each refresh issues a new one). Unknown for tokens saved by hand.
+             */
+            refresh_days_left?: number | null;
+            /** Shop Id */
+            shop_id?: string | null;
+            /** Shop Name */
+            shop_name?: string | null;
+            /** Shop Region */
+            shop_region?: string | null;
         };
         /**
          * ShopeeIpStatus
@@ -5161,6 +5223,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    shopee_connection_admin_shopee_connection_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopeeConnectionStatus"];
                 };
             };
         };
