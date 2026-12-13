@@ -187,9 +187,8 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 
 ### Devices and the Android app
 
-- **Operations phones as devices, camera scanning** (plan §5, now in the plan archive; DC12, DC14): own spec; CameraX +
-  `zxing-cpp` recommended (no Play Services), alternative ML Kit bundled; phone layouts; a phone
-  on mobile data uses the domain (live since 2026-12-06).
+- **Operations phones as devices, camera scanning** (plan §5, now in the plan archive; DC12, DC14): spec started
+  2026-12-13, `docs/CAMERA_SCAN_SPEC.md`; its questions Q1–Q3 and Q7–Q9 are needed before planning.
 - **Stockkeeping "not on the map" warning** (V2_UX §2.10, ex T6.26): when a layout is loaded, a
   location that matches no cluster asks "203A isn't on the map: use it anyway?". Today only the
   Finder tray says *tidak ada di denah* (checked in the code 2026-12-05).
