@@ -9,8 +9,9 @@
 > the code disagree, the code is quoted and wins.
 >
 > **Not in the next release.** It builds on the console-compact work (plan steps 19 and 20,
-> merged to `dev` in #83, archived in `archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md`) and
-> takes plan **step 21** and defaults from **P-298** onward. Edits are adjusted to the stable
+> merged to `dev` in #83, archived in `archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md`). Its step number and P-*
+> defaults are the next free ones when the plan is written (step 21 / P-298 went to the v1
+> clean-up, 2026-12-13). Edits are adjusted to the stable
 > version when that release is out.
 
 Related docs:
@@ -154,7 +155,7 @@ before the layouts are fixed, the rest before the plan. New questions:
 | Q13 | Is a location label wanted for every distinct location value, or only for locations that are in `cluster-locations.json`? | Any stored value; cluster label shown when mapped. | Before location labels |
 | Q14 | Should printing be logged (who printed what, how many)? | Yes, as a log line with the CUPS job id, no table (LP5). | Before planning |
 
-## 6. Proposed scope of the first build (for the plan, step 21)
+## 6. Proposed scope of the first build (for the plan)
 
 1. Layout model and renderers (SVG, PDF, ZPL) for the three label types, from versioned JSON
    templates and stock profiles; text fitting in the layout step; sanitising; dry-run.
