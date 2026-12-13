@@ -26,13 +26,24 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ---
 
+> 📌 **Pinned: T21.5, the old v3 order names** (IMPLEMENTATION_PLAN step 21, P-302;
+> V1_CLEANUP_DELTA Q6). Once the console's Devices page shows **every active scanner on 3.0.0
+> (versionCode 11) or later**, say so and T21.5 starts: `routers/old_names.py` and its 10
+> `…/shopee/orders…` routes, `OLD_FRAME_NAMES` (the duplicate `shopee_orders_update` frame) and
+> the `/ws` command `get_shopee_orders` go, in the next backend release.
+
+---
+
 ## 1. Release (next)
 
-**Unreleased on `dev`:** steps 19 and 20 (#83: compact console, order times, Dev →
-Marketplaces, the title bar, the overview pages). Backend 1.1.0 (migration `bf4a8c6d0e35`), console
-0.4.0. Next: step 21, the v1 clean-up (backend 2.0.0, console 0.5.0, scanner app 3.1.0;
-IMPLEMENTATION_PLAN §3). Whether 1.1.0 is released on its own first, or together with step 21, is
-the maintainer's call.
+**Next release: v2.0.0** = steps 19 and 20 (#83: compact console, order times, Dev →
+Marketplaces, the title bar, the overview pages) and step 21, the v1 clean-up (#84, accepted
+2026-12-13). Backend 2.0.0 (migrations `bf4a8c6d0e35`, `c4a7e2f9d1b6`), console 0.4.0, scanner app
+3.1.0 (build 12, published after the server). Window: DEPLOY_RUNBOOK §4 "v2.0.0" (TikTok's
+Redirect URL changes).
+
+- [ ] #84 merged to `dev`; release branch and release PR (`docs/RELEASE.md`), tagged `v2.0.0`.
+- [ ] Deploy; the runbook's smoke test; TikTok Redirect URL; publish app 3.1.0.
 
 **v1.0.0 = v3 is deployed** and its switch-on finished with stage 6 (scanner app 3.0.0 published;
 reported 2026-12-13, V1_CLEANUP_DELTA round 1). Not every scanner has installed 3.0.0 yet (Q6).
@@ -79,9 +90,7 @@ A look in the console or on the emulator.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T7.11 | built | Retire the Flutter admin: done by T21.2; closes with step 21's acceptance. |
-| T21.1–T21.4 | built | The v1 clean-up (step 21), 2026-12-13: your acceptance; the console at `/` at both widths and the scanner Home screen at the MT67 size are still to check. |
-| T21.5 | waiting | The old v3 names: when every scanner runs 3.0.0 (Q6). |
+| T21.5 | waiting | The old v3 names: when every scanner runs 3.0.0 (Q6); pinned at the top. |
 | T18.11 | blocked | MQ8: a real Tokopedia label, on device day 3. |
 
 ## 3. Acceptance waits
@@ -158,11 +167,6 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 
 ### v3, and the v1 clean-up after it
 
-- **Retire v1**: step 21 (V1_CLEANUP_DELTA rounds 1–2), T21.1–T21.4 built on `chore/v1-cleanup`
-  (2026-12-13; the picking clean-up of V2_PICKING_DELTA R1.4 included, without renames); waits
-  for your acceptance (§2).
-- **Old order names** (T18.3 → T21.5): remove `routers/old_names.py`, `OLD_FRAME_NAMES` and
-  `get_shopee_orders` once every scanner runs 3.0.0 or later (Devices page; delta Q6).
 - **Shopee sync refactor** (SHOPEE_SYNC_REVIEW S2–S12, SR1–SR7; RR4): measure first, incremental
   sync, KNOWN_LIMITATIONS #17, one sync loop shared with TikTok (S12). S5 is done (T12.1).
 - **Tasks BOM review** (V2_TASKS_DELTA T13): no BOM generalization pulled forward; review with

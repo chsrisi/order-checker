@@ -67,10 +67,10 @@ released and deployed; device day 2 ran on 2026-12-06 and is closed. The Shopee 
 reconciliation (step 16) went out in v0.10.0 and the console Finder tray (step 17) in v0.11.0;
 v0.11.1 (deployed) fixes its nginx `/v2` proxy and the tunnel address; the map defects found
 on it are fixed in #74. The tray's UX acceptance is open (TODO.md §5). **v3 = v1.0.0** (step 18,
-Tokopedia and TikTok Shop orders) is deployed and switched on (2026-12-13). Steps 19–20 are on
-`dev`; **step 21, the v1 clean-up** (`docs/V1_CLEANUP_DELTA.md`, branch `chore/v1-cleanup`) ships
-with them as backend 2.0.0: the root operator routes, the Flutter apps and contract v1 are gone,
-the console moves to `/`. New features are normal features of the current version: no `V2_` prefix.
+Tokopedia and TikTok Shop orders) is deployed and switched on (2026-12-13). Steps 19–20 and
+**step 21, the v1 clean-up** (accepted 2026-12-13, #84) go out together as **v2.0.0** (TODO.md §1):
+the root operator routes, the Flutter apps and contract v1 are gone, the console is at `/`. Only
+T21.5 (the old "shopee" order names) is left, pinned at the top of TODO.md. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
 

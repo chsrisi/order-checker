@@ -220,3 +220,68 @@ text as they stood in the plan.
 - Accept: the maintainer's go-ahead at each stage; SKUs filled in first (at most 34 listings).
 - Built: the runbook section (stages 0–6) and the downgrade fix for TikTok listing BOMs
   (`test_marketplace_schema_round_trip_keeps_tiktok_listing_boms`).
+
+## Appended 2026-12-13: T21.1–T21.4 (step 21, the v1 clean-up) and T7.11
+
+Accepted by the maintainer on 2026-12-13 (PR #84). T21.5 and the step's intro and planning
+defaults P-298–P-303 stay in the plan until T21.5 is done. T7.11's task text is in the
+2026-12-12 archive; it closed with T21.2.
+
+| Task | Status | Built so far | What is left |
+|---|---|---|---|
+| T7.11 | done (accepted 2026-12-13) | The Vue console covers what the Flutter admin did (checked 2026-12-01); the Flutter admin removed by T21.2 (2026-12-13). | Closes with T21.2's acceptance. |
+| T21.1 | done (accepted 2026-12-13) | The v1 operator API, registration, JWKS, the Flutter client and the v1 contract tests removed; `/ws` for console accounts; `client_contract` `{2, 2}`; backend 2.0.0 (2026-12-13). | Ships with T21.2 (the Flutter admin can't work without root `/orders` and JWKS). Acceptance with the step. |
+| T21.2 | done (accepted 2026-12-13) | The Flutter admin removed (`frontend/admin` = Dockerfile + nginx), the console at `/`, `/console/*` → 301 and a self-removing Flutter service worker for one release, CI's Flutter job gone (2026-12-13). | Acceptance with the step; on the server, TikTok's Redirect URL changed (DEPLOY_RUNBOOK v2.0.0). |
+| T21.3 | done (accepted 2026-12-13) | Migration `c4a7e2f9d1b6`: CHECK an order or a task line, unique `(order_sn, sku)`, same-owner duplicates merged; v1 pool code, the duplicate merge, `move_pick_quantity`, `create_pick_item_entry` and the release script removed (2026-12-13). No renames (V1_CLEANUP_DELTA round 2). | Acceptance with the step. |
+| T21.4 | done (accepted 2026-12-13) | Backend: `config.API_VERSION` gone, `SERVER_VERSION` env name (`API_VERSION` still read with a warning); `api_version` documented as a permanent alias; scanner app 3.1.0 / build 12 shows `server_version` (`meta.serverLine`) (2026-12-13). | The Home screen at the MT67 size (only its server line changed); acceptance with the step. |
+
+**T21.1 Wave A: the v1 operator API**
+- Goal: nothing of the v1 operator API is left.
+- Refs: P-299, spec F2, delta Q2, Q9.
+- Change: remove `POST /auth/login`, `POST /auth/register`, `GET /.well-known/jwks.json`,
+  `GET /orders`, `POST /orders/acquire`, `GET /outbound`, `POST /outbound` (not `/close`),
+  `GET /stocks`, `POST /stocks/update`, the five `/pick-items` routes with their v1-only queries
+  (assign, unassign to the pool, delete; keep `restore_for_pick`); `/ws` for console accounts
+  only; `frontend/client/`; the v1 contract
+  tests (`test_client_contract_v1.py`, `client_v1.json`, `test_ws_contract_v1.py`); nginx's root
+  route list; CI's Flutter client job; the smoke test's JWKS probe. Backend 2.0.0.
+- Tests: the removed routes answer 404; an operator ticket is refused on `/ws`, an admin's
+  accepted; `route_roles.json` and the OpenAPI export regenerated; `client_v2.json` unchanged.
+- Docs: KNOWN_LIMITATIONS #8 rewritten (contract v2 is the one frozen surface) and #10 removed;
+  SYSTEM_REFERENCE §10; TESTING; CLAUDE.md's `client_v1.json` rule becomes `client_v2.json`.
+- Accept: definition of done.
+
+**T21.2 Wave B: the Flutter admin, the console at `/`**
+- Goal: one admin, at the root.
+- Refs: P-300, T7.11, delta Q4, Q5.
+- Change: `frontend/admin/` reduced to what the image needs (nginx template, entrypoint,
+  Dockerfile without the Flutter stage; or moved under `frontend/admin-web/`), the console at `/`,
+  the `/console` redirects, *Classic admin* removed; CI's Flutter admin job. Console 0.5.0.
+- Tests: nginx config after envsubst passes `nginx -t`; a `/console/orders` request answers 301 to
+  `/orders`; the console's router and links work from `/`; `shell.test.ts` without *Classic admin*.
+- Docs: OPERATIONS (the console section, the TikTok Redirect URL hint), KNOWN_LIMITATIONS #7
+  removed, DEPLOY_RUNBOOK (the release), UX.md §3.
+- Accept: definition of done; the console checked at both widths from `/`.
+
+**T21.3 Wave D: picks table**
+- Goal: the picks table in its v2 shape.
+- Refs: P-301, V2_PICKING_DELTA R1.4, delta Q7, Q10.
+- Change: the migration (P-301); the model and queries renamed; `move_pick_quantity` and the
+  duplicate merge in `_order_line` (they only exist for v1 duplicates), `create_pick_item_entry`
+  (the last path that can make a pool entry; tests use it for setup); the frame `order_picks_update`
+  (the console's `orders` store follows); `scripts.release_unassigned_picks` and its query helpers
+  removed; the v1 lock caveat (V2_PICKING_SPEC §4.3) out of the docs.
+- Tests: the migration on a database with a NULL row (fails, nothing changed), with mergeable
+  duplicates (merged, allocations kept, stock unchanged), with conflicting duplicates (stops);
+  upgrade/downgrade round trip; both `STOCK_LOCATION_MODE`s; the console reads the new frame.
+- Accept: definition of done; the migration gate; the maintainer's go-ahead for the migration.
+
+**T21.4 Wave E: versioning leftovers**
+- Goal: one version name.
+- Refs: P-303, KNOWN_LIMITATIONS #8, delta Q8.
+- Change: backend: `config.API_VERSION` removed, `SERVER_VERSION` env name (P-303); scanner app:
+  the Home info row shows `server_version`, version 3.1.0 / versionCode 12.
+- Tests: `test_redis_and_config.py`, `test_openapi.py`, `test_meta.py` updated; the app's
+  `GeneratedModelsTest`, `LanguageChoiceTest`.
+- Docs: KNOWN_LIMITATIONS #8, OPERATIONS env table, `.env.example`.
+- Accept: definition of done; the Home screen at the MT67 size.
