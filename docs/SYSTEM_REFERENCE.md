@@ -1278,10 +1278,12 @@ on). The client does not read `GET /meta`.
 
 ### 12.3 Console (`frontend/admin-web`)
 
-- **Browser title** (`lib/pageTitle.ts`): *Order Checker Console*, with a ` (dev)` suffix when
-  the public `GET /meta` reports an `app_env` other than `production` (`development`,
-  `staging`). It is set once at start-up; while `/meta` is unreachable or `app_env` is empty the
-  plain title from `index.html` stays. The favicon (`public/favicon.svg`) is the Android launcher
+- **Browser title** (`lib/pageTitle.ts`, T19.7): *Bakingholic Console* on the Dashboard (and the
+  login); another page is *[page] · [its app]* (*Orders · Order Checker*, *Logs · Admin*), or
+  *[page] · Bakingholic Console* outside the apps (Server). A ` (dev)` suffix when the public
+  `GET /meta` reports an `app_env` other than `production` (`development`, `staging`). It follows
+  the route and the language; while `/meta` is unreachable or `app_env` is empty there is no
+  suffix. The favicon (`public/favicon.svg`) is the Android launcher
   icon's checkmark tile in #335C92.
 - **Version:** `package.json`'s version, injected at build time (`vite.config.ts` `define`
   `__CONSOLE_VERSION__`, `lib/version.ts`), at the foot of the sidebar and the phone drawer and on

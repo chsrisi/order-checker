@@ -5,7 +5,7 @@ import { router } from './router'
 import { useSession } from './stores/session'
 import { useLive } from './stores/live'
 import { useAccount } from './stores/account'
-import { applyPageTitle } from './lib/pageTitle'
+import { followPageTitle, loadAppEnv } from './lib/pageTitle'
 
 const app = createApp(App)
 app.use(createPinia())
@@ -14,7 +14,8 @@ const session = useSession()
 const live = useLive()
 const account = useAccount()
 await session.restore()
-void applyPageTitle()
+void loadAppEnv()
+followPageTitle(router)
 // Live updates run while logged in; a logout anywhere (expired session, other tab) returns to login.
 watch(
   () => session.status,

@@ -7,7 +7,7 @@ describe('navigation', () => {
       ['Administration', ['Workers', 'Devices', 'Settings']],
       ['Operations', ['Orders', 'Tasks']],
       ['Warehouse', ['Stock & finder', 'Import']],
-      ['CRM', ['Customers', 'Chats']],
+      ['CRM', ['Customers']],
       ['Dev', ['Accounts', 'Marketplaces', 'Logs', 'Audit log']],
     ])
     expect(allPages.find((p) => p.name === 'tasks')?.path).toBe('/tasks')

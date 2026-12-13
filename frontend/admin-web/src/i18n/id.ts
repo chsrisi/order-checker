@@ -503,7 +503,6 @@ export const id = {
   'app.short.oc': "OC",
   'app.short.wms': "WMS",
   'nav.crm': "CRM",
-  'nav.crmChats': "Obrolan",
   'nav.crmCustomers': "Pelanggan",
   'placeholder.parked': "CRM ditunda: sudah direncanakan, tetapi belum ada jadwal rilis.",
   'shell.apps': "Aplikasi",
@@ -702,7 +701,7 @@ export const id = {
   'settings.wrongPassword': "Kata sandi salah",
 
   // shell
-  'shell.appTitle': "Order Checker Console",
+  'shell.appTitle': "Bakingholic Console",
   'shell.classic': "Admin klasik",
   'shell.connecting': "Menghubungkan…",
   'shell.console': "Konsol",

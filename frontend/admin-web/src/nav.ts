@@ -70,8 +70,8 @@ export const groups: NavGroup[] = [
     page('stock', '/warehouse', 'nav.stock'),
     page('import', '/warehouse/import', 'nav.import', 'warehouse.import'),
   ]),
-  // CRM: parked, no release planned yet (T19.7); placeholders so the app has its place.
-  group('crm', 'crm', 'nav.crm', [parked('crmCustomers', '/crm/customers', 'nav.crmCustomers'), parked('crmChats', '/crm/chats', 'nav.crmChats')]),
+  // CRM: parked, no release planned yet (T19.7); a placeholder so the app has its place.
+  group('crm', 'crm', 'nav.crm', [parked('crmCustomers', '/crm/customers', 'nav.crmCustomers')]),
   // Dev only (T11.3); layout accepted 2026-12-05 (DEV_SCOPE_DELTA DQ14).
   group('dev', 'admin', 'nav.dev', [
     page('accounts', '/dev/accounts', 'nav.accounts', 'admins.manage'),

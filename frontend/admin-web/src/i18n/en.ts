@@ -497,7 +497,6 @@ export const en: Dict = {
   'app.short.oc': "OC",
   'app.short.wms': "WMS",
   'nav.crm': "CRM",
-  'nav.crmChats': "Chats",
   'nav.crmCustomers': "Customers",
   'placeholder.parked': "CRM is parked: it is planned, with no release set yet.",
   'shell.apps': "Apps",
@@ -696,7 +695,7 @@ export const en: Dict = {
   'settings.wrongPassword': "Incorrect password",
 
   // shell
-  'shell.appTitle': "Order Checker Console",
+  'shell.appTitle': "Bakingholic Console",
   'shell.classic': "Classic admin",
   'shell.connecting': "Connecting…",
   'shell.console': "Console",
