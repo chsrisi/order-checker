@@ -107,6 +107,8 @@ The next one is **device day 3**:
 - [ ] The map (T13.8): UX acceptance, then the floor trial (`WAREHOUSE_MAP` is on).
 - [ ] MQ8 / T18.11: a photo or scan of a real Tokopedia label (ideally one per courier, J&T Cargo
       first).
+- [ ] Item label stock (LABEL_PRINTING_DELTA Q1): width, length, column and row gaps of the
+      small 2-across roll; confirm with `~JC`.
 
 ### On the server (maintainer)
 
@@ -161,6 +163,10 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   not package `logistics_status`; `package_number` nullable in the column but required in the
   pydantic model. Orders frozen at `SHIPPED` stop refreshing: KNOWN_LIMITATIONS #19, countermeasure
   open (#18).
+- **Item, carton and location labels** (review `docs/LABEL_PRINTING_SPEC.md`, delta
+  `docs/LABEL_PRINTING_DELTA.md`; branch `docs/label-printing`): round 1 decided 2026-12-13.
+  Open before planning: Q15 (printer models), Q16 (item editing: own step?), Q17 (the code's
+  trailing `***`); Q1 (label size) on device day 3. Not in the next release.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).

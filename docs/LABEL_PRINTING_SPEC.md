@@ -8,6 +8,9 @@
 > Every claim about current behaviour in §2 was checked in the code; where the starter spec and
 > the code disagree, the code is quoted and wins.
 >
+> **Decisions:** [LABEL_PRINTING_DELTA.md](LABEL_PRINTING_DELTA.md) (round 1, 2026-12-13) wins over
+> this file.
+>
 > **Not in the next release.** It builds on the console-compact work (plan steps 19 and 20,
 > merged to `dev` in #83, archived in `archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md`). Its step number and P-*
 > defaults are the next free ones when the plan is written (step 21 / P-298 went to the v1
