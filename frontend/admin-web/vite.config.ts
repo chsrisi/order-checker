@@ -2,8 +2,9 @@ import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { readFileSync } from 'node:fs'
 
-// Served by nginx at /console/ next to the Flutter admin (V2_DELTA D1). In development the
-// API paths are proxied to a local backend, so the app stays same-origin as in production.
+// Served by nginx at the root since 2.0.0 (T21.2; /console/ before). In development the API
+// paths are proxied to a local backend, so the app stays same-origin as in production. A page
+// path must not start with one of these (backend/tests/test_nginx_proxy.py).
 const backend = process.env.OC_BACKEND ?? 'http://127.0.0.1:8000'
 const apiPaths = ['/auth', '/admin', '/outbound', '/items', '/shopee', '/meta', '/v2']
 
@@ -11,7 +12,7 @@ const apiPaths = ['/auth', '/admin', '/outbound', '/items', '/shopee', '/meta', 
 const consoleVersion = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version as string
 
 export default defineConfig({
-  base: '/console/',
+  base: '/',
   plugins: [vue()],
   define: { __CONSOLE_VERSION__: JSON.stringify(consoleVersion) },
   server: {

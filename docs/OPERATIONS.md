@@ -686,7 +686,8 @@ from 14 days before):
 
 In the console (dev account): **Dev → Marketplaces → TikTok Shop / Tokopedia**. Unlock with
 your password, press *Authorize on TikTok*, approve in Seller Center. If the app's **Redirect
-URL** in Partner Center is the console page (`https://<console host>/console/dev/marketplaces`),
+URL** in Partner Center is the console page (`https://<console host>/dev/marketplaces`; it was
+`…/console/dev/marketplaces` before 2.0.0, which redirects there for one release),
 TikTok sends you back there with the code filled in (unlock again if the window ended); otherwise
 paste the whole address TikTok sent you to. Press Connect. The page shows the shop and the days
 left, never a token, and it is audited like the script (`tiktok.connect`). A Development Shop:
@@ -969,59 +970,51 @@ Optional, as a second layer: a Cloudflare rate-limiting rule on `api.<domain>/au
    change, live updates; Wi-Fi on with the uplink unplugged: the **LAN** chip), then the
    others.
 
-## Frontend Admin Web Hosting & Deployment
+## Console Web Hosting & Deployment
 
-The Frontend Admin application (`frontend/admin`) can be hosted as a containerized web application using Nginx on Alpine Linux.
+The admin web image (`frontend/admin`: `Dockerfile` and `nginx.conf.template`) serves the Vue
+console (`frontend/admin-web`) at `/` with nginx on Alpine, and proxies the API to the backend
+on the same origin. (Until 2.0.0 it also served the Flutter admin at `/` and the console at
+`/console/`; T21.2.)
 
-### Configuration & Security Policy
-
-Configuration is managed via `.env` in `frontend/admin/.env`, modeled after `frontend/admin/.env.example`.
-
-> [!CAUTION]
-> **Active `.env` Inspection & Secret Isolation**:
-> Active `.env` files in `backend/` and `frontend/admin/` contain live secrets, sensitive hosts, and production configurations.
-> Automated agents, scripts, and code analysis tools **must only inspect `.env.example`** templates. Never commit active `.env` files.
+The image has no runtime configuration file. Its environment:
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `BASE` | Empty in Docker | Optional hostname or IP for direct backend access. |
-| `BASE_URL` | `/` in Docker | Full HTTP/HTTPS base URL for backend REST API calls. |
-| `WS_URL` | `/` in Docker | Full WS/WSS base URL for backend WebSocket real-time updates. |
-| `WEB_PORT` | `80` (container) / `3000` (host) | Nginx listening port. |
-| `WEB_HOST` | `0.0.0.0` | Interface binding address for the web server. |
-| `WEB_BASE_HREF` | `/` | Base href prefix if hosted behind a reverse proxy subpath. |
+| `WEB_PORT` | `80` (container) / `3000` (host, compose) | nginx listening port. |
+| `BACKEND_HOST`, `BACKEND_PORT` | `server`, `8000` | Where nginx proxies the API and `/ws`. |
 
-### Dynamic Runtime Environment Injection
+nginx proxies only the root paths the console calls (`/auth`, `/admin`, `/outbound`, `/items`,
+`/shopee`, `/meta`, `/v2`, `/ws`; IMPLEMENTATION_PLAN P-299). A console page path must never start
+with one of them (`backend/tests/test_nginx_proxy.py`).
 
-Flutter Web loads environment variables via an HTTP request to `/assets/.env`. When the Docker container starts, an entrypoint script (`/docker-entrypoint.d/40-generate-env.sh`) writes `/usr/share/nginx/html/assets/.env` using the runtime environment variables passed to the container (`BASE_URL`, `WS_URL`, etc.). By default, both URLs are `/`, so Nginx proxies API and WebSocket requests on the same origin used to open the web page. A mounted `/app/.env` overrides the generated file.
+### Deploying the console with Docker Compose
 
-### Deploying Frontend Admin with Docker Compose
-
-To run the admin web portal alongside the backend API, database, and Redis:
 ```bash
 cd backend
 docker compose --env-file .env up -d --build admin-web
 ```
-By default, the web interface is exposed on `http://localhost:${WEB_PORT:-3000}`.
 
-### Vue console at `/console/` (v2 admin, in progress)
+By default, the console is on `http://localhost:${WEB_PORT:-3000}`. The Dockerfile builds it in
+a Node stage from the named build context `admin-web`, which `compose.yaml` passes as
+`additional_contexts` (Docker Compose 2.17 or newer).
 
-The same image also serves the new Vue admin (`frontend/admin-web`) at `/console/`. The Dockerfile
-builds it in a Node stage from the named build context `admin-web`, which `compose.yaml` passes as
-`additional_contexts` (Docker Compose 2.17 or newer). A plain build needs
-`docker build --build-context admin-web=../admin-web .` from `frontend/admin`.
+### Vue console at `/`
 
-nginx serves `/console/assets/*` (content-hashed by Vite) as `immutable` for a year, and
-`/console/index.html` with `no-cache`, so a redeploy shows up on the next page load without a
-hard reload. Other `/console/...` paths fall back to the console's `index.html`. The console
-uses the same proxied API paths and `/ws` as the Flutter admin. The rebuild steps below rebuild
-both apps.
+nginx serves `/assets/*` (content-hashed by Vite) as `immutable` for a year, and every other
+path with `no-cache` (falling back to `index.html`), so a redeploy shows up on the next page load
+without a hard reload.
 
-### Rebuilding the Admin Web After a Code Change
+**The old address `/console/...`** (2.0.0, for one release; P-300): `/console` and
+`/console/<page>?<query>` answer 301 to `/<page>?<query>`, so bookmarks and a marketplace's
+registered Redirect URL keep working. `/flutter_service_worker.js` answers a service worker that
+unregisters itself and reloads its tabs, in case the Flutter admin left one in a browser. Both
+go in a later release.
 
-The admin bundle is compiled **inside the image** (`frontend/admin/Dockerfile`, builder stage).
-A running container never picks up new Dart code by itself, so every admin change needs a new
-image. In production:
+### Rebuilding the console after a code change
+
+The console is compiled **inside the image**. A running container never picks up new code by
+itself, so every console change needs a new image. In production:
 
 ```bash
 cd backend
@@ -1031,32 +1024,14 @@ docker compose -f compose.yaml -f compose.prod.yaml images admin-web   # the ima
 ```
 
 `up -d` without `--build` (or a prior `build`) reuses the existing image, which is the usual
-reason a redeploy still shows the old admin. A local `frontend/admin/build/` is not used:
-`.dockerignore` excludes it, and so are `frontend/admin/.env*` (the container writes
-`assets/.env` at start).
-
-Browsers revalidate every static file (`Cache-Control: no-cache` in `nginx.conf.template`),
-because Flutter web output such as `main.dart.js` keeps the same name in every build.
-**Releases up to v0.4.0 served `.js` files as `immutable` for one year**, so a browser that
-opened such a build keeps its old copy. After the first deploy of v0.5.0, do one hard reload
-(Ctrl+Shift+R) or clear the site data on every admin browser. Later deploys need only a normal
-reload. To check what a browser runs, compare `/version.json` and the `Last-Modified` header
-of `/main.dart.js` with the image build time.
-
-The builder image is pinned to `ghcr.io/cirruslabs/flutter:3.44.0`. That project stopped
-publishing images after 3.44.0, while CI analyzes and tests the admin app with Flutter 3.47.5.
-Raise the pin when a newer image exists, or switch the builder to another Flutter source.
-
-No CORS setting is needed for the default same-origin proxy. If `BASE_URL` and `WS_URL` point directly at another origin, allow the web origin with `CORS_ORIGINS`.
+reason a redeploy still shows the old console.
 
 ### Standalone Docker Deployment
 
 ```bash
 cd frontend/admin
-# Build container image
-docker build -t order-checker-admin-web .
+docker build --build-context admin-web=../admin-web -t order-checker-admin-web .
 
-# Run standalone container
 docker run -d \
   --name admin-web \
   -p 3000:80 \

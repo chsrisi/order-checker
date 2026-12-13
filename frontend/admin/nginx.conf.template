@@ -5,7 +5,6 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
-    # Gzip compression for Flutter Web assets
     gzip on;
     gzip_vary on;
     gzip_min_length 1024;
@@ -15,12 +14,10 @@ server {
         text/css
         text/xml
         text/javascript
-        application/x-javascript
         application/javascript
         application/xml
         application/json
-        application/wasm;
-    gzip_disable "MSIE [1-6]\.";
+        image/svg+xml;
 
     # Security headers. nginx drops server-level add_header directives in any location that
     # sets its own, so every location below repeats them explicitly.
@@ -28,44 +25,10 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
-    # Flutter web output is NOT content-hashed: main.dart.js, flutter_bootstrap.js, assets/*
-    # keep their names in every build. Browsers must revalidate them (cheap 304 via ETag),
-    # otherwise a redeployed admin keeps running the previous build.
-    location ~* \.(?:ico|css|js|mjs|json|gif|jpe?g|png|woff2?|eot|ttf|otf|svg|wasm)$ {
-        add_header Cache-Control "no-cache" always;
-        add_header X-Frame-Options "SAMEORIGIN" always;
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-        try_files $uri =404;
-    }
-
-    # index.html and the runtime .env are never stored, so configuration changes apply on reload
-    location = /index.html {
-        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
-        add_header X-Frame-Options "SAMEORIGIN" always;
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-    }
-
-    location ~ ^/(assets/)?\.env$ {
-        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
-        add_header X-Frame-Options "SAMEORIGIN" always;
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-        try_files $uri =404;
-    }
-
-    # Vue console (T7.1). ^~ keeps the regex locations above away from /console/. Vite
-    # content-hashes everything under assets/, so it may be cached for good; index.html is
-    # revalidated so a redeploy is picked up on the next load. Unknown paths go to the SPA.
-    location = /console {
-        # relative Location: nginx's absolute redirect would name its internal port (80), not
-        # the published one
-        absolute_redirect off;
-        return 301 /console/;
-    }
-
-    location ^~ /console/assets/ {
+    # The console (frontend/admin-web) at the root since 2.0.0 (T21.2, P-300). Vite
+    # content-hashes everything under assets/, so it may be cached for good; every other path
+    # is revalidated, so a redeploy is picked up on the next load. Unknown paths go to the SPA.
+    location ^~ /assets/ {
         # no "always": a 404 (old tab asking for a file from a previous build) must not be cached
         add_header Cache-Control "public, max-age=31536000, immutable";
         add_header X-Frame-Options "SAMEORIGIN" always;
@@ -74,18 +37,32 @@ server {
         try_files $uri =404;
     }
 
-    location ^~ /console/ {
-        add_header Cache-Control "no-cache" always;
-        add_header X-Frame-Options "SAMEORIGIN" always;
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-        try_files $uri /console/index.html;
+    # The console's old address /console/... (bookmarks, the TikTok Redirect URL) moves to the
+    # same path at the root, query kept. Kept for one release (P-300). Relative Location: nginx's
+    # absolute redirect would name its internal port (80), not the published one.
+    location = /console {
+        absolute_redirect off;
+        rewrite ^ / permanent;
     }
 
-    # Reverse proxy backend API endpoints (same-origin, eliminates CORS in Docker hosting).
-    # v2: the console reads GET /v2/layout (labels, Finder tray map); unproxied it fell through to
-    # the Flutter admin's index.html and the console silently showed no map (v0.11.0).
-    # Root: only what the console calls (IMPLEMENTATION_PLAN P-299); operators use /v2.
+    location ^~ /console/ {
+        absolute_redirect off;
+        rewrite ^/console(/.*)$ $1 permanent;
+    }
+
+    # The Flutter admin that used to live at / may have left a service worker in browsers. When
+    # the browser checks it for an update it gets this one, which removes itself and reloads its
+    # pages onto the console. Kept for one release, with the redirects above (P-300).
+    location = /flutter_service_worker.js {
+        default_type application/javascript;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        return 200 "self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.registration.unregister().then(()=>self.clients.matchAll({type:'window'})).then(cs=>cs.forEach(c=>c.navigate(c.url)))));";
+    }
+
+    # Reverse proxy backend API endpoints (same-origin, no CORS). Root: only what the console
+    # calls (P-299); operators use /v2. A console page path must never start with one of these
+    # (test_nginx_proxy.py checks it): nginx would send it to the backend.
     location ~ ^/(auth|admin|outbound|items|shopee|meta|v2)(/|$) {
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
         proxy_set_header Host $host;
@@ -95,7 +72,7 @@ server {
     }
 
     # Reverse proxy backend WebSocket endpoint
-    location /ws {
+    location = /ws {
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT}/ws;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
@@ -107,8 +84,12 @@ server {
         proxy_send_timeout 86400s;
     }
 
-    # SPA routing: any route not directly matching a static file falls back to index.html
+    # The console's pages and its other static files (favicon); index.html for any other path
     location / {
-        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        try_files $uri /index.html;
     }
 }

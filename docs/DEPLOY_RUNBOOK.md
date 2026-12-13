@@ -29,8 +29,8 @@ Two things about the quiet hours:
 ## 2. The window
 
 1. **Before you start:** check the release's own steps in §4 (secrets, `.env` changes, scripts
-   to run). If a v1 device is still in use and the release logs everyone out, tell the
-   operators they'll log in at the start of their next shift.
+   to run). If the release logs everyone out, tell the operators they'll log in at the start of
+   their next shift.
 2. **Back up** (keep for at most 90 days, ideally 30; see OPERATIONS "Data Retention"):
 
    ```bash
@@ -52,16 +52,14 @@ Two things about the quiet hours:
    If startup is refused, the log lists every configuration problem (OPERATIONS
    "Environment Profiles"). Fix them and run `up -d` again.
 4. **Smoke test:**
-   - console (`/console/`): log in; Workers, Orders, Devices and Stock & finder load;
-     **Sync Shopee** finishes
+   - console (`/`; `/console/` before 2.0.0): log in; Workers, Orders, Devices and Stock &
+     finder load; **Sync Shopee** finishes
    - `curl -s http://192.168.1.50:8000/v2/meta` shows the new `server_version`
    - the operator app on one scanner (a test operator): log in, claim an order, add a pick and
      remove it (the stock comes back), scan a test label
    - close the test label in the console (or use a synthetic one)
-   - only while a v1 device is still in use: the same on v1
 5. **Before the next shift:** if the release notes ask operators for something (log in again,
-   update the app), make sure they know. The v1 app stops reconnecting after a long restart:
-   operators tap *retry* on its connection banner (KNOWN_LIMITATIONS #8).
+   update the app), make sure they know.
 
 ## 3. Rollback
 
@@ -75,6 +73,44 @@ Two things about the quiet hours:
 
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
+
+### v2.0.0: the console's new shell and overviews, order times, v1 removed (one migration so far, no relogin)
+
+Backend 2.0.0, console 0.4.0 (shown at the foot of its menu). Steps 19, 20 and 21
+(IMPLEMENTATION_PLAN; step 21 = `V1_CLEANUP_DELTA.md`). T21.3 and T21.4 add their notes here.
+
+What changes:
+
+- **The console moves from `/console/` to `/`** (T21.2). `/console/...` answers 301 to the same
+  page at the root for this release, so bookmarks keep working. The Flutter admin that was at `/`
+  is gone (it no longer works with this backend: no root `/orders`, no JWKS).
+- **Contract v1 is gone** (T21.1): the root operator routes, registration and the public JWKS
+  endpoint answer 404. The scanner app (3.0.0) uses `/v2` only and is unaffected. `/ws` takes
+  console accounts only. `/meta` reports `client_contract` `{min: 2, max: 2}`.
+- Steps 19–20 (#83): the console's compact sizes, title bar with the app switcher, overview
+  pages per app and the new Dashboard; order times ("Our order created", *After 17:00*); Dev →
+  Marketplaces with the Shopee connection card.
+- `ALLOW_REGISTRATION` is no longer read (remove it from `.env` if present; harmless if left).
+
+**Migrations:** `bf4a8c6d0e35` (order times). The rollback revision is **`ae3f7b5c9d24`**
+(v1.0.0's head).
+
+Steps:
+
+1. Window as in §2 (back up first).
+2. After `up -d --build`: the console opens at `https://<console host>/`; open an old bookmark
+   `…/console/orders` once and check it lands on `…/orders`.
+3. **TikTok Partner Center:** change the app's **Redirect URL** from
+   `https://<console host>/console/dev/marketplaces` to `https://<console host>/dev/marketplaces`
+   (the redirect covers the old one only for this release). The Shopee link is built by the console
+   each time, nothing to change there.
+4. Smoke test, in addition to §2: `curl -s http://192.168.1.50:8000/v2/meta` shows
+   `"server_version":"2.0.0"` and `"client_contract":{"min":2,"max":2}`;
+   `curl -s -o /dev/null -w '%{http_code}\n' -X POST http://192.168.1.50:8000/auth/login` prints
+   `404`.
+
+Rollback: §3 with `alembic downgrade ae3f7b5c9d24`, then the v1.0.0 tag; the console is at
+`/console/` again.
 
 ### v1.0.0 (v3): Tokopedia and TikTok Shop orders (three migrations, no relogin, scanner app afterwards)
 
@@ -521,7 +557,7 @@ task); count afterwards if task picks existed.
 5. Optional in `.env`, all with safe defaults (OPERATIONS): `SHOPEE_AUTO_SYNC_SECONDS` (300),
    `STOCK_STRICT` (0: picks behave as in v0.6.0), `DEVICE_ASSIGNMENT_TTL_SECONDS` (600).
 6. `up -d --build` rebuilds the admin web image, which also serves the Vue console at
-   `/console/` (OPERATIONS "Vue console at `/console/`").
+   `/console/` (OPERATIONS "Vue console at `/`" since 2.0.0).
 7. Smoke test, in addition to §2: `curl -s http://192.168.1.50:8000/v2/meta` shows
    `"server_version":"0.7.0"` (and the deprecated `api_version` with the same value); the console
    opens at `/console/`, Operations → Tasks and Warehouse → Stock & finder load; v1 on one
@@ -577,7 +613,7 @@ Migration `c3f8a2d5e6b1` (down revision `b7c4e1a9d2f3`) drops the never-used tab
 the downgrade; `alembic downgrade b7c4e1a9d2f3` recreates the table empty.
 
 1. Deploy as in §2. `up -d --build` rebuilds **both** the backend and the admin web image.
-   When only the admin changed, see OPERATIONS "Rebuilding the Admin Web After a Code Change".
+   When only the admin changed, see OPERATIONS "Rebuilding the console after a code change".
 2. **Admin browsers, once:** v0.4.0 and earlier served `main.dart.js` and the other `.js`
    files as `immutable` for a year. Do a hard reload (Ctrl+Shift+R) or clear the site data in
    every browser that has opened the admin app. Without it, the browser keeps the old bundle.

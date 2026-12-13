@@ -43,12 +43,17 @@ jobs:
         id: filter
         if: github.event_name == 'pull_request'
         with:
-          # backend tests read the warehouse layout files in tools/warehouse-layout/; the
-          # Android app and the console generate their API types from backend/openapi/.
+          # backend tests read the warehouse layout files in tools/warehouse-layout/ and the admin
+          # image's nginx template with the console's pages and dev proxy (test_nginx_proxy.py);
+          # the Android app and the console generate their API types from backend/openapi/.
           filters: |
             backend:
               - 'backend/**'
               - 'tools/warehouse-layout/**'
+              - 'frontend/admin/**'
+              - 'frontend/admin-web/vite.config.ts'
+              - 'frontend/admin-web/src/nav.ts'
+              - 'frontend/admin-web/src/router/**'
               - '.github/workflows/**'
             android:
               - 'frontend/client-android/**'
@@ -210,31 +215,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npx vite build
-
-  flutter:
-    # The Flutter admin: not path-filtered and not part of ci-ok (CI_HARDENING_DELTA CD2, CQ4);
-    # the operator client left with v1 (T21.1), this job goes with the admin (T21.2). Actions
-    # SHA-pinned at the versions the tags pointed to.
-    name: flutter (${{ matrix.app }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        app: [admin]
-    defaults:
-      run:
-        working-directory: frontend/${{ matrix.app }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: 3.47.5
-          cache: true
-      - run: cp .env.example .env
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
 
   # Security scans (IMPLEMENTATION_PLAN T14.2, spec WS1). Never path-filtered: a new advisory
   # or a leaked secret matters whatever the PR touches. Separate jobs so each log stands alone.
@@ -398,7 +378,7 @@ jobs:
   ci-ok:
     # The one check to require (CQ5). A skipped job (path filter) counts as passed; a failed
     # or cancelled one fails this. `changes` is listed too: if it failed, the jobs behind it
-    # would be skipped rather than failed. Not here: `flutter` (CQ4) and `integration` (manual).
+    # would be skipped rather than failed. Not here: `integration` (manual).
     name: ci-ok
     if: always()
     needs:

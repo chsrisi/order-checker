@@ -97,27 +97,20 @@ This document tracks known architectural, library, and system limitations within
 ---
 
 ### 6. Environment File Inspection & Secret Isolation
-- **Issue**: Active `.env` files in `backend/` and `frontend/admin/` contain live runtime secrets, database passwords, API signing keys, and production endpoints. Inspecting, grepping, or listing `.env` files via automated tools can trigger permission denial errors or risk leaking sensitive credentials into chat transcripts and logs.
+- **Issue**: Active `.env` files (`backend/.env`; an old `frontend/admin/.env` may still exist on a machine, unused since 2.0.0) contain live runtime secrets, database passwords, API signing keys, and production endpoints. Inspecting, grepping, or listing `.env` files via automated tools can trigger permission denial errors or risk leaking sensitive credentials into chat transcripts and logs.
 - **Countermeasure**:
   - Automated agents, subagents, and tools **must never inspect, read, grep, or print active `.env` files**.
-  - All automated agents must exclusively inspect `.env.example` templates (`backend/.env.example` and `frontend/admin/.env.example`) to discover available configuration keys, format specifications, and defaults.
+  - All automated agents must exclusively inspect `.env.example` templates (`backend/.env.example`) to discover available configuration keys, format specifications, and defaults.
   - Active `.env` files are strictly reserved for production use and manual local deployment.
 - **Code References**:
-  - Backend configuration template: `backend/.env.example`
-  - Frontend configuration template: `frontend/admin/.env.example`
+  - Backend configuration template: `backend/.env.example` (the console image has no `.env`)
   - Agent instruction files (`CLAUDE.md`) point here; this file is the source of the rule.
 
 ---
 
-### 7. Flutter Web Cross-Platform WebSocket Channel (admin web only)
-- **Scope**: only the **admin** app runs in a browser. The operator client's web build was
-  dropped (delta D2.1), so its `IOWebSocketChannel.connect` (`dart:io`) is correct for its
-  Android target (the Windows build was dropped too, TH.3). Earlier review item F-H7 no longer applies to it.
-- **Rule for browser code**: `IOWebSocketChannel.connect` (from `package:web_socket_channel/io.dart`)
-  crashes with `UnsupportedError` in a browser. Use `WebSocketChannel.connect(uri)` from
-  `package:web_socket_channel/web_socket_channel.dart`, which picks `HtmlWebSocketChannel` on
-  web and `IOWebSocketChannel` elsewhere.
-- **Code References**: `frontend/admin/lib/app_state.dart` (uses `WebSocketChannel.connect`).
+### 7. (Removed) Flutter Web WebSocket Channel
+- Resolved by removal: the Flutter admin left in 2.0.0 (IMPLEMENTATION_PLAN T21.2). The console
+  uses the browser's `WebSocket` (`frontend/admin-web/src/api/ws.ts`).
 
 ---
 

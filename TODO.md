@@ -79,8 +79,8 @@ A look in the console or on the emulator.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T7.11 | todo | Retire the Flutter admin: done by T21.2 (step 21). |
-| T21.1–T21.4 | todo | The v1 clean-up (step 21): waits for your go-ahead. |
+| T7.11 | built | Retire the Flutter admin: done by T21.2; closes with step 21's acceptance. |
+| T21.1–T21.4 | built / doing | The v1 clean-up (step 21): T21.1 and T21.2 built, T21.3 and T21.4 in progress (go-ahead 2026-12-13). |
 | T21.5 | waiting | The old v3 names: when every scanner runs 3.0.0 (Q6). |
 | T18.11 | blocked | MQ8: a real Tokopedia label, on device day 3. |
 

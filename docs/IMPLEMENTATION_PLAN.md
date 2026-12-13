@@ -91,7 +91,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 
 | Task | Status | Built so far | What is left |
 |---|---|---|---|
-| T7.11 | todo | The Vue console covers what the Flutter admin did (checked 2026-12-01). | Done by T21.2 (the Flutter admin retired, the console at `/`); closes with it. |
+| T7.11 | built | The Vue console covers what the Flutter admin did (checked 2026-12-01); the Flutter admin removed by T21.2 (2026-12-13). | Closes with T21.2's acceptance. |
 | T11.4 | built, acceptance open | Shopee credentials dev-only, code exchange from the console (2026-12-04). | On the server: a real Shopee code exchange, and whether Shopee accepts the console URL as `redirect`. |
 | T11.6 | built, acceptance open | The workbook import (console and script, dry run = apply rolled back; 2026-12-04). | The maintainer's dry run on a copy of real data before the first apply; with T18.7's checks now. |
 | T12.1 | built, acceptance open | A claim of an unknown SN asks Shopee for it alone (2026-12-04). | On the server: claim a made-up SN (404, one `shopee.claim_lookup` `found: false`); later, an order older than 2 days. |
@@ -100,7 +100,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T21.1 | built | The v1 operator API, registration, JWKS, the Flutter client and the v1 contract tests removed; `/ws` for console accounts; `client_contract` `{2, 2}`; backend 2.0.0 (2026-12-13). | Ships with T21.2 (the Flutter admin can't work without root `/orders` and JWKS). Acceptance with the step. |
-| T21.2 | doing | — | Wave B: the Flutter admin retired, the console at `/` (closes T7.11). |
+| T21.2 | built | The Flutter admin removed (`frontend/admin` = Dockerfile + nginx), the console at `/`, `/console/*` → 301 and a self-removing Flutter service worker for one release, CI's Flutter job gone (2026-12-13). | Acceptance with the step; on the server, TikTok's Redirect URL changed (DEPLOY_RUNBOOK v2.0.0). |
 | T21.3 | todo | — | Wave D: picking migration, `order_picks` / `order_picks_update`. |
 | T21.4 | todo | — | Wave E: versioning leftovers; scanner app 3.1.0 reads `server_version`. |
 | T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |

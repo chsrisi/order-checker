@@ -94,8 +94,8 @@ the console moves to `/`. New features are normal features of the current versio
 - Every fix comes with a test that fails without it. Stock logic is tested in both
   `STOCK_LOCATION_MODE`s.
 - Definition of done: Ruff clean (lint and format), `ty check` clean, full pytest including PostgreSQL integration tests, the
-  migration gate when migrations change, `flutter analyze && flutter test` in each touched app,
-  docs updated in the same change (`docs/TESTING.md` has the commands).
+  migration gate when migrations change, the console's and the Android app's checks when
+  touched, docs updated in the same change (`docs/TESTING.md` has the commands).
 - `TODO.md` holds only pending work (not done, not accepted, or not decided). When a task adds
   or touches an item there: once it is done, ticked and decided, remove it from `TODO.md`
   instead of leaving it ticked, and close it out where it was decided (tracker row, delta
@@ -154,5 +154,5 @@ Follow it for any multi-step change.
 - Backend tests that fail only in the main checkout (for example `test_stock_queries.py`'s
   single-location cases) are usually the maintainer's local `.env` leaking in. Re-run them from
   a clean `git worktree` before treating them as real (`docs/TESTING.md`).
-- The admin web image is built from `frontend/admin/Dockerfile`; check nginx changes with
+- The admin web image (the console at `/`) is built from `frontend/admin/Dockerfile`; check nginx changes with
   `nginx -t` in an `nginx:alpine` container after the template's envsubst step.

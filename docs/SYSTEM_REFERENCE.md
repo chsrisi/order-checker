@@ -33,7 +33,7 @@ and the implementation plan.
 | Term | Meaning in this codebase |
 |---|---|
 | **Operator / client** | A user with `scope = "client"`, using the operator app on Android (`frontend/client-android`; the v1 Flutter client left in 2.0.0). |
-| **Admin** | A user with `scope = "admin"`, using the console (`frontend/admin-web`) or the Flutter admin web app (`frontend/admin`). The startup seed creates `ADMIN_USERNAME`; a dev creates others (T11.3). |
+| **Admin** | A user with `scope = "admin"`, using the console (`frontend/admin-web`; the Flutter admin left in 2.0.0). The startup seed creates `ADMIN_USERNAME`; a dev creates others (T11.3). |
 | **Dev** | A user with `scope = "dev"` (T11.3): everything an admin does plus managing admin accounts and the dev tools; never works orders. Created only by `scripts.create_account`. |
 | **Order** | A Shopee order, key `order_sn` (string, starts with `YYMMDD`). Table `marketplace.orders`. |
 | **Package / info** | One Shopee package of an order (`marketplace.packages`). A real split has several *live* packages; a re-arranged shipment leaves a dead or superseded one beside the live one (T16.3). Carries tracking number, pickup code, logistics status and buyer note. |
@@ -89,8 +89,8 @@ backend/
   tests/                      unit/contract tests; tests/integration/ = PostgreSQL layer
   compose.yaml / compose.prod.yaml / compose.test.yaml, Dockerfile(.test), init-scripts/init.sql
 frontend/client-android/      operator app (Kotlin, contract v2)
-frontend/admin/               admin web app: lib/{main,app_state,models,safe_storage*}.dart, lib/views/*,
-                              nginx.conf.template, docker-entrypoint.sh
+frontend/admin/               admin web image: Dockerfile + nginx.conf.template (serves the console)
+frontend/admin-web/           the console (Vue): src/{api,components,lib,stores,views,i18n}, nav.ts
 .github/workflows/ci.yml      path-filtered jobs, security scans, ci-ok (TESTING.md "Continuous integration")
 ```
 
@@ -1026,8 +1026,8 @@ user deletion/reset uses code 1008. A failed send drops that socket.
 
 - `GET /admin/export/scans`: CSV of every scan (open and closed), newest first.
 - `GET /admin/export/stocks`: inventory CSV. Both are `StreamingResponse` text/csv built in
-  `queries/csv_export.py`. The admin web app saves them through a Blob URL and a hidden
-  `<a download>` (`frontend/admin/lib/csv_download_web.dart`).
+  `queries/csv_export.py`. The console saves them through a Blob URL and a hidden
+  `<a download>`.
 - `GET /admin/history/outbound`, `/admin/history/orders`: `limit` 1–2000 (default
   500), `offset`; total in `X-Total-Count`; the body stays a list. Order history is sorted
   `done_at DESC NULLS LAST, ship_by DESC, order_sn`.
@@ -1188,50 +1188,23 @@ unless regenerated on purpose) and the committed export `backend/openapi/v2.json
 
 ## 12. Frontends
 
-The Flutter admin (§12.2, until T21.2; the Flutter client of §12.1 is gone): Flutter, `provider` with one `ChangeNotifier` `AppState`; `http`;
-`web_socket_channel`; `jose` for JWKS verification; `flutter_dotenv` reading a bundled
-`.env` asset (`BASE_URL`, `WS_URL`). Tokens and username live in `flutter_secure_storage`.
-
-**Shared session behaviour.** On start, a stored access token is verified against the
-cached JWKS (15 min; force-refresh on failure); if it is invalid the app tries a refresh, and
-shows the login screen if that fails. Every request
-has a 15 s timeout (a 5 s "taking longer" notice in the client); a 401 triggers one refresh
-(concurrent refreshes share one `Completer`) and one retry. WebSocket: fetch a ticket,
-connect `WS_URL/ws?token=`; on close/error retry every 2 s up to 5 times, then show a
-connection-failed banner with a manual retry. An error containing `403` triggers a token
-refresh and reconnect, or logout.
+The two Flutter apps (the operator client, the admin) were removed in 2.0.0 (T21.1, T21.2). The
+console (§12.3) and the Kotlin operator app (§12.4, §12.5) remain.
 
 ### 12.1 Operator client (`frontend/client`): removed
 
 The Flutter operator client (contract v1) was removed in 2.0.0 (T21.1). The operator app is
 `frontend/client-android` (§12.4, §12.5; behaviour per screen in `docs/UX.md`).
 
-### 12.2 Admin app (`frontend/admin`, web only)
+### 12.2 Admin app (`frontend/admin`): removed
 
-`NavigationRail`: Users, Finder, Orders, Stocks, Config, BOM (+ account). Logs in with
-`POST /auth/admin`.
-
-| View | Endpoints |
-|---|---|
-| Users | WS `get_users`; `POST /admin/users`; `POST /admin/users/{u}/password`; `DELETE /admin/users?username=` |
-| Finder | `GET /items/find` |
-| Orders | WS `get_orders` / `get_items`; `GET /orders`; `POST /shopee/reset-cache-state`; history pages (`limit`/`offset`, "Load older history"); `POST /outbound/close`; `DELETE /admin/clear/outbound-items`; scan export |
-| Stocks | WS `get_stocks`; stock export |
-| Config | unlock / read / save / lock Shopee config with `X-Config-Token` |
-| BOM | `GET /admin/bom/headers`, `GET /admin/bom/tree?sku=|shopee_id=&qty=` |
-
-- Uses `WebSocketChannel.connect` (works in the browser; KNOWN_LIMITATIONS #7).
-- `SafeStorage` falls back to `localStorage`/memory when secure storage is unavailable (plain
-  HTTP, non-secure context).
-- Served by nginx (`nginx.conf.template`): static app. Flutter web file names are not
-  content-hashed, so static files are sent `Cache-Control: no-cache` (revalidated by ETag)
-  and `index.html`, `/.env`, `/assets/.env` `no-store`; `/auth /admin /outbound /items /shopee /meta /v2` (since 2.0.0; P-299)
-  (a path missing here falls through to `index.html`: the console's `GET /v2/layout` did in v0.11.0, so the
-  Finder tray showed no map; `test_nginx_proxy.py` guards it) and `/ws` (with upgrade headers) are proxied to `BACKEND_HOST:BACKEND_PORT`, so the app is
-  same-origin and needs no CORS.
-- `docker-entrypoint.sh` writes `assets/.env` at container start from a mounted `/app/.env`
-  or from `BASE`/`BASE_URL`/`WS_URL` (defaults `/`, i.e. same origin).
-- The admin app does not read `GET /meta` yet.
+The Flutter admin was removed in 2.0.0 (T21.2). `frontend/admin` now holds only the image that
+serves the console at `/` (Dockerfile, `nginx.conf.template`): `/assets/*` immutable, every other
+path `no-cache` with `index.html` as fallback; `/auth /admin /outbound /items /shopee /meta /v2`
+and `/ws` proxied to `BACKEND_HOST:BACKEND_PORT` (same origin, no CORS; a page path must not
+start with one of them, `test_nginx_proxy.py`); `/console/...` → 301 to the root and a
+self-removing `/flutter_service_worker.js`, for one release (P-300). OPERATIONS "Console Web
+Hosting & Deployment".
 
 ### 12.3 Console (`frontend/admin-web`)
 
