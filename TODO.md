@@ -169,10 +169,10 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   against Seller Centre after deploy.
   Also T19.7 (title bar with the app switcher, CRM parked with *Customers* only, browser title
   per page); it waits for the same acceptance. The Lora font package (`@fontsource/lora`) is
-  still to be installed; the app names fall back to Georgia until then.
-- **Console onboarding pages and a new Dashboard** (2026-12-13):
-  [CONSOLE_ONBOARDING_SPEC.md](docs/CONSOLE_ONBOARDING_SPEC.md), questions Q1–Q10 open
-  (recommendations in the spec). No plan until they are answered.
+  installed (2026-12-13).
+- **Console overview pages and a new Dashboard** (step 20, 2026-12-13): spec and
+  [delta](docs/CONSOLE_ONBOARDING_DELTA.md) round 1 answered every question; planned as T20.1–T20.4
+  (IMPLEMENTATION_PLAN §2). Waits for the go-ahead; lands in the same PR as step 19, console 0.4.0.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:
@@ -272,6 +272,9 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 
 - **Disable a worker** keeping their history (Q43).
 - **Translate CSV headers** (LQ7: English for now).
+- **Overview numbers without a source yet** (CONSOLE_ONBOARDING_DELTA Q8): *workers logged in*
+  (Admin; the workers list has no session state) and *changes today* (WMS; the Changes tab loads
+  its own list). Each needs a small endpoint.
 
 ### Backend, operations and infrastructure
 

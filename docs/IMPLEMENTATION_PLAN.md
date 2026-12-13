@@ -5,8 +5,8 @@ active tracker (§2) and the open tasks (§3). A task leaves this file when it i
 Finished steps and tasks are in the dated archives (§4); pending work that isn't planned yet,
 the backlog and open questions are in [TODO.md](../TODO.md).
 
-Status (2026-12-12): steps 0–19 are planned; everything still open is listed in §2. The next
-step is **20**, the next planning default **P-294**.
+Status (2026-12-13): steps 0–20 are planned; everything still open is listed in §2. The next
+step is **21**, the next planning default **P-298**.
 
 ---
 
@@ -103,6 +103,10 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T19.5 | built | 2026-12-12 | Orders head on two rows per column (title, search, chips, *Sync orders* / couriers, toggle, counts; scans: title, tags, Export / select all, count), phone heads without a title row, Orders font sizes on the scale, slim list tab bar and one-line alerts (`oc-strip`). Firefox at 1600×750, Small: stack 141 px = 18.8 % without banners (target 20 %), about 173 px = 23 % with one (target 25 %; two: 206 px). Accepted on the operations monitor together with T19.6. |
 | T19.7 | built | 2026-12-13 | Title bar from the prototype: app switcher (four tiles, Lora names, strip in the app colour), centred page title, phone crumb; nav groups carry their app; CRM parked placeholder (Customers); browser title *Bakingholic Console* / *[page] · [app]* (+ *(dev)*). 338 Vitest; Firefox at 1600, 900 and 390 px, light and dark, no page errors. Waits for the acceptance with T19.5/T19.6. |
 | T19.6 | built | 2026-12-12 | Every page's fixed lengths (text, widths, gaps, paddings, margins, offsets ≥ 3 px; 28 files) as `calc(Npx * var(--oc-scale, 1))`; the two map components keep their computed geometry. All 12 pages checked in Firefox at 1600×750 and 390 px, no page errors. 318 Vitest. Accepted with T19.5 on the operations monitor and a phone; the spec and delta move to the archive then (they take any acceptance round first). |
+| T20.1 | todo | — | Overview frame, routes, tiles (waits for the go-ahead). |
+| T20.2 | todo | — | Order Checker and Admin overviews; the device grid moves. |
+| T20.3 | todo | — | WMS and CRM overviews. |
+| T20.4 | todo | — | The new Dashboard; docs; close step 20 after the acceptance. |
 | T18.12 | doing | The v3 runbook section (DEPLOY_RUNBOOK §4 "v3"); a rollback no longer blocks the next deploy (2026-12-12). | The stages, each on the maintainer's go-ahead: SKUs and dry run, deploy with the sync off, connect, shadow, operators, on, scanner app 3.0.0 (build 11). |
 
 ---
@@ -260,6 +264,73 @@ Planning defaults:
 - Accept: definition of done; the maintainer's acceptance with T19.5 and T19.6.
 
 Dependencies: T19.5 → T19.6 (T19.1, T19.2, T19.4 done); T19.7 independent.
+
+### Step 20: Overview pages and a new Dashboard
+
+[CONSOLE_ONBOARDING_SPEC.md](CONSOLE_ONBOARDING_SPEC.md) and
+[CONSOLE_ONBOARDING_DELTA.md](CONSOLE_ONBOARDING_DELTA.md) round 1, checked against
+`feat/console-compact` at `7b5c3a0`. One overview page per app (the maintainer's "onboarding":
+a more specific Dashboard), opened from its tile in the top bar; the Dashboard becomes the
+cross-app view. Console only, no backend change; console 0.4.0. Lands on `feat/console-compact`
+and goes to `dev` in the same PR as step 19 (delta Q10), each task on the maintainer's go-ahead.
+
+Planning defaults:
+
+- **P-294** The overview pages (Q1–Q3, Q6): label *Overview* (ID *Ringkasan*), paths
+  `/overview/oc|wms|crm|admin`, nav names `overviewOc`, `overviewWms`, `overviewCrm`,
+  `overviewAdmin`, first in their groups (Operations, Warehouse, CRM, Administration). Every
+  console account sees them; what is inside follows the existing permissions. Browser title
+  *Overview · [app]*. CRM's group holds the overview alone (*Customers* leaves until CRM is
+  built). The Dev group has no overview and keeps the Admin tile (Q7).
+- **P-295** One frame for all four (`OverviewPage`): **Needs you now** (alerts, each with a
+  button to where it is fixed; one quiet line when nothing does), **Numbers** (each figure a link
+  to the page, filtered where the page can), **Pages** (the group's pages with one line each, EN
+  and ID drafted by Claude, Q9). Live from the same stores as the pages; stacked on a phone.
+- **P-296** A tile opens its app's overview (`appHome`); when the account may open no overview
+  of that app, the first page it may open, as today.
+- **P-297** Order times for the numbers (T19.3's fields): *late* = ship-by passed while the order
+  is still ongoing; *due today* = ship-by today in business time. *Workers logged in* and
+  *changes today* are not in the first version (Q8, TODO.md backlog).
+
+**T20.1 Overview frame, routes and tiles**
+- Goal: the four overview pages exist, empty but in place, and the tiles open them.
+- Refs: P-294–P-296, spec §3.1.
+- Change: `OverviewPage` (the three blocks as slots or props), the four nav entries and routes,
+  `appHome` to the overview, CRM's *Customers* removed, browser titles, the draft page lines.
+- Tests: `nav.test.ts` (entries, order, tile targets incl. the fallback), the frame (empty
+  *Needs you now* line, number links), i18n.
+- Docs: UX.md §3 (groups, the overview frame).
+- Accept: definition of done; both widths.
+
+**T20.2 Order Checker and Admin overviews**
+- Goal: the two daily overviews with their alerts and numbers.
+- Refs: spec §3.2, P-297.
+- Change: Order Checker: blocked tasks, orders needing attention, late orders, the sync stopped;
+  ongoing, due today, instant / same day, after the cutoff, being picked, packed and not closed.
+  Admin: login requests, devices waiting for approval, Shopee refusing the IP; devices online of
+  total, workers; the device grid with its actions and dialogs (from the Dashboard).
+- Tests: each alert shows and hides on its store's state; the late / due-today counts at the day
+  edge; the device grid's actions still reach their dialogs.
+- Accept: definition of done; both widths.
+
+**T20.3 WMS and CRM overviews**
+- Goal: the other two.
+- Change: WMS: parts selling without a location (top few, from `unrecorded`); coverage, items in
+  stock. CRM: the parked note, no numbers.
+- Tests: the WMS figures from fixture stores; CRM shows the note and no numbers.
+- Accept: definition of done; both widths.
+
+**T20.4 The new Dashboard, and close**
+- Goal: the Dashboard as the cross-app view (spec §3.3).
+- Change: *Needs you now* across apps, most urgent first; one card per app (tile, name, two or
+  three numbers, *Open* to the overview; CRM parked); the device grid and *Go to* removed.
+  Docs: UX.md §3, SYSTEM_REFERENCE §12.3. After the acceptance: the spec and delta to the archive,
+  step 20 closed.
+- Tests: the order of the alerts; cards follow permissions; no device grid.
+- Accept: definition of done; every page at 1600×750 and 390 px; the maintainer's acceptance with
+  step 19's.
+
+Dependencies: T20.1 → T20.2, T20.3 → T20.4.
 
 ### Earlier steps: acceptance and close-out left
 

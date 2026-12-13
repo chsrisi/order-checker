@@ -69,7 +69,8 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   **Small** (80 %, default), **Medium** (90 %) or **Large** (100 %, the console's size before). The same sizes on both widths.
   Built from `lib/tokens.ts`: Naive UI's sizes scaled through `themeOverrides`, ours as CSS
   variables (`--oc-bar-h`, `--oc-pad`, `--oc-font`, `--oc-font-note`, …). A page sets no fixed
-  pixel sizes of its own: it uses the variables, or `calc(13px * var(--oc-scale, 1))`. A list
+  pixel sizes of its own: it uses the variables, or `calc(13px * var(--oc-scale, 1))`; media
+  query breakpoints stay plain px (no `var()` there: the build rejects it; `cssRules.test.ts`). A list
   page's tab bar (`frozen-tabs`) is slim: 6 px around the tab text, and below it on the desktop.
 - **Frozen lists** (2026-12-12; first on the Stock tab, CONSOLE_FINDER_TRAY_DELTA round 4): on
   every page or tab with a list, the page's header (title, toolbar, filters, alerts), its footer

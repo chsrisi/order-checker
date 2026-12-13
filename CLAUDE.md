@@ -117,7 +117,7 @@ release. New features are normal features of the current version: no `V2_` prefi
   `docs/archive/IMPLEMENTATION_PLAN_ARCHIVE_<YYYY-MM-DD>.md` (today's file: create it with a
   banner, a row in `docs/archive/README.md` and in the plan's §4, or append to it); when a
   step's last task leaves, its intro and P-* defaults go too (plan §1.4). Ids are never reused:
-  an old "T6.14" or "P-56" is found in the archives. Next step 20, next default P-294.
+  an old "T6.14" or "P-56" is found in the archives. Next step 21, next default P-298.
 
 ### Planning flow for a milestone
 

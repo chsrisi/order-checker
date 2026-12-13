@@ -1,5 +1,9 @@
 # Console onboarding pages and a new Dashboard: spec
 
+> **Decisions in [CONSOLE_ONBOARDING_DELTA.md](CONSOLE_ONBOARDING_DELTA.md), which wins over this
+> file.** Round 1 (2026-12-13): every question answered; the page is *Overview*; planned as
+> step 20 (IMPLEMENTATION_PLAN §3).
+
 **For:** Claude Code and the maintainer. **Status:** spec (planning flow step 1): findings, a
 proposal and questions. No code changes. Decisions go to `CONSOLE_ONBOARDING_DELTA.md` (created
 with the first reply), which then wins over this file.
