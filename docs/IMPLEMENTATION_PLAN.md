@@ -5,8 +5,8 @@ active tracker (§2) and the open tasks (§3). A task leaves this file when it i
 Finished steps and tasks are in the dated archives (§4); pending work that isn't planned yet,
 the backlog and open questions are in [TODO.md](../TODO.md).
 
-Status (2026-12-13): steps 0–21 are planned; 19 and 20 are done and archived; everything still open is listed in §2. The next
-step is **22**, the next planning default **P-304**.
+Status (2026-12-13): steps 0–22 are planned; 19 and 20 are done and archived; everything still open is listed in §2. The next
+step is **23**, the next planning default **P-314**.
 
 ---
 
@@ -46,7 +46,7 @@ New work goes through the planning flow in `CLAUDE.md` (review or spec → decis
 plan). A new step is added to §3 with:
 
 - an intro: what it delivers, which files it was planned from, the commit it was checked against;
-- **P-*** planning defaults the maintainer can veto, numbered on from the last one (P-287 next);
+- **P-*** planning defaults the maintainer can veto, numbered on from the last one (the next one is in the status line above);
 - tasks `T<step>.<n>` in the format **Goal / Refs / Change / Tests / Docs / Accept**;
 - a dependency line (`T19.1 → T19.2 → …`);
 - one row per task in the tracker (§2), status `todo`.
@@ -99,10 +99,171 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
+| T22.1 | todo | — | Label core: layouts, text fitting, code payloads, SVG / PDF / ZPL. |
+| T22.2 | todo | — | Print path: CUPS on the host, dry run, print log; setup notes. |
+| T22.3 | todo | — | Labels API (`labels.print`). |
+| T22.4 | todo | — | Item editing API and the import's console-owned fields (migration). |
+| T22.5 | todo | — | Console Labels page (`/warehouse/labels`). |
+| T22.6 | todo | — | Console item editing. |
+| T22.7 | todo | — | Printer and floor acceptance (Q1 on device day 3); close-out. |
 
 ---
 
 ## 3. Open tasks
+
+### Step 22: Item, carton and location labels
+
+[LABEL_PRINTING_SPEC.md](LABEL_PRINTING_SPEC.md) (review) and
+[LABEL_PRINTING_DELTA.md](LABEL_PRINTING_DELTA.md) rounds 1–3 (decisions D1–D23), from the
+maintainer's starter spec and proof of concept in [label-printing/](label-printing/); checked
+against `dev` at `c746bc2`. Generates item, carton and location labels from the item master and
+the stored locations, previews them in the console and prints them as ZPL to the two USB Zebra
+ZD230s through CUPS on the server's host (or as a PDF download). Adds editing of the label
+fields of an item, with the import skipping fields the console owns. Not in release v2.0.0.
+Branch `feat/labels` off `dev`, one PR, each task on the maintainer's go-ahead. The operator
+app and its contracts are unchanged (spec R11).
+
+Planning defaults:
+
+- **P-304** Versions: backend **2.1.0** and console **0.5.0** if v2.0.0 is released before this
+  lands (the bump rule otherwise). Android unchanged.
+- **P-305** Code layout: `backend/src/labels/` holds the layout model, the text fitting, the
+  renderers (`svg.py`, `pdf.py` (stdlib, from the PoC), `zpl.py`) and the versioned config
+  `templates.json` (per label type: elements, sizes, on/off fields, code type and payload
+  template, presets) and `stocks.json` (per stock: size, columns, gaps, dpi 203, `^MT` mode,
+  darkness, speed, the CUPS queue). `services/label_service.py` fills a layout from the data;
+  `routers/admin_labels.py` serves it. Config is read-only on the server; the console edits a
+  copy for the current preview and offers it as a JSON download to commit (spec R9). No table.
+- **P-306** Stocks (D6, D8, D15): `small` (item stock, 2 across, thermal transfer `^MTT`, size
+  from Q1, default 48 x 25 mm with a 4 mm gap) and `big` (100 x 150 mm, direct thermal `^MTD`).
+  Item and location labels default to `small`, carton labels to `big`; any type may use either.
+- **P-307** Code payload (D2, D22): a template per label type, default `{sku}` (location labels:
+  `{location}`), preset `access` = `{sku}*{qty}*{uom}***`. Code type QR, Code 128 or both (D5).
+  Values are checked before they reach a payload: a value holding `*` (or anything outside
+  printable ASCII) refuses the label with a message, rather than changing what scans.
+- **P-308** Text fitting (D18, starter D2): one step, in the layout, with fixed Helvetica metrics:
+  shrink to the element's minimum size, then wrap to `max_lines`, then cut with "…" and a warning
+  in the preview. Every renderer draws the lines it is given; ZPL places each line with its own
+  `^FO` / `^A0` (font 0 at the computed height), never `^FB`, so preview and print break lines
+  at the same places. Raster `^GFA` only if T22.7 shows the difference matters.
+- **P-309** Print path (D10): CUPS on the host. Two raw queues `labels_small`, `labels_big` whose
+  device URIs name the printer's serial number; CUPS listens on localhost and the Compose network's
+  gateway only, and allows only those. The container reaches it as `host.docker.internal:631`
+  (`extra_hosts: host-gateway`). `LABEL_PRINT` = `off` (default: preview and download only),
+  `dry_run` (writes the job to `/app/data/labels/`) or `cups`; `LABEL_CUPS_SERVER` defaults to
+  `host.docker.internal:631`. Documented-block pattern (§1.1) with an OPERATIONS section.
+- **P-310** The CUPS client: Debian's `cups-client` in the image, for `lp -h` and `lpstat -h`. A
+  system package, so **it needs the maintainer's yes**, as a runtime dependency would; the
+  alternative is IPP sent with `aiohttp` (already a dependency) and no package.
+- **P-311** Permissions (D12): `labels.print` (new; admin and dev) for every `/admin/labels`
+  route. Item editing (D16) uses `warehouse.import`, which already governs item data.
+- **P-312** Console-owned fields (D16, D20, D21): `warehouse.items.console_fields text[] NOT NULL
+  DEFAULT '{}'` (additive migration). `PATCH /admin/items/{sku}` changes any of the eight fields
+  of D20 and adds them to it; `DELETE /admin/items/{sku}/console-fields/{field}` hands one back
+  (the value stays until the next import). The import's upsert keeps an owned field
+  (`CASE WHEN '<field>' = ANY(items.console_fields) THEN items.<field> ELSE excluded.<field>`)
+  and its report (dry run included) lists each value it kept. Audited `item.edit` and
+  `item.console_field.release`, with before and after. No live update frame.
+- **P-313** Print log (D14): `labels.print` log line per job (actor, type, stock, target, SKUs or
+  locations, label count, CUPS job id or the dry-run file); no table. Text from the item master
+  is sanitised once (`^`, `~`, control characters, length caps; LP6) before any renderer.
+
+**T22.1 Label core**
+- Goal: the three label types render to SVG, PDF and ZPL from one layout.
+- Refs: spec §2.1, R3, R6–R8; delta D2–D6, D9, D18, D22; P-305–P-308, P-313; starter spec §3–§5;
+  PoC `labels.py`.
+- Change: `backend/src/labels/` (model, fitting, renderers, `templates.json`, `stocks.json`), QR
+  through `segno` (`uv add segno`, D11), Code 128 from the PoC; item label fields (Desc =
+  `desc_label`, else `item_name`; Qty prefilled from `qty_per_pack`; `uom`; SKU; optional
+  `category` and note), carton fields (all of D4, each switchable; packs per carton only when
+  `qty_per_box` is a plain number and `qty_per_pack` is set, D9), location fields (value as
+  stored, cluster label as caption). Two across: one ZPL block per row, the right label shifted
+  by width + gap; an odd count leaves the last blank or copies it (template setting). Backend
+  version per P-304.
+- Tests: golden SVG / ZPL for each type on both stocks; text fitting (short, long, very long,
+  non-ASCII names); payload presets; a `*` in a value refused; sanitising; packs per carton with
+  `20x50`, `1`, `1000`, empty.
+- Docs: SYSTEM_REFERENCE (new "Labels" section).
+- Accept: definition of done; the maintainer looks at the golden SVGs.
+
+**T22.2 Print path**
+- Goal: a rendered job reaches the right Zebra, or a file in dry run, with a job id.
+- Refs: findings LP1–LP10; delta D8, D10, D14, D15; P-309, P-310, P-313.
+- Change: `label_service.print_job` (ZPL to the stock's queue with `lp -h … -o raw`, job id from
+  the answer; queue state from `lpstat`), `LABEL_PRINT` and `LABEL_CUPS_SERVER` in `config.py`
+  and `.env.example`, compose `extra_hosts`, the image's CUPS client (P-310), the log line.
+- Tests: `off` refuses printing, `dry_run` writes the file, `cups` builds the right `lp` call
+  (subprocess faked) and surfaces a CUPS error as 502 with its message; queue names per stock.
+- Docs: OPERATIONS "Label printers" (host CUPS: packages, the two raw queues by serial URI,
+  `Listen` and `Allow` for the bridge only, firewall unchanged, calibration `~JC`, ribbon, a test
+  print per queue), DEPLOY_RUNBOOK section for the release that carries it, TESTING (dry run).
+- Accept: definition of done; the setup notes read through by the maintainer.
+
+**T22.3 Labels API**
+- Goal: the console can list, preview, download and print labels.
+- Refs: spec R5, R9; delta D12, D13, D19; P-305, P-311.
+- Change: `Perm.LABELS_PRINT` for admin and dev; `routers/admin_labels.py`: `GET
+  /admin/labels/config` (templates, stocks, presets, whether printing is on), `GET
+  /admin/labels/locations` (distinct stored locations with their cluster label), `POST
+  /admin/labels/preview` (SVG per label row, warnings), `POST /admin/labels/render` (`pdf` or
+  `zpl` download), `POST /admin/labels/print` (target stock, copies; answers the job id). Items
+  come from `GET /items/find` (D19). The request may carry an edited template and stock (preview
+  only, P-305).
+- Tests: route roles (`route_roles.json` grows), each route, 403 without `labels.print`, unknown
+  SKU or location, preview warnings, print in each `LABEL_PRINT` mode.
+- Docs: API.md; `openapi/admin.json` regenerated.
+- Accept: definition of done.
+
+**T22.4 Item editing and console-owned fields**
+- Goal: the eight label fields can be edited in the console and survive the next import.
+- Refs: delta D7, D16, D20, D21, D23; P-311, P-312.
+- Change: migration (`console_fields`), `PATCH /admin/items/{sku}`, `DELETE
+  /admin/items/{sku}/console-fields/{field}`, the import's upsert and report, audit entries;
+  item responses carry `console_fields`.
+- Tests: edit and audit; validation (unknown field, unknown SKU 404, `qty_per_pack` a number);
+  an import after an edit keeps the owned value and reports it, in dry run and apply; hand-back
+  lets the next import overwrite; the migration gate. PostgreSQL integration tests for the upsert.
+- Docs: SYSTEM_REFERENCE §2 (`warehouse.items`) and the import section, API.md, OPERATIONS
+  (import report).
+- Accept: definition of done.
+
+**T22.5 Console Labels page**
+- Goal: pick, preview, adjust and print labels in the console.
+- Refs: spec R5; delta D3–D6, D19; P-304–P-307; UX.md §1.3.
+- Change: `views/LabelsView.vue` at `/warehouse/labels` in the Warehouse group after Import
+  (`nav.ts`, permission `labels.print`, so the WMS overview lists it); label type and stock;
+  items by search (several SKUs, per-print Desc, Qty, note, carton fields) or locations (list,
+  filter by cluster); true-size SVG preview with outlines and the two-across view; settings
+  panel on a copy of the template and stock, "Download JSON"; output: print (copies), download
+  PDF, show ZPL; queue state. Lists in `FrozenPage`. Strings in EN and ID. Console version per
+  P-304.
+- Tests: Vitest for the page's state (selection, overrides, payload preview), `check:api`.
+- Docs: UX.md (the page at both widths).
+- Accept: typecheck, lint, Vitest, build, `check:api` green; both widths checked; the
+  maintainer's UX acceptance.
+
+**T22.6 Console item editing**
+- Goal: edit an item's label fields where labels are made.
+- Refs: T22.4; delta D20, D23.
+- Change: an edit dialog from the Labels page and from Stock's item card: the eight fields, the
+  ones the console owns marked, "hand back to the import" per field.
+- Tests: Vitest (save, owned marks, hand-back).
+- Docs: UX.md.
+- Accept: as T22.5.
+
+**T22.7 Printer and floor acceptance; close-out**
+- Goal: real labels on both Zebras, scanned on the floor; the step closed.
+- Refs: delta Q1, D5, D15; starter spec §10.
+- Change: `stocks.json` takes the measured item stock (Q1, device day 3); layout fixes the prints
+  show; the spec, delta and `label-printing/` moved to `docs/archive/` with banners and README
+  rows (planning flow step 6); TODO.md items closed.
+- Tests: whatever the fixes need.
+- Accept: on the maintainer's printers: item labels aligned on both columns, codes scan on the
+  MT67, SKU readable at arm's length; carton QR and Code 128 scan from about 1 m; location labels
+  for one location and for a list; long names fit the same in preview and print.
+
+Dependencies: T22.1 → T22.2, T22.1 → T22.3 → T22.5; T22.4 → T22.6 (after T22.5); T22.7 last
+(item stock size waits for Q1, device day 3).
 
 ### Step 21: v1 clean-up
 
