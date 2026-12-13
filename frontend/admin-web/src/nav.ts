@@ -12,8 +12,6 @@ export interface NavPage {
   /** [labelKey] in the current language. */
   readonly label: string
   ready: boolean
-  /** Where the page lives in the classic (Flutter) admin meanwhile. */
-  classic?: string
   /** Shown only with this permission (T11.2); otherwise every console account sees it. */
   perm?: Permission
   /** The app's overview (step 20, P-294): first in its group, where the app's tile leads. */

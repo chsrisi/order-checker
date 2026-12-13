@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from src.models import (
     BOMDetail,
     BOMHeader,
+    MarketplaceOrder,
     PickItemEntry,
     PickStockAllocation,
     Stock,
@@ -265,23 +266,25 @@ def test_strict_stock_rejects_a_task_pick_larger_than_the_stock(db, mode, monkey
 
 
 # ---------------------------------------------------------- kept out of order paths
-def test_task_picks_never_reach_v1_payloads_or_the_release_script(db, mode):
+def _order_pick(db, sku, qty, username="eko", order_sn="260101ORDER9"):
+    """An order pick beside the task picks (v1's pool pick before T21.3)."""
+    with db() as s:
+        if s.get(MarketplaceOrder, order_sn) is None:
+            add_order(s, order_sn, owner=username)
+            s.commit()
+    queries.pick_for_order(order_sn, sku, qty, username)
+
+
+def test_task_picks_never_reach_order_pick_payloads(db, mode):
     task = _pick_task()
     tasks.pick_for_task(task.id, "eko", FLOUR, 2)
     (entry,) = _task_entries(db)
 
     assert queries.get_pie_data() == []
     assert queries.get_pie_data(username="eko") == []
-    assert queries.count_unassigned_picks() == 0
-    assert queries.release_unassigned_picks(actor="script") == 0
-    assert queries.delete_pie(entry.id, "eko") is False
-    assert queries.delete_pie(entry.id, "boss", is_admin=True) is False
-    with pytest.raises(LookupError):
-        queries.assign_pick_item_entry(entry.id, "260101X", None, "eko")
-
-    v1 = queries.create_pick_item_entry(FLOUR, 1, "eko")  # a v1 pool pick stays separate
-    assert v1.id != entry.id and v1.task_line_id is None
-    assert [e.id for e in queries.get_pie_data(username="eko")] == [v1.id]
+    _order_pick(db, FLOUR, 1)  # an order pick of the same SKU stays separate
+    (order_line,) = queries.get_pie_data(username="eko")
+    assert order_line.id != entry.id and order_line.task_line_id is None
     assert [(e.qty, e.task_line_id) for e in _task_entries(db)] == [(2, entry.task_line_id)]
     assert _bins(db, FLOUR) == {"A1": 17}
 
@@ -302,7 +305,7 @@ def test_v2_order_picks_never_merge_with_task_picks(db, mode):
 def test_cutover_clear_keeps_task_picks(db, mode):
     task = _pick_task()
     tasks.pick_for_task(task.id, "eko", FLOUR, 2)
-    queries.create_pick_item_entry(SUGAR, 1, "eko")
+    _order_pick(db, SUGAR, 1)
 
     assert queries.clear_open_pick_entries(actor="cutover") == 1
     assert [e.qty for e in _task_entries(db)] == [2]
@@ -391,7 +394,7 @@ def test_deleting_a_worker_keeps_their_tasks_and_task_picks(db, mode):
     tasks.pick_for_task(open_task.id, "eko", FLOUR, 3)
     done_task = tasks.create_pick_task([(SUGAR, 1)], "eko", "boss")
     tasks.pick_for_task(done_task.id, "eko", SUGAR, 1)
-    queries.create_pick_item_entry(SUGAR, 2, "eko")  # a v1 pick: restored as before
+    _order_pick(db, SUGAR, 2)  # an order pick: restored as before
 
     assert queries.delete_user_by_username("eko", actor="boss") is True
 

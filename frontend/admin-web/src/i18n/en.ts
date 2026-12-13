@@ -677,8 +677,6 @@ export const en: Dict = {
 
   // placeholder
   'placeholder.description': "This page is rebuilt in a later round.",
-  'placeholder.it': "it",
-  'placeholder.open': "Open {page} in the classic admin",
   'placeholder.title': "Coming soon",
 
   // scan
@@ -728,7 +726,6 @@ export const en: Dict = {
 
   // shell
   'shell.appTitle': "Bakingholic Console",
-  'shell.classic': "Classic admin",
   'shell.connecting': "Connecting…",
   'shell.console': "Console",
   'shell.details': "Details",

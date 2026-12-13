@@ -46,11 +46,11 @@ async def test_stock_update_does_not_block_loop(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_pick_create_does_not_block_loop(monkeypatch):
-    monkeypatch.setattr(pick_item_service.queries, "create_pick_item_entry", _slow(object()))
+async def test_pick_does_not_block_loop(monkeypatch):
+    monkeypatch.setattr(pick_item_service.queries, "pick_for_order", _slow(object()))
     for name in ("send_to_user", "broadcast"):
         monkeypatch.setattr(pick_item_service.conn_mgr, name, lambda *a, **k: asyncio.sleep(0))
-    _, ticks = await _ticks_during(pick_item_service.create_pick_item_entry("A01_001", 1, "op"))
+    _, ticks = await _ticks_during(pick_item_service.pick_for_order("ORD", "A01_001", 1, "op"))
     assert ticks >= 10
 
 

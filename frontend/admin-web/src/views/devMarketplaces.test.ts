@@ -169,7 +169,7 @@ describe('Dev → Marketplaces', () => {
     const { useShopeeConfig } = await import('../stores/shopeeConfig')
     await useShopeeConfig().unlock('pw')
     await settle()
-    type(root, 'shopee-address', 'https://ops.example/console/dev/marketplaces?code=PASTED&shop_id=4242')
+    type(root, 'shopee-address', 'https://ops.example/dev/marketplaces?code=PASTED&shop_id=4242')
     await settle()
     expect(root.querySelector<HTMLInputElement>('[data-test="shopee-shop"] input')!.value).toBe('4242')
     const connect = root.querySelector<HTMLButtonElement>('[data-test="shopee-connect"]')!

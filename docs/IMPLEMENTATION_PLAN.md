@@ -5,8 +5,8 @@ active tracker (§2) and the open tasks (§3). A task leaves this file when it i
 Finished steps and tasks are in the dated archives (§4); pending work that isn't planned yet,
 the backlog and open questions are in [TODO.md](../TODO.md).
 
-Status (2026-12-13): steps 0–20 are planned; 19 and 20 are done and archived; everything still open is listed in §2. The next
-step is **21**, the next planning default **P-298**.
+Status (2026-12-13): steps 0–21 are planned; 19 and 20 are done and archived; everything still open is listed in §2. The next
+step is **22**, the next planning default **P-304**.
 
 ---
 
@@ -91,7 +91,6 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 
 | Task | Status | Built so far | What is left |
 |---|---|---|---|
-| T7.11 | todo | The Vue console covers what the Flutter admin did (checked 2026-12-01). | Retire the Flutter admin (`frontend/admin/`) with the v1 clean-up after v3 (MARKETPLACE_DELTA Round 10). |
 | T11.4 | built, acceptance open | Shopee credentials dev-only, code exchange from the console (2026-12-04). | On the server: a real Shopee code exchange, and whether Shopee accepts the console URL as `redirect`. |
 | T11.6 | built, acceptance open | The workbook import (console and script, dry run = apply rolled back; 2026-12-04). | The maintainer's dry run on a copy of real data before the first apply; with T18.7's checks now. |
 | T12.1 | built, acceptance open | A claim of an unknown SN asks Shopee for it alone (2026-12-04). | On the server: claim a made-up SN (404, one `shopee.claim_lookup` `found: false`); later, an order older than 2 days. |
@@ -99,16 +98,74 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T17.6 | doing | Console Finder tray docs (UX.md §3.6). | The maintainer's UX acceptance at both widths (best after the v1.0.0 deploy: v0.11.1 fixed the `/v2` proxy, v1.0.0 carries #74's map and layout fixes found on it); then archive the spec and delta. The TODO §5 item and the backlog row were removed on 2026-12-12 (built, only the acceptance waits). |
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
-| T18.12 | doing | The v3 runbook section (DEPLOY_RUNBOOK §4 "v3"); a rollback no longer blocks the next deploy (2026-12-12). | The stages, each on the maintainer's go-ahead: SKUs and dry run, deploy with the sync off, connect, shadow, operators, on, scanner app 3.0.0 (build 11). |
+| T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
 
 ---
 
 ## 3. Open tasks
 
+### Step 21: v1 clean-up
+
+[V1_CLEANUP_SPEC.md](V1_CLEANUP_SPEC.md) and [V1_CLEANUP_DELTA.md](V1_CLEANUP_DELTA.md) round 1,
+checked against `dev` at `9a59472` (v1.0.0 deployed, stage 6 done). Removes what v1 left: the v1
+operator API and its Flutter client, the Flutter admin (the console moves to `/`), the v1 shape of
+the picks table, and the versioning leftovers; the old v3 names wait for every scanner to run
+3.0.0 (T21.5). T21.1–T21.4 land on `chore/v1-cleanup` and go to `dev` as one PR and one release,
+each task on the maintainer's go-ahead; T21.5 follows in a later release.
+
+Planning defaults:
+
+- **P-298** Versions (spec F7, delta): backend **2.0.0** (routes removed), scanner app **3.1.0** /
+  versionCode 12 (T21.4). The console stays **0.4.0**: already raised for steps 19–20 and
+  unreleased, and step 21 ships in the same release (the bump rule; corrected 2026-12-13, was
+  0.5.0).
+- **P-299** What stays at the root (Q3): `/auth/admin`, `/auth/refresh`, `/auth/logout`,
+  `/auth/ws-token`, `/meta`, `/items/find`, `/outbound/close`, `/shopee/reset-cache-state`, `/ws`.
+  `/ws` accepts console accounts only (permission `console`); anyone else's ticket is refused at
+  the handshake like an invalid one. Everything else at the root that only v1 used goes (spec F2),
+  JWKS included (Q9).
+- **P-300** The console at `/` (Q4, Q5): Vite `base` `/`, nginx serves the console's `index.html`
+  for every non-API path; `/console` and `/console/*` answer 301 to the same path without the
+  prefix for this release (bookmarks, the TikTok Redirect URL hint), removed in a later one. The
+  image keeps nginx and the console; the Flutter build stage goes. *Classic admin* leaves the
+  account menu.
+- **P-301 (revised 2026-12-13, built):** `order_sn NOT NULL` can't hold: task picks (T9.1,
+  after R1.4) have no order. Instead CHECK exactly one of `order_sn` / `task_line_id` and a
+  partial unique index on `(order_sn, sku)`. **No renames** (V1_CLEANUP_DELTA round 2): the
+  table holds task picks too, and the scanner app 3.0.0 reads `pick_item_entries_update` on
+  `/v2/ws` (contract v2). The renames in the planned text below are void.
+- **P-301** (as planned) Picking migration (Q7, Q10, V2_PICKING_DELTA R1.4): rename `pick_item_entries` →
+  `order_picks`; `order_sn` NOT NULL (the migration fails, changing nothing, if any row has NULL:
+  Q7 counted 0); rows with the same `(order_sn, sku)` merge into the oldest (quantities added,
+  stock allocations moved to it) only when owner and task line agree, otherwise the migration
+  stops and names them; then unique `(order_sn, sku)`. Downgrade restores the name and drops the
+  constraints (merged rows stay merged). The frame becomes `order_picks_update`.
+- **P-302** T21.5 starts when the console's Devices page shows every active scanner on
+  versionCode 11 or later (delta Q6); until then the old names keep answering.
+- **P-303** `api_version` stays in `/meta` and `/v2/meta` as an alias of `server_version` (Q8),
+  documented as permanent; `config.API_VERSION` goes and the dev override's environment name
+  becomes `SERVER_VERSION` (`API_VERSION` still read, with a warning, for one release).
+
+T21.1–T21.4 are done and accepted (2026-12-13), archived in
+[IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md).
+The step's intro, defaults, spec and delta stay until T21.5 is done.
+
+**T21.5 Wave C: the old v3 names** (waiting: P-302)
+- Goal: the old names gone.
+- Refs: T18.3, P-283, P-302, delta Q6.
+- Change: `routers/old_names.py` and its 10 routes, `OLD_FRAME_NAMES`, the `/ws` command
+  `get_shopee_orders`; `client_v2.json` loses the old paths (the one allowed shrink of contract
+  v2, recorded in the delta). Backend 2.1.0 or with the release it lands in.
+- Tests: the old paths answer 404; no `shopee_orders_update` frame is sent.
+- Accept: definition of done; P-302's check by the maintainer.
+
+Dependencies: T21.1 → T21.2 → T21.3 (the Flutter admin reads the old frame); T21.4 independent;
+T21.5 after P-302.
+
 ### Step 18: Tokopedia and TikTok Shop orders (open part)
 
 Planned 2026-12-11 (MARKETPLACE_DELTA rounds 1–10, findings F1–F40); T18.1–T18.6, T18.8–T18.10
-and T18.13 are done and archived (2026-12-12), with the step's intro, planning defaults
+and T18.13 are done and archived (2026-12-12), T18.12 (the switch-on) on 2026-12-13, with the step's intro, planning defaults
 **P-271–P-286** and dependency line. It ships in v3: backend 1.0.0, console 0.2.0, the scanner
 app 3.0.0 (versionCode 11). The decision log `MARKETPLACE_DELTA.md` and
 the findings `MARKETPLACE_SANDBOX_FINDINGS.md` stay active until MQ8 and the live observations
@@ -122,21 +179,6 @@ are settled.
 - Goal: one scan of the label claims the order.
 - Change: none if the label carries the order id as a barcode. Otherwise claiming also accepts a
   tracking number we have stored.
-
-**T18.12 Switch-on**
-- Goal: live without surprises.
-- Refs: P-274, P-282.
-- Change: a DEPLOY_RUNBOOK section for the maintainer: back up, migrate (the old version can't run
-  on the renamed database, so **rolling back means `alembic downgrade` first**, and only before
-  TikTok orders are stored; after that, turn the sync off instead), connect, `shadow` for a day,
-  compare its counts with Seller Center, tell operators, `on`. `off` again stops new orders; those
-  already stored stay. **Publish the new scanner app only once the server has settled:** it calls
-  the T18.3 routes, which a rolled-back server doesn't have, and Android can't go back a version.
-  Before the v3 deploy, create `.secrets/tiktok_app_secret` (empty until TikTok is connected):
-  `compose.prod.yaml` names it (T18.4).
-- Accept: the maintainer's go-ahead at each stage; SKUs filled in first (at most 34 listings).
-- Built: the runbook section (stages 0–6) and the downgrade fix for TikTok listing BOMs
-  (`test_marketplace_schema_round_trip_keeps_tiktok_listing_boms`).
 
 ### Step 17: Console Finder tray (open part)
 
@@ -154,7 +196,6 @@ T17.1–T17.5 are done and archived (2026-12-12).
 
 Their full task text is in the 2026-12-12 archive; what is left is in §2.
 
-- **T7.11** Retire the Flutter admin: with the v1 clean-up after v3.
 - **T11.4** Shopee code exchange, **T11.6** workbook import, **T12.1** claim lookup: server checks.
 - **T13.8** Android warehouse map: UX acceptance and the floor trial (device day 3).
 

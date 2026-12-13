@@ -32,14 +32,14 @@ and the implementation plan.
 
 | Term | Meaning in this codebase |
 |---|---|
-| **Operator / client** | A user with `scope = "client"`, using the operator app on Android: v1 Flutter (`frontend/client`) or v2 Kotlin (`frontend/client-android`). |
-| **Admin** | A user with `scope = "admin"`, using the console (`frontend/admin-web`) or the Flutter admin web app (`frontend/admin`). The startup seed creates `ADMIN_USERNAME`; a dev creates others (T11.3). |
+| **Operator / client** | A user with `scope = "client"`, using the operator app on Android (`frontend/client-android`; the v1 Flutter client left in 2.0.0). |
+| **Admin** | A user with `scope = "admin"`, using the console (`frontend/admin-web`; the Flutter admin left in 2.0.0). The startup seed creates `ADMIN_USERNAME`; a dev creates others (T11.3). |
 | **Dev** | A user with `scope = "dev"` (T11.3): everything an admin does plus managing admin accounts and the dev tools; never works orders. Created only by `scripts.create_account`. |
 | **Order** | A Shopee order, key `order_sn` (string, starts with `YYMMDD`). Table `marketplace.orders`. |
 | **Package / info** | One Shopee package of an order (`marketplace.packages`). A real split has several *live* packages; a re-arranged shipment leaves a dead or superseded one beside the live one (T16.3). Carries tracking number, pickup code, logistics status and buyer note. |
 | **Active order** | `done = false` AND `status IN (READY_TO_SHIP, PROCESSED, RETRY_SHIP)` (`queries/orders.py: active_orders_query`). Only active orders appear in order lists. There is no ship-by cutoff (V2_ORDERS_DELTA F4): a late order stays active until the sync sees it leave those statuses. |
 | **Claim / acquire** | Setting `marketplace.orders.owner_user` to an operator. Atomic; see §7.2. |
-| **Pick entry (PIE)** | Row in `orders.pick_item_entries`: "user U picked `qty` of resolved SKU S, optionally for order O". One row per `(sku, order_sn, owner_user)` by construction (not by constraint). `order_sn = NULL` means a *general* (unassigned) pick, unless `task_line_id` is set: then it is a **task pick** (§7.10), which no order or unassigned path ever sees. |
+| **Pick entry (PIE)** | Row in `orders.pick_item_entries`: "user U picked `qty` of resolved SKU S" for an order O (one row per order and SKU, unique index since T21.3) or for a task line (`task_line_id`: a **task pick**, §7.10, which no order path ever sees); exactly one of the two (CHECK). v1's general (unassigned) picks without either are gone (2.0.0). |
 | **Allocation** | Row in `orders.pick_stock_allocations`: which bin a pick's deducted stock came from. Sum of allocations ≤ entry qty; the difference is a *shortfall*. |
 | **Bin / location** | `warehouse.stocks.location` (free text, may be `NULL` = "unlocated"). At most one row per `(sku, coalesce(location, ''))`. |
 | **Outbound scan** | Row in `orders.outbound_items`: a scanned shipping label (`content`), with tags. *Open* until closed by period closure. |
@@ -66,10 +66,11 @@ backend/
   src/models.py               SQLAlchemy entities, Pydantic request/response models, Shopee API models,
                               UTCDateTime type, request size limits
   src/routers/                HTTP/WS transport only (no sessions, no Shopee calls)
-    auth.py                   /auth/* and /.well-known/jwks.json (public_router)
+    auth.py                   /auth/* (console); v2_source: the operator login, served under /v2
     admin.py                  /admin/users*, /admin/history/*, /admin/export/*, /admin/clear/*;
                               mounts bom.py (/admin/bom/*) and admin_shopee.py (/admin/shopee-config*)
-    outbound.py  items.py  stocks.py  shopee.py  pick_items.py  meta.py  websocket.py
+    outbound.py  items.py  stocks.py  orders.py  shopee.py  meta.py  websocket.py
+                              (stocks/orders: v2_source only; P-299)
   src/services/               workflows: error translation + WS notifications after commit
     auth_service.py           tokens, login (+throttle), refresh rotation, user admin
     shopee_service.py         Shopee signing/transport/retry/circuit, sync orchestration, acquire
@@ -87,9 +88,9 @@ backend/
   scripts/                    maintenance CLIs (§11)
   tests/                      unit/contract tests; tests/integration/ = PostgreSQL layer
   compose.yaml / compose.prod.yaml / compose.test.yaml, Dockerfile(.test), init-scripts/init.sql
-frontend/client/              operator app: lib/{main,app_state,models}.dart, lib/screens/*
-frontend/admin/               admin web app: lib/{main,app_state,models,safe_storage*}.dart, lib/views/*,
-                              nginx.conf.template, docker-entrypoint.sh
+frontend/client-android/      operator app (Kotlin, contract v2)
+frontend/admin/               admin web image: Dockerfile + nginx.conf.template (serves the console)
+frontend/admin-web/           the console (Vue): src/{api,components,lib,stores,views,i18n}, nav.ts
 .github/workflows/ci.yml      path-filtered jobs, security scans, ci-ok (TESTING.md "Continuous integration")
 ```
 
@@ -234,7 +235,9 @@ Exposed as `OutboundItem.tags: list[str]` (association proxy, eager-joined).
 `qty`; `order_sn` FK → marketplace.orders, nullable; `timestamp` (bumped on every change);
 `owner_user` FK, nullable since T9.1 for task picks only (CHECK `ck_pick_item_entries_owner`:
 `owner_user IS NOT NULL OR task_line_id IS NOT NULL`); `task_line_id` FK → task_lines, nullable
-(indexed): set on a task pick.
+(indexed): set on a task pick. Since T21.3: exactly one of `order_sn` and `task_line_id` (CHECK
+`ck_pick_item_entries_target`) and one row per `(order_sn, sku)` (partial unique index
+`uq_pick_item_entries_order_sku`, `WHERE order_sn IS NOT NULL`).
 
 **`orders.tasks`** (T9.1): `id` PK; `type` `count` | `pick`; `status` `open` | `blocked` |
 `done` | `cancelled` (CHECKs; indexed); `assigned_to` FK → auth.users `ON DELETE SET NULL`
@@ -315,6 +318,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `9d2e6f4a8b13` | `marketplace.orders`: `source`, `platform` (existing orders: `shopee`), `marketplace_status`, `delivery_option` (T18.2); the downgrade stops while another marketplace's order is stored |
 | `ae3f7b5c9d24` | `marketplace.order_issues` (T18.5) |
 | `bf4a8c6d0e35` | `marketplace.orders`: `marketplace_created_at`, `paid_at`, `first_seen_at`, `ready_at`, all nullable (T19.3); existing rows stay empty until the next sync fills what it can; downgrade drops them |
+| `c4a7e2f9d1b6` | `orders.pick_item_entries`: CHECK `ck_pick_item_entries_target` (an order or a task line, not both) and unique `(order_sn, sku)` where `order_sn` is set (T21.3). The upgrade stops, changing nothing, on a v1 pool pick, a pick with both, or an order line picked twice by different owners; same-owner duplicates merge into the oldest (quantities added, allocations moved). Downgrade drops both; merged rows stay merged |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -698,9 +702,9 @@ sync is not marked complete.
   `order.reassign`) and sends `orders_update` and `pick_item_entries_update` to the old
   and new holder and admins. Otherwise orders lose their owner only when the user is deleted.
 - Operators therefore find orders by **scanning the order number**: the client calls acquire;
-  on 404 it calls `GET /orders?refresh=true` and retries once (contract v1). Since the
-  lookup, that 404 means Shopee doesn't have the order (or couldn't be asked), so the retry
-  rarely changes the answer (P-58: clients unchanged). The v2 app queues order scans and sends
+  on 404 it calls `GET /v2/orders?refresh=true` and retries once. Since the lookup, that 404
+  means Shopee doesn't have the order (or couldn't be asked), so the retry rarely changes the
+  answer (P-58: clients unchanged). The v2 app queues order scans and sends
   them one at a time (`ops/ScanQueue`, T12.2); a failed claim is a red line under the scan
   field, not an alert. Outbound labels are queued the same way, and its `duplicate_scan` 409 is
   shown as neutral (the label is recorded).
@@ -747,20 +751,11 @@ name contains the query (`ILIKE`, with `\ % _` escaped).
 ### 7.5 Pick lifecycle (`queries/pick_items.py`, one transaction each)
 
 Lock order everywhere: order (v2 picks and worker deletion) → pick entry → allocations → stock
-rows. v1 operations do not lock the order. The table covers the v1 operations; v2 is below it.
-Every query in this module filters out task picks (`task_line_id IS NULL`, `NOT_TASK`): they are
-never listed, assigned, deleted, released or cleared here (§7.10).
-
-| Operation | Rules | Stock effect | Errors |
-|---|---|---|---|
-| `POST /pick-items {sku, qty>0, order_sn?}` | `sku` resolved via §7.4. With `order_sn`, the order must be owned by the caller and not done. Adds to the existing `(sku, order_sn, caller)` entry or creates it. | deduct `qty` (§7.6); shortfall allowed | 404 unknown item / order not claimed by caller; 409 order done |
-| `POST /pick-items/{id}/assign {order_sn, qty?}` | entry must be the caller's; target order as above. `qty` defaults to and is capped at the entry qty. Same order → no-op. Moves qty into the `(sku, order_sn, caller)` entry; deletes the source at 0. | none; allocations move FIFO, deducted quantity first | 404; 409; 400 "Invalid quantity" |
-| `POST /pick-items/unassign {order_sn, sku, qty>0}` | entry `(sku, order_sn, caller)` must exist (`sku` must be the stored resolved SKU). Moves `min(qty, entry.qty)` into the caller's general entry. Order state is not checked. | none | 404 |
-| `DELETE /pick-items/{id}` | owner, or any entry for admins | every allocation returned (`pick_restore`) | 404 "Entry not found or unauthorized" |
-
-Create, assign and unassign set the receiving entry's `timestamp` to now. Events after commit: caller +
-admins get `pick_item_entries_update`; create and delete also broadcast `stocks_update` to
-everyone.
+rows. Every query in this module filters out task picks (`task_line_id IS NULL`, `NOT_TASK`):
+they are never listed or cleared here (§7.10). The v1 operations (`/pick-items`: the pool,
+assign, unassign to the pool, delete) left in 2.0.0 (T21.1); since T21.3 the table can't hold a
+pick without an order or task, nor two lines of one order and SKU, so a pick adds to the one line
+(none was left in the pool, V1_CLEANUP_DELTA Q7).
 
 **Contract v2** (`pick_for_order`, `unassign_from_order`; V2_PICKING_DELTA): the order is locked
 `FOR NO KEY UPDATE`, so picks, unassigns and closes of one order run one at a time. Entries never
@@ -833,13 +828,12 @@ admins get `outbound_update`. `/admin/history/outbound` lists closed scans; expo
 
 ### 7.8 User administration
 
-- `POST /admin/users {username, password}` creates a `client` user (409 if taken). `POST
-  /auth/register` does the same and returns tokens, but only with `ALLOW_REGISTRATION` (403
-  otherwise; 400 if the name exists).
+- `POST /admin/users {username, password}` creates a `client` user (409 if taken); the only way
+  since registration left with v1 (2.0.0).
 - `POST /admin/users/{username}/password` (client accounts only, else 404): new hash, all
   refresh tokens deleted, sockets closed (code 1008).
 - `DELETE /admin/users?username=` (client accounts only, else 404), in one transaction:
-  delete the user's pick entries exactly like `DELETE /pick-items/{id}` (allocated stock
+  delete the user's pick entries (`restore_for_pick`: allocated stock
   restored, `pick_restore` rows with the deleting admin as actor), its outbound scans and
   refresh tokens; unassign its orders; delete the user. Its **tasks stay** (P-32):
   `assigned_to` becomes NULL (`assigned_name` keeps the name), and its task picks stay with
@@ -882,8 +876,8 @@ with `ref_type = task`, `ref_id` = its id (`pick_ref` for task picks).
 Another worker's task is "not found" (404); a wrong state is `TaskStateError`, a wrong scan
 `TaskScanError` (both 409); other `ValueError`s are 400. "In progress" is derived from the picks, never stored.
 Claimed orders show as tasks too, derived, never stored (P-30). Done and cancelled tasks keep
-their picks as history; task picks never reach `get_pie_data`, v1 pick payloads,
-`count_unassigned_picks`, `release_unassigned_picks` or `clear_open_pick_entries`.
+their picks as history; task picks never reach `get_pie_data`, order pick payloads or
+`clear_open_pick_entries`.
 
 ### 7.11 TikTok Shop connection (`services/tiktok/`, T18.4)
 
@@ -981,7 +975,8 @@ including errors (`[{"detail": "..."}]`). Unknown commands → error frame
 `Unknown command: <first 64 chars>`.
 
 Two endpoints share one `ConnectionManager` and one command loop (`routers/websocket.py`,
-T6.4): `/ws` (contract v1, rejection = HTTP 403 before accept) and `/v2/ws` (contract v2:
+T6.4): `/ws` (the console's; console accounts only since 2.0.0, rejection = HTTP 403 before
+accept, frames without `ts`) and `/v2/ws` (contract v2:
 `X-Client-Version` header; failures close after accept with 4400 / 4401 / 4426). Each socket
 is tagged with its contract (`socket_contracts`) and its session (`socket_sessions`).
 `ConnectionManager.frame()` wraps the shared payload per socket: v1 `{type, data}`, v2
@@ -1035,8 +1030,8 @@ user deletion/reset uses code 1008. A failed send drops that socket.
 
 - `GET /admin/export/scans`: CSV of every scan (open and closed), newest first.
 - `GET /admin/export/stocks`: inventory CSV. Both are `StreamingResponse` text/csv built in
-  `queries/csv_export.py`. The admin web app saves them through a Blob URL and a hidden
-  `<a download>` (`frontend/admin/lib/csv_download_web.dart`).
+  `queries/csv_export.py`. The console saves them through a Blob URL and a hidden
+  `<a download>`.
 - `GET /admin/history/outbound`, `/admin/history/orders`: `limit` 1–2000 (default
   500), `offset`; total in `X-Total-Count`; the body stays a list. Order history is sorted
   `done_at DESC NULLS LAST, ship_by DESC, order_sn`.
@@ -1071,62 +1066,43 @@ user deletion/reset uses code 1008. A failed send drops that socket.
 
 ---
 
-## 10. Operator client contract v1
+## 10. Root routes (the console) and the removed contract v1
 
-The shipped operator client depends on exactly this; breaking any of it needs a client
-major and side-by-side `/v2` routes (policy: KNOWN_LIMITATIONS #8). Guarded by
-`backend/tests/test_client_contract_v1.py` (HTTP snapshot `tests/contracts/client_v1.json`)
-and `backend/tests/test_ws_contract_v1.py`.
+Since 2.0.0 (T21.1, P-299) the root serves only what the console calls: `/auth/admin`,
+`/auth/refresh`, `/auth/logout`, `/auth/ws-token`, `/meta`, `/items/find`, `/outbound/close`,
+`/shopee/reset-cache-state`, `/ws` and `/admin/*`. They change with the console (same image,
+same release). `tests/test_v2_routes.py` pins the list and checks that every removed root route
+answers 404; `tests/test_ws_console.py` guards `/ws` (frames carry `data` as a list of objects;
+a bad ticket, a revoked session or an operator's ticket → HTTP 403 before accept).
 
-| Call | Shape relied on |
-|---|---|
-| `POST /auth/login`, `/auth/register` | `{username, password}` → 200 `{access_token, refresh_token}`; 400/401/409 → show `detail` |
-| `POST /auth/refresh` | `{refresh_token}` → 200 new pair; anything else → logout |
-| `POST /auth/logout` | `{refresh_token}`; result ignored |
-| `POST /auth/ws-token` | 200 `{token}`; ≥ 500 → retry; other non-200 → logout |
-| `GET /.well-known/jwks.json` | RS256 JWKS; access tokens JWS-verifiable, `exp` an int |
-| `POST /outbound` | `{content, tags: null}` → 200; 409 → alert with `detail` |
-| `POST /pick-items` | `{sku, qty, order_sn?}` → 200 |
-| `POST /pick-items/{id}/assign` | `{order_sn, qty?}` → 200 |
-| `POST /pick-items/unassign` | `{order_sn, sku, qty}` → 200 |
-| `DELETE /pick-items/{id}` | → 200 |
-| `POST /shopee/orders/acquire?order_sn=` | 200 / **404 drives refresh-and-retry** / other → error |
-| `GET /shopee/orders?refresh=true` | only `statusCode == 200` matters |
-| `GET /items/find?query=` | query **not URL-encoded** by the client; 200 → `[{sku, item_name, location}]` |
-| `POST /stocks/update` | `{sku, stock, mode, location?, move_to?}` → 200 |
-| `WS /ws?token=` | rejection must surface as HTTP 403 |
-| WS commands | `get_items`, `get_shopee_orders`, `get_stocks` |
-
-- **Success is exactly 200** on every call. 401 → refresh and retry once; 409 → alert;
-  ≥ 500 → "Server error".
-- **Frame rule:** the client parses `data` as `List<Map>` before reading `type`.
-- **Required response fields** (missing/null/wrong type crashes parsing):
-  `OutboundItem.id:int, created_at`; `ShopeeOrder.order_sn, ship_by`, `info[].id`,
-  `recipient_address.id`, `item_list[].quantity:int`; `PickItemEntry.id, timestamp`;
-  `Stock.id:int` (synthetic `0` is fine).
-- **Safe changes:** new response fields, endpoints, WS event types with list-of-object data,
-  timezone suffixes, stricter validation that still answers 200/401/409/handled errors.
-  Deliberate narrowings so far: the request size limits (API.md).
+**Contract v1** (the Flutter operator client, frozen from v0.4 to 1.x) was served at the root
+beside v2 from v0.6.0 and removed in 2.0.0 with the client (`V1_CLEANUP_DELTA.md`): `/auth/login`,
+`/auth/register`, `/.well-known/jwks.json`, `/orders` and `/shopee/orders` (+ `/acquire`),
+`/outbound` (list and create), `/stocks` (list, `/update`), `/pick-items` (pool, assign, unassign,
+delete), the WS command `get_shopee_orders` on `/ws` for operators. Its full inventory is in the
+git history of this section (before 2.0.0) and `docs/archive/BRANCH_SPLIT_REVIEW.md` §2.
+`client_contract` in `/meta` is `{min: 2, max: 2}`.
 
 ---
 
 ## 10A. Operator client contract v2 (`/v2`)
 
-Since v0.6.0 (T6.3). Not frozen, but guarded like v1: `tests/test_client_contract_v2.py`
-(snapshot `tests/contracts/client_v2.json`, additive unless regenerated on purpose) and the
-committed export `backend/openapi/v2.json`.
+Since v0.6.0 (T6.3); the only operator contract since 2.0.0. It only grows (KNOWN_LIMITATIONS
+#8): `tests/test_client_contract_v2.py` (snapshot `tests/contracts/client_v2.json`, additive
+unless regenerated on purpose) and the committed export `backend/openapi/v2.json`.
 
-- `src/routers/v2/__init__.py` mirrors the v1 client operations at `/v2<path>` (list in API.md
-  "Operator-client contract v2"), except picks, **reusing the v1 endpoint functions**, response models,
-  summaries and error declarations; tags are prefixed `v2 · `. No register, JWKS or admin
-  operations.
+- `src/routers/v2/__init__.py` serves the operator operations at `/v2<path>` (list in API.md
+  "Operator-client contract v2") **reusing endpoint functions**, response models, summaries and
+  error declarations of a root router (`/auth`, `/items`, `/meta`) or of a `v2_source` router
+  that is mounted nowhere else (`auth.v2_source` login, `outbound`, `orders`, `stocks`); tags
+  are prefixed `v2 · `. No register, JWKS or admin operations.
 - Gate (`require_client_version`): `X-Client-Version` integer required (400 otherwise); below
   `min_supported_version_code` from `<CLIENT_RELEASES_DIR>/latest.json` → 426
   `{detail, min_supported_version_code}` (`exceptions.ClientUpgradeRequired`). `/v2/meta` is
   ungated. The metadata file is re-read only when its mtime changes
   (`services/client_releases.py`).
-- Order picks (T6.18, `routers/v2/order_picks.py`, rules in §7.5) are v2 only: the pool, assign and
-  delete do not exist in v2. Claim, pick, unassign and outbound require an operator
+- Order picks (T6.18, `routers/v2/order_picks.py`, rules in §7.5): the v1 pool, assign and
+  delete never existed in v2 and left the root in 2.0.0. Claim, pick, unassign and outbound require an operator
   (`require_operator`, `OPERATOR_ONLY`).
 - Tasks (T9.2, `routers/v2/tasks.py`, `routers/admin_tasks.py`, `services/task_service.py`;
   rules in §7.10): `/v2/tasks` for the assigned worker (`require_operator`), `/admin/tasks` and
@@ -1205,7 +1181,6 @@ committed export `backend/openapi/v2.json`.
 | `clear_open_pick_entries --confirm` | one-time T4.4 cutover: delete all order and v1 pick entries and their allocations **without** restoring stock (task picks are kept); logs `cutover_clear` |
 | `stock_merge_single [--confirm]` | merge multi-bin SKUs onto their first bin before switching to `single` (dry run without `--confirm`) |
 | `stock_drop_empty [--confirm]` | remove stock rows at exactly 0 with no location, each logged `drop_empty`; counts (and the kept negatives and located zeros) only without `--confirm` (T13.1) |
-| `release_unassigned_picks [--confirm]` | delete pick entries without an order (v1's pool; never task picks) and **restore** their stock; counts only without `--confirm` |
 | `shopee_order_probe [--times] [ORDER_SN ...]` | read-only: ask Shopee's `get_order_detail` for the given SNs (default a made-up one) and print the error envelope and each order's number and status, never buyer data (SHOPEE_CLAIM_DELTA CQ8); `--times` adds its timestamps, `cod` and `payment_method` (T19.2, OPERATIONS) |
 | `tiktok_order_probe [--awaiting N] [ORDER_ID ...]` | read-only: TikTok Shop / Tokopedia orders by id, and/or the N latest awaiting shipment: status, marketplace, COD and timestamps, never buyer data (T19.2, OPERATIONS) |
 | `shopee_format_report [--days N] [--no-api]` | read-only: formats of Shopee ids, tracking numbers and outbound scans, and the state of item and BOM data, all masked (OPERATIONS) |
@@ -1216,65 +1191,23 @@ committed export `backend/openapi/v2.json`.
 
 ## 12. Frontends
 
-Both apps: Flutter, `provider` with one `ChangeNotifier` `AppState`; `http`;
-`web_socket_channel`; `jose` for JWKS verification; `flutter_dotenv` reading a bundled
-`.env` asset (`BASE_URL`, `WS_URL`). Tokens and username live in `flutter_secure_storage`.
+The two Flutter apps (the operator client, the admin) were removed in 2.0.0 (T21.1, T21.2). The
+console (§12.3) and the Kotlin operator app (§12.4, §12.5) remain.
 
-**Shared session behaviour.** On start, a stored access token is verified against the
-cached JWKS (15 min; force-refresh on failure); if it is invalid the app tries a refresh, and
-shows the login screen if that fails. Every request
-has a 15 s timeout (a 5 s "taking longer" notice in the client); a 401 triggers one refresh
-(concurrent refreshes share one `Completer`) and one retry. WebSocket: fetch a ticket,
-connect `WS_URL/ws?token=`; on close/error retry every 2 s up to 5 times, then show a
-connection-failed banner with a manual retry. An error containing `403` triggers a token
-refresh and reconnect, or logout.
+### 12.1 Operator client (`frontend/client`): removed
 
-### 12.1 Operator client (`frontend/client`, Android only)
+The Flutter operator client (contract v1) was removed in 2.0.0 (T21.1). The operator app is
+`frontend/client-android` (§12.4, §12.5; behaviour per screen in `docs/UX.md`).
 
-Production devices run a **debug** build: release builds lack the `INTERNET` permission
-(KNOWN_LIMITATIONS #10).
+### 12.2 Admin app (`frontend/admin`): removed
 
-Drawer navigation; Inbound, Outbound and Stocks have **Input / History** sub-tabs.
-
-| Index | Screen | Behaviour |
-|---|---|---|
-| 0 | Orders · Inbound (`orders_view.dart`) | scan an order number (must match `^\d{6}`) → acquire (404 → sync + retry once) → select it; scan SKUs + quantity → `POST /pick-items` with that `order_sn`; lists claimed orders with their expanded components and picks; assign general picks to an order, unassign, delete |
-| 1 | Orders · Outbound (`scanner_view.dart`) | scan a label → `POST /outbound` (tags null); history filterable by tag |
-| 2 | Item Finder (`item_finder_screen.dart`) | `GET /items/find`, 5-minute in-memory cache per query |
-| 3 | Stocks (`stocks_view.dart`) | set/add/transfer via `POST /stocks/update`; location suggestions from the SKU's existing bins |
-| 4 | Account | user name, logout |
-
-Data arrives through WebSocket commands (`get_shopee_orders` on Inbound, `get_items` on
-Outbound, `get_stocks` on Stocks), not HTTP lists. Uses `IOWebSocketChannel` (`dart:io`; no
-web build). Login screen also offers registration (works only where `ALLOW_REGISTRATION` is
-on). The client does not read `GET /meta`.
-
-### 12.2 Admin app (`frontend/admin`, web only)
-
-`NavigationRail`: Users, Finder, Orders, Stocks, Config, BOM (+ account). Logs in with
-`POST /auth/admin`.
-
-| View | Endpoints |
-|---|---|
-| Users | WS `get_users`; `POST /admin/users`; `POST /admin/users/{u}/password`; `DELETE /admin/users?username=` |
-| Finder | `GET /items/find` |
-| Orders | WS `get_orders` / `get_items`; `GET /orders`; `POST /shopee/reset-cache-state`; history pages (`limit`/`offset`, "Load older history"); `POST /outbound/close`; `DELETE /admin/clear/outbound-items`; scan export |
-| Stocks | WS `get_stocks`; stock export |
-| Config | unlock / read / save / lock Shopee config with `X-Config-Token` |
-| BOM | `GET /admin/bom/headers`, `GET /admin/bom/tree?sku=|shopee_id=&qty=` |
-
-- Uses `WebSocketChannel.connect` (works in the browser; KNOWN_LIMITATIONS #7).
-- `SafeStorage` falls back to `localStorage`/memory when secure storage is unavailable (plain
-  HTTP, non-secure context).
-- Served by nginx (`nginx.conf.template`): static app. Flutter web file names are not
-  content-hashed, so static files are sent `Cache-Control: no-cache` (revalidated by ETag)
-  and `index.html`, `/.env`, `/assets/.env` `no-store`; `/auth /admin /outbound /items /stocks /orders /shopee /pick-items /meta /v2 /.well-known`
-  (a path missing here falls through to `index.html`: the console's `GET /v2/layout` did in v0.11.0, so the
-  Finder tray showed no map; `test_nginx_proxy.py` guards it) and `/ws` (with upgrade headers) are proxied to `BACKEND_HOST:BACKEND_PORT`, so the app is
-  same-origin and needs no CORS.
-- `docker-entrypoint.sh` writes `assets/.env` at container start from a mounted `/app/.env`
-  or from `BASE`/`BASE_URL`/`WS_URL` (defaults `/`, i.e. same origin).
-- The admin app does not read `GET /meta` yet.
+The Flutter admin was removed in 2.0.0 (T21.2). `frontend/admin` now holds only the image that
+serves the console at `/` (Dockerfile, `nginx.conf.template`): `/assets/*` immutable, every other
+path `no-cache` with `index.html` as fallback; `/auth /admin /outbound /items /shopee /meta /v2`
+and `/ws` proxied to `BACKEND_HOST:BACKEND_PORT` (same origin, no CORS; a page path must not
+start with one of them, `test_nginx_proxy.py`); `/console/...` → 301 to the root and a
+self-removing `/flutter_service_worker.js`, for one release (P-300). OPERATIONS "Console Web
+Hosting & Deployment".
 
 ### 12.3 Console (`frontend/admin-web`)
 

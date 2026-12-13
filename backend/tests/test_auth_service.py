@@ -210,26 +210,6 @@ def test_get_tokens_rotation_fails_when_session_was_revoked(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_register_rejects_duplicate(monkeypatch):
-    monkeypatch.setattr(auth_service.queries, "get_user_data", lambda _: user())
-    with pytest.raises(HTTPException) as exc:
-        await auth_service.register_client("operator", "password")
-    assert exc.value.status_code == 400
-
-
-@pytest.mark.asyncio
-async def test_register_creates_user_and_broadcasts(monkeypatch):
-    new_user = user()
-    monkeypatch.setattr(auth_service.queries, "get_user_data", lambda _: None)
-    monkeypatch.setattr(auth_service, "get_password_hash", lambda _: "hash")
-    monkeypatch.setattr(auth_service.queries, "create_user", lambda **_: new_user)
-    monkeypatch.setattr(auth_service, "get_tokens", lambda *_a, **_k: {"token_type": "bearer"})
-    monkeypatch.setattr(auth_service.conn_mgr, "broadcast", AsyncMock())
-    assert await auth_service.register_client("operator", "password") == {"token_type": "bearer"}
-    auth_service.conn_mgr.broadcast.assert_awaited_once()
-
-
-@pytest.mark.asyncio
 async def test_delete_user_not_found(monkeypatch):
     monkeypatch.setattr(auth_service.queries, "delete_user_by_username", lambda *_: False)
     with pytest.raises(Exception) as exc:

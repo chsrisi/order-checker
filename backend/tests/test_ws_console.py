@@ -1,8 +1,8 @@
-"""WebSocket frame rules of operator client contract v1 (KNOWN_LIMITATIONS.md #8).
+"""The console's socket ``/ws`` (``frontend/admin-web/src/api/ws.ts``).
 
-Both Flutter apps run ``List<Map<String, dynamic>>.from(frame['data'])`` *before* looking at
-``frame['type']``, so every frame must carry ``data`` as a JSON list of objects, and a bad
-ticket must be rejected with an HTTP 403 handshake (the client matches "403").
+Frames carry ``data`` as a JSON list of objects; a bad ticket, a revoked session and an
+operator's ticket are rejected with an HTTP 403 handshake. Only console accounts connect since
+the v1 operator client left (T21.1, P-299); operators use ``/v2/ws``.
 """
 
 from datetime import UTC, datetime
@@ -68,7 +68,7 @@ def test_ws_payloads_are_lists_of_objects(monkeypatch, message_type, scope):
     assert all(isinstance(item, dict) for item in data)
 
 
-def _client_with_ticket(monkeypatch, scope="client"):
+def _client_with_ticket(monkeypatch, scope="admin"):
     monkeypatch.setattr(
         ws_router.ticket_mgr,
         "consume_ticket",
@@ -84,11 +84,10 @@ def _client_with_ticket(monkeypatch, scope="client"):
     return TestClient(app)
 
 
-@pytest.mark.parametrize("command", [{"command": "nope"}, {"command": "get_users"}])
-def test_ws_error_frames_carry_list_data(monkeypatch, command):
-    client = _client_with_ticket(monkeypatch, scope="client")
+def test_ws_error_frames_carry_list_data(monkeypatch):
+    client = _client_with_ticket(monkeypatch)
     with client.websocket_connect("/ws?token=t") as ws:
-        ws.send_json(command)
+        ws.send_json({"command": "nope"})
         frame = ws.receive_json()
     assert frame["type"] == "error"
     assert isinstance(frame["data"], list)
@@ -104,6 +103,24 @@ def test_ws_bad_ticket_is_rejected_with_http_403(monkeypatch, url):
         with TestClient(app).websocket_connect(url):
             pass
     assert exc.value.status_code == 403
+
+
+def test_ws_refuses_an_operator_ticket(monkeypatch):
+    """P-299: an operator's valid ticket is refused like a bad one."""
+    client = _client_with_ticket(monkeypatch, scope="client")
+    with pytest.raises(WebSocketDenialResponse) as exc:
+        with client.websocket_connect("/ws?token=t"):
+            pass
+    assert exc.value.status_code == 403
+
+
+def test_ws_admin_ticket_is_accepted(monkeypatch):
+    _fake_queries(monkeypatch, "admin")
+    client = _client_with_ticket(monkeypatch)
+    with client.websocket_connect("/ws?token=t") as ws:
+        ws.send_json({"command": "get_users"})
+        frame = ws.receive_json()
+    assert frame["type"] == "users_update"
 
 
 def test_ws_ticket_of_a_revoked_session_is_rejected_with_http_403(monkeypatch):

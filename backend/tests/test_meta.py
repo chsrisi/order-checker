@@ -19,8 +19,8 @@ def test_meta_is_public_and_minimal(monkeypatch):
         "order_day_cutoff",
     }
     assert body["server_version"] == config.SERVER_VERSION == config.PROJECT_VERSION
-    assert body["api_version"] == body["server_version"]  # deprecated alias until v1 sunset
-    assert body["client_contract"] == {"min": 1, "max": 2}
+    assert body["api_version"] == body["server_version"]  # permanent alias (V1_CLEANUP_DELTA Q8)
+    assert body["client_contract"] == {"min": 2, "max": 2}
     assert body["app_env"] == "development"
     assert body["stock_location_mode"] == "single"
     assert all(isinstance(v, bool) for v in body["features"].values())

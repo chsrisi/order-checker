@@ -683,8 +683,6 @@ export const id = {
 
   // placeholder
   'placeholder.description': "Halaman ini dibangun ulang di tahap berikutnya.",
-  'placeholder.it': "halaman ini",
-  'placeholder.open': "Buka {page} di admin klasik",
   'placeholder.title': "Segera hadir",
 
   // scan
@@ -734,7 +732,6 @@ export const id = {
 
   // shell
   'shell.appTitle': "Bakingholic Console",
-  'shell.classic': "Admin klasik",
   'shell.connecting': "Menghubungkan…",
   'shell.console': "Konsol",
   'shell.details': "Rincian",

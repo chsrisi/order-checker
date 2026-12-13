@@ -643,16 +643,28 @@ class OutboundTag(Base):
 
 
 class PickItemEntry(Base):
-    """A picked quantity of one SKU. ``order_sn`` set: an order pick. ``task_line_id`` set: a
-    task pick (V2_TASKS_DELTA T2), never shown as unassigned and never in a v1 or order payload.
-    Neither: a v1 unassigned pick. Only a task pick can lose its owner (a deleted worker, P-32):
-    the task owns its picks (T12)."""
+    """A picked quantity of one SKU: of an order (``order_sn``, one line per order and SKU) or of
+    a task line (``task_line_id``, V2_TASKS_DELTA T2; never in an order payload), never both or
+    neither (T21.3: v1's pool of unassigned picks is gone). Only a task pick can lose its owner
+    (a deleted worker, P-32): the task owns its picks (T12)."""
 
     __tablename__ = "pick_item_entries"
     __table_args__ = (
         CheckConstraint(
             "owner_user IS NOT NULL OR task_line_id IS NOT NULL",
             name="ck_pick_item_entries_owner",
+        ),
+        CheckConstraint(
+            "(order_sn IS NULL) <> (task_line_id IS NULL)",
+            name="ck_pick_item_entries_target",
+        ),
+        Index(
+            "uq_pick_item_entries_order_sku",
+            "order_sn",
+            "sku",
+            unique=True,
+            postgresql_where=text("order_sn IS NOT NULL"),
+            sqlite_where=text("order_sn IS NOT NULL"),
         ),
         {"schema": "orders"},
     )

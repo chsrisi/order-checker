@@ -121,7 +121,6 @@ const accountMenu = computed(() => [
     label: t('shell.language'),
     children: languages.map((l) => ({ key: `lang:${l.key}`, label: `${language.lang.value === l.key ? '✓ ' : ''}${l.label}` })),
   },
-  { key: 'classic', label: t('shell.classic') },
   { key: 'logout', label: t('shell.logout') },
 ])
 async function onAccount(key: string) {
@@ -136,7 +135,6 @@ async function onAccount(key: string) {
     }
   }
   else if (key === 'about') await router.push({ name: 'about' })
-  else if (key === 'classic') window.location.href = '/'
   else {
     await session.logout()
     await router.push({ name: 'login' })
