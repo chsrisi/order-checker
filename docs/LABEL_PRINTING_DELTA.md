@@ -132,3 +132,26 @@ Working design, to confirm with Q20–Q21:
 | Q22 | The code's payload (D17) | ❓ | SKU only by default; Access format as a preset; a label id later, with the receiving spec | Before the code template is fixed |
 | Q23 | Can new items be created in the console, or only existing ones edited? | ❓ | Edit only; new SKUs come through the import | Before planning |
 | Q15–Q19 | | ✅ | D15–D19 | |
+
+## Round 3 (2026-12-13)
+
+The maintainer answered Q20–Q23. Checked against `dev` @ `c746bc2`.
+
+### Decisions
+
+| # | Question | Decision | Consequence |
+|---|---|---|---|
+| D20 | Q20: editable fields | **Accepted**: `desc_label`, `item_name`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`. | Not `note` (BOM headers), prices or dimensions. |
+| D21 | Q21: item master long term | Long term Order Checker **supersedes** the ERP, but that is **out of scope**. For now it runs **alongside** the ERP. | The round 2 design holds: the workbook import stays the source; fields edited in the console are owned by the console per item, skipped by the import and reported in its dry run, and can be handed back. Superseding the ERP goes to the TODO.md backlog. |
+| D22 | Q22: code payload | **Accepted**: the SKU only by default; the Access format (`{sku}*{qty}*{uom}***`) as a template preset; a label id pointing to a print record comes later, with a receiving spec. | Code 128 fits the small label at 2 dots per module. Old labels keep resolving. |
+| D23 | Q23: creating items | **Edit only.** New SKUs come through the import. | No create route; the edit page opens on an existing SKU. |
+
+### Open questions
+
+| # | Question | Status | Working default | Needed |
+|---|---|---|---|---|
+| Q1 | Item label size | ❓ | 48 x 25 mm, 2 across, 4 mm gap | Device day 3, before the item layout is fixed (not before planning) |
+| Q20–Q23 | | ✅ | D20–D23 | |
+
+Every "before planning" question is answered. Next: the plan (step 22, P-304 onward), on the
+maintainer's go-ahead.

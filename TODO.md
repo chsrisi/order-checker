@@ -164,10 +164,9 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   pydantic model. Orders frozen at `SHIPPED` stop refreshing: KNOWN_LIMITATIONS #19, countermeasure
   open (#18).
 - **Item, carton and location labels** (review `docs/LABEL_PRINTING_SPEC.md`, delta
-  `docs/LABEL_PRINTING_DELTA.md`; branch `docs/label-printing`): rounds 1–2 decided 2026-12-13,
-  item editing joins the step. Open before planning: Q20 (editable fields), Q21 (item master
-  long term), Q22 (code payload), Q23 (create items?); Q1 (label size) on device day 3. Not in
-  the next release.
+  `docs/LABEL_PRINTING_DELTA.md`; branch `docs/label-printing`): rounds 1–3 decided 2026-12-13,
+  item editing (edit only) joins the step. Ready to plan as step 22 on the maintainer's
+  go-ahead; Q1 (label size) waits for device day 3. Not in the next release.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).
@@ -239,6 +238,8 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 - **Parts of an assembled item in the console Finder tray** (CONSOLE_FINDER_TRAY_DELTA Q6, pinned
   2026-12-06): needs an additive `/admin` route, because `/v2/items/{sku}/parts` is version-gated.
 - **Label renaming in the console** (MQ4, §4).
+- **Order Checker as the item master** (LABEL_PRINTING_DELTA D21): long term it supersedes the
+  ERP; until then it runs alongside, and the console owns only the item fields edited there.
 - **Listings sold without a marketplace BOM** (MQ18): worth a look when the to-record list shows
   many lines resolved by SKU alone.
 - **Unused items flag** (MQ16): an additive "inactive" flag if needed.
