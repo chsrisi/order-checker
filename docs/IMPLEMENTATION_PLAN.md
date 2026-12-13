@@ -5,8 +5,8 @@ active tracker (§2) and the open tasks (§3). A task leaves this file when it i
 Finished steps and tasks are in the dated archives (§4); pending work that isn't planned yet,
 the backlog and open questions are in [TODO.md](../TODO.md).
 
-Status (2026-12-13): steps 0–20 are planned; 19 and 20 are done and archived; everything still open is listed in §2. The next
-step is **21**, the next planning default **P-298**.
+Status (2026-12-13): steps 0–21 are planned; 19 and 20 are done and archived; everything still open is listed in §2. The next
+step is **22**, the next planning default **P-304**.
 
 ---
 
@@ -91,7 +91,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 
 | Task | Status | Built so far | What is left |
 |---|---|---|---|
-| T7.11 | todo | The Vue console covers what the Flutter admin did (checked 2026-12-01). | Retire the Flutter admin (`frontend/admin/`) with the v1 clean-up after v3 (MARKETPLACE_DELTA Round 10). |
+| T7.11 | todo | The Vue console covers what the Flutter admin did (checked 2026-12-01). | Done by T21.2 (the Flutter admin retired, the console at `/`); closes with it. |
 | T11.4 | built, acceptance open | Shopee credentials dev-only, code exchange from the console (2026-12-04). | On the server: a real Shopee code exchange, and whether Shopee accepts the console URL as `redirect`. |
 | T11.6 | built, acceptance open | The workbook import (console and script, dry run = apply rolled back; 2026-12-04). | The maintainer's dry run on a copy of real data before the first apply; with T18.7's checks now. |
 | T12.1 | built, acceptance open | A claim of an unknown SN asks Shopee for it alone (2026-12-04). | On the server: claim a made-up SN (404, one `shopee.claim_lookup` `found: false`); later, an order older than 2 days. |
@@ -99,16 +99,115 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T17.6 | doing | Console Finder tray docs (UX.md §3.6). | The maintainer's UX acceptance at both widths (best after the v1.0.0 deploy: v0.11.1 fixed the `/v2` proxy, v1.0.0 carries #74's map and layout fixes found on it); then archive the spec and delta. The TODO §5 item and the backlog row were removed on 2026-12-12 (built, only the acceptance waits). |
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
-| T18.12 | doing | The v3 runbook section (DEPLOY_RUNBOOK §4 "v3"); a rollback no longer blocks the next deploy (2026-12-12). | The stages, each on the maintainer's go-ahead: SKUs and dry run, deploy with the sync off, connect, shadow, operators, on, scanner app 3.0.0 (build 11). |
+| T21.1 | todo | — | Wave A: the v1 operator API, the Flutter client, JWKS, the v1 contract tests (waits for the go-ahead). |
+| T21.2 | todo | — | Wave B: the Flutter admin retired, the console at `/` (closes T7.11). |
+| T21.3 | todo | — | Wave D: picking migration, `order_picks` / `order_picks_update`. |
+| T21.4 | todo | — | Wave E: versioning leftovers; scanner app 3.1.0 reads `server_version`. |
+| T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
 
 ---
 
 ## 3. Open tasks
 
+### Step 21: v1 clean-up
+
+[V1_CLEANUP_SPEC.md](V1_CLEANUP_SPEC.md) and [V1_CLEANUP_DELTA.md](V1_CLEANUP_DELTA.md) round 1,
+checked against `dev` at `9a59472` (v1.0.0 deployed, stage 6 done). Removes what v1 left: the v1
+operator API and its Flutter client, the Flutter admin (the console moves to `/`), the v1 shape of
+the picks table, and the versioning leftovers; the old v3 names wait for every scanner to run
+3.0.0 (T21.5). T21.1–T21.4 land on `chore/v1-cleanup` and go to `dev` as one PR and one release,
+each task on the maintainer's go-ahead; T21.5 follows in a later release.
+
+Planning defaults:
+
+- **P-298** Versions (spec F7, delta): backend **2.0.0** (routes removed), console **0.5.0**
+  (moves to `/`, reads the renamed frame), scanner app **3.1.0** / versionCode 12 (T21.4).
+- **P-299** What stays at the root (Q3): `/auth/admin`, `/auth/refresh`, `/auth/logout`,
+  `/auth/ws-token`, `/meta`, `/items/find`, `/outbound/close`, `/shopee/reset-cache-state`, `/ws`.
+  `/ws` accepts console accounts only (permission `console`); anyone else's ticket is refused at
+  the handshake like an invalid one. Everything else at the root that only v1 used goes (spec F2),
+  JWKS included (Q9).
+- **P-300** The console at `/` (Q4, Q5): Vite `base` `/`, nginx serves the console's `index.html`
+  for every non-API path; `/console` and `/console/*` answer 301 to the same path without the
+  prefix for this release (bookmarks, the TikTok Redirect URL hint), removed in a later one. The
+  image keeps nginx and the console; the Flutter build stage goes. *Classic admin* leaves the
+  account menu.
+- **P-301** Picking migration (Q7, Q10, V2_PICKING_DELTA R1.4): rename `pick_item_entries` →
+  `order_picks`; `order_sn` NOT NULL (the migration fails, changing nothing, if any row has NULL:
+  Q7 counted 0); rows with the same `(order_sn, sku)` merge into the oldest (quantities added,
+  stock allocations moved to it) only when owner and task line agree, otherwise the migration
+  stops and names them; then unique `(order_sn, sku)`. Downgrade restores the name and drops the
+  constraints (merged rows stay merged). The frame becomes `order_picks_update`.
+- **P-302** T21.5 starts when the console's Devices page shows every active scanner on
+  versionCode 11 or later (delta Q6); until then the old names keep answering.
+- **P-303** `api_version` stays in `/meta` and `/v2/meta` as an alias of `server_version` (Q8),
+  documented as permanent; `config.API_VERSION` goes and the dev override's environment name
+  becomes `SERVER_VERSION` (`API_VERSION` still read, with a warning, for one release).
+
+**T21.1 Wave A: the v1 operator API**
+- Goal: nothing of the v1 operator API is left.
+- Refs: P-299, spec F2, delta Q2, Q9.
+- Change: remove `POST /auth/login`, `POST /auth/register`, `GET /.well-known/jwks.json`,
+  `GET /orders`, `POST /orders/acquire`, `GET /outbound`, `POST /outbound` (not `/close`),
+  `GET /stocks`, `POST /stocks/update`, the five `/pick-items` routes and `move_pick_quantity`
+  (keep `restore_for_pick`); `/ws` for console accounts only; `frontend/client/`; the v1 contract
+  tests (`test_client_contract_v1.py`, `client_v1.json`, `test_ws_contract_v1.py`); nginx's root
+  route list; CI's Flutter client job; the smoke test's JWKS probe. Backend 2.0.0.
+- Tests: the removed routes answer 404; an operator ticket is refused on `/ws`, an admin's
+  accepted; `route_roles.json` and the OpenAPI export regenerated; `client_v2.json` unchanged.
+- Docs: KNOWN_LIMITATIONS #8 rewritten (contract v2 is the one frozen surface) and #10 removed;
+  SYSTEM_REFERENCE §10; TESTING; CLAUDE.md's `client_v1.json` rule becomes `client_v2.json`.
+- Accept: definition of done.
+
+**T21.2 Wave B: the Flutter admin, the console at `/`**
+- Goal: one admin, at the root.
+- Refs: P-300, T7.11, delta Q4, Q5.
+- Change: `frontend/admin/` reduced to what the image needs (nginx template, entrypoint,
+  Dockerfile without the Flutter stage; or moved under `frontend/admin-web/`), the console at `/`,
+  the `/console` redirects, *Classic admin* removed; CI's Flutter admin job. Console 0.5.0.
+- Tests: nginx config after envsubst passes `nginx -t`; a `/console/orders` request answers 301 to
+  `/orders`; the console's router and links work from `/`; `shell.test.ts` without *Classic admin*.
+- Docs: OPERATIONS (the console section, the TikTok Redirect URL hint), KNOWN_LIMITATIONS #7
+  removed, DEPLOY_RUNBOOK (the release), UX.md §3.
+- Accept: definition of done; the console checked at both widths from `/`.
+
+**T21.3 Wave D: picks table**
+- Goal: the picks table in its v2 shape.
+- Refs: P-301, V2_PICKING_DELTA R1.4, delta Q7, Q10.
+- Change: the migration (P-301); the model and queries renamed; the frame `order_picks_update`
+  (the console's `orders` store follows); `scripts.release_unassigned_picks` and its query helpers
+  removed; the v1 lock caveat (V2_PICKING_SPEC §4.3) out of the docs.
+- Tests: the migration on a database with a NULL row (fails, nothing changed), with mergeable
+  duplicates (merged, allocations kept, stock unchanged), with conflicting duplicates (stops);
+  upgrade/downgrade round trip; both `STOCK_LOCATION_MODE`s; the console reads the new frame.
+- Accept: definition of done; the migration gate; the maintainer's go-ahead for the migration.
+
+**T21.4 Wave E: versioning leftovers**
+- Goal: one version name.
+- Refs: P-303, KNOWN_LIMITATIONS #8, delta Q8.
+- Change: backend: `config.API_VERSION` removed, `SERVER_VERSION` env name (P-303); scanner app:
+  the Home info row shows `server_version`, version 3.1.0 / versionCode 12.
+- Tests: `test_redis_and_config.py`, `test_openapi.py`, `test_meta.py` updated; the app's
+  `GeneratedModelsTest`, `LanguageChoiceTest`.
+- Docs: KNOWN_LIMITATIONS #8, OPERATIONS env table, `.env.example`.
+- Accept: definition of done; the Home screen at the MT67 size.
+
+**T21.5 Wave C: the old v3 names** (waiting: P-302)
+- Goal: the old names gone.
+- Refs: T18.3, P-283, P-302, delta Q6.
+- Change: `routers/old_names.py` and its 10 routes, `OLD_FRAME_NAMES`, the `/ws` command
+  `get_shopee_orders`; `client_v2.json` loses the old paths (the one allowed shrink of contract
+  v2, recorded in the delta). Backend 2.1.0 or with the release it lands in.
+- Tests: the old paths answer 404; no `shopee_orders_update` frame is sent.
+- Accept: definition of done; P-302's check by the maintainer.
+
+Dependencies: T21.1 → T21.2 → T21.3 (the Flutter admin reads the old frame); T21.4 independent;
+T21.5 after P-302.
+
 ### Step 18: Tokopedia and TikTok Shop orders (open part)
 
 Planned 2026-12-11 (MARKETPLACE_DELTA rounds 1–10, findings F1–F40); T18.1–T18.6, T18.8–T18.10
-and T18.13 are done and archived (2026-12-12), with the step's intro, planning defaults
+and T18.13 are done and archived (2026-12-12), T18.12 (the switch-on) on 2026-12-13, with the step's intro, planning defaults
 **P-271–P-286** and dependency line. It ships in v3: backend 1.0.0, console 0.2.0, the scanner
 app 3.0.0 (versionCode 11). The decision log `MARKETPLACE_DELTA.md` and
 the findings `MARKETPLACE_SANDBOX_FINDINGS.md` stay active until MQ8 and the live observations
@@ -122,21 +221,6 @@ are settled.
 - Goal: one scan of the label claims the order.
 - Change: none if the label carries the order id as a barcode. Otherwise claiming also accepts a
   tracking number we have stored.
-
-**T18.12 Switch-on**
-- Goal: live without surprises.
-- Refs: P-274, P-282.
-- Change: a DEPLOY_RUNBOOK section for the maintainer: back up, migrate (the old version can't run
-  on the renamed database, so **rolling back means `alembic downgrade` first**, and only before
-  TikTok orders are stored; after that, turn the sync off instead), connect, `shadow` for a day,
-  compare its counts with Seller Center, tell operators, `on`. `off` again stops new orders; those
-  already stored stay. **Publish the new scanner app only once the server has settled:** it calls
-  the T18.3 routes, which a rolled-back server doesn't have, and Android can't go back a version.
-  Before the v3 deploy, create `.secrets/tiktok_app_secret` (empty until TikTok is connected):
-  `compose.prod.yaml` names it (T18.4).
-- Accept: the maintainer's go-ahead at each stage; SKUs filled in first (at most 34 listings).
-- Built: the runbook section (stages 0–6) and the downgrade fix for TikTok listing BOMs
-  (`test_marketplace_schema_round_trip_keeps_tiktok_listing_boms`).
 
 ### Step 17: Console Finder tray (open part)
 
@@ -154,7 +238,7 @@ T17.1–T17.5 are done and archived (2026-12-12).
 
 Their full task text is in the 2026-12-12 archive; what is left is in §2.
 
-- **T7.11** Retire the Flutter admin: with the v1 clean-up after v3.
+- **T7.11** Retire the Flutter admin: planned as T21.2 (step 21).
 - **T11.4** Shopee code exchange, **T11.6** workbook import, **T12.1** claim lookup: server checks.
 - **T13.8** Android warehouse map: UX acceptance and the floor trial (device day 3).
 

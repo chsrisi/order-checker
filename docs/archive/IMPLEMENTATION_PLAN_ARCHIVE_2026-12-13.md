@@ -8,7 +8,7 @@
 > are in [CONSOLE_COMPACT_DELTA.md](CONSOLE_COMPACT_DELTA.md) and
 > [CONSOLE_ONBOARDING_DELTA.md](CONSOLE_ONBOARDING_DELTA.md). A historical record, not maintained.
 > What is left after the deploy (T19.3's check against Seller Centre, the Shopee card) is in
-> [TODO.md](../../TODO.md) §3.
+> [TODO.md](../../TODO.md) §3. Appended the same day: T18.12 (the v3 switch-on), done.
 
 ## Tracker
 
@@ -196,3 +196,27 @@ Planning defaults:
   step 19's.
 
 Dependencies: T20.1 → T20.2, T20.3 → T20.4.
+
+## Appended 2026-12-13: T18.12 (v3 switch-on)
+
+The maintainer reported v1.0.0 deployed and stage 6 done (V1_CLEANUP_DELTA round 1, Q1). Row and
+text as they stood in the plan.
+
+| Task | Status | Built so far | What is left |
+|---|---|---|---|
+| T18.12 | done (2026-12-13) | The v3 runbook section (DEPLOY_RUNBOOK §4 "v3"); a rollback no longer blocks the next deploy (2026-12-12). | The stages, each on the maintainer's go-ahead: SKUs and dry run, deploy with the sync off, connect, shadow, operators, on, scanner app 3.0.0 (build 11). |
+
+**T18.12 Switch-on**
+- Goal: live without surprises.
+- Refs: P-274, P-282.
+- Change: a DEPLOY_RUNBOOK section for the maintainer: back up, migrate (the old version can't run
+  on the renamed database, so **rolling back means `alembic downgrade` first**, and only before
+  TikTok orders are stored; after that, turn the sync off instead), connect, `shadow` for a day,
+  compare its counts with Seller Center, tell operators, `on`. `off` again stops new orders; those
+  already stored stay. **Publish the new scanner app only once the server has settled:** it calls
+  the T18.3 routes, which a rolled-back server doesn't have, and Android can't go back a version.
+  Before the v3 deploy, create `.secrets/tiktok_app_secret` (empty until TikTok is connected):
+  `compose.prod.yaml` names it (T18.4).
+- Accept: the maintainer's go-ahead at each stage; SKUs filled in first (at most 34 listings).
+- Built: the runbook section (stages 0–6) and the downgrade fix for TikTok listing BOMs
+  (`test_marketplace_schema_round_trip_keeps_tiktok_listing_boms`).

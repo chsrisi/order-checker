@@ -28,22 +28,14 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ## 1. Release (next)
 
-**v1.0.0 = v3** (release branch `release/v1.0.0` off `dev` at `f42a752`): step 18, Tokopedia
-and TikTok Shop orders (#75), plus the follow-ups of #74 (console map gestures, the Stock &
-finder frozen layout and linked location filter, fixed tunnel addresses for `server` `.2` and
-`admin-web` `.3`, the Shopee sync's advisory lock). Backend 1.0.0, console 0.2.0; scanner app
-3.0.0 / versionCode 11, published later at stage 6. **Three migrations** (rollback revision
-`a8c2e4f6b1d3`), no relogin. Checklist: `docs/RELEASE.md`; window and staged switch-on:
-`docs/DEPLOY_RUNBOOK.md` §4 "v1.0.0 (v3)" (`down` before `up -d`, for the tunnel addresses).
+**Unreleased on `dev`:** steps 19 and 20 (#83: compact console, order times, Dev →
+Marketplaces, the title bar, the overview pages). Backend 1.1.0 (migration `bf4a8c6d0e35`), console
+0.4.0. Next: step 21, the v1 clean-up (backend 2.0.0, console 0.5.0, scanner app 3.1.0;
+IMPLEMENTATION_PLAN §3). Whether 1.1.0 is released on its own first, or together with step 21, is
+the maintainer's call.
 
-- [ ] Release branch → `dev` (its own PR).
-- [ ] Release PR `dev` → `master` (CI green, contract v1 unchanged, contract v2 only grew),
-      tagged `v1.0.0` by the maintainer.
-- [ ] Stage 0 (before the window): SKUs filled in, workbook dry run (T18.7), the empty
-      `tiktok_app_secret` file, `.env` with `TIKTOK_SYNC=off`. Rotate the TikTok app secret in
-      Partner Center first: the current one was printed in a local scan (2026-12-12).
-- [ ] Stage 1: **deploy** with the sync off; smoke test in the runbook section.
-- [ ] Stages 2–6, each on the maintainer's go-ahead (§5, T18.12).
+**v1.0.0 = v3 is deployed** and its switch-on finished with stage 6 (scanner app 3.0.0 published;
+reported 2026-12-13, V1_CLEANUP_DELTA round 1). Not every scanner has installed 3.0.0 yet (Q6).
 
 **v0.11.1 is deployed** (after v0.10.0 and v0.11.0 on 2026-12-07; Android 2.6.0 is published,
 the tunnel runs with cloudflared at `.6`). The console map defects that #74 fixes were found
@@ -87,8 +79,9 @@ A look in the console or on the emulator.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T7.11 | todo | Retire the Flutter admin: waits for the v1 clean-up, after v3 (MARKETPLACE_DELTA Round 10). |
-| T18.12 | doing | The v3 switch-on stages, each on your go-ahead (§5). |
+| T7.11 | todo | Retire the Flutter admin: done by T21.2 (step 21). |
+| T21.1–T21.4 | todo | The v1 clean-up (step 21): waits for your go-ahead. |
+| T21.5 | waiting | The old v3 names: when every scanner runs 3.0.0 (Q6). |
 | T18.11 | blocked | MQ8: a real Tokopedia label, on device day 3. |
 
 ## 3. Acceptance waits
@@ -139,10 +132,8 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 
 ## 5. Active work
 
-- **Tokopedia and TikTok Shop orders (v3, step 18): built, not live.** Closed out 2026-12-12
+- **Tokopedia and TikTok Shop orders (v3, step 18): live** (v1.0.0, switch-on done 2026-12-13). Closed out 2026-12-12
   (T18.1–T18.10, T18.12's runbook, T18.13; merged to `dev` in #75, 2026-12-12). Pending:
-  - the release v1.0.0 (§1; backend 1.0.0, console 0.2.0, scanner app 3.0.0 / versionCode 11,
-    published at switch-on stage 6);
   - the maintainer's dry run of the real workbook with the import's new checks (T18.7);
   - SKUs: 6 Shopee listings without a SKU or BOM, up to 34 TikTok Shop / Tokopedia listings
     without a SKU;
@@ -152,11 +143,6 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
     `PARTIALLY_SHIPPING`, rate limits, unpaid and bundle orders. Once these and MQ8 are
     settled, MARKETPLACE_DELTA and the findings move to `docs/archive/` too.
 
-- **`feat/console-compact` → `dev`** (steps 19 and 20, accepted 2026-12-13; plan archive
-  2026-12-13): one PR with the frozen lists, compact console, order times, Dev → Marketplaces,
-  the title bar and the overview pages. Backend 1.1.0 (migration `bf4a8c6d0e35`), console 0.4.0.
-  Waits for the maintainer's word to push and open it. Until it ships, the operations monitor can
-  keep the console at 80 % browser zoom; back to 100 % once it is deployed.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:
@@ -172,9 +158,10 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 
 ### v3, and the v1 clean-up after it
 
-- **Retire v1** after the v3 release (MARKETPLACE_DELTA Round 10; operations already use only
-  v2). Spec: [V1_CLEANUP_SPEC.md](docs/V1_CLEANUP_SPEC.md) (2026-12-13, branch `chore/v1-cleanup`),
-  questions Q1–Q10 open; it covers this item and the two below: the old order route, command and frame names kept in v3 (P-283), the root operator routes and their contract tests, the Flutter
+- **Retire v1**: planned as **step 21** (spec and [delta](docs/V1_CLEANUP_DELTA.md) round 1,
+  2026-12-13; IMPLEMENTATION_PLAN §2–§3, branch `chore/v1-cleanup`), waiting for the go-ahead.
+  T21.5 (the old v3 names) waits until every scanner runs 3.0.0. It covers this item and the two
+  below; they stay here until their task is done: the old order route, command and frame names kept in v3 (P-283), the root operator routes and their contract tests, the Flutter
   operator client (`frontend/client/`), the Flutter admin (T7.11, `frontend/admin/`), the console
   moving from `/console/` to `/` (Delta 15), and the versioning leftovers (KNOWN_LIMITATIONS #8
   "Cleanup when v1 is sunset": `api_version`, `config.API_VERSION`, `API_VERSION`).

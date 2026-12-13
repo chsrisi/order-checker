@@ -129,7 +129,7 @@ on the next scanner release; the field removal waits until no older app is left,
 
 ## 6. Steps (once answered)
 
-One step (the next free number at planning time; the label-printing session was told step 21):
+One step (step 21, agreed with the label-printing session, which takes the next one):
 A, B, C, D and E as five tasks in that order, each on the maintainer's go-ahead; C and D wait for
 their server checks. Close: SYSTEM_REFERENCE §10 and the guides, then this spec and its delta to the
 archive.
