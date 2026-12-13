@@ -1,16 +1,17 @@
 # Item, carton and location labels: review and spec
 
 > **Status: review, step 1 of the planning flow (no code changes).** Checked against `dev` @
-> `42b9b6f` (2026-12-13). Starts from the maintainer's starter spec
+> `42b9b6f` (2026-12-13); the console parts re-checked against `dev` @ `9a59472` (console-compact
+> merged, PR #83). Starts from the maintainer's starter spec
 > [label-printing/item-labels-spec.md](label-printing/item-labels-spec.md) (2026-12-13) and the
 > proof-of-concept label server in [label-printing/label-server/](label-printing/label-server/).
 > Every claim about current behaviour in §2 was checked in the code; where the starter spec and
 > the code disagree, the code is quoted and wins.
 >
-> **Not in the next release.** The console-compact work (plan steps 19 and 20,
-> `feat/console-compact`) is in progress and reworks the console's navigation and top bar. This
-> work plans its console page **after** that lands and is rebased on it; it takes plan **step 21**
-> and defaults from **P-298** onward (both checked with that session, 2026-12-13).
+> **Not in the next release.** It builds on the console-compact work (plan steps 19 and 20,
+> merged to `dev` in #83, archived in `archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md`) and
+> takes plan **step 21** and defaults from **P-298** onward. Edits are adjusted to the stable
+> version when that release is out.
 
 Related docs:
 
@@ -102,8 +103,11 @@ the label follows the data, not a pattern.
 
 - **Console:** Vue (`frontend/admin-web`), with admin and `dev` permissions (`require(Perm…)` in
   the routers). It already draws QR codes in the browser with `bwip-js` (`src/lib/qr.ts`, device
-  enrollment), which also does Code 128. Its navigation, router and top bar are being reworked in
-  `feat/console-compact` (steps 19–20): no route or menu entry is named here until that lands.
+  enrollment), which also does Code 128. Since console-compact (`src/nav.ts`) pages sit in groups,
+  each tied to an app: the **Warehouse** group (`wms`) has Overview, Stock (`/warehouse`) and
+  Import (`/warehouse/import`, behind the `warehouse.import` permission). A page can carry its own
+  permission, and the WMS overview lists the group's other pages. A page with a list freezes its
+  header, footer and table header (`components/FrozenPage.vue`, UX.md §1.3).
 - **Backend deployment:** Docker Compose on the server (`server`, `db`, `redis`, `admin-web`;
   DEPLOY_RUNBOOK). The image has no CUPS client and nothing in the backend prints.
 - **Print host:** the proof of concept ran CUPS on a headless Fedora box next to the printers
@@ -128,7 +132,7 @@ dry-run that writes files.
 | R2 | Printing belongs inside Order Checker (LP7, findings Q5, starter D1): auth and item data are there. | A backend module (`services/label_service.py` + `labels/` for layouts and renderers) and an admin router; the PoC server stays a test tool, kept in `docs/label-printing/label-server/` as reference. |
 | R3 | The server needs a QR for SVG/PDF; ZPL has `^BQ` built in. | Add **`segno`** (pure Python, no dependencies of its own) as a runtime dependency, **needs the maintainer's yes** (CLAUDE.md). Alternative without it: preview drawn in the console with `bwip-js`, and the PDF path drops QR (Code 128 only); worse, because the PDF is the fallback print path. |
 | R4 | Not every label can rely on QR until the scanners are known to read it (§2.3). | Item label: QR as in the sample; carton label: QR **and** Code 128 (starter Q5 default). Confirm on the MT67 with one test print before the layouts are fixed. |
-| R5 | The preview page in the starter spec is a backend-served HTML page; the project's admin UI is the console, which needs both phone and desktop layouts. | A console page (a tab under the warehouse group once console-compact lands). Preview SVG comes from the **server's** renderer, so preview and print share one layout and one text-fitting step (starter §4 point 4). On a phone: the preview scales to the width, settings stack under it. |
+| R5 | The preview page in the starter spec is a backend-served HTML page; the project's admin UI is the console, which needs both phone and desktop layouts. | A console page **Labels** (`/warehouse/labels`) in the Warehouse group, after Import, behind its own permission (Q12); it then shows on the WMS overview by itself. Its item and location lists use `FrozenPage`. Preview SVG comes from the **server's** renderer, so preview and print share one layout and one text-fitting step (starter §4 point 4). On a phone: the preview scales to the width, settings stack under it. |
 | R6 | Text fitting must be decided once (starter §4, D2). | First build: native ZPL fonts with the fit computed from fixed metrics for font 0 and Helvetica, documented as "close, not exact" (starter D2 default). Prototype the `^GFA` raster alternative on one item label only if the difference shows in tests on real names. |
 | R7 | `qty_per_box` is text and `note` already means something else (§2.1). | Carton fields: print `qty_per_box` as stored; compute packs per carton only when both values are plain numbers; the *catatan* is typed per job, not read from `note`. |
 | R8 | Item names come from the ERP import and go into ZPL. | Sanitise every field in one place (strip `^` and `~`, control characters, length caps; LP6), as the PoC does. |
@@ -146,7 +150,7 @@ before the layouts are fixed, the rest before the plan. New questions:
 | Q9 | What does `qty_per_box` hold on real items (plain counts, or text like `20 x 50`)? And on sample A, which field is "QTY: 25 Pcs": `qty_per_pack`, or `whole_deno` with `whole_uom`? | Item label: `qty_per_pack` + `uom`. Carton: `qty_per_box` as stored. Maintainer to check a few real rows on the server (counts only, no export). | Before planning |
 | Q10 | Is the print host (CUPS + printers) the same machine as the Compose server? Network or USB Zebra in production (findings Q6)? | Same host → backend talks to host CUPS on the container bridge (CUPS listens there and on localhost only; raw queue stays private). Different host → a small print agent on the CUPS box with a shared token (the PoC server, cut down). | Before planning |
 | Q11 | Add `segno` as a backend runtime dependency (R3)? | Yes. | Before planning |
-| Q12 | Who may print: admins, or also a narrower role (e.g. a warehouse lead)? | Admins and `dev`, through a new permission so it can be given out later. | Before planning |
+| Q12 | Who may print: admins, or also a narrower role (e.g. a warehouse lead)? | Admins and `dev`, through a new permission (`labels.print`, like `warehouse.import`) so it can be given out later. | Before planning |
 | Q13 | Is a location label wanted for every distinct location value, or only for locations that are in `cluster-locations.json`? | Any stored value; cluster label shown when mapped. | Before location labels |
 | Q14 | Should printing be logged (who printed what, how many)? | Yes, as a log line with the CUPS job id, no table (LP5). | Before planning |
 
@@ -156,7 +160,7 @@ before the layouts are fixed, the rest before the plan. New questions:
    templates and stock profiles; text fitting in the layout step; sanitising; dry-run.
 2. Admin API: preview (SVG), download (PDF, ZPL), print to a configured target, targets and
    queue status. Data from `warehouse.items`, `warehouse.stocks.location` and the layout.
-3. Console page (after console-compact): pick type, items or locations, quantities; true-size
+3. Console page Labels (`/warehouse/labels`, §4 R5): pick type, items or locations, quantities; true-size
    preview with outlines and two-across view; output buttons; desktop and phone layouts.
 4. Print path per Q10, with setup notes in OPERATIONS and the runbook.
 5. Docs: SYSTEM_REFERENCE section, API.md, TESTING (dry-run), LABEL_PRINTING_FINDINGS
