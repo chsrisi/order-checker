@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { api, type Schemas } from '../api'
 import { useLive } from './live'
 import { marketplaceName } from '../lib/orders'
+import { formatShort } from '../lib/time'
+import { t } from '../i18n'
 
 export type OrderAttention = Schemas['OrderAttentionResponse']
 export type OrderIssue = Schemas['OrderIssueResponse']
@@ -71,4 +73,13 @@ export const useOrderAttention = defineStore('orderAttention', () => {
 export function platformName(platform: string | null | undefined, source?: string): string {
   if (!platform && source === 'tiktok') return 'TikTok Shop / Tokopedia'
   return marketplaceName(platform ?? source)
+}
+
+/** A connection warning in words (the Orders banner and the overviews). */
+export function warningText(w: MarketplaceWarning): string {
+  return t(`attention.warning.${w.code}` as never, {
+    days: w.days ?? '',
+    count: w.days ?? 0,
+    since: w.since ? formatShort(w.since) : '–',
+  })
 }

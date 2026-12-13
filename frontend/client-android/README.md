@@ -2,8 +2,7 @@
 
 Kotlin + Jetpack Compose app for the warehouse scanners (Newland MT67, Android 11). It speaks
 operator-client **contract v2** (`/v2`, see `docs/API.md`) and updates itself over the air
-from the backend. The v1 Flutter app (`frontend/client`) stays in the field until v2 replaces
-it.
+from the backend. (The v1 Flutter app it replaced was removed in backend 2.0.0.)
 
 ## Build
 

@@ -2,8 +2,8 @@
 
 ``build_contract`` reduces the OpenAPI fragments of a list of operations (plus the WS item
 models) to what a client relies on; ``diff_contract`` compares a snapshot with the current
-app and reports every non-additive change. Used by ``test_client_contract_v1.py`` and
-``test_client_contract_v2.py`` (IMPLEMENTATION_PLAN T0.2, T6.1).
+app and reports every non-additive change. Used by ``test_client_contract_v2.py``
+(IMPLEMENTATION_PLAN T0.2, T6.1; contract v1's test left with v1, T21.1).
 """
 
 from __future__ import annotations

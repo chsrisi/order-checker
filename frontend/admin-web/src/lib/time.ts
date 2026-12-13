@@ -32,6 +32,14 @@ export function formatShort(value: string | null | undefined, now: Date = new Da
   return `${d.getDate()} ${MONTHS[lang][d.getMonth()]}${year} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+/** "14:05" when [value] is today (local), else as [formatShort] ("11 Dec 18:20"). */
+export function formatClock(value: string | null | undefined, now: Date = new Date(), lang: Lang = currentLanguage()): string {
+  if (!value) return '—'
+  const d = parseUtc(value)
+  const today = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
+  return today ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : formatShort(value, now, lang)
+}
+
 /** The calendar day of a date picker's value (epoch ms, local) as "2026-11-24". */
 export function dayOf(ms: number): string {
   const d = new Date(ms)

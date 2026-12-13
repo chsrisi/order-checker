@@ -1658,7 +1658,7 @@
         "properties": {
           "api_version": {
             "deprecated": true,
-            "description": "Deprecated: the same value as server_version, kept for compatibility. Removed when v1 is sunset.",
+            "description": "The same value as server_version, kept as a permanent alias (scanner app 3.0.0 requires it). Read server_version.",
             "title": "Api Version",
             "type": "string"
           },
@@ -1675,6 +1675,12 @@
             },
             "title": "Features",
             "type": "object"
+          },
+          "order_day_cutoff": {
+            "default": "17:00",
+            "description": "`ORDER_DAY_CUTOFF` as HH:MM, business time (T19.3): an order ready at or after it is worked on the next day (`after_cutoff` on an order).",
+            "title": "Order Day Cutoff",
+            "type": "string"
           },
           "server_version": {
             "description": "Backend release version (SemVer). Not the contract: see client_contract.",
@@ -1849,6 +1855,59 @@
           "username"
         ],
         "title": "OrderReassignRequest",
+        "type": "object"
+      },
+      "OrderSyncResponse": {
+        "description": "What the console's *Sync orders* did, per connection (IMPLEMENTATION_PLAN T19.1, P-288).",
+        "properties": {
+          "orders": {
+            "description": "Active orders of every marketplace, as `GET /orders` returns them to an admin.",
+            "items": {
+              "$ref": "#/components/schemas/ShopeeOrderResponse"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "shopee": {
+            "description": "Whether the Shopee sync went through.",
+            "enum": [
+              "ok",
+              "failed"
+            ],
+            "title": "Shopee",
+            "type": "string"
+          },
+          "shopee_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The error code when `shopee` is `failed`: `shopee_fetch_failed` or `shopee_reauth_required`.",
+            "title": "Shopee Error"
+          },
+          "tiktok": {
+            "description": "The TikTok Shop / Tokopedia sync: `ok` ran; `shadow` ran in shadow mode (nothing shows in the lists); `recent` a run finished less than 30 s ago and went well; `running` one is running now; `off` the sync is switched off (`TIKTOK_SYNC`); `failed` this run, or the one less than 30 s ago, failed (see `tiktok.sync.failed` in the log).",
+            "enum": [
+              "ok",
+              "shadow",
+              "recent",
+              "running",
+              "off",
+              "failed"
+            ],
+            "title": "Tiktok",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shopee",
+          "tiktok"
+        ],
+        "title": "OrderSyncResponse",
         "type": "object"
       },
       "OrderTaskResponse": {
@@ -2102,6 +2161,102 @@
         "title": "ShopeeConfigUpdateRequest",
         "type": "object"
       },
+      "ShopeeConnectionStatus": {
+        "description": "Dev \u2192 Marketplaces (Shopee): what is connected and how long it lasts. Never a token.",
+        "properties": {
+          "access_days_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days (a fraction: 4 hours at most) the access token still works; the server renews it by itself. Unknown for tokens saved by hand.",
+            "title": "Access Days Left"
+          },
+          "authorization_days_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days until the seller must authorize again (GetShopInfo `expire_time`).",
+            "title": "Authorization Days Left"
+          },
+          "configured": {
+            "description": "`SHOPEE_URL`, `PARTNER_ID`, `PARTNER_KEY`, `SHOP_ID` set.",
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connected": {
+            "description": "An access and a refresh token are stored.",
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "reauth_required": {
+            "description": "The refresh token was refused: the sync stopped until the shop authorizes again.",
+            "title": "Reauth Required",
+            "type": "boolean"
+          },
+          "refresh_days_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days the refresh token still works (30 from when it was issued; each refresh issues a new one). Unknown for tokens saved by hand.",
+            "title": "Refresh Days Left"
+          },
+          "shop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Id"
+          },
+          "shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Name"
+          },
+          "shop_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Region"
+          }
+        },
+        "required": [
+          "configured",
+          "connected",
+          "reauth_required"
+        ],
+        "title": "ShopeeConnectionStatus",
+        "type": "object"
+      },
       "ShopeeIpStatus": {
         "description": "The server's IP as Shopee last saw it (T11.1, P-44). All null when Shopee never refused\nan IP. ``undeclared_since`` is set while Shopee refuses it (the console shows a warning).",
         "properties": {
@@ -2298,6 +2453,12 @@
       },
       "ShopeeOrderResponse": {
         "properties": {
+          "after_cutoff": {
+            "default": false,
+            "description": "`ready_at` (else `first_seen_at`) is at or after `ORDER_DAY_CUTOFF` (business time, default 17:00) on its day: the order is worked on the next day.",
+            "title": "After Cutoff",
+            "type": "boolean"
+          },
           "delivery_option": {
             "anyOf": [
               {
@@ -2327,6 +2488,19 @@
             ],
             "title": "Done At"
           },
+          "first_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When our sync first stored the order; empty for older orders.",
+            "title": "First Seen At"
+          },
           "info": {
             "items": {
               "$ref": "#/components/schemas/ShopeeOrderInfoResponse"
@@ -2340,6 +2514,19 @@
             },
             "title": "Item List",
             "type": "array"
+          },
+          "marketplace_created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the buyer placed the order, as the marketplace says.",
+            "title": "Marketplace Created At"
           },
           "order_sn": {
             "title": "Order Sn",
@@ -2356,11 +2543,37 @@
             ],
             "title": "Owner User"
           },
+          "paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the buyer paid; empty for cash on delivery.",
+            "title": "Paid At"
+          },
           "platform": {
             "default": "shopee",
             "description": "Where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`. Show an unfamiliar value as it is.",
             "title": "Platform",
             "type": "string"
+          },
+          "ready_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the order became processable (Shopee ready to ship, TikTok awaiting shipment): the console's *Our order created*. Set once.",
+            "title": "Ready At"
           },
           "recipient_address": {
             "anyOf": [
@@ -3076,6 +3289,171 @@
         "title": "TemporaryTokenResponse",
         "type": "object"
       },
+      "TikTokAuthLink": {
+        "properties": {
+          "expires_in": {
+            "description": "Seconds the `state` stays valid.",
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "url": {
+            "description": "The seller authorization link, with a one-time `state`.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_in"
+        ],
+        "title": "TikTokAuthLink",
+        "type": "object"
+      },
+      "TikTokConnectRequest": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole address TikTok sent the browser to (its `code` and `state` are read from it). Or give `code` and `state`.",
+            "title": "Address"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "dev_shop": {
+            "default": false,
+            "description": "The link came from a Development Shop's own console: it carries no `state` of ours, so none is checked (OPERATIONS).",
+            "title": "Dev Shop",
+            "type": "boolean"
+          },
+          "shop_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the seller authorized more than one shop.",
+            "title": "Shop Id"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "title": "TikTokConnectRequest",
+        "type": "object"
+      },
+      "TikTokConnectionStatus": {
+        "description": "Dev \u2192 Marketplaces (TikTok Shop / Tokopedia): what is connected. Never a token.",
+        "properties": {
+          "access_days_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days the access token still works; the server renews it by itself.",
+            "title": "Access Days Left"
+          },
+          "authorization_days_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days until the seller must authorize again (about 90 after it).",
+            "title": "Authorization Days Left"
+          },
+          "configured": {
+            "description": "`TIKTOK_APP_KEY` and the app secret are set.",
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "service_id_set": {
+            "description": "`TIKTOK_SERVICE_ID` is set (needed for our link).",
+            "title": "Service Id Set",
+            "type": "boolean"
+          },
+          "shop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Id"
+          },
+          "shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Name"
+          },
+          "shop_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Region"
+          }
+        },
+        "required": [
+          "configured",
+          "service_id_set",
+          "connected"
+        ],
+        "title": "TikTokConnectionStatus",
+        "type": "object"
+      },
       "Token": {
         "properties": {
           "access_token": {
@@ -3372,26 +3750,6 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/.well-known/jwks.json": {
-      "get": {
-        "description": "Returns public RSA keys used to verify Order Checker access tokens.",
-        "operationId": "jwks_endpoint__well_known_jwks_json_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get JSON Web Key Set",
-        "tags": [
-          "authentication"
-        ]
-      }
-    },
     "/admin/bom/headers": {
       "get": {
         "description": "Returns standard warehouse BOM headers and Shopee marketplace BOM headers.",
@@ -6336,6 +6694,44 @@
         ]
       }
     },
+    "/admin/orders/sync": {
+      "post": {
+        "description": "The console's *Sync orders*: runs the TikTok Shop / Tokopedia sync (unless it is off, already running, or a run finished in the last 30 seconds), then the Shopee sync with `refresh` (as `GET /orders?refresh=true`), and says what each did. A Shopee failure is reported in the answer (`shopee: failed` and its code), not as an error status, so the TikTok outcome still reaches the console; `orders` is then empty.",
+        "operationId": "sync_orders_admin_orders_sync_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderSyncResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sync every marketplace now",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
+        ]
+      }
+    },
     "/admin/orders/{order_sn}/reassign": {
       "post": {
         "description": "The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.",
@@ -6858,6 +7254,34 @@
           }
         ],
         "summary": "Unlock Shopee credentials",
+        "tags": [
+          "admin",
+          "shopee configuration"
+        ]
+      }
+    },
+    "/admin/shopee-connection": {
+      "get": {
+        "description": "The authorized shop (GetShopInfo, cached for a few hours) and how long the authorization and the tokens last. No unlock: no secret. A status read never refreshes a token; what Shopee cannot answer is null.",
+        "operationId": "shopee_connection_admin_shopee_connection_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopeeConnectionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Shopee connection",
         "tags": [
           "admin",
           "shopee configuration"
@@ -7877,6 +8301,170 @@
         ]
       }
     },
+    "/admin/tiktok-connection": {
+      "get": {
+        "description": "The connected shop and how long its authorization lasts. No unlock: no secret.",
+        "operationId": "tiktok_connection_admin_tiktok_connection_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TikTokConnectionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "TikTok Shop connection",
+        "tags": [
+          "admin",
+          "tiktok connection"
+        ]
+      }
+    },
+    "/admin/tiktok-connection/auth-link": {
+      "post": {
+        "description": "Our link with a one-time `state`, kept 30 minutes for this account. 409 `tiktok_service_id_missing` without `TIKTOK_SERVICE_ID`; 503 `tiktok_not_configured`.",
+        "operationId": "tiktok_auth_link_admin_tiktok_connection_auth_link_post",
+        "parameters": [
+          {
+            "description": "Token returned by POST /admin/shopee-config/unlock.",
+            "in": "header",
+            "name": "X-Config-Token",
+            "required": true,
+            "schema": {
+              "description": "Token returned by POST /admin/shopee-config/unlock.",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "X-Config-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TikTokAuthLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Configuration session invalid or expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "TikTok Shop seller authorization link",
+        "tags": [
+          "admin",
+          "tiktok connection"
+        ]
+      }
+    },
+    "/admin/tiktok-connection/connect": {
+      "post": {
+        "description": "Exchanges the `code` from TikTok's redirect and stores the shop, as `scripts.tiktok_connect` does. 400 `tiktok_code_missing`, `tiktok_state_mismatch` (not this account's link, used, or older than 30 minutes; start again), `tiktok_connect_failed` (TikTok refused: the code is used or expired, several shops without `shop_id`, \u2026). Audited.",
+        "operationId": "tiktok_connect_admin_tiktok_connection_connect_post",
+        "parameters": [
+          {
+            "description": "Token returned by POST /admin/shopee-config/unlock.",
+            "in": "header",
+            "name": "X-Config-Token",
+            "required": true,
+            "schema": {
+              "description": "Token returned by POST /admin/shopee-config/unlock.",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "X-Config-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TikTokConnectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TikTokConnectionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Configuration session invalid or expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Connect TikTok Shop with the seller's authorization",
+        "tags": [
+          "admin",
+          "tiktok connection"
+        ]
+      }
+    },
     "/admin/users": {
       "delete": {
         "description": "Deletes a client account and its refresh tokens and outbound scans. Its pick entries are deleted with their stock restored, and its claimed orders are released.",
@@ -8546,65 +9134,6 @@
         ]
       }
     },
-    "/orders": {
-      "get": {
-        "description": "Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.",
-        "operationId": "get_orders_orders_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "refresh",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Refresh",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ShopeeOrderResponse"
-                  },
-                  "title": "Response Get Orders Orders Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "description": "Invalid bearer token"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "502": {
-            "description": "Shopee request failed"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Synchronize active orders",
-        "tags": [
-          "Orders"
-        ]
-      }
-    },
     "/outbound/close": {
       "post": {
         "description": "Closes matching open scans and completes orders found by order or tracking number. Duplicate input values are counted once.",
@@ -8658,66 +9187,6 @@
         "summary": "Close an outbound period",
         "tags": [
           "outbound"
-        ]
-      }
-    },
-    "/shopee/orders": {
-      "get": {
-        "deprecated": true,
-        "description": "Old name of `/orders`. Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.",
-        "operationId": "old_get_orders_shopee_orders_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "refresh",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Refresh",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ShopeeOrderResponse"
-                  },
-                  "title": "Response Old Get Orders Shopee Orders Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "description": "Invalid bearer token"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "502": {
-            "description": "Shopee request failed"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Synchronize active orders",
-        "tags": [
-          "Orders"
         ]
       }
     },

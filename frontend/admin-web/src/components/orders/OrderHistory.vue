@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NAlert, NButton, NDatePicker, NEmpty, NInput, NRadioButton, NRadioGroup, NSelect, NSpin, NTag, NText } from 'naive-ui'
+import FrozenPage from '../FrozenPage.vue'
 import DayGroup from './DayGroup.vue'
 import HighlightText from './HighlightText.vue'
 import MarketplaceMark from './MarketplaceMark.vue'
@@ -189,55 +190,57 @@ const countText = computed(() => {
 </script>
 
 <template>
-  <div>
-    <NInput
-      ref="input"
-      v-model:value="query"
-      clearable
-      class="search"
-      :placeholder="t('history.search')"
-      :aria-label="t('history.searchLabel')"
-      :input-props="{ spellcheck: false, autocomplete: 'off' }"
-      @keydown.enter="applyNow"
-      @keydown.esc="clearSearch"
-      @clear="clearSearch"
-    />
-    <div class="filters">
-      <NRadioGroup v-model:value="view" size="small">
-        <NRadioButton value="days">{{ t('history.view.days') }}</NRadioButton>
-        <NRadioButton value="orders">{{ t('history.view.orders') }}</NRadioButton>
-        <NRadioButton value="scans">{{ t('history.view.scans') }}</NRadioButton>
-      </NRadioGroup>
-      <NDatePicker v-model:value="range" type="daterange" size="small" clearable :start-placeholder="t('history.from')" :end-placeholder="t('history.to')" style="max-width: 280px" />
-      <NButton size="small" text type="primary" @click="lastSevenDays">{{ t('history.last7') }}</NButton>
-      <NButton v-if="range" size="small" text type="primary" @click="range = null">{{ t('history.allDates') }}</NButton>
-      <NSelect
-        v-if="view === 'orders'"
-        v-model:value="platform"
-        size="small"
-        :options="platformOptions"
-        :placeholder="t('orders.filter.allMarketplaces')"
+  <FrozenPage nested data-testid="history-page">
+    <template #header>
+      <NInput
+        ref="input"
+        v-model:value="query"
         clearable
-        style="width: 180px"
-        data-test="history-marketplace"
+        class="search"
+        :placeholder="t('history.search')"
+        :aria-label="t('history.searchLabel')"
+        :input-props="{ spellcheck: false, autocomplete: 'off' }"
+        @keydown.enter="applyNow"
+        @keydown.esc="clearSearch"
+        @clear="clearSearch"
       />
-    </div>
-
-    <NAlert v-if="answer" :type="answer.done ? 'success' : 'info'" :show-icon="false" class="answer">
-      <div class="answer-row">
-        <span>{{ answer.text }}</span>
-        <NButton v-if="showDayButton" size="small" @click="showThisDay">{{ t('history.showDay') }}</NButton>
+      <div class="filters">
+        <NRadioGroup v-model:value="view" size="small">
+          <NRadioButton value="days">{{ t('history.view.days') }}</NRadioButton>
+          <NRadioButton value="orders">{{ t('history.view.orders') }}</NRadioButton>
+          <NRadioButton value="scans">{{ t('history.view.scans') }}</NRadioButton>
+        </NRadioGroup>
+        <NDatePicker v-model:value="range" type="daterange" size="small" clearable :start-placeholder="t('history.from')" :end-placeholder="t('history.to')" style="max-width: 280px" />
+        <NButton size="small" text type="primary" @click="lastSevenDays">{{ t('history.last7') }}</NButton>
+        <NButton v-if="range" size="small" text type="primary" @click="range = null">{{ t('history.allDates') }}</NButton>
+        <NSelect
+          v-if="view === 'orders'"
+          v-model:value="platform"
+          size="small"
+          :options="platformOptions"
+          :placeholder="t('orders.filter.allMarketplaces')"
+          clearable
+          style="width: 180px"
+          data-test="history-marketplace"
+        />
       </div>
-    </NAlert>
 
-    <NText depth="3" class="count">
-      {{ countText }}<template v-if="q">{{ t('history.withMatch') }}</template><template v-if="range">{{ t('history.inRange') }}</template>
-      <template v-if="outside">
-        {{ t('history.outside', { n: outside }) }}<NButton size="tiny" text type="primary" @click="range = null">{{ t('history.searchAll') }}</NButton>
-      </template>
-      <template v-if="applied && !q">{{ t('history.minChars', { n: MIN_SEARCH }) }}</template>
-      <template v-if="q">{{ t('history.buyerNote') }}</template>
-    </NText>
+      <NAlert v-if="answer" :type="answer.done ? 'success' : 'info'" :show-icon="false" class="answer">
+        <div class="answer-row">
+          <span>{{ answer.text }}</span>
+          <NButton v-if="showDayButton" size="small" @click="showThisDay">{{ t('history.showDay') }}</NButton>
+        </div>
+      </NAlert>
+
+      <NText depth="3" class="count">
+        {{ countText }}<template v-if="q">{{ t('history.withMatch') }}</template><template v-if="range">{{ t('history.inRange') }}</template>
+        <template v-if="outside">
+          {{ t('history.outside', { n: outside }) }}<NButton size="tiny" text type="primary" @click="range = null">{{ t('history.searchAll') }}</NButton>
+        </template>
+        <template v-if="applied && !q">{{ t('history.minChars', { n: MIN_SEARCH }) }}</template>
+        <template v-if="q">{{ t('history.buyerNote') }}</template>
+      </NText>
+    </template>
 
     <NAlert v-if="current.error.value" type="error">{{ current.error.value }}</NAlert>
     <NSpin v-else-if="current.loading.value && !current.items.value.length" style="display: block; margin: 32px auto" />
@@ -270,10 +273,12 @@ const countText = computed(() => {
       </div>
     </template>
 
-    <div v-if="current.items.value.length < current.total.value" style="text-align: center; margin: 12px 0">
-      <NButton :loading="current.loading.value" @click="current.more()">{{ t('history.more', { n: current.total.value - current.items.value.length }) }}</NButton>
-    </div>
-  </div>
+    <template v-if="current.items.value.length < current.total.value" #footer>
+      <div style="text-align: center">
+        <NButton :loading="current.loading.value" data-testid="history-more" @click="current.more()">{{ t('history.more', { n: current.total.value - current.items.value.length }) }}</NButton>
+      </div>
+    </template>
+  </FrozenPage>
 </template>
 
 <style scoped>
@@ -302,7 +307,7 @@ const countText = computed(() => {
 }
 .count {
   display: block;
-  font-size: 13px;
+  font-size: calc(13px * var(--oc-scale, 1));
   margin-bottom: 8px;
 }
 .row {
@@ -312,10 +317,10 @@ const countText = computed(() => {
   gap: 4px 12px;
   padding: 8px 4px;
   border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
-  font-size: 14px;
+  font-size: calc(14px * var(--oc-scale, 1));
 }
 .meta {
-  font-size: 12px;
+  font-size: calc(12px * var(--oc-scale, 1));
 }
 .mono {
   font-family: ui-monospace, monospace;

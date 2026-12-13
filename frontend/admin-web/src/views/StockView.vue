@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
 import { computed, h, ref, watch } from 'vue'
 import {
   NButton,
@@ -52,7 +53,10 @@ useOrders().start() // "needed by" on the item card
 const mobile = useIsMobile()
 const message = useMessage()
 
-const tab = ref<'stock' | 'unrecorded' | 'changes'>('stock')
+type StockTab = 'stock' | 'unrecorded' | 'changes'
+// `?tab=unrecorded` opens a tab directly (WMS's overview links to *To record*, step 20).
+const askedTab = useRoute()?.query.tab // no router in some tests
+const tab = ref<StockTab>(askedTab === 'unrecorded' || askedTab === 'changes' ? askedTab : 'stock')
 const query = ref('')
 const zero = ref(false)
 const noLocation = ref(false)
@@ -183,10 +187,11 @@ function openBin(location: string) {
   selectLocations([location])
 }
 
-// Desktop Stock tab: the page fills the window and never scrolls as a whole. The tabs, the
+// Desktop: the page fills the window and never scrolls as a whole, on every tab. The tabs, the
 // toolbar and the table header stay put, the table body scrolls with its pagination pinned
-// below, and the open map takes 30 % of the window height under it.
-const fill = computed(() => !mobile.value && tab.value === 'stock')
+// below, and on the Stock tab the open map takes 30 % of the window height under it. The other
+// tabs are nested frozen pages (FrozenPage), filling the pane.
+const fill = computed(() => !mobile.value)
 const pageEl = ref<HTMLElement | null>(null)
 const fillHeight = useFillHeight(pageEl, fill)
 const theme = useThemeVars()
@@ -253,7 +258,7 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
               :max-tag-count="1"
               size="small"
               :placeholder="t('stock.col.location')"
-              style="width: 220px"
+              style="width: calc(220px * var(--oc-scale, 1))"
               data-testid="location-filter"
               @update:value="onFilterLocations"
             />
@@ -405,10 +410,10 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
   position: sticky;
   /* The shell pads the content by 12 px on a phone (AppShell), and sticky stops at the
      padding: reach over it so no card shows between the app bar and the toolbar. */
-  top: -12px;
+  top: calc(-1 * var(--oc-pad-phone, 12px));
   z-index: 5;
-  padding: 18px 0 6px;
-  margin-top: -12px;
+  padding: calc(var(--oc-pad-phone, 12px) + 6px) 0 6px;
+  margin-top: calc(-1 * var(--oc-pad-phone, 12px));
   background: var(--oc-page-bg);
 }
 /* Room under the cards for the bottom panel. Not `.panel`: that is the panel's own class, and
@@ -423,7 +428,7 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
   bottom: 0;
   height: 50vh;
   overflow: auto;
-  padding: 4px 16px 16px;
+  padding: calc(4px * var(--oc-scale, 1)) calc(16px * var(--oc-scale, 1)) calc(16px * var(--oc-scale, 1));
   background: var(--n-color, var(--card-color, #fff));
   border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.4));
   box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.15);
@@ -441,18 +446,18 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
 }
 .page.split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) calc(320px * var(--oc-scale, 1));
+  gap: calc(20px * var(--oc-scale, 1));
 }
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .barcode {
-  margin: 6px 0;
+  margin: calc(6px * var(--oc-scale, 1)) 0;
 }
 .side {
   position: sticky;
@@ -461,10 +466,10 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
   max-height: 100vh;
   overflow: auto;
   border-left: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
-  padding-left: 16px;
+  padding-left: calc(16px * var(--oc-scale, 1));
 }
 .mcard {
-  padding: 10px 0;
+  padding: calc(10px * var(--oc-scale, 1)) 0;
   border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
   display: flex;
   flex-direction: column;

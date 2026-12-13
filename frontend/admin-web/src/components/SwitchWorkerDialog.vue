@@ -65,7 +65,7 @@ async function onSubmit() {
     <template v-if="device">
       <NInput ref="search" v-model:value="query" :placeholder="t('device.switchDialog.search')" clearable />
       <div class="list" role="listbox" :aria-label="t('nav.workers')">
-        <NEmpty v-if="rows.length === 0" :description="t(query ? 'device.switchDialog.noMatch' : 'device.switchDialog.noWorkers')" size="small" style="margin: 12px 0" />
+        <NEmpty v-if="rows.length === 0" :description="t(query ? 'device.switchDialog.noMatch' : 'device.switchDialog.noWorkers')" size="small" style="margin: calc(12px * var(--oc-scale, 1)) 0" />
         <button
           v-for="r in rows"
           :key="r.username"
@@ -82,15 +82,15 @@ async function onSubmit() {
           </span>
         </button>
       </div>
-      <NRadioGroup v-model:value="mode" style="margin-top: 12px">
+      <NRadioGroup v-model:value="mode" style="margin-top: calc(12px * var(--oc-scale, 1))">
         <NSpace vertical :size="4">
           <NRadio value="direct" :disabled="!directAllowed(device)">{{ t('device.switchDialog.direct') }}</NRadio>
-          <NText v-if="!directAllowed(device)" depth="3" style="margin-left: 24px">{{ t('device.switchDialog.approveFirst') }}</NText>
+          <NText v-if="!directAllowed(device)" depth="3" style="margin-left: calc(24px * var(--oc-scale, 1))">{{ t('device.switchDialog.approveFirst') }}</NText>
           <NRadio value="preselect">{{ t('device.switchDialog.preselect') }}</NRadio>
         </NSpace>
       </NRadioGroup>
-      <NText tag="p" style="margin: 12px 0 0" data-test="summary">{{ summary }}</NText>
-      <NAlert v-if="error" type="error" style="margin-top: 12px">{{ error }}</NAlert>
+      <NText tag="p" style="margin: calc(12px * var(--oc-scale, 1)) 0 0" data-test="summary">{{ summary }}</NText>
+      <NAlert v-if="error" type="error" style="margin-top: calc(12px * var(--oc-scale, 1))">{{ error }}</NAlert>
     </template>
     <template #footer>
       <NSpace justify="end">
@@ -103,8 +103,8 @@ async function onSubmit() {
 
 <style scoped>
 .list {
-  margin-top: 8px;
-  max-height: 260px;
+  margin-top: calc(8px * var(--oc-scale, 1));
+  max-height: calc(260px * var(--oc-scale, 1));
   overflow-y: auto;
   border: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.3));
   border-radius: 4px;
@@ -114,8 +114,8 @@ async function onSubmit() {
   width: 100%;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: calc(8px * var(--oc-scale, 1));
+  padding: calc(8px * var(--oc-scale, 1)) calc(10px * var(--oc-scale, 1));
   background: none;
   border: none;
   color: inherit;
@@ -129,7 +129,7 @@ async function onSubmit() {
 }
 .tags {
   display: flex;
-  gap: 4px;
+  gap: calc(4px * var(--oc-scale, 1));
   flex-wrap: wrap;
   justify-content: flex-end;
 }

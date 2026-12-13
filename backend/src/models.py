@@ -504,6 +504,12 @@ class MarketplaceOrder(Base):
     shipping_carrier: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     done: Mapped[bool] = mapped_column(Boolean, default=False)
     done_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Order times (T19.3, P-290; src/services/order_times.py): the marketplace's, our first
+    # sight, and when the order became processable (set once).
+    marketplace_created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    paid_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    first_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    ready_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     owner: Mapped[Optional["User"]] = relationship("User", back_populates="orders")
     # Sorted, so "the first line" is the same on every read (BOM_RESOLUTION_TEST_REVIEW Q7).
@@ -637,16 +643,28 @@ class OutboundTag(Base):
 
 
 class PickItemEntry(Base):
-    """A picked quantity of one SKU. ``order_sn`` set: an order pick. ``task_line_id`` set: a
-    task pick (V2_TASKS_DELTA T2), never shown as unassigned and never in a v1 or order payload.
-    Neither: a v1 unassigned pick. Only a task pick can lose its owner (a deleted worker, P-32):
-    the task owns its picks (T12)."""
+    """A picked quantity of one SKU: of an order (``order_sn``, one line per order and SKU) or of
+    a task line (``task_line_id``, V2_TASKS_DELTA T2; never in an order payload), never both or
+    neither (T21.3: v1's pool of unassigned picks is gone). Only a task pick can lose its owner
+    (a deleted worker, P-32): the task owns its picks (T12)."""
 
     __tablename__ = "pick_item_entries"
     __table_args__ = (
         CheckConstraint(
             "owner_user IS NOT NULL OR task_line_id IS NOT NULL",
             name="ck_pick_item_entries_owner",
+        ),
+        CheckConstraint(
+            "(order_sn IS NULL) <> (task_line_id IS NULL)",
+            name="ck_pick_item_entries_target",
+        ),
+        Index(
+            "uq_pick_item_entries_order_sku",
+            "order_sn",
+            "sku",
+            unique=True,
+            postgresql_where=text("order_sn IS NOT NULL"),
+            sqlite_where=text("order_sn IS NOT NULL"),
         ),
         {"schema": "orders"},
     )
@@ -1340,6 +1358,26 @@ class ShopeeOrderResponse(BaseModel):
     item_list: List[ShopeeOrderItemBOMResponse] = Field(default_factory=list)
     recipient_address: Optional[ShopeeOrderRecipientResponse] = None
     info: List[ShopeeOrderInfoResponse] = Field(default_factory=list)
+    # Order times (T19.3, P-290, P-292). Additive: the operator app ignores them.
+    marketplace_created_at: Optional[UTCDateTime] = Field(
+        None, description="When the buyer placed the order, as the marketplace says."
+    )
+    paid_at: Optional[UTCDateTime] = Field(
+        None, description="When the buyer paid; empty for cash on delivery."
+    )
+    first_seen_at: Optional[UTCDateTime] = Field(
+        None, description="When our sync first stored the order; empty for older orders."
+    )
+    ready_at: Optional[UTCDateTime] = Field(
+        None,
+        description="When the order became processable (Shopee ready to ship, TikTok awaiting "
+        "shipment): the console's *Our order created*. Set once.",
+    )
+    after_cutoff: bool = Field(
+        False,
+        description="`ready_at` (else `first_seen_at`) is at or after `ORDER_DAY_CUTOFF` "
+        "(business time, default 17:00) on its day: the order is worked on the next day.",
+    )
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -1357,6 +1395,75 @@ class ShopeeOrderResponse(BaseModel):
 class ShopeeConfigUnlockRequest(BaseModel):
     password: str = Field(
         min_length=1, max_length=256, description="Current administrator password."
+    )
+
+
+class ShopeeConnectionStatus(BaseModel):
+    """Dev → Marketplaces (Shopee): what is connected and how long it lasts. Never a token."""
+
+    configured: bool = Field(
+        description="`SHOPEE_URL`, `PARTNER_ID`, `PARTNER_KEY`, `SHOP_ID` set."
+    )
+    connected: bool = Field(description="An access and a refresh token are stored.")
+    reauth_required: bool = Field(
+        description="The refresh token was refused: the sync stopped until the shop authorizes again."
+    )
+    shop_id: Optional[str] = None
+    shop_name: Optional[str] = None
+    shop_region: Optional[str] = None
+    authorization_days_left: Optional[float] = Field(
+        None, description="Days until the seller must authorize again (GetShopInfo `expire_time`)."
+    )
+    refresh_days_left: Optional[float] = Field(
+        None,
+        description="Days the refresh token still works (30 from when it was issued; each "
+        "refresh issues a new one). Unknown for tokens saved by hand.",
+    )
+    access_days_left: Optional[float] = Field(
+        None,
+        description="Days (a fraction: 4 hours at most) the access token still works; the "
+        "server renews it by itself. Unknown for tokens saved by hand.",
+    )
+
+
+class TikTokConnectionStatus(BaseModel):
+    """Dev → Marketplaces (TikTok Shop / Tokopedia): what is connected. Never a token."""
+
+    configured: bool = Field(description="`TIKTOK_APP_KEY` and the app secret are set.")
+    service_id_set: bool = Field(description="`TIKTOK_SERVICE_ID` is set (needed for our link).")
+    connected: bool
+    shop_id: Optional[str] = None
+    shop_name: Optional[str] = None
+    shop_region: Optional[str] = None
+    access_days_left: Optional[float] = Field(
+        None, description="Days the access token still works; the server renews it by itself."
+    )
+    authorization_days_left: Optional[float] = Field(
+        None, description="Days until the seller must authorize again (about 90 after it)."
+    )
+
+
+class TikTokAuthLink(BaseModel):
+    url: str = Field(description="The seller authorization link, with a one-time `state`.")
+    expires_in: int = Field(description="Seconds the `state` stays valid.")
+
+
+class TikTokConnectRequest(BaseModel):
+    address: Optional[str] = Field(
+        None,
+        max_length=4096,
+        description="The whole address TikTok sent the browser to (its `code` and `state` are "
+        "read from it). Or give `code` and `state`.",
+    )
+    code: Optional[str] = Field(None, max_length=1024)
+    state: Optional[str] = Field(None, max_length=256)
+    shop_id: Optional[str] = Field(
+        None, max_length=64, description="When the seller authorized more than one shop."
+    )
+    dev_shop: bool = Field(
+        False,
+        description="The link came from a Development Shop's own console: it carries no `state` "
+        "of ours, so none is checked (OPERATIONS).",
     )
 
 
@@ -1888,6 +1995,32 @@ class OrderHolderResponse(BaseModel):
     previous_owner: Optional[str] = None
 
 
+class OrderSyncResponse(BaseModel):
+    """What the console's *Sync orders* did, per connection (IMPLEMENTATION_PLAN T19.1, P-288)."""
+
+    shopee: Literal["ok", "failed"] = Field(description="Whether the Shopee sync went through.")
+    shopee_error: Optional[str] = Field(
+        None,
+        description=(
+            "The error code when `shopee` is `failed`: `shopee_fetch_failed` or "
+            "`shopee_reauth_required`."
+        ),
+    )
+    tiktok: Literal["ok", "shadow", "recent", "running", "off", "failed"] = Field(
+        description=(
+            "The TikTok Shop / Tokopedia sync: `ok` ran; `shadow` ran in shadow mode (nothing "
+            "shows in the lists); `recent` a run finished less than 30 s ago and went well; "
+            "`running` one is running now; `off` the sync is switched off (`TIKTOK_SYNC`); "
+            "`failed` this run, or the one less than 30 s ago, failed (see `tiktok.sync.failed` "
+            "in the log)."
+        )
+    )
+    orders: List[ShopeeOrderResponse] = Field(
+        default_factory=list,
+        description="Active orders of every marketplace, as `GET /orders` returns them to an admin.",
+    )
+
+
 class OrderReassignRequest(BaseModel):
     username: Username
 
@@ -1928,6 +2061,10 @@ class ShpOrderDetails(BaseModel):
     package_list: List[ODPackageList]
     split_up: bool
     recipient_address: ODRecipientAddress
+    # Unix seconds (T19.3): create_time comes by default, pay_time when asked for; 0 or absent
+    # when there is none (COD has no pay_time).
+    create_time: Optional[int] = None
+    pay_time: Optional[int] = None
 
 
 class ShpOrderListItem(BaseModel):
@@ -2010,3 +2147,13 @@ class ShopeeResponse(BaseModel):
     request_id: str
     response: Optional[PayloadType] = None
     warning: Optional[str] = None
+
+
+class ShopeeShopInfo(ShopeeResponse):
+    """GetShopInfo (`/api/v2/shop/get_shop_info`): its fields are top-level, not in `response`.
+    Only what Dev → Marketplaces shows is kept."""
+
+    shop_name: Optional[str] = None
+    region: Optional[str] = None
+    auth_time: Optional[int] = None
+    expire_time: Optional[int] = Field(None, description="When the authorization ends (epoch s).")

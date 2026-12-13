@@ -54,7 +54,7 @@ one-line pointer here.
 ### Read first
 
 1. `KNOWN_LIMITATIONS.md`, especially #6 (never read, grep or print active `.env` files; only
-   `*.env.example`) and #8 (operator client contract v1 is frozen: additive changes only).
+   `*.env.example`) and #8 (operator client contract v2: additive changes only).
 2. `docs/SYSTEM_REFERENCE.md` for current behaviour, §15 for the change checklist.
 3. Task-specific guides via `docs/PROJECT.md`. `docs/archive/` is history, not current state.
 
@@ -67,10 +67,10 @@ released and deployed; device day 2 ran on 2026-12-06 and is closed. The Shopee 
 reconciliation (step 16) went out in v0.10.0 and the console Finder tray (step 17) in v0.11.0;
 v0.11.1 (deployed) fixes its nginx `/v2` proxy and the tunnel address; the map defects found
 on it are fixed in #74. The tray's UX acceptance is open (TODO.md §5). **v3 = v1.0.0** (step 18,
-Tokopedia and TikTok Shop orders, #75, plus #74) is merged to `dev` and in release
-(`release/v1.0.0`, TODO.md §1); its staged switch-on waits for the maintainer (DEPLOY_RUNBOOK
-"v1.0.0 (v3)"). v1 is out of use and is removed after the v3
-release. New features are normal features of the current version: no `V2_` prefix.
+Tokopedia and TikTok Shop orders) is deployed and switched on (2026-12-13). Steps 19–20 and
+**step 21, the v1 clean-up** (accepted 2026-12-13, #84) go out together as **v2.0.0** (TODO.md §1):
+the root operator routes, the Flutter apps and contract v1 are gone, the console is at `/`. Only
+T21.5 (the old "shopee" order names) is left, pinned at the top of TODO.md. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
 
@@ -83,18 +83,19 @@ release. New features are normal features of the current version: no `V2_` prefi
   work is done. Before removing, check `git status --ignored` in it and ask peer sessions, since
   ignored files (`.env`, `node_modules`, local data) are lost with it.
 - Ask before adding a runtime dependency, dropping a table or column, or changing anything the
-  operator client calls (`backend/tests/contracts/client_v1.json` must stay unchanged or grow
+  operator client calls (`backend/tests/contracts/client_v2.json` must stay unchanged or grow
   additively).
 - The console (`frontend/admin-web`) is used on desktop **and** on phones: every console screen
   needs both layouts (below 768 px: cards and stacked controls, not a squeezed table) and is
-  checked at both widths before it is done (`docs/UX.md` §1.3).
+  checked at both widths before it is done (`docs/UX.md` §1.3). A page or tab with a list freezes
+  its header, footer and table header row (`components/FrozenPage.vue`, `docs/UX.md` §1.3).
 - Every Android screen is checked at the MT67's size (480×800 at 240 dpi, an AVD with
   `hw.mainKeys=no`; `docs/TESTING.md`) before it is done.
 - Every fix comes with a test that fails without it. Stock logic is tested in both
   `STOCK_LOCATION_MODE`s.
 - Definition of done: Ruff clean (lint and format), `ty check` clean, full pytest including PostgreSQL integration tests, the
-  migration gate when migrations change, `flutter analyze && flutter test` in each touched app,
-  docs updated in the same change (`docs/TESTING.md` has the commands).
+  migration gate when migrations change, the console's and the Android app's checks when
+  touched, docs updated in the same change (`docs/TESTING.md` has the commands).
 - `TODO.md` holds only pending work (not done, not accepted, or not decided). When a task adds
   or touches an item there: once it is done, ticked and decided, remove it from `TODO.md`
   instead of leaving it ticked, and close it out where it was decided (tracker row, delta
@@ -116,7 +117,7 @@ release. New features are normal features of the current version: no `V2_` prefi
   `docs/archive/IMPLEMENTATION_PLAN_ARCHIVE_<YYYY-MM-DD>.md` (today's file: create it with a
   banner, a row in `docs/archive/README.md` and in the plan's §4, or append to it); when a
   step's last task leaves, its intro and P-* defaults go too (plan §1.4). Ids are never reused:
-  an old "T6.14" or "P-56" is found in the archives. Next step 19, next default P-287.
+  an old "T6.14" or "P-56" is found in the archives. Next step 22, next default P-304.
 
 ### Planning flow for a milestone
 
@@ -153,5 +154,5 @@ Follow it for any multi-step change.
 - Backend tests that fail only in the main checkout (for example `test_stock_queries.py`'s
   single-location cases) are usually the maintainer's local `.env` leaking in. Re-run them from
   a clean `git worktree` before treating them as real (`docs/TESTING.md`).
-- The admin web image is built from `frontend/admin/Dockerfile`; check nginx changes with
+- The admin web image (the console at `/`) is built from `frontend/admin/Dockerfile`; check nginx changes with
   `nginx -t` in an `nginx:alpine` container after the template's envsubst step.

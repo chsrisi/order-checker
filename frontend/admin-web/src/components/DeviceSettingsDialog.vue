@@ -48,7 +48,7 @@ async function onSubmit() {
     style="width: min(480px, calc(100vw - 32px))"
     @update:show="(open: boolean) => !open && emit('close')"
   >
-    <NText depth="3" tag="p" style="margin: 0 0 12px">{{ t('device.settings.intro') }}</NText>
+    <NText depth="3" tag="p" style="margin: 0 0 calc(12px * var(--oc-scale, 1))">{{ t('device.settings.intro') }}</NText>
     <NForm label-placement="top" @submit.prevent="onSubmit">
       <NFormItem :label="t('device.settings.primary')">
         <NInput v-model:value="form.primary" placeholder="https://api.example.com" data-test="primary" />
@@ -56,7 +56,7 @@ async function onSubmit() {
       <NFormItem :label="t('device.settings.fallback')">
         <NInput v-model:value="form.fallback" placeholder="http://192.168.1.50:8000" data-test="fallback" />
       </NFormItem>
-      <NText depth="3" tag="p" style="margin: -8px 0 12px">{{ t('device.settings.profileNote') }}</NText>
+      <NText depth="3" tag="p" style="margin: calc(-8px * var(--oc-scale, 1)) 0 calc(12px * var(--oc-scale, 1))">{{ t('device.settings.profileNote') }}</NText>
       <NFormItem :label="t('device.settings.scanInput')">
         <NRadioGroup v-model:value="form.scanInput">
           <NRadioButton value="default">{{ t('device.settings.deviceDecides') }}</NRadioButton>
@@ -77,7 +77,7 @@ async function onSubmit() {
           <NRadioButton value="off">{{ t('device.settings.mapOff') }}</NRadioButton>
         </NRadioGroup>
       </NFormItem>
-      <NText depth="3" tag="p" style="margin: -8px 0 12px">{{ t('device.settings.mapNote') }}</NText>
+      <NText depth="3" tag="p" style="margin: calc(-8px * var(--oc-scale, 1)) 0 calc(12px * var(--oc-scale, 1))">{{ t('device.settings.mapNote') }}</NText>
     </NForm>
     <NAlert v-if="error" type="error">{{ error }}</NAlert>
     <template #footer>

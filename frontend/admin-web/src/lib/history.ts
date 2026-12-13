@@ -28,7 +28,7 @@ export function matchScan(scan: Outbound, query: string): boolean {
 
 export interface DayPairs {
   rows: Array<{ order: Order; scans: Outbound[] }>
-  /** Scans of the day that match no completed order (most often a Tokopedia package). */
+  /** Scans of the day that match no completed order (not synced yet, a return, a typo). */
   strays: Outbound[]
 }
 

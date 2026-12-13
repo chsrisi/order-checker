@@ -296,3 +296,64 @@ async def test_a_scanned_tiktok_order_is_fetched_stored_and_claimed(
     with pg_session_factory() as db:
         order = db.get(MarketplaceOrder, TT)
         assert (order.owner_user, order.source, order.platform) == ("alice", "tiktok", "tokopedia")
+
+
+# --- order times (T19.3, P-290; delta round 5) ------------------------------------------------
+
+CREATE, PAID = 1797063564, 1797063597
+HOLD_END = PAID + 502
+
+
+def test_tiktok_ready_at_is_the_update_that_ended_the_hold_and_stays(pg_session_factory):
+    now = datetime(2026, 12, 12, 8, 30, tzinfo=UTC)
+    store(tt(create_time=CREATE, paid_time=PAID, update_time=HOLD_END), now=now)
+    with pg_session_factory() as db:
+        order = db.get(MarketplaceOrder, TT)
+        assert order is not None
+        assert order.marketplace_created_at == datetime.fromtimestamp(CREATE, UTC)
+        assert order.paid_at == datetime.fromtimestamp(PAID, UTC)
+        assert order.ready_at == datetime.fromtimestamp(HOLD_END, UTC)
+        assert order.first_seen_at == now
+    # shipped later: a new update_time, ready_at stays
+    store(
+        tt("AWAITING_COLLECTION", create_time=CREATE, paid_time=PAID, update_time=HOLD_END + 9000)
+    )
+    with pg_session_factory() as db:
+        order = db.get(MarketplaceOrder, TT)
+        assert order is not None
+        assert order.ready_at == datetime.fromtimestamp(HOLD_END, UTC)
+        assert order.first_seen_at == now
+
+
+def test_tiktok_cod_and_an_order_first_seen_later(pg_session_factory):
+    cod = "579000000000000002"
+    late = "579000000000000003"
+    store(
+        tt(order_id=cod, create_time=CREATE, update_time=CREATE + 507),
+        tt(
+            "AWAITING_COLLECTION",
+            order_id=late,
+            create_time=CREATE,
+            paid_time=PAID,
+            update_time=PAID + 9000,
+        ),
+    )
+    with pg_session_factory() as db:
+        cod_row = db.get(MarketplaceOrder, cod)
+        late_row = db.get(MarketplaceOrder, late)
+        assert cod_row is not None and late_row is not None
+        assert cod_row.paid_at is None
+        assert cod_row.ready_at == datetime.fromtimestamp(CREATE + 507, UTC)
+        assert late_row.ready_at == datetime.fromtimestamp(PAID, UTC)
+
+
+def test_the_payload_carries_the_times_and_the_cutoff_flag(pg_session_factory):
+    # 17:29:59 WIB: after the 17:00 cut-off
+    store(tt(create_time=1797071388, paid_time=1797071399, update_time=1797071399 + 502))
+    with pg_session_factory() as db:
+        order = db.get(MarketplaceOrder, TT)
+        assert order is not None
+        [payload] = build_order_responses(db, [order])
+    assert payload.ready_at == datetime.fromtimestamp(1797071399 + 502, UTC)
+    assert payload.paid_at is not None and payload.first_seen_at is not None
+    assert payload.after_cutoff is True

@@ -25,7 +25,7 @@ const swType = computed(() => (sw.value?.kind === 'collected' ? 'success' : sw.v
     <template #header-extra>
       <NTag :type="statusType" size="small">{{ deviceStatusLabel(device.status) }}</NTag>
       <NDropdown v-if="actions.menu.length" trigger="click" :options="actions.menu" @select="(key: DeviceAction) => emit('action', key)">
-        <NButton size="small" quaternary :aria-label="t('device.actions')" style="margin-left: 4px">⋯</NButton>
+        <NButton size="small" quaternary :aria-label="t('device.actions')" style="margin-left: calc(4px * var(--oc-scale, 1))">⋯</NButton>
       </NDropdown>
     </template>
     <div class="rows">
@@ -66,6 +66,6 @@ const swType = computed(() => (sw.value?.kind === 'collected' ? 'success' : sw.v
 <style scoped>
 .rows {
   display: grid;
-  gap: 4px;
+  gap: calc(4px * var(--oc-scale, 1));
 }
 </style>

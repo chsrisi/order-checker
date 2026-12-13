@@ -18,14 +18,14 @@ schemas.
 
 ### Client contracts and OpenAPI exports
 
-- **Contract v1** (frozen, root routes): `tests/test_client_contract_v1.py`, snapshot
-  `tests/contracts/client_v1.json`, plus `tests/test_ws_contract_v1.py`. Additive changes only;
-  never regenerate the snapshot to make a breaking change pass.
-- **Contract v2** (`/v2`, not frozen): `tests/test_client_contract_v2.py`, snapshot
-  `tests/contracts/client_v2.json`. Changes must be deliberate and coordinated with an app
-  release: a non-additive change fails until the snapshot is regenerated, and the snapshot must
-  list exactly `CLIENT_V2_OPERATIONS`.
-- Both use `tests/contract_harness.py` (`build_contract(app, operations)`, `diff_contract`).
+- **Contract v2** (`/v2`, the operator app; only grows, KNOWN_LIMITATIONS #8):
+  `tests/test_client_contract_v2.py`, snapshot `tests/contracts/client_v2.json`, plus
+  `tests/test_ws_contract_v2.py`. A non-additive change fails until the snapshot is regenerated,
+  and the snapshot must list exactly `CLIENT_V2_OPERATIONS`; never regenerate it to make a
+  breaking change pass without an app plan. It uses `tests/contract_harness.py`.
+- **Root routes** (the console, P-299): `tests/test_v2_routes.py` pins them and checks that the
+  removed contract v1 routes answer 404; `tests/test_ws_console.py` guards `/ws`. (Contract v1
+  and its tests were removed in 2.0.0, T21.1.)
 - **OpenAPI exports** `backend/openapi/v2.json` and `backend/openapi/admin.json` are the sources
   for the generated Kotlin and TypeScript types. `tests/test_openapi_exports.py` fails when they
   differ from `app.openapi()`.
@@ -116,13 +116,6 @@ To inspect HTML coverage:
 uv run python -m pytest --cov-report=html
 ```
 
-Flutter checks run separately:
-
-```bash
-cd frontend/client && flutter analyze && flutter test
-cd frontend/admin && flutter analyze && flutter test
-```
-
 Android operator app v2 (`frontend/client-android`, needs a JDK 17+ and the Android SDK with
 platform 37.2; Android Studio's bundled JBR works as `JAVA_HOME`):
 
@@ -185,8 +178,8 @@ diagnostics, which is why Dependabot proposes it in a PR of its own.
 
 ## Release gate
 
-Before release, run Python compilation, Ruff, backend tests with coverage, both
-Flutter analyzers/tests, Compose validation, migrations against a disposable
+Before release, run Python compilation, Ruff, backend tests with coverage, the console and
+Android checks, Compose validation, migrations against a disposable
 PostgreSQL database, and a manual login/sync/claim/pick/scan/close smoke flow.
 
 ## Synthetic data
@@ -212,14 +205,13 @@ add security scans, `ty`, the format check, console lint and a manual integratio
 | `migrations` | `backend/scripts/ci_migration_gate.sh`: empty → head, and previous `v*` tag → head |
 | `android (client-android)` | Gradle `lint`, unit tests, debug build, unsigned release build |
 | `admin-web (Vue console)` | ESLint (`npm run lint`), API types in sync with `admin.json`, `vue-tsc`, Vitest, Vite build |
-| `flutter (client/admin)` | `flutter analyze` and `flutter test` (with `.env` copied from `.env.example`). Frozen v1 apps: not path-filtered, **not part of `ci-ok`** (CI_HARDENING_DELTA CQ4) |
 | `security (gitleaks)` | Secret scan, redacted: a PR's own commits; pushes and manual runs the full history. Config `.gitleaks.toml` (default rules; `docs/external/` allowlisted: vendor doc examples) |
-| `security (semgrep)` | SAST, `p/default`. Ignored paths in `.semgrepignore` (generated code, tests, archive, vendor docs, the v1 Flutter code). A false positive gets an inline `nosemgrep: <rule-id>` comment with the reason; in HTML/XML/Vue templates the comment must start with `nosemgrep`. Markdown in `docs/` is scanned too: a literal WebSocket URL scheme without TLS (`ws` followed by `://`) fails `detect-insecure-websocket`, so write it as "`http` → `ws`" |
+| `security (semgrep)` | SAST, `p/default`. Ignored paths in `.semgrepignore` (generated code, tests, archive, vendor docs). A false positive gets an inline `nosemgrep: <rule-id>` comment with the reason; in HTML/XML/Vue templates the comment must start with `nosemgrep`. Markdown in `docs/` is scanned too: a literal WebSocket URL scheme without TLS (`ws` followed by `://`) fails `detect-insecure-websocket`, so write it as "`http` → `ws`" |
 | `security (pip-audit)` | Backend runtime dependencies from `uv.lock` (`uv export`, then `pip-audit --disable-pip --no-deps`) |
 | `security (npm audit)` | Console runtime dependencies, fails on high or critical |
 | `security (dependency review)` | PRs only: dependencies the PR adds or changes, fails on high (needs the dependency graph, on since 2026-12-05) |
-| `integration (API smoke)` | **Manual only:** *Run workflow* on the Actions tab, or the label `run-integration` on a PR. PostgreSQL + Redis services, migrations, Uvicorn from the checkout (random admin password per run, auto-sync off, no Shopee credentials), then `pytest -m smoke` (`backend/tests/smoke/`): `/meta`, `/v2/meta`, JWKS, 401 without a token and with a wrong password, one admin read per console area. Not part of `ci-ok` |
-| `ci-ok` | Passes when every job above except `flutter` and `integration` passed or was skipped (path filter, or dependency review outside PRs), and `changes` itself passed. The one check to require (CQ5) |
+| `integration (API smoke)` | **Manual only:** *Run workflow* on the Actions tab, or the label `run-integration` on a PR. PostgreSQL + Redis services, migrations, Uvicorn from the checkout (random admin password per run, auto-sync off, no Shopee credentials), then `pytest -m smoke` (`backend/tests/smoke/`): `/meta`, `/v2/meta`, 401 without a token and with a wrong password, one admin read per console area. Not part of `ci-ok` |
+| `ci-ok` | Passes when every job above except `integration` passed or was skipped (path filter, or dependency review outside PRs), and `changes` itself passed. The one check to require (CQ5) |
 
 Run the migration gate locally against a disposable database:
 
@@ -280,8 +272,8 @@ gh api -X PUT repos/chsrisi/order-checker/rulesets/27740283 --input /tmp/ruleset
 
 (`15368` is the GitHub Actions app, as on the current checks.) Why only `ci-ok`: with the path
 filter, a job a PR doesn't need is skipped. `ci-ok` knows which skips are fine, and a new job
-only has to be added to its `needs` instead of to the ruleset. Flutter results stop blocking
-merges (CQ4).
+only has to be added to its `needs` instead of to the ruleset. (The Flutter jobs, which never
+blocked merges (CQ4), were removed with the Flutter apps in 2.0.0.)
 
 For the security jobs (T14.2), **Settings** → **Advanced Security** (or **Code security**):
 

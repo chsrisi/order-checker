@@ -240,6 +240,11 @@
             "required": true,
             "type": "object"
           },
+          "order_day_cutoff": {
+            "nullable": false,
+            "required": false,
+            "type": "string"
+          },
           "server_version": {
             "nullable": false,
             "required": true,
@@ -275,6 +280,11 @@
         "items": {
           "nullable": false,
           "properties": {
+            "after_cutoff": {
+              "nullable": false,
+              "required": false,
+              "type": "boolean"
+            },
             "delivery_option": {
               "nullable": true,
               "required": false,
@@ -286,6 +296,12 @@
               "type": "boolean"
             },
             "done_at": {
+              "format": "date-time",
+              "nullable": true,
+              "required": false,
+              "type": "string"
+            },
+            "first_seen_at": {
               "format": "date-time",
               "nullable": true,
               "required": false,
@@ -368,6 +384,12 @@
               "required": false,
               "type": "array"
             },
+            "marketplace_created_at": {
+              "format": "date-time",
+              "nullable": true,
+              "required": false,
+              "type": "string"
+            },
             "order_sn": {
               "nullable": false,
               "required": true,
@@ -378,8 +400,20 @@
               "required": false,
               "type": "string"
             },
+            "paid_at": {
+              "format": "date-time",
+              "nullable": true,
+              "required": false,
+              "type": "string"
+            },
             "platform": {
               "nullable": false,
+              "required": false,
+              "type": "string"
+            },
+            "ready_at": {
+              "format": "date-time",
+              "nullable": true,
               "required": false,
               "type": "string"
             },
@@ -454,6 +488,11 @@
         "items": {
           "nullable": false,
           "properties": {
+            "after_cutoff": {
+              "nullable": false,
+              "required": false,
+              "type": "boolean"
+            },
             "delivery_option": {
               "nullable": true,
               "required": false,
@@ -465,6 +504,12 @@
               "type": "boolean"
             },
             "done_at": {
+              "format": "date-time",
+              "nullable": true,
+              "required": false,
+              "type": "string"
+            },
+            "first_seen_at": {
               "format": "date-time",
               "nullable": true,
               "required": false,
@@ -547,6 +592,12 @@
               "required": false,
               "type": "array"
             },
+            "marketplace_created_at": {
+              "format": "date-time",
+              "nullable": true,
+              "required": false,
+              "type": "string"
+            },
             "order_sn": {
               "nullable": false,
               "required": true,
@@ -557,8 +608,20 @@
               "required": false,
               "type": "string"
             },
+            "paid_at": {
+              "format": "date-time",
+              "nullable": true,
+              "required": false,
+              "type": "string"
+            },
             "platform": {
               "nullable": false,
+              "required": false,
+              "type": "string"
+            },
+            "ready_at": {
+              "format": "date-time",
+              "nullable": true,
               "required": false,
               "type": "string"
             },
@@ -2510,6 +2573,11 @@
     "orders_update": {
       "nullable": false,
       "properties": {
+        "after_cutoff": {
+          "nullable": false,
+          "required": false,
+          "type": "boolean"
+        },
         "delivery_option": {
           "nullable": true,
           "required": false,
@@ -2521,6 +2589,12 @@
           "type": "boolean"
         },
         "done_at": {
+          "format": "date-time",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        },
+        "first_seen_at": {
           "format": "date-time",
           "nullable": true,
           "required": false,
@@ -2603,6 +2677,12 @@
           "required": false,
           "type": "array"
         },
+        "marketplace_created_at": {
+          "format": "date-time",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        },
         "order_sn": {
           "nullable": false,
           "required": true,
@@ -2613,8 +2693,20 @@
           "required": false,
           "type": "string"
         },
+        "paid_at": {
+          "format": "date-time",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        },
         "platform": {
           "nullable": false,
+          "required": false,
+          "type": "string"
+        },
+        "ready_at": {
+          "format": "date-time",
+          "nullable": true,
           "required": false,
           "type": "string"
         },
@@ -2756,6 +2848,11 @@
     "shopee_orders_update": {
       "nullable": false,
       "properties": {
+        "after_cutoff": {
+          "nullable": false,
+          "required": false,
+          "type": "boolean"
+        },
         "delivery_option": {
           "nullable": true,
           "required": false,
@@ -2767,6 +2864,12 @@
           "type": "boolean"
         },
         "done_at": {
+          "format": "date-time",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        },
+        "first_seen_at": {
           "format": "date-time",
           "nullable": true,
           "required": false,
@@ -2849,6 +2952,12 @@
           "required": false,
           "type": "array"
         },
+        "marketplace_created_at": {
+          "format": "date-time",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        },
         "order_sn": {
           "nullable": false,
           "required": true,
@@ -2859,8 +2968,20 @@
           "required": false,
           "type": "string"
         },
+        "paid_at": {
+          "format": "date-time",
+          "nullable": true,
+          "required": false,
+          "type": "string"
+        },
         "platform": {
           "nullable": false,
+          "required": false,
+          "type": "string"
+        },
+        "ready_at": {
+          "format": "date-time",
+          "nullable": true,
           "required": false,
           "type": "string"
         },

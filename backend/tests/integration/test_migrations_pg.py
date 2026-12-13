@@ -98,7 +98,8 @@ def test_timestamptz_migration_keeps_every_instant(pg_url):
 
 
 def test_tasks_downgrade_drops_task_picks_and_keeps_order_picks(pg_url):
-    """T9.1: below the tasks revision no task pick may survive as a v1 unassigned pick."""
+    """T9.1: below the tasks revision no task pick may survive as a v1 unassigned pick. The
+    rows are written below T21.3's shape (``c4a7e2f9d1b6``), which forbids the pool row."""
     from alembic import command
     from sqlalchemy import text
 
@@ -106,7 +107,7 @@ def test_tasks_downgrade_drops_task_picks_and_keeps_order_picks(pg_url):
     try:
         reset_schemas(engine)
         cfg = alembic_config(pg_url)
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "bf4a8c6d0e35")
         with engine.begin() as conn:
             conn.execute(text("INSERT INTO auth.users VALUES ('eko', 'x', 'client')"))
             task_id = conn.execute(

@@ -75,20 +75,20 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
 .card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: calc(14px * var(--oc-scale, 1));
 }
 .head {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .sku {
   font-weight: 600;
-  font-size: 16px;
+  font-size: calc(16px * var(--oc-scale, 1));
 }
 h4 {
-  margin: 0 0 6px;
-  font-size: 13px;
+  margin: 0 0 calc(6px * var(--oc-scale, 1));
+  font-size: calc(13px * var(--oc-scale, 1));
   font-weight: 600;
 }
 .row {
@@ -98,11 +98,11 @@ h4 {
 }
 .total {
   border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
-  margin-top: 4px;
-  padding-top: 4px;
+  margin-top: calc(4px * var(--oc-scale, 1));
+  padding-top: calc(4px * var(--oc-scale, 1));
 }
 .change {
-  padding: 4px 0;
-  font-size: 13px;
+  padding: calc(4px * var(--oc-scale, 1)) 0;
+  font-size: calc(13px * var(--oc-scale, 1));
 }
 </style>
