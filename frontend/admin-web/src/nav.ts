@@ -70,6 +70,7 @@ export const groups: NavGroup[] = [
     overview('wms'),
     page('stock', '/warehouse', 'nav.stock'),
     page('import', '/warehouse/import', 'nav.import', 'warehouse.import'),
+    page('labels', '/warehouse/labels', 'nav.labels', 'labels.print'),
   ]),
   // CRM: parked, no release planned yet (T19.7); its overview says so (step 20, delta Q6).
   group('crm', 'crm', 'nav.crm', [overview('crm')]),

@@ -99,12 +99,12 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
-| T22.1 | doing | `backend/src/labels/` (model, config, fitting, payloads, SVG / PDF / ZPL), shipped templates and stocks, `segno`, golden tests; backend 2.1.0; SYSTEM_REFERENCE §7.12. | The maintainer's look at the golden SVGs (`backend/tests/labels_golden/`). |
-| T22.2 | doing | `services/label_print.py` (`LABEL_PRINT` off / dry_run / cups, `lp` and `lpstat` on the host's CUPS, job id, `labels.print` log line), `cups-client` in the image, compose `extra_hosts`, `.env.example`; OPERATIONS "Label printers", DEPLOY_RUNBOOK draft, TESTING. | The maintainer's read of the setup notes; the host setup itself with T22.7. |
-| T22.3 | doing | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
-| T22.4 | doing | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
-| T22.5 | todo | — | Console Labels page (`/warehouse/labels`). |
-| T22.6 | todo | — | Console item editing. |
+| T22.1 | built, acceptance open | `backend/src/labels/` (model, config, fitting, payloads, SVG / PDF / ZPL), shipped templates and stocks, `segno`, golden tests; backend 2.1.0; SYSTEM_REFERENCE §7.12. | The maintainer's look at the golden SVGs (`backend/tests/labels_golden/`). |
+| T22.2 | built, acceptance open | `services/label_print.py` (`LABEL_PRINT` off / dry_run / cups, `lp` and `lpstat` on the host's CUPS, job id, `labels.print` log line), `cups-client` in the image, compose `extra_hosts`, `.env.example`; OPERATIONS "Label printers", DEPLOY_RUNBOOK draft, TESTING. | The maintainer's read of the setup notes; the host setup itself with T22.7. |
+| T22.3 | built, acceptance open | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
+| T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
+| T22.5 | built, acceptance open | `views/LabelsView.vue` at `/warehouse/labels` (Warehouse group, `labels.print`), `stores/labels.ts`, `lib/labels.ts`, `components/labels/` (entries, settings); EN and ID; console 0.5.0; both widths checked against a local backend (2026-12-13); UX.md §3.7. | The maintainer's UX acceptance at both widths. |
+| T22.6 | built, acceptance open | `components/labels/ItemEditDialog.vue` (from the Labels page and Stock's item card, `warehouse.import`; the eight fields, *console's* marks, hand back), `lib/itemEdit.ts`. | The maintainer's UX acceptance. |
 | T22.7 | todo | — | Printer and floor acceptance (Q1 on device day 3); close-out. |
 
 ---

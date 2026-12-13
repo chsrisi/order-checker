@@ -22,7 +22,9 @@ MAX_LABELS = 1000
 
 
 def _bad(detail: str) -> DomainException:
-    return DomainException(status_code=400, detail=detail, code="labels_bad_request")
+    return DomainException(
+        status_code=400, detail=detail, code="labels_bad_request", params={"reason": detail}
+    )
 
 
 @dataclass
@@ -154,10 +156,12 @@ def preview(job: LabelJob) -> dict:
 def _require_ok(built: BuiltJob) -> None:
     if not built.ok:
         problems = [f"{r.subject}: {e}" for r in built.results for e in r.errors]
+        reason = "; ".join(problems[:10])
         raise DomainException(
             status_code=422,
-            detail="Some labels can't be drawn: " + "; ".join(problems[:10]),
+            detail="Some labels can't be drawn: " + reason,
             code="labels_invalid",
+            params={"reason": reason},
         )
 
 
@@ -187,7 +191,9 @@ async def print_job(built: BuiltJob, copies: int, actor: str) -> label_print.Pri
     except label_print.PrintingOff as exc:
         raise DomainException(status_code=409, detail=str(exc), code="printing_off") from exc
     except label_print.PrintFailed as exc:
-        raise DomainException(status_code=502, detail=str(exc), code="print_failed") from exc
+        raise DomainException(
+            status_code=502, detail=str(exc), code="print_failed", params={"reason": str(exc)}
+        ) from exc
 
 
 def locations() -> list[dict]:

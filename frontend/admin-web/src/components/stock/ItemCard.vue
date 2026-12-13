@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { NButton, NEmpty, NSpin, NText } from 'naive-ui'
 import { withQuery } from '../../api/http'
@@ -8,6 +8,8 @@ import { formatShort } from '../../lib/time'
 import { changeText, describeChange, ordersNeeding, type ItemStock, type StockChange } from '../../lib/stock'
 import { useOrders } from '../../stores/orders'
 import { useLayout } from '../../stores/layout'
+import { useAccount } from '../../stores/account'
+import ItemEditDialog from '../labels/ItemEditDialog.vue'
 import { displayLocation } from '../../lib/locations'
 import ItemTitle from './ItemTitle.vue'
 import { t } from '../../i18n'
@@ -20,6 +22,9 @@ import { t } from '../../i18n'
 const props = defineProps<{ item: ItemStock; barcode?: string | null; bare?: boolean }>()
 const emit = defineEmits<{ close: []; allChanges: [sku: string] }>()
 const orders = useOrders()
+const account = useAccount()
+// T22.6: the item's label fields, for admins who may change item data (`warehouse.import`).
+const editing = ref<string | null>(null)
 const layout = useLayout()
 const show = (l: string) => displayLocation(l, layout.index)
 const needs = computed(() => ordersNeeding(props.item.sku, orders.orders))
@@ -33,8 +38,15 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
   <div class="card">
     <div v-if="!bare" class="head">
       <ItemTitle :sku="item.sku" :name="item.name" :barcode="barcode" />
-      <NButton quaternary size="small" :aria-label="t('common.close')" @click="emit('close')">✕</NButton>
+      <div class="head-actions">
+        <NButton v-if="account.can('warehouse.import')" quaternary size="small" data-testid="item-card-edit" @click="editing = item.sku">{{ t('labels.editItem') }}</NButton>
+        <NButton quaternary size="small" :aria-label="t('common.close')" @click="emit('close')">✕</NButton>
+      </div>
     </div>
+    <div v-if="bare && account.can('warehouse.import')" class="bare-actions">
+      <NButton size="small" data-testid="item-card-edit" @click="editing = item.sku">{{ t('labels.editItem') }}</NButton>
+    </div>
+    <ItemEditDialog :sku="editing" @close="editing = null" />
 
     <section>
       <h4 class="oc-h4">{{ t('item.locations') }}</h4>
@@ -95,5 +107,13 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
 .change {
   padding: calc(4px * var(--oc-scale, 1)) 0;
   font-size: var(--oc-font-note);
+}
+.head-actions {
+  display: flex;
+  align-items: flex-start;
+}
+.bare-actions {
+  display: flex;
+  justify-content: flex-end;
 }
 </style>

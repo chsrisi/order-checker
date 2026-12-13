@@ -404,10 +404,10 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `import_not_found` | 404 | | Dev import: no such upload: already applied, older than an hour, or changed on disk |
 | `import_confirm_required` | 400 | `target` | Dev import: a seed outside development needs the target's name typed |
 | `item_field_not_editable` | 400 | `fields` | Item editing: not one of the eight label fields (T22.4) |
-| `labels_bad_request` | 400 | | Labels: unknown layout, field or payload, a layout or stock edit that doesn't fit, nothing to draw, or more than 1000 labels |
-| `labels_invalid` | 422 | | Labels: an entry has an error (unknown SKU, a value a code can't carry, a code that doesn't fit); render and print refuse |
+| `labels_bad_request` | 400 | `reason` | Labels: unknown layout, field or payload, a layout or stock edit that doesn't fit, nothing to draw, or more than 1000 labels |
+| `labels_invalid` | 422 | `reason` | Labels: an entry has an error (unknown SKU, a value a code can't carry, a code that doesn't fit); render and print refuse |
 | `printing_off` | 409 | | Labels: `LABEL_PRINT` is `off` |
-| `print_failed` | 502 | | Labels: CUPS refused the job or couldn't be reached (the message says which) |
+| `print_failed` | 502 | `reason` | Labels: CUPS refused the job or couldn't be reached (the message says which) |
 | `shopee_unreachable` | 502 | | Dev: Shopee could not be reached for the code exchange |
 | `shopee_not_configured` | 503 | | Dev: `SHOPEE_URL`, `PARTNER_ID`, `PARTNER_KEY` or `SHOP_ID` missing on the server |
 | `polling_too_fast` | 429 | | Device state polled too often |

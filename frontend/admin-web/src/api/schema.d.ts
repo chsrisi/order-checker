@@ -573,6 +573,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/items/{sku}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An item's label fields
+         * @description Exact SKU, case ignored. 404 `item_not_found`.
+         */
+        get: operations["get_item_admin_items__sku__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit an item's label fields
+         * @description Saves the fields sent (null clears one) and makes them owned by the console: the workbook import keeps them and reports `console_owned_kept`. Audited `item.edit` with before and after. 404 `item_not_found`.
+         */
+        patch: operations["edit_item_admin_items__sku__patch"];
+        trace?: never;
+    };
+    "/admin/items/{sku}/console-fields/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hand a field back to the import
+         * @description The next import overwrites it again; the value stays until then. Idempotent. Audited `item.console_field.release`. 404 `item_not_found`.
+         */
+        delete: operations["release_item_field_admin_items__sku__console_fields__field__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Label types, layouts and stocks
+         * @description The shipped configuration (`backend/src/labels/*.json`) and whether printing is `off`, `dry_run` or `cups` (`LABEL_PRINT`).
+         */
+        get: operations["label_config_admin_labels_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stored locations for location labels
+         * @description Every distinct `warehouse.stocks.location`, with the cluster label from the warehouse layout when it maps one (LABEL_PRINTING_DELTA D13).
+         */
+        get: operations["label_locations_admin_labels_locations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a label job
+         * @description One SVG per row of labels, true size, and per entry its warnings (text cut) and errors (unknown SKU, a value a code can't carry, a code that doesn't fit). An edited layout or stock applies to this preview only. 400 `labels_bad_request` (unknown layout, field or payload; nothing to draw; too many).
+         */
+        post: operations["label_preview_admin_labels_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Print a label job
+         * @description ZPL to the layout's stock queue on the host's CUPS, or a file in dry run (`LABEL_PRINT`); answers the CUPS job id. Logged as `labels.print` (D14). 409 `printing_off`; 422 `labels_invalid`; 502 `print_failed` (CUPS refused or can't be reached). 400 `labels_bad_request` (unknown layout, field or payload; nothing to draw; too many).
+         */
+        post: operations["label_print_admin_labels_print_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/queues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Label printer queues
+         * @description What CUPS says about each stock's queue (`lpstat`); `unknown` while printing isn't `cups` or CUPS can't be reached.
+         */
+        get: operations["label_queues_admin_labels_queues_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download a label job as PDF or ZPL
+         * @description PDF: one page per row of labels. ZPL: as it would print. 422 `labels_invalid` when an entry has an error. 400 `labels_bad_request` (unknown layout, field or payload; nothing to draw; too many).
+         */
+        post: operations["label_render_admin_labels_render_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/login-requests": {
         parameters: {
             query?: never;
@@ -2007,6 +2171,42 @@ export interface components {
              */
             target: "items" | "stocks" | "bom" | "bom_marketplace" | "all";
         };
+        /** Code128Element */
+        Code128Element: {
+            /**
+             * Align
+             * @default left
+             * @enum {string}
+             */
+            align: "left" | "center" | "right";
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** H */
+            h: number;
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "code128";
+            /**
+             * Max Module
+             * @default 3
+             */
+            max_module: number;
+            /** Requires */
+            requires?: string[];
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** ContractRange */
         ContractRange: {
             /** Max */
@@ -2118,7 +2318,7 @@ export interface components {
         ImportIssue: {
             /**
              * Code
-             * @description Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`, `id_stored_as_number`, `unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, `bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs involved). Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`.
+             * @description Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`, `id_stored_as_number`, `unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, `bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs involved). Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`, `console_owned_kept` (`SKU field: kept X, workbook Y` for fields edited in the console, T22.4).
              */
             code: string;
             /** Count */
@@ -2168,6 +2368,378 @@ export interface components {
             target: string;
             /** Warnings */
             warnings: components["schemas"]["ImportIssue"][];
+        };
+        /** ItemDetail */
+        ItemDetail: {
+            /** Category */
+            category?: string | null;
+            /**
+             * Console Fields
+             * @description Fields edited in the console; the workbook import keeps their values.
+             */
+            console_fields: string[];
+            /** Desc Label */
+            desc_label?: string | null;
+            /** Item Name */
+            item_name?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Qty Per Box */
+            qty_per_box?: string | null;
+            /** Qty Per Pack */
+            qty_per_pack?: number | null;
+            /** Sku */
+            sku: string;
+            /** Uom */
+            uom?: string | null;
+            /** Whole Deno */
+            whole_deno?: number | null;
+            /** Whole Uom */
+            whole_uom?: string | null;
+        };
+        /**
+         * ItemEdit
+         * @description Only the fields sent are saved (and become owned by the console); null clears one.
+         */
+        ItemEdit: {
+            /** Category */
+            category?: string | null;
+            /** Desc Label */
+            desc_label?: string | null;
+            /** Item Name */
+            item_name?: string | null;
+            /** Qty Per Box */
+            qty_per_box?: string | null;
+            /** Qty Per Pack */
+            qty_per_pack?: number | null;
+            /** Uom */
+            uom?: string | null;
+            /** Whole Deno */
+            whole_deno?: number | null;
+            /** Whole Uom */
+            whole_uom?: string | null;
+        };
+        /** LabelConfigResponse */
+        LabelConfigResponse: {
+            /**
+             * Fields
+             * @description The fields each label kind can show.
+             */
+            fields: {
+                [key: string]: string[];
+            };
+            /** Layouts */
+            layouts: components["schemas"]["LabelLayout"][];
+            /**
+             * Printing
+             * @enum {string}
+             */
+            printing: "off" | "dry_run" | "cups";
+            /** Stocks */
+            stocks: components["schemas"]["LabelStock"][];
+            /** Types */
+            types: components["schemas"]["LabelType"][];
+        };
+        /** LabelItemEntry */
+        LabelItemEntry: {
+            /**
+             * Count
+             * @description Labels of this item.
+             * @default 1
+             */
+            count: number;
+            /** Sku */
+            sku: string;
+            /**
+             * Values
+             * @description Values typed on the page; they win over the item's (an empty one clears it).
+             */
+            values?: {
+                [key: string]: string | null;
+            };
+        };
+        /**
+         * LabelJob
+         * @description What to draw: the layout, the code's payload and the items or locations (T22.3).
+         */
+        LabelJob: {
+            /** Items */
+            items?: components["schemas"]["LabelItemEntry"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "carton" | "location";
+            /**
+             * Layout
+             * @description A layout id of this kind.
+             */
+            layout: string;
+            /** @description An edited copy of the layout, for this preview only (P-305). */
+            layout_override?: components["schemas"]["LabelLayout"] | null;
+            /** Locations */
+            locations?: components["schemas"]["LabelLocationEntry"][];
+            /**
+             * Payload
+             * @description A preset name of the label type, or a payload format such as `{sku}`. Default: the type's payload.
+             */
+            payload?: string | null;
+            /** @description An edited copy of the layout's stock (same id), for this job only; its queue is ignored, printing always uses the configured one. */
+            stock_override?: components["schemas"]["LabelStock"] | null;
+        };
+        /**
+         * LabelLayout
+         * @description Where each element goes on one label of one stock (P-305).
+         */
+        LabelLayout: {
+            /** Elements */
+            elements: (components["schemas"]["TextElement"] | components["schemas"]["QrElement"] | components["schemas"]["Code128Element"] | components["schemas"]["RuleElement"])[];
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "carton" | "location";
+            /** Name */
+            name: string;
+            /** Stock */
+            stock: string;
+        };
+        /** LabelLocation */
+        LabelLocation: {
+            /** Cluster */
+            cluster?: string | null;
+            /** Location */
+            location: string;
+            /**
+             * Skus
+             * @description SKUs stored there.
+             */
+            skus: number;
+        };
+        /** LabelLocationEntry */
+        LabelLocationEntry: {
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /** Location */
+            location: string;
+            /**
+             * Values
+             * @description Values typed on the page; they win over the item's (an empty one clears it).
+             */
+            values?: {
+                [key: string]: string | null;
+            };
+        };
+        /** LabelPreviewResponse */
+        LabelPreviewResponse: {
+            /** Column Gap */
+            column_gap: number;
+            /** Columns */
+            columns: number;
+            /** Label H */
+            label_h: number;
+            /** Label W */
+            label_w: number;
+            /**
+             * Labels
+             * @description Labels in the job (rows x columns, blanks not counted).
+             */
+            labels: number;
+            /** Left Offset */
+            left_offset: number;
+            /**
+             * Ok
+             * @description No entry has an error; only then can the job print.
+             */
+            ok: boolean;
+            /**
+             * Payload
+             * @description The payload format used.
+             */
+            payload: string;
+            /**
+             * Results
+             * @description Per entry, in request order.
+             */
+            results: components["schemas"]["LabelResult"][];
+            /** Row W */
+            row_w: number;
+            /**
+             * Rows
+             * @description One SVG per row of labels, true size in mm.
+             */
+            rows: string[];
+        };
+        /** LabelPrintRequest */
+        LabelPrintRequest: {
+            /**
+             * Copies
+             * @description Repeats the whole job.
+             * @default 1
+             */
+            copies: number;
+            /** Items */
+            items?: components["schemas"]["LabelItemEntry"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "carton" | "location";
+            /**
+             * Layout
+             * @description A layout id of this kind.
+             */
+            layout: string;
+            /** @description An edited copy of the layout, for this preview only (P-305). */
+            layout_override?: components["schemas"]["LabelLayout"] | null;
+            /** Locations */
+            locations?: components["schemas"]["LabelLocationEntry"][];
+            /**
+             * Payload
+             * @description A preset name of the label type, or a payload format such as `{sku}`. Default: the type's payload.
+             */
+            payload?: string | null;
+            /** @description An edited copy of the layout's stock (same id), for this job only; its queue is ignored, printing always uses the configured one. */
+            stock_override?: components["schemas"]["LabelStock"] | null;
+        };
+        /** LabelPrintResponse */
+        LabelPrintResponse: {
+            /** Job Id */
+            job_id: string;
+            /** Labels */
+            labels: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "dry_run" | "cups";
+        };
+        /** LabelQueue */
+        LabelQueue: {
+            /** Detail */
+            detail: string;
+            /** Queue */
+            queue: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "idle" | "printing" | "disabled" | "unknown";
+            /** Stock */
+            stock: string;
+        };
+        /** LabelRenderRequest */
+        LabelRenderRequest: {
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "pdf" | "zpl";
+            /** Items */
+            items?: components["schemas"]["LabelItemEntry"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "carton" | "location";
+            /**
+             * Layout
+             * @description A layout id of this kind.
+             */
+            layout: string;
+            /** @description An edited copy of the layout, for this preview only (P-305). */
+            layout_override?: components["schemas"]["LabelLayout"] | null;
+            /** Locations */
+            locations?: components["schemas"]["LabelLocationEntry"][];
+            /**
+             * Payload
+             * @description A preset name of the label type, or a payload format such as `{sku}`. Default: the type's payload.
+             */
+            payload?: string | null;
+            /** @description An edited copy of the layout's stock (same id), for this job only; its queue is ignored, printing always uses the configured one. */
+            stock_override?: components["schemas"]["LabelStock"] | null;
+        };
+        /** LabelResult */
+        LabelResult: {
+            /** Errors */
+            errors: string[];
+            /**
+             * Subject
+             * @description The entry's SKU or location.
+             */
+            subject: string;
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * LabelStock
+         * @description A label roll on one printer (P-306).
+         */
+        LabelStock: {
+            /**
+             * Column Gap
+             * @default 0
+             */
+            column_gap: number;
+            /**
+             * Columns
+             * @default 1
+             */
+            columns: number;
+            /** Darkness */
+            darkness?: number | null;
+            /** Id */
+            id: string;
+            /** Label H */
+            label_h: number;
+            /** Label W */
+            label_w: number;
+            /**
+             * Left Offset
+             * @default 0
+             */
+            left_offset: number;
+            /**
+             * Media
+             * @enum {string}
+             */
+            media: "thermal_transfer" | "direct_thermal";
+            /** Name */
+            name: string;
+            /** Queue */
+            queue: string;
+            /** Speed */
+            speed?: number | null;
+        };
+        /**
+         * LabelType
+         * @description A label type: its code payload (P-307) and how a row is filled.
+         */
+        LabelType: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "carton" | "location";
+            /** Name */
+            name: string;
+            /**
+             * Odd
+             * @default blank
+             * @enum {string}
+             */
+            odd: "blank" | "copy";
+            /** Payload */
+            payload: string;
+            /** Presets */
+            presets?: {
+                [key: string]: string;
+            };
         };
         /** LanguageUpdate */
         LanguageUpdate: {
@@ -2460,6 +3032,29 @@ export interface components {
              */
             timestamp: string;
         };
+        /** QrElement */
+        QrElement: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "qr";
+            /** Requires */
+            requires?: string[];
+            /** Size */
+            size: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** RefreshTokenRequest */
         RefreshTokenRequest: {
             /**
@@ -2467,6 +3062,31 @@ export interface components {
              * @description Refresh token returned by login or registration.
              */
             refresh_token: string;
+        };
+        /** RuleElement */
+        RuleElement: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** H */
+            h: number;
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "rule";
+            /** Requires */
+            requires?: string[];
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** ShopeeAuthLink */
         ShopeeAuthLink: {
@@ -2920,6 +3540,51 @@ export interface components {
              * @description Short-lived token for a protected follow-up operation.
              */
             token: string;
+        };
+        /** TextElement */
+        TextElement: {
+            /**
+             * Align
+             * @default left
+             * @enum {string}
+             */
+            align: "left" | "center" | "right";
+            /**
+             * Bold
+             * @default false
+             */
+            bold: boolean;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Format */
+            format: string;
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "text";
+            /**
+             * Max Lines
+             * @default 1
+             */
+            max_lines: number;
+            /** Min Size */
+            min_size?: number | null;
+            /** Requires */
+            requires?: string[];
+            /** Size */
+            size: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** TikTokAuthLink */
         TikTokAuthLink: {
@@ -4446,6 +5111,265 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_item_admin_items__sku__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_item_admin_items__sku__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_item_field_admin_items__sku__console_fields__field__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                field: "desc_label" | "item_name" | "uom" | "category" | "qty_per_pack" | "qty_per_box" | "whole_uom" | "whole_deno";
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    label_config_admin_labels_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelConfigResponse"];
+                };
+            };
+        };
+    };
+    label_locations_admin_labels_locations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelLocation"][];
+                };
+            };
+        };
+    };
+    label_preview_admin_labels_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelJob"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    label_print_admin_labels_print_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelPrintRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelPrintResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    label_queues_admin_labels_queues_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelQueue"][];
+                };
+            };
+        };
+    };
+    label_render_admin_labels_render_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelRenderRequest"];
+            };
+        };
+        responses: {
+            /** @description The file, as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                    "text/plain": unknown;
                 };
             };
             /** @description Validation Error */
