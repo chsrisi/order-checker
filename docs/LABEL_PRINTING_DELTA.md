@@ -65,3 +65,70 @@ Matched against the code:
 | Q18 | Is "+TUTUP" in Desc taken from `lid_type` (`Tutup?`) or typed into DescLBL by hand? | ❓ | Typed into DescLBL; Note is free text per print | Before the item layout is fixed |
 | Q19 | Search: keep the Access form's five-word AND / OR search, or the console's existing item search (SKU or name contains)? | ❓ | Existing search, words matched AND | Before the console page |
 | Q2–Q14 | Starter Q2–Q8, review Q9–Q14 | ✅ | D2–D14 | |
+
+## Round 2 (2026-12-13)
+
+The maintainer answered Q15–Q19. Checked against `dev` @ `9a59472`.
+
+### Decisions
+
+| # | Question | Decision | Consequence |
+|---|---|---|---|
+| D15 | Q15: printer models | Both are a plain **ZD230**, both can run thermal transfer and direct thermal; no different submodels recalled. | The mode is a **stock profile** setting (`^MTT` small roll with ribbon, `^MTD` big label), not a printer property. Two identical USB printers make the serial-number device URIs (D10) essential, plus a test print per queue in the setup notes. |
+| D16 | Q16: item editing | **Part of this step.** It may tie in with receiving stock later. | Item editing joins the scope (§ "Item editing" below). The ERP import overwrites every item column on each run, so the import must learn which fields the console now owns (Q20, Q21). |
+| D17 | Q17: the code's trailing fields | Unknown in the Access source; **nothing but our scanner reads these codes**, and operations already strip the extra parts. The maintainer asks whether the extra data is worth keeping for receiving, given that values can change (a manufacturer changes the carton quantity) and stockkeeping isn't complete (under 10 % of items use locations; enforcement is minimal). | Recommendation below; decision Q22. |
+| D18 | Q18: Desc | It is **DescLBL** (`desc_label`), checked on the server. Access scaled its text by category to avoid overflow; ours must be **robust**: fit any text. `Tutup?` (`lid_type`) is likely obsolete. | Text fitting is per template element (shrink to a minimum size, then wrap to `max_lines`, then cut with "…" and a warning in the preview), from the text alone, never by category. `lid_type` isn't used. |
+| D19 | Q19: search | **Use the console's search.** The Access five-word search was a workaround. | The page reuses the item search (`GET /items/find`: resolver hit, else SKU or name contains). No new search. |
+
+### Recommendation for D17 (the code's payload)
+
+Encode **the SKU only** by default (`{sku}`), and keep the Access format as a preset in the
+template (`{sku}*{qty}*{uom}***`) for as long as anyone wants labels identical to the old ones.
+
+- **Size.** Code 128 (subset B) takes 11 modules per character plus 35. `A01_008` is 112
+  modules: 28 mm at 2 dots per module, which fits a 48 mm label. `A01_008*25*Pcs***` is 222
+  modules: 55.5 mm, **wider than the label**; at 1 dot per module the bars are too thin to scan
+  reliably at 203 dpi. A QR also grows from version 1 to version 2. The extra data costs space
+  the small label doesn't have.
+- **Staleness.** A quantity printed into the code is what was true at print time. After a
+  manufacturer changes the carton quantity, the warehouse holds labels that disagree with the
+  item master, and a scan can't tell which is right. Reading the master at scan time is always
+  current; the printed text on the label still shows the old value to a person.
+- **Nobody reads it.** Our resolver already drops everything after the first `*`, and
+  operations strip it by hand.
+- **Receiving.** No receiving flow exists yet (TODO.md §7 "What makes stock work happen", S12;
+  "Stock by UOM", Q82). When one is specced and needs facts about a **specific carton** (batch,
+  received date, "carton 3 of 12", the quantity it really held), encode a short **label id**
+  that points to a record of that print, not the values themselves: the record can be
+  corrected, the label can't. That needs a table and belongs to the receiving spec, not here.
+- **Mixed labels during the change-over.** Old labels (`SKU*qty*uom***`) and new ones (`SKU`)
+  both resolve, so nothing needs reprinting.
+
+### Item editing (D16)
+
+What the code has: the import (`services/import_service.py`) upserts every `ITEM_COLUMNS` field
+on each run (`on_conflict_do_update` over all columns); it has a dry run and writes
+`warehouse.import` / `warehouse.import.dry_run` to the audit log. There is no item edit API.
+
+Working design, to confirm with Q20–Q21:
+
+- An admin page to edit an item's label fields, reached from the Labels page (and from Stock).
+  Every save is audited with before and after values (`audit_log`).
+- Fields saved in the console are **owned by the console** for that item: the import skips them
+  and lists, in its dry run and its report, each value it would have changed. An admin can hand
+  a field back to the import. Needs one additive column on `warehouse.items` (the owned field
+  names) or a small table; a migration, nothing dropped.
+- `qty_per_box` stays text (the ERP's mixed values); no normalising in this step (Stock by UOM,
+  Q82, is its own topic).
+- The operator app and its contract are unchanged.
+
+### Open questions
+
+| # | Question | Status | Working default | Needed |
+|---|---|---|---|---|
+| Q1 | Item label size | ❓ | 48 x 25 mm, 2 across, 4 mm gap | Device day 3 |
+| Q20 | Which item fields are editable in this step? | ❓ | The ones the labels print: `desc_label`, `item_name`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`. Not `note` (BOM headers), prices or dimensions. | Before planning |
+| Q21 | Long term, is Order Checker becoming the item master (the import retired), or does the ERP workbook stay the source with console edits on top? | ❓ | Workbook stays the source; console-owned fields per item, handed back on request (above). Revisit with the rebuild. | Before planning |
+| Q22 | The code's payload (D17) | ❓ | SKU only by default; Access format as a preset; a label id later, with the receiving spec | Before the code template is fixed |
+| Q23 | Can new items be created in the console, or only existing ones edited? | ❓ | Edit only; new SKUs come through the import | Before planning |
+| Q15–Q19 | | ✅ | D15–D19 | |
