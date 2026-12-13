@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Checker Console: shell sandbox</title>
+<!--
+  A standalone copy of the console's shell (top bar + sidebar) for layout experiments. No build,
+  no server: open it in a browser. The page content is placeholder text only.
+
+  Sizes and colours were measured from the console (v0.2.0, Naive UI defaults) at 1600x900 on
+  2026-12-12; the defaults below reproduce it. Change the variables in :root, or use the Tweak
+  panel (bottom right) and copy the values it shows. Below 768 px the sidebar becomes the
+  hamburger drawer, as in the console.
+-->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/lora@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/lora@5/600.css">
+<style>
+  :root {
+    /* ---- the knobs (console today) ---- */
+    --font: 14px;          /* base text (Naive fontSize) */
+    --brand-font: 16px;    /* app switcher (Lora) */
+    --brand-icon: 22px;    /* app switcher tile */
+    --strip: 3px;          /* coloured line under the top bar */
+    --font-small: 12px;    /* version line, live tag */
+    --group-font: 13px;    /* sidebar group titles */
+    --bar-h: 48px;         /* top bar height */
+    --bar-pad: 12px;       /* top bar side padding */
+    --side-w: 210px;       /* sidebar width */
+    --item-h: 42px;        /* sidebar item height */
+    --item-gap: 6px;       /* space above each item */
+    --group-h: 36px;       /* sidebar group title height */
+    --indent: 32px;        /* item text indent (group children: + 16) */
+    --content-pad: 20px;   /* content padding (phone: 12) */
+    --tab-h: 42px;         /* page tab bar height */
+    --radius: 3px;
+
+    /* ---- light theme (Naive) ---- */
+    --text: rgb(51, 54, 57);
+    --text-3: rgb(118, 124, 130);
+    --bg: #fff;
+    --bar-bg: #fff;
+    --border: rgb(239, 239, 245);
+    --primary: rgb(24, 160, 88);
+    --primary-soft: rgba(24, 160, 88, 0.1);
+    --hover: rgb(243, 243, 245);
+    --error: rgb(208, 48, 80);
+    --error-soft: rgba(208, 48, 80, 0.08);
+    --warning: rgb(240, 160, 32);
+    --warning-soft: rgba(240, 160, 32, 0.12);
+    --app-oc: rgb(24, 160, 88);    /* Order Checker green */
+    --app-wms: rgb(32, 112, 204);  /* WMS blue */
+    --app-crm: rgb(164, 55, 58);   /* CRM: MS Access accent red */
+    --app-admin: rgb(222, 166, 18);/* Admin yellow */
+    --app-off: rgb(178, 182, 188); /* inactive tile */
+  }
+  :root.dark {
+    --text: rgba(255, 255, 255, 0.82);
+    --text-3: rgba(255, 255, 255, 0.52);
+    --bg: rgb(16, 16, 20);
+    --bar-bg: rgb(24, 24, 28);
+    --border: rgba(255, 255, 255, 0.09);
+    --primary: rgb(99, 226, 183);
+    --primary-soft: rgba(99, 226, 183, 0.1);
+    --hover: rgba(255, 255, 255, 0.09);
+    --error: rgb(232, 128, 128);
+    --error-soft: rgba(232, 128, 128, 0.1);
+    --app-oc: rgb(54, 180, 110);
+    --app-wms: rgb(92, 158, 238);
+    --app-crm: rgb(206, 84, 88);
+    --app-admin: rgb(238, 190, 64);
+    --app-off: rgba(255, 255, 255, 0.28);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: v-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: var(--font);
+    line-height: 1.6;
+    color: var(--text);
+    background: var(--bg);
+  }
+  button { font: inherit; color: inherit; }
+
+  /* ---- top bar ---- */
+  .bar {
+    height: var(--bar-h);
+    padding: 0 var(--bar-pad);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bar-bg);
+    border-bottom: 1px solid var(--border);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  /* the strip: border (1px) + inset shadow (strip - 1px), so the bar height doesn't change */
+  .bar[data-app="oc"]  { border-bottom-color: var(--app-oc);  box-shadow: inset 0 calc(1px - var(--strip)) 0 var(--app-oc); }
+  .bar[data-app="wms"] { border-bottom-color: var(--app-wms); box-shadow: inset 0 calc(1px - var(--strip)) 0 var(--app-wms); }
+  .bar[data-app="admin"] { border-bottom-color: var(--app-admin); box-shadow: inset 0 calc(1px - var(--strip)) 0 var(--app-admin); }
+  .bar[data-app="crm"] { border-bottom-color: var(--app-crm); box-shadow: inset 0 calc(1px - var(--strip)) 0 var(--app-crm); }
+  .bar { position: relative; }
+  .bar-left, .bar-right { display: flex; align-items: center; gap: 8px; }
+  @media (max-width: 999px) { .bar-center { visibility: hidden; } } /* would collide with the 4 labels on Dashboard */
+  .bar-center {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-weight: 500;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* ---- app switcher: Order Checker / WMS ---- */
+  .brand { display: flex; align-items: center; gap: 4px; }
+  .app {
+    display: flex;
+    align-items: center;
+    font-family: "Lora", Georgia, serif;
+    font-size: var(--brand-font);
+    font-weight: 600;
+    letter-spacing: 0.005em;
+    color: var(--text-3);
+    transition: color 0.15s;
+  }
+  .app svg { width: var(--brand-icon); height: var(--brand-icon); flex: none; color: var(--app-off); transition: color 0.15s; }
+  /* unselected: label collapses to just the icon */
+  .app .label {
+    display: inline-block;
+    max-width: 0;
+    margin-left: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    opacity: 0;
+    transition: max-width 0.22s ease, margin-left 0.22s ease, opacity 0.15s;
+  }
+  .app.on .label { max-width: 12em; margin-left: 8px; opacity: 1; }
+  .app.on { color: var(--text); }
+  .app.oc.on svg  { color: var(--app-oc); }
+  .app.wms.on svg { color: var(--app-wms); }
+  .app.crm.on svg { color: var(--app-crm); }
+  .app.admin.on svg { color: var(--app-admin); }
+  .slash {
+    width: 1.25px;
+    height: calc(var(--brand-font) * 1.75);
+    margin: 0 10px;
+    background: var(--text-3);
+    opacity: 0.45;
+    border-radius: 1px;
+    transform: rotate(20deg);
+  }
+  .burger { display: none; }
+  .btn {
+    height: calc(var(--font) * 2);
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    cursor: pointer;
+  }
+  .btn:hover { background: var(--hover); }
+  .btn.warning { background: var(--warning); color: #fff; }
+  .tag {
+    font-size: var(--font-small);
+    line-height: 1;
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+  }
+  .tag.live { color: var(--primary); background: var(--primary-soft); }
+  .tag.offline { color: var(--error); background: var(--error-soft); }
+  .menu-wrap { position: relative; }
+  .dropdown {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    min-width: 160px;
+    padding: 4px;
+    background: var(--bar-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+    display: none;
+    z-index: 30;
+  }
+  .dropdown.open { display: block; }
+  .dropdown div { padding: 6px 10px; border-radius: var(--radius); cursor: pointer; }
+  .dropdown div:hover { background: var(--hover); }
+
+  /* ---- body: sidebar + content ---- */
+  .body { display: flex; height: calc(100% - var(--bar-h)); }
+  .side {
+    width: var(--side-w);
+    flex: none;
+    border-right: 1px solid var(--border);
+    background: var(--bar-bg);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;          /* the console's sidebar doesn't scroll today (spec §3.2) */
+  }
+  .menu { flex: none; padding-bottom: 6px; }
+  .group-title {
+    height: var(--group-h);
+    margin-top: var(--item-gap);
+    padding-left: var(--indent);
+    display: flex;
+    align-items: center;
+    font-size: var(--group-font);
+    color: var(--text-3);
+  }
+  .item {
+    position: relative;
+    height: var(--item-h);
+    margin-top: var(--item-gap);
+    padding-left: var(--indent);
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .group .item { padding-left: calc(var(--indent) + 16px); }
+  .item::before {
+    content: "";
+    position: absolute;
+    inset: 0 8px;
+    border-radius: var(--radius);
+    z-index: -1;
+  }
+  .item:hover::before { background: var(--hover); }
+  .item.active { color: var(--primary); }
+  .item.active::before { background: var(--primary-soft); }
+  .menu { position: relative; z-index: 0; }
+  .version {
+    margin-top: auto;
+    padding: 12px 20px;
+    font-size: var(--font-small);
+    color: var(--text-3);
+  }
+
+  .content { flex: 1; min-width: 0; overflow: auto; padding: var(--content-pad); }
+  .tabs {
+    height: var(--tab-h);
+    display: flex;
+    gap: 36px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+  .tab {
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .placeholder {
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    color: var(--text-3);
+    min-height: 240px;
+  }
+  .placeholder h2 { margin: 0 0 8px; font-size: calc(var(--font) + 2px); font-weight: 500; color: var(--text); }
+
+  /* ---- phone: the drawer ---- */
+  .scrim { display: none; }
+  @media (max-width: 767px) {
+    :root { --content-pad: 12px; }
+    .burger { display: inline-block; }
+    .brand.desktop, .bar-center { display: none; }
+    .bar .page-title.phone { display: inline-flex; }
+    .side {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 260px;
+      z-index: 40;
+      transform: translateX(-100%);
+      transition: transform 0.2s;
+    }
+    body.drawer .side { transform: none; }
+    body.drawer .scrim { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 35; }
+    .body { height: calc(100% - var(--bar-h)); }
+  }
+  .page-title.phone { display: none; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; }
+  .crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: "Lora", Georgia, serif;
+    font-weight: 600;
+    color: var(--text-3);
+  }
+  .crumb[hidden] { display: none; }
+  #crumb-icon { display: flex; }
+  .crumb .paren { font-weight: 400; opacity: 0.7; }
+  .crumb svg { width: calc(var(--brand-icon) * 0.82); height: calc(var(--brand-icon) * 0.82); }
+  .crumb.oc svg { color: var(--app-oc); }
+  .crumb.wms svg { color: var(--app-wms); }
+  .crumb.crm svg { color: var(--app-crm); }
+  .crumb.admin svg { color: var(--app-admin); }
+
+  /* ---- tweak panel (not part of the console) ---- */
+  .tweak {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    width: 280px;
+    font: 12px/1.4 system-ui, sans-serif;
+    color: #222;
+    background: #fffbe6;
+    border: 1px solid #e6d78a;
+    border-radius: 6px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    z-index: 50;
+  }
+  .tweak summary { cursor: pointer; padding: 6px 10px; font-weight: 600; }
+  .tweak .rows { padding: 0 10px 10px; display: grid; gap: 4px; }
+  .tweak label { display: grid; grid-template-columns: 110px 1fr 44px; align-items: center; gap: 6px; }
+  .tweak input[type=range] { width: 100%; }
+  .tweak textarea { width: 100%; height: 92px; font: 11px/1.3 ui-monospace, monospace; }
+  .tweak .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tweak .actions button { font-size: 12px; padding: 2px 8px; }
+</style>
+</head>
+<body>
+  <header class="bar" id="bar">
+    <div class="bar-left">
+      <button class="btn burger" aria-label="Menu" onclick="document.body.classList.add('drawer')">☰</button>
+      <div class="brand desktop">
+        <span class="app oc" id="app-oc">
+          <!-- clipboard with a check -->
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" rx="5.5" fill="currentColor"/>
+            <rect x="7" y="6.2" width="10" height="12.8" rx="1.6" fill="none" stroke="#fff" stroke-width="1.7"/>
+            <rect x="9.4" y="4.6" width="5.2" height="3.1" rx="1.1" fill="#fff"/>
+            <path d="M9.5 12.9l1.9 1.9 3.3-3.7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="label">Order Checker</span>
+        </span>
+        <span class="slash" aria-hidden="true"></span>
+        <span class="app wms" id="app-wms">
+          <!-- warehouse with stacked boxes -->
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" rx="5.5" fill="currentColor"/>
+            <path d="M4.8 10.2L12 5.4l7.2 4.8v8.6H4.8z" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/>
+            <rect x="8.2" y="14.3" width="3.4" height="3.4" rx="0.5" fill="#fff"/>
+            <rect x="12.4" y="14.3" width="3.4" height="3.4" rx="0.5" fill="#fff"/>
+            <rect x="10.3" y="10.2" width="3.4" height="3.4" rx="0.5" fill="#fff"/>
+          </svg>
+          <span class="label">WMS</span>
+        </span>
+        <span class="slash" aria-hidden="true"></span>
+        <span class="app crm" id="app-crm">
+          <!-- person on a contact card -->
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" rx="5.5" fill="currentColor"/>
+            <circle cx="12" cy="9.3" r="3.1" fill="#fff"/>
+            <path d="M6.3 18.6c.6-3.1 2.9-4.9 5.7-4.9s5.1 1.8 5.7 4.9z" fill="#fff"/>
+          </svg>
+          <span class="label">CRM</span>
+        </span>
+        <span class="slash" aria-hidden="true"></span>
+        <span class="app admin" id="app-admin">
+          <!-- gear -->
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" rx="5.5" fill="currentColor"/>
+            <g transform="translate(12 12)" fill="#fff">
+              <rect x="-1.5" y="-7" width="3" height="3.4" rx="0.7"/>
+              <rect x="-1.5" y="-7" width="3" height="3.4" rx="0.7" transform="rotate(45)"/>
+              <rect x="-1.5" y="-7" width="3" height="3.4" rx="0.7" transform="rotate(90)"/>
+              <rect x="-1.5" y="-7" width="3" height="3.4" rx="0.7" transform="rotate(135)"/>
+              <rect x="-1.5" y="-7" width="3" height="3.4" rx="0.7" transform="rotate(180)"/>
+              <rect x="-1.5" y="-7" width="3" height="3.4" rx="0.7" transform="rotate(225)"/>
+              <rect x="-1.5" y="-7" width="3" height="3.4" rx="0.7" transform="rotate(270)"/>
+              <rect x="-1.5" y="-7" width="3" height="3.4" rx="0.7" transform="rotate(315)"/>
+              <circle r="4.6"/>
+            </g>
+            <circle cx="12" cy="12" r="1.9" fill="currentColor"/>
+          </svg>
+          <span class="label">Admin</span>
+        </span>
+      </div>
+      <span class="page-title phone">
+        <span id="phone-title">Dashboard</span>
+        <span class="crumb" id="crumb" hidden><span class="paren">(</span><span id="crumb-icon"></span><span id="crumb-name"></span><span class="paren">)</span></span>
+      </span>
+    </div>
+    <div class="bar-center" id="bar-title">Dashboard</div>
+    <div class="bar-right">
+      <button class="btn warning" id="requests" hidden>1 login request</button>
+      <span class="tag live" id="live">Live</span>
+      <div class="menu-wrap">
+        <button class="btn" onclick="document.getElementById('account').classList.toggle('open')">dev1 ▾</button>
+        <div class="dropdown" id="account">
+          <div>Server info</div>
+          <div onclick="toggleTheme()">Theme: light / dark</div>
+          <div>Language</div>
+          <div>Classic console</div>
+          <div>Log out</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="body">
+    <aside class="side">
+      <nav class="menu" id="menu"></nav>
+      <div class="version">Console 0.2.0</div>
+    </aside>
+    <div class="scrim" onclick="document.body.classList.remove('drawer')"></div>
+    <main class="content" id="content"></main>
+  </div>
+
+  <details class="tweak" id="tweak">
+    <summary>Tweak (sandbox only)</summary>
+    <div class="rows" id="tweaks"></div>
+  </details>
+
+<script>
+  // The console's navigation (src/nav.ts), with the tabs each page has.
+  // `app` picks the top-bar app for every page in the entry: 'oc', 'wms', 'admin' or 'all' (no strip).
+  const APPS = { oc: 'OC', wms: 'WMS', crm: 'CRM', admin: 'Admin' }   // short names for the phone bar
+  const NAV = [
+    { name: 'Dashboard', app: 'all' },
+    { group: 'Administration', app: 'admin', pages: [{ name: 'Workers' }, { name: 'Devices' }, { name: 'Settings' }] },
+    { group: 'Operations', app: 'oc', pages: [{ name: 'Orders', tabs: ['Ongoing', 'History'] }, { name: 'Tasks' }] },
+    { group: 'Warehouse', app: 'wms', pages: [{ name: 'Stock & finder', tabs: ['Stock', 'To record', 'Changes'] }, { name: 'Import' }] },
+    { group: 'CRM (test)', app: 'crm', pages: [{ name: 'Customers', tabs: ['All', 'Repeat buyers'] }, { name: 'Chats' }] },
+    { group: 'Dev', app: 'admin', pages: [{ name: 'Accounts' }, { name: 'Shopee' }, { name: 'Logs' }, { name: 'Audit log' }] },
+  ]
+  const pages = NAV.flatMap((n) => (n.group ? n.pages.map((p) => Object.assign(p, { app: n.app })) : [n]))
+
+  function renderApp() {
+    const app = current.app || 'all'
+    const bar = document.getElementById('bar')
+    if (app === 'all') delete bar.dataset.app; else bar.dataset.app = app
+    for (const k of Object.keys(APPS)) document.getElementById('app-' + k).classList.toggle('on', app === 'all' || app === k)
+    // phone: "Orders ( [icon] OC )"; nothing in brackets on the Dashboard
+    document.getElementById('bar-title').textContent = current.name
+    const crumb = document.getElementById('crumb')
+    crumb.hidden = app === 'all'
+    if (app !== 'all') {
+      crumb.className = 'crumb ' + app
+      document.getElementById('crumb-icon').innerHTML = document.querySelector('#app-' + app + ' svg').outerHTML
+      document.getElementById('crumb-name').textContent = APPS[app]
+    }
+  }
+  let current = pages.find((p) => p.name === 'Orders')
+  let tab = 0
+
+  function renderMenu() {
+    const menu = document.getElementById('menu')
+    menu.innerHTML = ''
+    const item = (p) => {
+      const el = document.createElement('div')
+      el.className = 'item' + (p === current ? ' active' : '')
+      el.textContent = p.name
+      el.onclick = () => { current = p; tab = 0; document.body.classList.remove('drawer'); render() }
+      return el
+    }
+    for (const n of NAV) {
+      if (!n.group) { menu.append(item(n)); continue }
+      const g = document.createElement('div')
+      g.className = 'group'
+      const title = document.createElement('div')
+      title.className = 'group-title'
+      title.textContent = n.group
+      g.append(title, ...n.pages.map(item))
+      menu.append(g)
+    }
+  }
+
+  function renderContent() {
+    const c = document.getElementById('content')
+    c.innerHTML = ''
+    if (current.tabs) {
+      const bar = document.createElement('div')
+      bar.className = 'tabs'
+      current.tabs.forEach((name, i) => {
+        const b = document.createElement('button')
+        b.className = 'tab' + (i === tab ? ' active' : '')
+        b.textContent = name
+        b.onclick = () => { tab = i; renderContent() }
+        bar.append(b)
+      })
+      c.append(bar)
+    }
+    const box = document.createElement('div')
+    box.className = 'placeholder'
+    const where = current.tabs ? `${current.name} → ${current.tabs[tab]}` : current.name
+    box.innerHTML = `<h2>${where}</h2><p>Placeholder for the page content.</p>`
+    c.append(box)
+    document.getElementById('phone-title').textContent = current.name
+  }
+
+  function render() { renderMenu(); renderContent(); renderApp() }
+
+  function toggleTheme() { document.documentElement.classList.toggle('dark') }
+
+  // ---- tweak panel ----
+  const KNOBS = [
+    ['--font', 'Text', 10, 16, 0.5],
+    ['--brand-font', 'App name', 12, 22, 0.5],
+    ['--brand-icon', 'App icon', 14, 30, 1],
+    ['--strip', 'Colour strip', 1, 6, 1],
+    ['--font-small', 'Small text', 9, 14, 0.5],
+    ['--group-font', 'Group title', 9, 15, 0.5],
+    ['--bar-h', 'Top bar', 28, 64, 1],
+    ['--side-w', 'Sidebar width', 140, 260, 1],
+    ['--item-h', 'Menu item', 22, 48, 1],
+    ['--item-gap', 'Item gap', 0, 10, 1],
+    ['--group-h', 'Group height', 18, 40, 1],
+    ['--indent', 'Indent', 8, 40, 1],
+    ['--content-pad', 'Content pad', 4, 32, 1],
+    ['--tab-h', 'Tab bar', 24, 48, 1],
+  ]
+  const DEFAULTS = Object.fromEntries(KNOBS.map(([v]) => [v, getComputedStyle(document.documentElement).getPropertyValue(v).trim()]))
+  const SAVED = 'oc.shell-sandbox'
+
+  function buildTweaks() {
+    const rows = document.getElementById('tweaks')
+    const saved = JSON.parse(localStorage.getItem(SAVED) || '{}')
+    for (const [v, label, min, max, step] of KNOBS) {
+      const value = parseFloat(saved[v] ?? DEFAULTS[v])
+      const row = document.createElement('label')
+      row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${value}"><output>${value}px</output>`
+      const input = row.querySelector('input')
+      const out = row.querySelector('output')
+      const apply = () => { document.documentElement.style.setProperty(v, input.value + 'px'); out.textContent = input.value + 'px'; save() }
+      input.oninput = apply
+      if (saved[v]) apply()
+      rows.append(row)
+    }
+    const scale = document.createElement('label')
+    scale.innerHTML = '<span>Scale all</span><input type="range" min="0.6" max="1.2" step="0.05" value="1"><output>1.00</output>'
+    const s = scale.querySelector('input')
+    s.oninput = () => {
+      // multiplies every knob's console default, so the proportions stay
+      for (const [v, , , , step] of KNOBS) {
+        const n = Math.round((parseFloat(DEFAULTS[v]) * s.value) / step) * step
+        document.documentElement.style.setProperty(v, n + 'px')
+      }
+      scale.querySelector('output').textContent = Number(s.value).toFixed(2)
+      syncSliders(); save()
+    }
+    rows.append(scale)
+    const actions = document.createElement('div')
+    actions.className = 'actions'
+    actions.innerHTML = '<button id="reset">Reset</button><button id="dark">Light / dark</button><button id="req">Login request</button><button id="off">Live / offline</button>'
+    rows.append(actions)
+    const css = document.createElement('textarea')
+    css.id = 'css'
+    css.readOnly = true
+    rows.append(css)
+    actions.querySelector('#reset').onclick = () => { localStorage.removeItem(SAVED); document.documentElement.removeAttribute('style'); s.value = 1; scale.querySelector('output').textContent = '1.00'; syncSliders(); save() }
+    actions.querySelector('#dark').onclick = toggleTheme
+    actions.querySelector('#req').onclick = () => { const b = document.getElementById('requests'); b.hidden = !b.hidden }
+    actions.querySelector('#off').onclick = () => {
+      const t = document.getElementById('live')
+      const off = t.classList.toggle('offline'); t.classList.toggle('live', !off); t.textContent = off ? 'Offline' : 'Live'
+    }
+    save()
+  }
+
+  function current_(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim() }
+  function syncSliders() {
+    const inputs = document.querySelectorAll('#tweaks label input[type=range]')
+    KNOBS.forEach(([v], i) => { inputs[i].value = parseFloat(current_(v)); inputs[i].nextElementSibling.textContent = current_(v) })
+  }
+  function save() {
+    const values = Object.fromEntries(KNOBS.map(([v]) => [v, current_(v)]))
+    localStorage.setItem(SAVED, JSON.stringify(values))
+    document.getElementById('css').value = ':root {\n' + KNOBS.map(([v]) => `  ${v}: ${values[v]};`).join('\n') + '\n}'
+  }
+
+  document.addEventListener('click', (e) => { if (!e.target.closest('.menu-wrap')) document.getElementById('account').classList.remove('open') })
+  render()
+  buildTweaks()
+  document.getElementById('tweak').open = window.innerWidth >= 768 // folded on a phone
+</script>
+</body>
+</html>

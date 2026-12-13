@@ -28,15 +28,19 @@ function width(mobile: boolean) {
   window.matchMedia = ((query: string) => ({ matches: mobile, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
 }
 
-async function mount(component: object, setup?: () => void) {
+async function mount(component: object, setup?: () => void, path = '/orders') {
   const pinia = createPinia()
   setActivePinia(pinia)
   setup?.()
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/orders', name: 'orders', component: { render: () => null }, meta: { titleKey: 'nav.orders' } }],
+    routes: [
+      { path: '/orders', name: 'orders', component: { render: () => null }, meta: { titleKey: 'nav.orders' } },
+      { path: '/', name: 'dashboard', component: { render: () => null }, meta: { titleKey: 'nav.dashboard' } },
+      { path: '/:rest(.*)*', component: { render: () => null } },
+    ],
   })
-  await router.push('/orders')
+  await router.push(path)
   host = document.createElement('div')
   document.body.append(host)
   app = createApp(defineComponent({ render: () => h(NMessageProvider, () => h(NDialogProvider, () => h(component))) }))
@@ -50,6 +54,36 @@ describe('AppShell', () => {
     width(false)
     const root = await mount((await import('./AppShell.vue')).default)
     expect(root.querySelector('[data-test="page-title"]')?.textContent).toBe('Orders')
+  })
+
+  it("desktop: the app switcher lights the page's app and draws its strip (T19.7)", async () => {
+    width(false)
+    const root = await mount((await import('./AppShell.vue')).default)
+    const tiles = ['oc', 'wms', 'crm', 'admin'].map((k) => root.querySelector(`[data-test="app-${k}"]`)!)
+    expect(tiles.map((el) => el.classList.contains('on'))).toEqual([true, false, false, false])
+    expect(tiles[0]!.textContent).toContain('Order Checker')
+    expect(root.querySelector('.header')?.getAttribute('data-app')).toBe('oc')
+    // a tile leads to its app's first page
+    expect(tiles[1]!.getAttribute('href')).toBe('/warehouse')
+  })
+
+  it('desktop: on the Dashboard every app is lit and there is no strip', async () => {
+    width(false)
+    const root = await mount((await import('./AppShell.vue')).default, undefined, '/')
+    expect(root.querySelectorAll('[data-test="app-switcher"] .app.on')).toHaveLength(4)
+    expect(root.querySelector('.header')?.hasAttribute('data-app')).toBe(false)
+  })
+
+  it('phone: the page with its app in brackets; none on the Dashboard', async () => {
+    width(true)
+    let root = await mount((await import('./AppShell.vue')).default)
+    expect(root.querySelector('[data-test="app-switcher"]')).toBeNull()
+    expect(root.querySelector('[data-test="page-title"]')?.textContent).toBe('Orders')
+    expect(root.querySelector('[data-test="app-crumb"]')?.textContent?.replace(/\s/g, '')).toBe('(OC)')
+    app?.unmount()
+    host?.remove()
+    root = await mount((await import('./AppShell.vue')).default, undefined, '/')
+    expect(root.querySelector('[data-test="app-crumb"]')).toBeNull()
   })
 
   it('the account menu has Size, and choosing one keeps it', async () => {

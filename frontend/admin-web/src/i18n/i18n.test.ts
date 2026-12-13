@@ -93,6 +93,7 @@ describe('language choice', () => {
       ['Administrasi', ['Pekerja', 'Perangkat', 'Pengaturan']],
       ['Operasional', ['Pesanan', 'Tugas']],
       ['Gudang', ['Stok & cari barang', 'Impor']],
+      ['CRM', ['Pelanggan', 'Obrolan']],
       ['Dev', ['Akun', 'Marketplace', 'Log', 'Log audit']],
     ])
   })

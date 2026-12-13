@@ -198,12 +198,18 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 ## 3. Console (`frontend/admin-web`)
 
 Groups and pages (`src/nav.ts`): **Dashboard** · **Administration**: Workers, Devices, Settings ·
-**Operations**: Orders, Tasks · **Warehouse**: Stock & finder, Import · **Dev** (dev account):
-Accounts, Marketplaces, Logs, Audit log. Indonesian names: Administrasi (Pekerja, Perangkat,
-Pengaturan), Operasional (Pesanan, Tugas), Gudang (Stok & cari barang); Dashboard stays English.
-The account menu has Theme, Size and Language. The top bar names the app and the page on the
-desktop (*Order Checker Console / Orders*), the page alone on a phone; pages have no title row of
-their own. The Shopee IP banner is one line (title, IP, *Copy*, *Details* for the explanation, ✕).
+**Operations**: Orders, Tasks · **Warehouse**: Stock & finder, Import · **CRM** (parked: Customers,
+Chats are placeholders, no release planned) · **Dev** (dev account): Accounts, Marketplaces, Logs,
+Audit log. Indonesian names: Administrasi (Pekerja, Perangkat, Pengaturan), Operasional (Pesanan,
+Tugas), Gudang (Stok & cari barang), CRM (Pelanggan, Obrolan); Dashboard stays English.
+The account menu has Theme, Size and Language. **Top bar** (T19.7, `docs/prototypes/title-bar`):
+every group belongs to an app: Order Checker (Operations), WMS (Warehouse), CRM, Admin
+(Administration, Dev); the Dashboard and Server to all. On the desktop the left shows the four
+apps as tiles: the page's app lit with its name, the others grey tiles, all lit on the Dashboard;
+a tile opens its app's first page. A strip in the app's colour runs under the bar (none on the
+Dashboard), and the page title sits in the middle (hidden on the Dashboard below 1000 px). On a
+phone: *Orders ( [tile] OC )*, the page alone on the Dashboard. The app names are the only text
+in Lora; pages have no title row of their own. The Shopee IP banner is one line (title, IP, *Copy*, *Details* for the explanation, ✕).
 
 ### 3.1 Dashboard
 
