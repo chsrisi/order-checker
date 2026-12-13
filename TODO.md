@@ -167,6 +167,12 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   is the way used for now; the redirect back to the page stays built but untested. Shopee's
   card shows the shop (GetShopInfo) and the authorization's and tokens' time left; check it
   against Seller Centre after deploy.
+  Also T19.7 (title bar with the app switcher, CRM parked with *Customers* only, browser title
+  per page); it waits for the same acceptance. The Lora font package (`@fontsource/lora`) is
+  still to be installed; the app names fall back to Georgia until then.
+- **Console onboarding pages and a new Dashboard** (2026-12-13):
+  [CONSOLE_ONBOARDING_SPEC.md](docs/CONSOLE_ONBOARDING_SPEC.md), questions Q1–Q10 open
+  (recommendations in the spec). No plan until they are answered.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:
