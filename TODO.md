@@ -172,7 +172,8 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   installed (2026-12-13).
 - **Console overview pages and a new Dashboard** (step 20, 2026-12-13): spec and
   [delta](docs/CONSOLE_ONBOARDING_DELTA.md) round 1 answered every question; planned as T20.1–T20.4
-  (IMPLEMENTATION_PLAN §2). Waits for the go-ahead; lands in the same PR as step 19, console 0.4.0.
+  (IMPLEMENTATION_PLAN §2), all built (2026-12-13). Waits for the acceptance with step 19 (same PR,
+  console 0.4.0), and for the maintainer's edits of the page lines (EN/ID drafts, delta Q9).
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:

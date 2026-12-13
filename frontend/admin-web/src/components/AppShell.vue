@@ -18,6 +18,7 @@ import {
   type MenuOption,
 } from 'naive-ui'
 import AppIcon from './AppIcon.vue'
+import { APP_COLORS } from '../lib/appColors'
 import { errorText } from '../lib/errors'
 import { saveMyLanguage } from '../lib/language'
 import { useSession } from '../stores/session'
@@ -77,10 +78,6 @@ const lit = (k: AppKey) => app.value === 'all' || app.value === k
 const home = (k: AppKey) => appHome(k, account.can)
 const appName = (k: AppKey) => t(`app.${k}` as Key)
 const appShort = (k: AppKey) => t(`app.short.${k}` as Key)
-const APP_COLORS = {
-  light: { oc: 'rgb(24, 160, 88)', wms: 'rgb(32, 112, 204)', crm: 'rgb(164, 55, 58)', admin: 'rgb(222, 166, 18)', off: 'rgb(178, 182, 188)' },
-  dark: { oc: 'rgb(54, 180, 110)', wms: 'rgb(92, 158, 238)', crm: 'rgb(206, 84, 88)', admin: 'rgb(238, 190, 64)', off: 'rgba(255, 255, 255, 0.28)' },
-} as const
 const theme = useTheme()
 const themeVars = useThemeVars()
 const appStyle = computed(() => {

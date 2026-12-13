@@ -103,10 +103,10 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T19.5 | built | 2026-12-12 | Orders head on two rows per column (title, search, chips, *Sync orders* / couriers, toggle, counts; scans: title, tags, Export / select all, count), phone heads without a title row, Orders font sizes on the scale, slim list tab bar and one-line alerts (`oc-strip`). Firefox at 1600×750, Small: stack 141 px = 18.8 % without banners (target 20 %), about 173 px = 23 % with one (target 25 %; two: 206 px). Accepted on the operations monitor together with T19.6. |
 | T19.7 | built | 2026-12-13 | Title bar from the prototype: app switcher (four tiles, Lora names, strip in the app colour), centred page title, phone crumb; nav groups carry their app; CRM parked placeholder (Customers); browser title *Bakingholic Console* / *[page] · [app]* (+ *(dev)*). 338 Vitest; Firefox at 1600, 900 and 390 px, light and dark, no page errors. Waits for the acceptance with T19.5/T19.6. |
 | T19.6 | built | 2026-12-12 | Every page's fixed lengths (text, widths, gaps, paddings, margins, offsets ≥ 3 px; 28 files) as `calc(Npx * var(--oc-scale, 1))`; the two map components keep their computed geometry. All 12 pages checked in Firefox at 1600×750 and 390 px, no page errors. 318 Vitest. Accepted with T19.5 on the operations monitor and a phone; the spec and delta move to the archive then (they take any acceptance round first). |
-| T20.1 | todo | — | Overview frame, routes, tiles (waits for the go-ahead). |
-| T20.2 | todo | — | Order Checker and Admin overviews; the device grid moves. |
-| T20.3 | todo | — | WMS and CRM overviews. |
-| T20.4 | todo | — | The new Dashboard; docs; close step 20 after the acceptance. |
+| T20.1 | built | 2026-12-13 | `OverviewPage` frame (*Needs you now*, *Numbers*, the app's block, *Pages*), `/overview/oc|wms|crm|admin` first in each group, tiles open them, CRM holds its overview alone, Stock's `?tab=`, EN/ID page lines (drafts for the maintainer). |
+| T20.2 | built | 2026-12-13 | Order Checker and Admin overviews from `lib/overview.ts`; the device grid with its actions moved to Admin's. |
+| T20.3 | built | 2026-12-13 | WMS (the first five parts without a location, coverage, parts to record, items) and CRM (the parked note). |
+| T20.4 | built | 2026-12-13 | The Dashboard: login requests, every app's alerts by rank, one card per app with *Open overview*; device grid and *Go to* removed. 348 Vitest, build, Firefox at 1600×750 and 390 px without page errors. Docs UX.md §3, SYSTEM_REFERENCE §12.3. Waits for the acceptance with step 19; then the spec and delta move to the archive. |
 | T18.12 | doing | The v3 runbook section (DEPLOY_RUNBOOK §4 "v3"); a rollback no longer blocks the next deploy (2026-12-12). | The stages, each on the maintainer's go-ahead: SKUs and dry run, deploy with the sync off, connect, shadow, operators, on, scanner app 3.0.0 (build 11). |
 
 ---

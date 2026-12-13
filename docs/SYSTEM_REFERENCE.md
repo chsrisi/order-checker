@@ -1278,6 +1278,13 @@ on). The client does not read `GET /meta`.
 
 ### 12.3 Console (`frontend/admin-web`)
 
+- **Overviews and Dashboard** (step 20): `lib/overview.ts` builds each app's alerts (with a
+  rank, lower first) and numbers from the stores the pages use (`orders`, `orderAttention`,
+  `tasks`, `devices`, `workers`, `shopeeIp`, `stock`, `unrecorded`), so live frames keep them
+  current and there is no endpoint of their own; `OverviewPage` and `OverviewAlerts` draw them;
+  the Dashboard merges every app's alerts and shows each app's first numbers. `nav.ts`
+  `overviewPages(app)` lists an overview's pages (its own group only). App colours per theme:
+  `lib/appColors.ts`.
 - **Browser title** (`lib/pageTitle.ts`, T19.7): *Bakingholic Console* on the Dashboard (and the
   login); another page is *[page] · [its app]* (*Orders · Order Checker*, *Logs · Admin*), or
   *[page] · Bakingholic Console* outside the apps (Server). A ` (dev)` suffix when the public

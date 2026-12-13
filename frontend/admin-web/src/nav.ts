@@ -16,8 +16,8 @@ export interface NavPage {
   classic?: string
   /** Shown only with this permission (T11.2); otherwise every console account sees it. */
   perm?: Permission
-  /** Planned with no release set (CRM): the page says so instead of pointing to the classic admin. */
-  parked?: boolean
+  /** The app's overview (step 20, P-294): first in its group, where the app's tile leads. */
+  overview?: boolean
 }
 
 /**
@@ -46,7 +46,8 @@ const page = (name: string, path: string, labelKey: Key, perm?: Permission): Nav
   },
 })
 // (assigned, not spread: a spread would freeze the label in today's language)
-const parked = (name: string, path: string, labelKey: Key): NavPage => Object.assign(page(name, path, labelKey), { ready: false, parked: true })
+const overview = (app: string): NavPage =>
+  Object.assign(page(`overview${app[0]!.toUpperCase()}${app.slice(1)}`, `/overview/${app}`, 'nav.overview'), { overview: true })
 const group = (key: string, app: AppKey, labelKey: Key, pages: NavPage[]): NavGroup => ({
   key,
   app,
@@ -61,17 +62,19 @@ export const dashboard: NavPage = page('dashboard', '/', 'nav.dashboard')
 
 export const groups: NavGroup[] = [
   group('administration', 'admin', 'nav.administration', [
+    overview('admin'),
     page('workers', '/workers', 'nav.workers'),
     page('devices', '/devices', 'nav.devices'),
     page('settings', '/settings', 'nav.settings', 'shopee.ip'),
   ]),
-  group('operations', 'oc', 'nav.operations', [page('orders', '/orders', 'nav.orders'), page('tasks', '/tasks', 'nav.tasks')]),
+  group('operations', 'oc', 'nav.operations', [overview('oc'), page('orders', '/orders', 'nav.orders'), page('tasks', '/tasks', 'nav.tasks')]),
   group('warehouse', 'wms', 'nav.warehouse', [
+    overview('wms'),
     page('stock', '/warehouse', 'nav.stock'),
     page('import', '/warehouse/import', 'nav.import', 'warehouse.import'),
   ]),
-  // CRM: parked, no release planned yet (T19.7); a placeholder so the app has its place.
-  group('crm', 'crm', 'nav.crm', [parked('crmCustomers', '/crm/customers', 'nav.crmCustomers')]),
+  // CRM: parked, no release planned yet (T19.7); its overview says so (step 20, delta Q6).
+  group('crm', 'crm', 'nav.crm', [overview('crm')]),
   // Dev only (T11.3); layout accepted 2026-12-05 (DEV_SCOPE_DELTA DQ14).
   group('dev', 'admin', 'nav.dev', [
     page('accounts', '/dev/accounts', 'nav.accounts', 'admins.manage'),
@@ -95,7 +98,15 @@ export function appOf(pageName: string): AppKey | 'all' {
   return groups.find((g) => g.pages.some((p) => p.name === pageName))?.app ?? 'all'
 }
 
-/** Where an app's tile leads: its first page the account may open; null if none. */
+/** Where an app's tile leads: its overview (first in its group, P-296), else its first page the
+ * account may open; null if none. */
 export function appHome(app: AppKey, can: (perm: Permission) => boolean): NavPage | null {
   return visibleGroups(can).find((g) => g.app === app)?.pages[0] ?? null
+}
+
+/** The pages an app's overview lists: its own group's other pages the account may open (Admin:
+ * Administration only, delta Q7). */
+export function overviewPages(app: AppKey, can: (perm: Permission) => boolean): NavPage[] {
+  const g = visibleGroups(can).find((x) => x.app === app && x.pages.some((p) => p.overview))
+  return g ? g.pages.filter((p) => !p.overview) : []
 }

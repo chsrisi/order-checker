@@ -5,6 +5,10 @@ import { allPages } from '../nav'
 
 const views: Record<string, () => Promise<unknown>> = {
   dashboard: () => import('../views/DashboardView.vue'),
+  overviewOc: () => import('../views/OverviewOcView.vue'),
+  overviewWms: () => import('../views/OverviewWmsView.vue'),
+  overviewCrm: () => import('../views/OverviewCrmView.vue'),
+  overviewAdmin: () => import('../views/OverviewAdminView.vue'),
   devices: () => import('../views/DevicesView.vue'),
   workers: () => import('../views/WorkersView.vue'),
   orders: () => import('../views/OrdersView.vue'),

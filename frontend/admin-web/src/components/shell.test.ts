@@ -63,8 +63,8 @@ describe('AppShell', () => {
     expect(tiles.map((el) => el.classList.contains('on'))).toEqual([true, false, false, false])
     expect(tiles[0]!.textContent).toContain('Order Checker')
     expect(root.querySelector('.header')?.getAttribute('data-app')).toBe('oc')
-    // a tile leads to its app's first page
-    expect(tiles[1]!.getAttribute('href')).toBe('/warehouse')
+    // a tile leads to its app's overview (step 20)
+    expect(tiles[1]!.getAttribute('href')).toBe('/overview/wms')
   })
 
   it('desktop: on the Dashboard every app is lit and there is no strip', async () => {

@@ -59,7 +59,7 @@ describe('t', () => {
   it('follows the chosen language', () => {
     setLanguage('id')
     expect(t('nav.orders')).toBe('Pesanan')
-    expect(groups[0]?.pages[0]?.label).toBe('Pekerja')
+    expect(groups[0]?.pages[1]?.label).toBe('Pekerja')
     setLanguage('en')
     expect(t('nav.orders')).toBe('Orders')
   })
@@ -90,10 +90,10 @@ describe('language choice', () => {
   it('names the navigation in the chosen language', () => {
     setLanguage('id')
     expect(groups.map((g) => [g.label, g.pages.map((p) => p.label)])).toEqual([
-      ['Administrasi', ['Pekerja', 'Perangkat', 'Pengaturan']],
-      ['Operasional', ['Pesanan', 'Tugas']],
-      ['Gudang', ['Stok & cari barang', 'Impor']],
-      ['CRM', ['Pelanggan']],
+      ['Administrasi', ['Ringkasan', 'Pekerja', 'Perangkat', 'Pengaturan']],
+      ['Operasional', ['Ringkasan', 'Pesanan', 'Tugas']],
+      ['Gudang', ['Ringkasan', 'Stok & cari barang', 'Impor']],
+      ['CRM', ['Ringkasan']],
       ['Dev', ['Akun', 'Marketplace', 'Log', 'Log audit']],
     ])
   })

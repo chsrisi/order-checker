@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { NAlert, NButton, NCollapseTransition, NTag, NText } from 'naive-ui'
-import { useOrderAttention, platformName, type MarketplaceWarning } from '../../stores/orderAttention'
+import { useOrderAttention, platformName, warningText } from '../../stores/orderAttention'
 import { formatShort } from '../../lib/time'
 import { t } from '../../i18n'
 
@@ -12,13 +12,6 @@ import { t } from '../../i18n'
 const attention = useOrderAttention()
 attention.start()
 
-function warningText(w: MarketplaceWarning): string {
-  return t(`attention.warning.${w.code}` as never, {
-    days: w.days ?? '',
-    count: w.days ?? 0,
-    since: w.since ? formatShort(w.since) : '–',
-  })
-}
 </script>
 
 <template>

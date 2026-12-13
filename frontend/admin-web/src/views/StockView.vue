@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
 import { computed, h, ref, watch } from 'vue'
 import {
   NButton,
@@ -52,7 +53,10 @@ useOrders().start() // "needed by" on the item card
 const mobile = useIsMobile()
 const message = useMessage()
 
-const tab = ref<'stock' | 'unrecorded' | 'changes'>('stock')
+type StockTab = 'stock' | 'unrecorded' | 'changes'
+// `?tab=unrecorded` opens a tab directly (WMS's overview links to *To record*, step 20).
+const askedTab = useRoute()?.query.tab // no router in some tests
+const tab = ref<StockTab>(askedTab === 'unrecorded' || askedTab === 'changes' ? askedTab : 'stock')
 const query = ref('')
 const zero = ref(false)
 const noLocation = ref(false)

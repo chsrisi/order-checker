@@ -198,16 +198,30 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 
 ## 3. Console (`frontend/admin-web`)
 
-Groups and pages (`src/nav.ts`): **Dashboard** · **Administration**: Workers, Devices, Settings ·
-**Operations**: Orders, Tasks · **Warehouse**: Stock & finder, Import · **CRM** (parked: Customers is a
-placeholder, no release planned) · **Dev** (dev account): Accounts, Marketplaces, Logs,
-Audit log. Indonesian names: Administrasi (Pekerja, Perangkat, Pengaturan), Operasional (Pesanan,
-Tugas), Gudang (Stok & cari barang), CRM (Pelanggan); Dashboard stays English.
+Groups and pages (`src/nav.ts`): **Dashboard** · **Administration**: Overview, Workers, Devices,
+Settings · **Operations**: Overview, Orders, Tasks · **Warehouse**: Overview, Stock & finder,
+Import · **CRM**: Overview (CRM is parked, no release planned) · **Dev** (dev account): Accounts,
+Marketplaces, Logs, Audit log. Indonesian names: Ringkasan, Administrasi (Pekerja, Perangkat,
+Pengaturan), Operasional (Pesanan, Tugas), Gudang (Stok & cari barang); Dashboard stays English.
+**Overview** (step 20, CONSOLE_ONBOARDING_DELTA round 1; `/overview/oc|wms|crm|admin`, first in
+each group, where the app's tile leads): one frame (`OverviewPage`) for every app: *Needs you now*
+(alerts with *Open*, or "Nothing needs you right now."), *Numbers* (each opens its page, filtered
+where it can: *Instant / same day* sets the Orders filter, *Parts to record* opens Stock's *To
+record* tab via `?tab=unrecorded`), the app's own block, and *Pages* (the group's other pages
+with one line each). Order Checker: connection warnings, blocked tasks, orders needing attention,
+late orders; ongoing, due today, late, instant / same day, after the cutoff, being picked, packed
+and not closed. WMS: parts selling without a location (the first five listed); sales with a
+location, parts to record, items in stock. Admin (Administration only; Dev has no overview): the
+login requests to approve, Shopee refusing the IP, devices waiting; devices online, workers; the
+device grid. CRM: the parked note. *Late* = ship-by passed and not packed; *due today* = ship-by
+later today (P-297). **Dashboard**: the login requests, every app's *Needs you now* (most urgent
+first), then one card per app (its tile, name, two or three numbers, *Open overview*; CRM's says
+parked).
 The account menu has Theme, Size and Language. **Top bar** (T19.7, `docs/prototypes/title-bar`):
 every group belongs to an app: Order Checker (Operations), WMS (Warehouse), CRM, Admin
 (Administration, Dev); the Dashboard and Server to all. On the desktop the left shows the four
 apps as tiles: the page's app lit with its name, the others grey tiles, all lit on the Dashboard;
-a tile opens its app's first page. A strip in the app's colour runs under the bar (none on the
+a tile opens its app's overview. A strip in the app's colour runs under the bar (none on the
 Dashboard), and the page title sits in the middle (hidden on the Dashboard below 1000 px). On a
 phone: *Orders ( [tile] OC )*, the page alone on the Dashboard. The app names are the only text
 in Lora; pages have no title row of their own. The browser tab reads *Bakingholic Console* on the
