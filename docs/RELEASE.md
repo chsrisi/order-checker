@@ -9,8 +9,7 @@ runs (when, backup, deploy, smoke test, rollback, and each release's own steps) 
 
 A release is the **backend and the console** (the console's image ships with the backend). The
 **Android operator app** is released on its own schedule over the air (§5); it keeps working
-across backend releases as long as its contract holds. The frozen v1 Flutter app is never part
-of a release (KNOWN_LIMITATIONS #8).
+across backend releases as long as its contract holds (KNOWN_LIMITATIONS #8).
 
 ## 1. Prepare (release branch off `dev`)
 

@@ -42,7 +42,9 @@ Marketplaces, the title bar, the overview pages) and step 21, the v1 clean-up (#
 3.1.0 (build 12, published after the server). Window: DEPLOY_RUNBOOK §4 "v2.0.0" (TikTok's
 Redirect URL changes).
 
-- [ ] #84 merged to `dev`; release branch and release PR (`docs/RELEASE.md`), tagged `v2.0.0`.
+- [ ] Release branch `release/v2.0.0` → `dev` (its own PR).
+- [ ] Release PR `dev` → `master` (CI green, contract v2 only grew), tagged `v2.0.0` by the
+      maintainer.
 - [ ] Deploy; the runbook's smoke test; TikTok Redirect URL; publish app 3.1.0.
 
 **v1.0.0 = v3 is deployed** and its switch-on finished with stage 6 (scanner app 3.0.0 published;
