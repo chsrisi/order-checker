@@ -165,9 +165,10 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   open (#18).
 - **Item, carton and location labels** (review `docs/LABEL_PRINTING_SPEC.md`, delta
   `docs/LABEL_PRINTING_DELTA.md`; branch `docs/label-printing`): rounds 1–3 decided 2026-12-13,
-  item editing (edit only) joins the step. Planned as **step 22** (T22.1–T22.7, P-304–P-313;
-  IMPLEMENTATION_PLAN §3); implementation on the maintainer's go-ahead, P-310 (CUPS client in the
-  image) needs a yes. Q1 (label size) waits for device day 3. Not in the next release.
+  item editing (edit only) joins the step. **Step 22** (T22.1–T22.7, P-304–P-313): T22.1–T22.6
+  built on `feat/labels` (2026-12-13, local commits), acceptance open: the golden label SVGs, the
+  printer setup notes, the Labels page at both widths. T22.7 (real prints, label size Q1) waits
+  for device day 3. Not in the next release; backend 2.1.0, console 0.5.0.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).
