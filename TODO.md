@@ -173,7 +173,8 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 ### v3, and the v1 clean-up after it
 
 - **Retire v1** after the v3 release (MARKETPLACE_DELTA Round 10; operations already use only
-  v2): the old order route, command and frame names kept in v3 (P-283), the root operator routes and their contract tests, the Flutter
+  v2). Spec: [V1_CLEANUP_SPEC.md](docs/V1_CLEANUP_SPEC.md) (2026-12-13, branch `chore/v1-cleanup`),
+  questions Q1–Q10 open; it covers this item and the two below: the old order route, command and frame names kept in v3 (P-283), the root operator routes and their contract tests, the Flutter
   operator client (`frontend/client/`), the Flutter admin (T7.11, `frontend/admin/`), the console
   moving from `/console/` to `/` (Delta 15), and the versioning leftovers (KNOWN_LIMITATIONS #8
   "Cleanup when v1 is sunset": `api_version`, `config.API_VERSION`, `API_VERSION`).
