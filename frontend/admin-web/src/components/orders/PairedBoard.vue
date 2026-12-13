@@ -50,13 +50,10 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
 <template>
   <div class="paired">
     <div class="phead">
-      <div>
-        <div class="toolbar">
-          <NText strong style="font-size: 16px">{{ t('orders.ongoingTitle') }}</NText>
-          <SyncActions />
-        </div>
-        <OrderFilters />
-      </div>
+      <OrderFilters>
+        <template #lead><NText strong class="title">{{ t('orders.ongoingTitle') }}</NText></template>
+        <template #actions><SyncActions /></template>
+      </OrderFilters>
       <div><ScanToolbar /></div>
     </div>
 
@@ -129,11 +126,14 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
 </template>
 
 <style scoped>
+/* Fills the Orders tab pane, which ends at the bottom of the window (FrozenPage in OrdersView),
+   so a banner above it (Shopee IP, attention) shortens the board instead of pushing its foot
+   off the screen. */
 .paired {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 140px);
-  min-height: 420px;
+  flex: 1;
+  min-height: 0;
 }
 .phead,
 .prow,
@@ -143,15 +143,12 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
   gap: 0 20px;
 }
 .phead {
-  align-items: end;
+  align-items: start;
   border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
 }
-.toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  min-height: 34px;
+.title {
+  font-size: var(--oc-title, 16px);
+  white-space: nowrap;
 }
 .pbody {
   flex: 1;
@@ -177,7 +174,7 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
   border: 1px dashed rgba(128, 128, 128, 0.35);
   border-radius: 6px;
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: calc(13px * var(--oc-scale, 1));
   opacity: 0.75;
   margin-bottom: 8px;
 }
@@ -213,7 +210,7 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
   align-items: center;
   gap: 8px;
   margin: 10px 0 8px;
-  font-size: 12px;
+  font-size: calc(12px * var(--oc-scale, 1));
   opacity: 0.7;
 }
 .divider::before,
@@ -229,7 +226,7 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
 }
 .note {
   display: block;
-  font-size: 13px;
+  font-size: calc(13px * var(--oc-scale, 1));
   margin-bottom: 6px;
 }
 </style>

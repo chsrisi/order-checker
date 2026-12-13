@@ -112,6 +112,10 @@ The next one is **device day 3**:
 - [ ] T11.4: a real Shopee code exchange.
 - [ ] T12.1: claim a made-up SN.
 - [ ] CQ9 (§4): the two-SN probe.
+- [ ] After the `feat/console-compact` deploy (step 19, T19.3): *Our order created* on a few
+      cards against Seller Centre (older orders show it after their next sync); the Shopee card in
+      Dev → Marketplaces (shop, authorization, tokens' time left) against Seller Centre; the
+      operations monitor's browser zoom back to 100 %.
 
 ## 4. Open questions
 
@@ -148,6 +152,11 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
     `PARTIALLY_SHIPPING`, rate limits, unpaid and bundle orders. Once these and MQ8 are
     settled, MARKETPLACE_DELTA and the findings move to `docs/archive/` too.
 
+- **`feat/console-compact` → `dev`** (steps 19 and 20, accepted 2026-12-13; plan archive
+  2026-12-13): one PR with the frozen lists, compact console, order times, Dev → Marketplaces,
+  the title bar and the overview pages. Backend 1.1.0 (migration `bf4a8c6d0e35`), console 0.4.0.
+  Waits for the maintainer's word to push and open it. Until it ships, the operations monitor can
+  keep the console at 80 % browser zoom; back to 100 % once it is deployed.
 - **Shopee data handling, still undecided** (from the packages check, 2026-12-06; the
   reconciliation itself shipped as step 16): the sync fetch list (`shopee_service.py`) never
   polls `IN_CANCEL`, `TO_RETURN` and `RETRY_SHIP`: intended? Package suspects 4–6 are unconfirmed:
@@ -247,6 +256,9 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 
 - **Disable a worker** keeping their history (Q43).
 - **Translate CSV headers** (LQ7: English for now).
+- **Overview numbers without a source yet** (CONSOLE_ONBOARDING_DELTA Q8): *workers logged in*
+  (Admin; the workers list has no session state) and *changes today* (WMS; the Changes tab loads
+  its own list). Each needs a small endpoint.
 
 ### Backend, operations and infrastructure
 

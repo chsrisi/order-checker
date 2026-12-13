@@ -34,6 +34,35 @@ describe('useFillHeight', () => {
     expect(height.value).toBe(900 - 100 - 20)
   })
 
+  it('takes a banner shown above the page off its height, and gives it back when it goes', async () => {
+    // jsdom has no ResizeObserver: a stand-in that the test fires as the browser would when
+    // the banner (Shopee IP, attention) changes the size of what holds the page.
+    const observers: (() => void)[] = []
+    const original = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      constructor(private readonly callback: () => void) {}
+      observe() {
+        observers.push(this.callback)
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+    try {
+      Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
+      const { height } = await mount(68, true)
+      expect(height.value).toBe(900 - 68 - 20)
+      const node = host.firstElementChild as HTMLElement
+      node.getBoundingClientRect = () => ({ top: 68 + 140 }) as DOMRect // the banner appears above it
+      observers.forEach((fire) => fire())
+      expect(height.value).toBe(900 - 208 - 20)
+      node.getBoundingClientRect = () => ({ top: 68 }) as DOMRect // dismissed
+      observers.forEach((fire) => fire())
+      expect(height.value).toBe(900 - 68 - 20)
+    } finally {
+      globalThis.ResizeObserver = original
+    }
+  })
+
   it('is null while inactive, and never below the minimum', async () => {
     Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
     const { height, on } = await mount(100, false)

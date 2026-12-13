@@ -80,6 +80,6 @@ const tags = computed(() => board.tagsOf(props.scan))
   flex-wrap: wrap;
 }
 .meta {
-  font-size: 13px;
+  font-size: calc(13px * var(--oc-scale, 1));
 }
 </style>

@@ -75,13 +75,13 @@ async function onSubmit() {
 <template>
   <NModal :show="show" preset="card" :title="t('pickTask.title')" style="width: min(640px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
     <NForm @submit.prevent="onSubmit">
-      <NText depth="3" tag="p" style="margin: 0 0 12px">
+      <NText depth="3" tag="p" style="margin: 0 0 calc(12px * var(--oc-scale, 1))">
         {{ t('pickTask.intro') }}
       </NText>
       <div v-for="(line, i) in form.lines" :key="i" class="line">
         <div class="line-row">
           <ItemPicker v-model:value="line.sku" style="flex: 1" @update:value="(sku: string | null) => loadComponents(i, sku)" />
-          <NInputNumber v-model:value="line.qty" :min="1" :precision="0" style="width: 110px" :aria-label="t('pickTask.quantity')" />
+          <NInputNumber v-model:value="line.qty" :min="1" :precision="0" style="width: calc(110px * var(--oc-scale, 1))" :aria-label="t('pickTask.quantity')" />
           <NButton quaternary :aria-label="t('pickTask.removeLine')" @click="removeLine(i)">✕</NButton>
         </div>
         <NText v-if="components[i]" depth="3" class="parts">
@@ -89,7 +89,7 @@ async function onSubmit() {
           <span v-for="c in components[i]!" :key="c.sku">{{ c.qty * (line.qty ?? 1) }} × {{ c.sku }} {{ c.name }}; </span>
         </NText>
       </div>
-      <NButton dashed block style="margin: 4px 0 16px" @click="addLine">{{ t('pickTask.addItem') }}</NButton>
+      <NButton dashed block style="margin: calc(4px * var(--oc-scale, 1)) 0 calc(16px * var(--oc-scale, 1))" @click="addLine">{{ t('pickTask.addItem') }}</NButton>
       <NFormItem :label="t('pickTask.reference')">
         <NInput v-model:value="form.reference" maxlength="200" :placeholder="t('pickTask.referencePlaceholder')" />
       </NFormItem>
@@ -99,8 +99,8 @@ async function onSubmit() {
       <NFormItem :label="t('countTask.note')">
         <NInput v-model:value="form.note" maxlength="500" :placeholder="t('countTask.notePlaceholder')" />
       </NFormItem>
-      <NAlert v-if="touched && problem" type="warning" :show-icon="false" style="margin-bottom: 12px">{{ problem }}</NAlert>
-      <NAlert v-if="error" type="error" style="margin-bottom: 12px">{{ error }}</NAlert>
+      <NAlert v-if="touched && problem" type="warning" :show-icon="false" style="margin-bottom: calc(12px * var(--oc-scale, 1))">{{ problem }}</NAlert>
+      <NAlert v-if="error" type="error" style="margin-bottom: calc(12px * var(--oc-scale, 1))">{{ error }}</NAlert>
       <NSpace justify="end">
         <NButton @click="emit('update:show', false)">{{ t('common.cancel') }}</NButton>
         <NButton type="primary" attr-type="submit" :loading="busy">{{ t('countTask.create') }}</NButton>
@@ -111,16 +111,16 @@ async function onSubmit() {
 
 <style scoped>
 .line {
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .line-row {
   display: flex;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   align-items: center;
 }
 .parts {
   display: block;
-  font-size: 12px;
-  margin: 4px 0 0 4px;
+  font-size: calc(12px * var(--oc-scale, 1));
+  margin: calc(4px * var(--oc-scale, 1)) 0 0 calc(4px * var(--oc-scale, 1));
 }
 </style>

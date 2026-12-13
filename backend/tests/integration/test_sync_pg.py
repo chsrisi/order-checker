@@ -263,3 +263,60 @@ def test_upsert_waits_for_another_writer_holding_the_sync_lock(pg_session_factor
     infos = _infos(pg_session_factory, "LOCKED")
     assert list(infos) == ["PKG-LOCKED"]
     assert infos["PKG-LOCKED"].logistics_status == "LOGISTICS_READY"
+
+
+# --- order times (T19.3, P-290) ---------------------------------------------------------------
+
+
+def test_shopee_sync_stores_the_order_times_and_never_moves_ready_at(pg_session_factory):
+    now = datetime(2026, 12, 12, 11, 0, tzinfo=UTC)
+    first = _detail("TIMES-1", status="READY_TO_SHIP").model_copy(
+        update={"create_time": 1797071388, "pay_time": 1797071399}
+    )
+    queries.sync_shopee_orders_to_db([([first], {}, set())], now=now)
+    with pg_session_factory() as db:
+        order = db.get(MarketplaceOrder, "TIMES-1")
+        assert order is not None
+        assert order.marketplace_created_at == datetime(2026, 12, 12, 10, 29, 48, tzinfo=UTC)
+        assert order.paid_at == datetime(2026, 12, 12, 10, 29, 59, tzinfo=UTC)
+        assert order.ready_at == order.paid_at
+        assert order.first_seen_at == now
+
+    # a later sync with other times moves nothing but what the marketplace changed
+    again = first.model_copy(update={"order_status": "PROCESSED", "pay_time": 1797071500})
+    queries.sync_shopee_orders_to_db([([again], {}, set())], now=now + timedelta(hours=2))
+    with pg_session_factory() as db:
+        order = db.get(MarketplaceOrder, "TIMES-1")
+        assert order is not None
+        assert order.ready_at == datetime(2026, 12, 12, 10, 29, 59, tzinfo=UTC)
+        assert order.first_seen_at == now
+
+
+def test_shopee_cod_is_ready_when_placed_and_unpaid_is_not_ready(pg_session_factory):
+    cod = _detail("TIMES-COD", status="READY_TO_SHIP").model_copy(
+        update={"create_time": 1797071388, "pay_time": 0}
+    )
+    unpaid = _detail("TIMES-UNPAID", status="UNPAID").model_copy(update={"create_time": 1797071388})
+    queries.sync_shopee_orders_to_db([([cod, unpaid], {}, set())])
+    with pg_session_factory() as db:
+        cod_row = db.get(MarketplaceOrder, "TIMES-COD")
+        unpaid_row = db.get(MarketplaceOrder, "TIMES-UNPAID")
+        assert cod_row is not None and unpaid_row is not None
+        assert cod_row.paid_at is None
+        assert cod_row.ready_at == cod_row.marketplace_created_at
+        assert unpaid_row.ready_at is None
+
+
+def test_an_order_stored_before_the_times_gets_ready_at_but_no_first_seen(pg_session_factory):
+    with pg_session_factory() as db:
+        add_order(db, "TIMES-OLD", status="READY_TO_SHIP")
+        db.commit()
+    detail = _detail("TIMES-OLD", status="READY_TO_SHIP").model_copy(
+        update={"create_time": 1797071388, "pay_time": 1797071399}
+    )
+    queries.sync_shopee_orders_to_db([([detail], {}, set())])
+    with pg_session_factory() as db:
+        order = db.get(MarketplaceOrder, "TIMES-OLD")
+        assert order is not None
+        assert order.first_seen_at is None
+        assert order.ready_at == datetime(2026, 12, 12, 10, 29, 59, tzinfo=UTC)

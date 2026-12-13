@@ -18,6 +18,7 @@ from ...models import (
 from ... import config
 from ...permissions import Perm, has
 from ...timezone import as_utc
+from .. import order_times
 from .engine import get_db
 from .history import NO_FILTER, HistoryFilter, order_conditions
 from .bom import get_marketplace_bom_node, get_standard_bom_node_internal
@@ -310,6 +311,7 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
                     else None
                 )
                 keep_buyer_data = True
+                inserted = not db_order
 
                 if not db_order:
                     db_order = MarketplaceOrder(
@@ -349,6 +351,16 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
                 db_order.status = order_detail.order_status
                 db_order.ship_by = order_detail.ship_by_date
                 db_order.shipping_carrier = carrier
+                created = order_times.from_seconds(order_detail.create_time)
+                paid = order_times.from_seconds(order_detail.pay_time)
+                order_times.apply_times(
+                    db_order,
+                    created=created,
+                    paid=paid,
+                    ready=order_times.shopee_ready(order_detail.order_status, created, paid),
+                    now=stamp,
+                    inserted=inserted,
+                )
                 db.add_all(_item_rows(order_detail))
                 note = order_detail.note if keep_buyer_data else None
 

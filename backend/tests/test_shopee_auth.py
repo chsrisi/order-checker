@@ -30,6 +30,8 @@ TOKENS = {
 def shopee(monkeypatch):
     monkeypatch.setattr(shopee_auth, "get_config_value", lambda k, d=None: CONFIG.get(k, d))
     monkeypatch.setattr(shopee_auth.token_mgr, "set_token", AsyncMock())
+    for name in ("note_issued", "forget_issued", "drop_shop_info"):
+        monkeypatch.setattr(shopee_auth.token_mgr, name, AsyncMock())
     monkeypatch.setattr(shopee_auth.shopee_ip, "note_response", AsyncMock())
     fatal = []
     monkeypatch.setattr(shopee_auth.cache_mgr, "set_token_fatal", lambda v=True: fatal.append(v))
@@ -98,6 +100,9 @@ async def test_a_good_code_stores_the_pair_and_clears_a_stopped_sync(shopee):
     assert body == {"code": "CODE1", "shop_id": 77, "partner_id": 1001}
     calls = [c.args for c in shopee_auth.token_mgr.set_token.await_args_list]
     assert calls == [("ACCESS_TOKEN", "AT-new"), ("REFRESH_TOKEN", "RT-new")]
+    # Dev → Marketplaces: when the pair was issued; the shop is read again (new authorization)
+    assert shopee_auth.token_mgr.note_issued.await_args.args[0] == 14400
+    shopee_auth.token_mgr.drop_shop_info.assert_awaited_once()
     assert shopee == [False, "invalidated"]
     shopee_auth.shopee_ip.note_response.assert_awaited_once_with(None, None)
 
@@ -240,6 +245,9 @@ def test_saving_tokens_is_audited(as_role, monkeypatch):
     )
     assert response.status_code == 200
     assert audits == [(("u", "shopee.tokens.save"), {})]
+    # tokens by hand: their age is unknown, and the shop is read again
+    admin_shopee.token_mgr.forget_issued.assert_awaited_once()
+    admin_shopee.token_mgr.drop_shop_info.assert_awaited_once()
 
 
 # --- scripts.shopee_get_token ---

@@ -2,7 +2,7 @@
 
 Header checked **2026-12-12** at `dev` `f42a752` (release v1.0.0 = v3): backend `1.0.0`
 (`backend/pyproject.toml`), console `0.2.0`, operator client contracts **v1** (root,
-frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `ae3f7b5c9d24`
+frozen until the v3 release) and **v2** (`/v2`, §10A), Alembic head `bf4a8c6d0e35`
 (`marketplace.order_issues`, T18.8), Android app 3.0.0 (versionCode 11; 2.6.0 is the one in the
 field until switch-on stage 6). Sections carry their own dates where they
 were last brought up to date.
@@ -192,7 +192,18 @@ orders); `platform` (where the buyer ordered, for people: `shopee`, `tokopedia`,
 equivalent); `delivery_option` nullable; `split_up` bool; `ship_by` (from Shopee `ship_by_date`;
 column was `created_at` before migration `bcc1283662c5`); `owner_user` FK → users, nullable
 (claim); `status` (Shopee order status string); `shipping_carrier` nullable (carrier of the
-first package); `done` bool default false; `done_at` nullable.
+first package); `done` bool default false; `done_at` nullable; order times (T19.3, P-290,
+`services/order_times.py`, all nullable): `marketplace_created_at` and `paid_at` (the
+marketplace's; COD has no payment), `first_seen_at` (our clock when a sync first stored the
+order; empty for orders from before `bf4a8c6d0e35`), `ready_at` (when it became processable,
+set once and never moved: Shopee `pay_time`, else `create_time`, once past `UNPAID`; TikTok the
+`update_time` of the first sync that sees it `AWAITING_SHIPMENT` (TikTok's hold of about 8½
+minutes ends with that update), the payment (`paid_time`, else `create_time`) when that update is
+before it or more than an hour after it, or when the order is first seen past awaiting
+shipment; CONSOLE_COMPACT_DELTA round 5). The payload adds the four and `after_cutoff`:
+`ready_at`, else `first_seen_at`, is at or after `ORDER_DAY_CUTOFF` (business time, default
+17:00) on its day; the console shows its chip only while that day is today (`lib/orders.ts`
+`showsAfterCutoff`). `/meta` gives the cut-off as `order_day_cutoff`.
 
 **`marketplace.packages`** (one row per package, unique `(order_sn, package_number)`): `id` PK; `order_sn` FK; `package_number`;
 `logistics_status`; `superseded_at` (nullable: Shopee stopped returning the package, T16.2);
@@ -302,6 +313,8 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `a8c2e4f6b1d3` | `shopee.order_info.superseded_at` (nullable) and unique `(order_sn, package_number)` (T16.2); the upgrade stops with a message if duplicates exist; downgrade drops both |
 | `8c1f5d3e7a92` | Order tables move from schema `shopee` to `marketplace` (`orders`, `packages`, `order_lines`, `recipients`); `warehouse.listing_boms`, `listing_bom_parts` (were `bom_*_marketplace`); marketplace ids as text; drops `warehouse.shopee_items` (T18.1). Code before it can't run on the result; downgrade first (recreates `shopee_items` empty) |
 | `9d2e6f4a8b13` | `marketplace.orders`: `source`, `platform` (existing orders: `shopee`), `marketplace_status`, `delivery_option` (T18.2); the downgrade stops while another marketplace's order is stored |
+| `ae3f7b5c9d24` | `marketplace.order_issues` (T18.5) |
+| `bf4a8c6d0e35` | `marketplace.orders`: `marketplace_created_at`, `paid_at`, `first_seen_at`, `ready_at`, all nullable (T19.3); existing rows stay empty until the next sync fills what it can; downgrade drops them |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -503,6 +516,28 @@ server shell; it can't clear a stopped sync in the running server's memory (save
 console, or restart, for that). Saves and exchanges are audited (`shopee.tokens.save`,
 `shopee.code_exchange`; never the code or the tokens).
 
+**Shopee connection status** (Dev → Marketplaces, `GET /admin/shopee-connection`, dev only, no
+unlock, never a token): the shop name, region and authorization end come from GetShopInfo
+(`/api/v2/shop/get_shop_info`, `services/shopee_shop.py`; its fields are top-level, so
+`shopee_request(model=ShopeeShopInfo)`). The read is read-only (`retry_on_expiry=False`, no 429
+retries, nothing while the sync's circuit is open) and cached in Redis `shopee:shop_info` for
+6 hours; a code exchange or a save drops it. The tokens' time left: a code exchange and every
+refresh note `shopee:access_expires_at` (now + `expire_in`, 4 hours) and
+`shopee:refresh_issued_at` (the refresh token lasts 30 days from it; every refresh issues a new
+one, so it stays near 30 while the sync runs); a save by hand forgets both (unknown).
+
+**TikTok Shop connection from the console** (`routers/admin_tiktok.py`, dev only like the
+Shopee tokens): `GET /admin/tiktok-connection` answers the stored shop and the days left (no
+unlock, no token). Under the same `X-Config-Token` unlock, `POST …/auth-link` makes our link
+with a one-time `state` kept in Redis 30 minutes for the requesting account
+(`tiktok_auth_state:<state>`), and `POST …/connect {address | code+state, shop_id?, dev_shop?}`
+takes that state once (this account's, unless `dev_shop`), exchanges the code with the
+server's own token store (`tiktok.sync.app_tokens()`, shared with the sync, so the refresh
+back-off resets) and audits `tiktok.connect` like `scripts.tiktok_connect`. Console: Dev →
+Marketplaces (`DevMarketplacesView`; one card per marketplace, `ShopeeConnectionCard` and
+`TikTokConnectionCard`, both on the shared `MarketplaceConnectionCard` layout;
+`lib/redirectAddress.ts`).
+
 **Shopee IP status (T11.1, DEV_SCOPE_DELTA R1–R2).** Shopee Open API only accepts declared
 IPs and the server's IP isn't fixed. `services/shopee_ip.note_response(error, message)` runs on
 every parsed Shopee answer, in `shopee_request` and in `refresh_shopee_token` (the gateway 429
@@ -551,7 +586,11 @@ permissions"). The per-route guard table is `backend/tests/contracts/route_roles
 
 ### 7.1 Shopee synchronization (`shopee_service.sync_shopee_orders`)
 
-Triggered by `GET /orders[?refresh=true]` (operator and admin), and by the background
+Triggered by `GET /orders[?refresh=true]` (operator and admin), by the console's *Sync orders*
+(`POST /admin/orders/sync`, T19.1, P-288: `tiktok.sync.sync_for_console()` under the button's 30 s
+guard, then this sync with `refresh`; it answers `{shopee: ok|failed, shopee_error, tiktok:
+ok|shadow|recent|running|off|failed, orders}`, a Shopee 502/503 reported as `failed` with its code
+instead of an error status), and by the background
 `auto_sync_task` every `SHOPEE_AUTO_SYNC_SECONDS` (default 300, 0 = off; V2_ORDERS_DELTA Q48),
 which runs as admin with no requesting user, skips while the token circuit is open and in the nightly
 `SHOPEE_AUTO_SYNC_PAUSE` (default 21:00-06:00 business time, start included, end excluded; other
@@ -575,7 +614,7 @@ only reads the database.
    answer for a number another source holds is skipped and logged as `marketplace.order_conflict`
    (T18.2).
 5. Fetch details in chunks of `SHOPEE_ORDER_CHUNK_SIZE` (50) via `get_order_detail`
-   (recipient, note, items, split_up, carrier, packages). For orders **not** in
+   (recipient, note, items, split_up, carrier, packages, `pay_time`; T19.3). For orders **not** in
    `READY_TO_SHIP`, fetch tracking numbers via `logistics/get_mass_tracking_number` in chunks
    of `SHOPEE_PACKAGE_CHUNK_SIZE` (50). A failed tracking chunk marks its packages as failed.
 6. Store all successful chunks in one transaction (`sync_shopee_orders_to_db`):
@@ -898,7 +937,8 @@ One TikTok Shop Partner API connection serves Tokopedia and TikTok Shop. Only th
   else as it came. `UNPAID` and `ON_HOLD` are skipped quietly. An unfamiliar status, a virtual
   bundle line or an open order without lines becomes `NEEDS_ATTENTION`: stored, not in
   `active_orders_query`, never closed by itself. `ship_by` is `rts_sla_time`, else
-  `shipping_due_time`; without either an open order is not stored. Lines are folded per
+  `shipping_due_time`; without either an open order is not stored. `create_time`, `paid_time`
+  and `update_time` give the order times (§5 `marketplace.orders`, T19.3). Lines are folded per
   `sku_id` (TikTok sends one line per unit), cancelled lines (`display_status`) left out;
   `product_id`/`sku_id`/`seller_sku` go where Shopee's item id, variant id and SKU go, so a
   listing BOM is keyed `(tiktok, sku_id)` or `(tiktok, product_id)` like Shopee's. One package
@@ -1166,7 +1206,8 @@ committed export `backend/openapi/v2.json`.
 | `stock_merge_single [--confirm]` | merge multi-bin SKUs onto their first bin before switching to `single` (dry run without `--confirm`) |
 | `stock_drop_empty [--confirm]` | remove stock rows at exactly 0 with no location, each logged `drop_empty`; counts (and the kept negatives and located zeros) only without `--confirm` (T13.1) |
 | `release_unassigned_picks [--confirm]` | delete pick entries without an order (v1's pool; never task picks) and **restore** their stock; counts only without `--confirm` |
-| `shopee_order_probe [ORDER_SN ...]` | read-only: ask Shopee's `get_order_detail` for the given SNs (default a made-up one) and print the error envelope and each order's number and status, never buyer data (SHOPEE_CLAIM_DELTA CQ8) |
+| `shopee_order_probe [--times] [ORDER_SN ...]` | read-only: ask Shopee's `get_order_detail` for the given SNs (default a made-up one) and print the error envelope and each order's number and status, never buyer data (SHOPEE_CLAIM_DELTA CQ8); `--times` adds its timestamps, `cod` and `payment_method` (T19.2, OPERATIONS) |
+| `tiktok_order_probe [--awaiting N] [ORDER_ID ...]` | read-only: TikTok Shop / Tokopedia orders by id, and/or the N latest awaiting shipment: status, marketplace, COD and timestamps, never buyer data (T19.2, OPERATIONS) |
 | `shopee_format_report [--days N] [--no-api]` | read-only: formats of Shopee ids, tracking numbers and outbound scans, and the state of item and BOM data, all masked (OPERATIONS) |
 | `seed_dev [--reset] [--scenario picking]` | synthetic orders/items for development; refuses under production rules |
 | `ci_migration_gate.sh` | CI: upgrade from the previous release tag to head |
@@ -1237,10 +1278,19 @@ on). The client does not read `GET /meta`.
 
 ### 12.3 Console (`frontend/admin-web`)
 
-- **Browser title** (`lib/pageTitle.ts`): *Order Checker Console*, with a ` (dev)` suffix when
-  the public `GET /meta` reports an `app_env` other than `production` (`development`,
-  `staging`). It is set once at start-up; while `/meta` is unreachable or `app_env` is empty the
-  plain title from `index.html` stays. The favicon (`public/favicon.svg`) is the Android launcher
+- **Overviews and Dashboard** (step 20): `lib/overview.ts` builds each app's alerts (with a
+  rank, lower first) and numbers from the stores the pages use (`orders`, `orderAttention`,
+  `tasks`, `devices`, `workers`, `shopeeIp`, `stock`, `unrecorded`), so live frames keep them
+  current and there is no endpoint of their own; `OverviewPage` and `OverviewAlerts` draw them;
+  the Dashboard merges every app's alerts and shows each app's first numbers. `nav.ts`
+  `overviewPages(app)` lists an overview's pages (its own group only). App colours per theme:
+  `lib/appColors.ts`.
+- **Browser title** (`lib/pageTitle.ts`, T19.7): *Bakingholic Console* on the Dashboard (and the
+  login); another page is *[page] · [its app]* (*Orders · Order Checker*, *Logs · Admin*), or
+  *[page] · Bakingholic Console* outside the apps (Server). A ` (dev)` suffix when the public
+  `GET /meta` reports an `app_env` other than `production` (`development`, `staging`). It follows
+  the route and the language; while `/meta` is unreachable or `app_env` is empty there is no
+  suffix. The favicon (`public/favicon.svg`) is the Android launcher
   icon's checkmark tile in #335C92.
 - **Version:** `package.json`'s version, injected at build time (`vite.config.ts` `define`
   `__CONSOLE_VERSION__`, `lib/version.ts`), at the foot of the sidebar and the phone drawer and on
@@ -1265,7 +1315,17 @@ on). The client does not read `GET /meta`.
   marketplaces; History → Orders done sends its own as `platform`. `isInstant` reads
   `delivery_option`, then `shipping_carrier`, for "instant", "same day" or "sameday", hyphens
   and underscores read as spaces; the card tags such orders *Instant / same day* and shows the
-  delivery option after the courier. The Sync button says *Sync orders*.
+  delivery option after the courier. The Sync button says *Sync orders* and calls
+  `POST /admin/orders/sync` (T19.1, §7.1). TikTok Shop's mark is black, white in the dark theme.
+- **Size** (T19.4, P-287, P-293): `lib/size.ts` holds the choice (Small 80 % (default), Medium
+  90 %, Large 100 %; `localStorage` `oc.console.size`, the default not stored), like `lib/theme.ts`.
+  `lib/tokens.ts` builds Naive UI's `themeOverrides` from it (every component's `self()`
+  variables that are pixel lengths, times the factor; colours and corner radii untouched, so one
+  set serves both themes; text to 0.1 px, other lengths to whole pixels) and the console's CSS
+  variables (`--oc-bar-h`, `--oc-side-w`, `--oc-pad`, `--oc-pad-phone`, `--oc-font`,
+  `--oc-font-small`, `--oc-title`, `--oc-gap`, `--oc-scale`), which `App.vue` sets on `<html>`.
+  `useFillHeight` leaves `--oc-pad` below a filling page; the phone's sticky headers reach over
+  `--oc-pad-phone`.
 
 ### 12.4 Android operator app: server profile and address switch (`frontend/client-android`, `net/`)
 

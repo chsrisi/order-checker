@@ -150,7 +150,7 @@ export function scansFor(order: Order, scans: Outbound[]): Outbound[] {
   return scans.filter((s) => labels.has(normLabel(s.content)))
 }
 
-/** Scans that match no ongoing order (most often a Tokopedia package, SPEC §2.1). */
+/** Scans that match no ongoing order (not synced yet, a return, a typo; SPEC §2.1). */
 export function strayScans(orders: Order[], scans: Outbound[]): Outbound[] {
   const all = new Set(orders.flatMap(labelsOf))
   return scans.filter((s) => !all.has(normLabel(s.content)))
@@ -220,6 +220,31 @@ export function effectiveTags(scan: Outbound, index: Map<string, Order[]>): { ta
 /** F4: late = ship-by passed while the order is still ongoing. */
 export function isLate(order: Order, now: Date = new Date()): boolean {
   return parseUtc(order.ship_by).getTime() < now.getTime()
+}
+
+/** What is left before [shipBy]: whole days, else whole hours, else minutes; null once passed. */
+export function timeLeft(shipBy: string, now: Date = new Date()): { unit: 'days' | 'hours' | 'minutes'; count: number } | null {
+  const ms = parseUtc(shipBy).getTime() - now.getTime()
+  if (ms < 0) return null
+  const minutes = Math.floor(ms / 60_000)
+  if (minutes >= 24 * 60) return { unit: 'days', count: Math.floor(minutes / (24 * 60)) }
+  if (minutes >= 60) return { unit: 'hours', count: Math.floor(minutes / 60) }
+  return { unit: 'minutes', count: minutes }
+}
+
+/** The day [a] falls on, in the browser's zone (the console runs on the business clock). */
+function sameDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+}
+
+/**
+ * The *Came in after 17:00* chip (T19.3): the order became processable after the day's cut-off
+ * (`after_cutoff`), and that day is still today. From the next day it is that day's work like
+ * any other, so the chip goes.
+ */
+export function showsAfterCutoff(order: Order, now: Date = new Date()): boolean {
+  const when = order.ready_at ?? order.first_seen_at
+  return !!order.after_cutoff && !!when && sameDay(parseUtc(when), now)
 }
 
 export type Category = 'all' | 'instant' | 'regular'
@@ -341,4 +366,21 @@ export function countByTag(scans: Outbound[], tagsOf: (s: Outbound) => string[] 
     for (const t of own.length ? own : [tr('order.noTag')]) counts.set(t, (counts.get(t) ?? 0) + 1)
   }
   return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([tag, count]) => ({ tag, count }))
+}
+
+export type SyncResult = Schemas['OrderSyncResponse']
+
+/**
+ * What *Sync orders* says (T19.1, P-288): one line per connection, and how bad it is. Shopee
+ * failing is an error; only TikTok Shop / Tokopedia failing is a warning.
+ */
+export function syncMessage(r: SyncResult): { type: 'success' | 'warning' | 'error'; text: string } {
+  const shopee = r.shopee === 'ok' ? tr('orders.sync.shopee.ok') : tr('orders.sync.shopee.failed', { error: shopeeError(r.shopee_error) })
+  const tiktok = tr(`orders.sync.tiktok.${r.tiktok}` as Key)
+  const type = r.shopee !== 'ok' ? 'error' : r.tiktok === 'failed' ? 'warning' : 'success'
+  return { type, text: `${shopee} · ${tiktok}` }
+}
+
+function shopeeError(code: string | null | undefined): string {
+  return code === 'shopee_reauth_required' ? tr('error.shopee_reauth_required') : tr('error.shopee_fetch_failed')
 }

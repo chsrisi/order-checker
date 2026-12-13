@@ -100,7 +100,7 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
         </div>
         <template v-if="shown.strays.length">
           <NText strong class="sub" tag="div">
-            {{ t('day.strays', { n: shown.strays.length }) }}<NText depth="3">{{ t('day.straysNote') }}</NText>
+            {{ t('day.strays', { n: shown.strays.length }) }}
           </NText>
           <div v-for="s in shown.strays" :key="s.id" class="pair">
             <NText depth="3">{{ t('day.noOrder') }}</NText>
@@ -163,7 +163,7 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
   gap: 4px 16px;
   padding: 6px 0;
   border-bottom: 1px solid rgba(128, 128, 128, 0.15);
-  font-size: 13px;
+  font-size: calc(13px * var(--oc-scale, 1));
 }
 .head-row {
   font-weight: 600;
@@ -176,7 +176,7 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
   margin: 10px 0 4px;
 }
 .meta {
-  font-size: 12px;
+  font-size: calc(12px * var(--oc-scale, 1));
 }
 .mono {
   font-family: ui-monospace, monospace;

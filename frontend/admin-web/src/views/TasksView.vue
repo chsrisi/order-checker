@@ -19,6 +19,7 @@ import {
   useThemeVars,
   type DataTableColumns,
 } from 'naive-ui'
+import FrozenPage from '../components/FrozenPage.vue'
 import CountTaskDialog from '../components/tasks/CountTaskDialog.vue'
 import PickTaskDialog from '../components/tasks/PickTaskDialog.vue'
 import TaskDetail from '../components/tasks/TaskDetail.vue'
@@ -121,25 +122,26 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
 </script>
 
 <template>
-  <div class="page">
-    <div class="toolbar">
-      <div class="filters">
-        <WorkerSelect v-model:value="worker" :placeholder="t('tasks.allWorkers')" clearable style="width: 170px" />
-        <NSelect v-model:value="type" :options="typeOptions()" :placeholder="t('tasks.allTypes')" clearable style="width: 130px" />
-        <NSelect v-model:value="statuses" :options="statusOptions()" multiple :placeholder="t('tasks.defaultStatuses')" clearable style="min-width: 170px; max-width: 320px" />
+  <FrozenPage class="page">
+    <template #header>
+      <div class="toolbar">
+        <div class="filters">
+          <WorkerSelect v-model:value="worker" :placeholder="t('tasks.allWorkers')" clearable style="width: calc(170px * var(--oc-scale, 1))" />
+          <NSelect v-model:value="type" :options="typeOptions()" :placeholder="t('tasks.allTypes')" clearable style="width: calc(130px * var(--oc-scale, 1))" />
+          <NSelect v-model:value="statuses" :options="statusOptions()" multiple :placeholder="t('tasks.defaultStatuses')" clearable style="min-width: calc(170px * var(--oc-scale, 1)); max-width: calc(320px * var(--oc-scale, 1))" />
+        </div>
+        <NDropdown trigger="click" :options="newMenu" @select="(key: 'count' | 'pick') => (creating = key)">
+          <NButton type="primary">{{ t('tasks.newTask') }}</NButton>
+        </NDropdown>
       </div>
-      <NDropdown trigger="click" :options="newMenu" @select="(key: 'count' | 'pick') => (creating = key)">
-        <NButton type="primary">{{ t('tasks.newTask') }}</NButton>
-      </NDropdown>
-    </div>
-    <NText depth="3" tag="p" style="margin: 8px 0 12px">
+      <NAlert v-if="tasks.error" type="error" style="margin-top: calc(8px * var(--oc-scale, 1))">{{ tasks.error }}</NAlert>
+    </template>
+    <NText depth="3" tag="p" style="margin: calc(8px * var(--oc-scale, 1)) 0 calc(12px * var(--oc-scale, 1))">
       {{ t('tasks.intro') }}
     </NText>
 
-    <NAlert v-if="tasks.error" type="error" style="margin-bottom: 12px">{{ tasks.error }}</NAlert>
-
     <template v-if="defaultView">
-      <NEmpty v-if="tasks.loaded && !groups.length && !closed.length" :description="t('tasks.nobody')" style="margin: 24px 0">
+      <NEmpty v-if="tasks.loaded && !groups.length && !closed.length" :description="t('tasks.nobody')" style="margin: calc(24px * var(--oc-scale, 1)) 0">
         <template #extra>
           <NButton @click="creating = 'count'">{{ t('tasks.createCount') }}</NButton>
         </template>
@@ -151,7 +153,7 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
             {{ t('tasks.groupTasks', { n: g.open.length, count: g.open.length }) }}{{ t('tasks.groupOrders', { n: g.orders.length, count: g.orders.length }) }}
           </NText>
         </div>
-        <NText v-if="g.worker === null" type="warning" tag="p" style="margin: 0 0 8px">
+        <NText v-if="g.worker === null" type="warning" tag="p" style="margin: 0 0 calc(8px * var(--oc-scale, 1))">
           {{ t('tasks.deletedWorker') }}
         </NText>
         <template v-if="mobile">
@@ -167,19 +169,39 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
           </RouterLink>
         </template>
         <template v-else>
-          <NDataTable v-if="g.open.length" :columns="taskColumns(false)" :data="g.open" size="small" :bordered="false" :row-key="(task: Task) => task.id" />
-          <NDataTable v-if="g.orders.length" :columns="orderColumns" :data="g.orders" size="small" :bordered="false" :row-key="(o: OrderTask) => o.order_sn" class="orders" />
+          <NDataTable v-if="g.open.length" class="frozen-sticky-th" :columns="taskColumns(false)" :data="g.open" size="small" :bordered="false" :row-key="(task: Task) => task.id" />
+          <NDataTable v-if="g.orders.length" :columns="orderColumns" :data="g.orders" size="small" :bordered="false" :row-key="(o: OrderTask) => o.order_sn" class="orders frozen-sticky-th" />
         </template>
       </section>
-      <NCollapse v-if="closed.length" style="margin-top: 16px">
+      <NCollapse v-if="closed.length" style="margin-top: calc(16px * var(--oc-scale, 1))">
         <NCollapseItem :title="t('tasks.recentlyClosed', { n: closed.length })" name="closed">
-          <NDataTable :columns="closedColumns" :data="closed" size="small" :bordered="false" :row-key="(task: Task) => task.id" :scroll-x="560" />
+          <NDataTable :class="{ 'frozen-sticky-th': !mobile }" :columns="closedColumns" :data="closed" size="small" :bordered="false" :row-key="(task: Task) => task.id" :scroll-x="mobile ? 560 : undefined" />
         </NCollapseItem>
       </NCollapse>
     </template>
     <template v-else>
-      <NEmpty v-if="!tasks.list.length" :description="t('tasks.noMatch')" style="margin: 24px 0" />
-      <NDataTable v-else :columns="taskColumns(true)" :data="tasks.list" size="small" :bordered="false" :row-key="(task: Task) => task.id" :scroll-x="560" />
+      <NEmpty v-if="!tasks.list.length" :description="t('tasks.noMatch')" style="margin: calc(24px * var(--oc-scale, 1)) 0" />
+      <!-- Phone: cards, as in the grouped view (a sideways-scrolling table can't keep its header row). -->
+      <template v-else-if="mobile">
+        <NCard v-for="task in tasks.list" :key="task.id" size="small" class="card" hoverable data-testid="task-card" @click="open(task)">
+          <div>{{ describe(task) }}</div>
+          <div class="card-foot">
+            <component :is="() => statusTag(task)" />
+            <NText :type="task.assigned_to ? undefined : 'warning'" depth="3">{{ task.assigned_to ?? t('tasks.unassigned') }} · {{ timeAgo(task.created_at) }}</NText>
+          </div>
+        </NCard>
+      </template>
+      <NDataTable
+        v-else
+        class="frozen-grow"
+        flex-height
+        :columns="taskColumns(true)"
+        :data="tasks.list"
+        size="small"
+        :bordered="false"
+        :row-key="(task: Task) => task.id"
+        data-testid="tasks-table"
+      />
     </template>
 
     <NDrawer :show="tasks.detail !== null" :width="mobile ? '100%' : 520" placement="right" @update:show="(v: boolean) => !v && tasks.closeDetail()">
@@ -190,39 +212,39 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
 
     <CountTaskDialog :show="creating === 'count'" :mode="tasks.mode" :submit="(b) => createWith('count', b)" @update:show="(v: boolean) => !v && (creating = null)" />
     <PickTaskDialog :show="creating === 'pick'" :submit="(b) => createWith('pick', b)" @update:show="(v: boolean) => !v && (creating = null)" />
-  </div>
+  </FrozenPage>
 </template>
 
 <style scoped>
 .page {
-  max-width: 1100px;
+  max-width: calc(1100px * var(--oc-scale, 1));
 }
 .toolbar {
   display: flex;
-  gap: 12px;
+  gap: calc(12px * var(--oc-scale, 1));
   justify-content: space-between;
   flex-wrap: wrap;
 }
 .filters {
   display: flex;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   flex-wrap: wrap;
 }
 .group {
-  margin-top: 16px;
+  margin-top: calc(16px * var(--oc-scale, 1));
 }
 .group-head {
   display: flex;
-  gap: 12px;
+  gap: calc(12px * var(--oc-scale, 1));
   align-items: baseline;
-  margin-bottom: 6px;
+  margin-bottom: calc(6px * var(--oc-scale, 1));
 }
 .unassigned {
-  padding: 8px 12px;
+  padding: calc(8px * var(--oc-scale, 1)) calc(12px * var(--oc-scale, 1));
   border-left: 3px solid;
 }
 .card {
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
   cursor: pointer;
 }
 .card.order {
@@ -236,10 +258,25 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
 .card-foot {
   display: flex;
   justify-content: space-between;
-  margin-top: 6px;
+  margin-top: calc(6px * var(--oc-scale, 1));
 }
 .orders {
-  margin-top: 4px;
+  margin-top: calc(4px * var(--oc-scale, 1));
+}
+/* Desktop: the list scrolls under the frozen toolbar; a worker's heading sticks to its top and
+   the group's table header row just below it (FrozenPage, `frozen-sticky-th`). */
+.page.fill .group-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: calc(32px * var(--oc-scale, 1));
+  box-sizing: border-box;
+  margin-bottom: 0;
+  padding: calc(4px * var(--oc-scale, 1)) 0;
+  background: var(--oc-page-bg);
+}
+.page.fill .group :deep(.n-data-table-th) {
+  top: calc(32px * var(--oc-scale, 1));
 }
 :deep(.link) {
   cursor: pointer;

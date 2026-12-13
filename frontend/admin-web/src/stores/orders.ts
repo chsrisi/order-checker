@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, type Schemas } from '../api'
-import { packedOrders, type Order, type Outbound, type PickEntry } from '../lib/orders'
+import { packedOrders, type Order, type Outbound, type PickEntry, type SyncResult } from '../lib/orders'
 import { useLive } from './live'
 
 export type CloseResult = Schemas['OutboundCloseResponse']
@@ -71,15 +71,19 @@ export const useOrders = defineStore('orders', () => {
     setTicks(next)
   }
 
-  /** Pulls from Shopee now; the result arrives as a live frame too. */
-  async function sync() {
+  /**
+   * *Sync orders* (T19.1, P-288): TikTok Shop / Tokopedia, then Shopee with a refresh. Returns
+   * what each did, for the message; the orders also arrive as a live frame.
+   */
+  async function sync(): Promise<SyncResult> {
     syncing.value = true
     try {
-      const result = await api().get<Order[]>('/orders')
-      if (Array.isArray(result)) {
-        orders.value = result
+      const result = await api().post<SyncResult>('/admin/orders/sync')
+      if (result.shopee === 'ok') {
+        orders.value = result.orders ?? []
         loaded.value.orders = true
       }
+      return result
     } finally {
       syncing.value = false
     }

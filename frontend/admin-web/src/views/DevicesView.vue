@@ -9,6 +9,7 @@ import { useNow } from '../lib/useNow'
 import { timeAgo } from '../lib/time'
 import { actionLabel, actionsFor, deviceName, deviceStatusLabel, presence, switchState, updateTokenText, commandStates, type DeviceAction } from '../lib/devices'
 import { useDeviceActions } from '../lib/useDeviceActions'
+import FrozenPage from '../components/FrozenPage.vue'
 import DeviceCard from '../components/DeviceCard.vue'
 import SwitchWorkerDialog from '../components/SwitchWorkerDialog.vue'
 import RenameDeviceDialog from '../components/RenameDeviceDialog.vue'
@@ -88,26 +89,30 @@ const columns = computed<DataTableColumns<Device>>(() => [
 </script>
 
 <template>
-  <div style="max-width: 1100px">
-    <NSpace justify="space-between" align="center">
-      <NText depth="3">
-        {{ t('devices.intro') }}
-      </NText>
-      <NButton type="primary" data-test="enroll" @click="enrolling = true">{{ t('device.enroll.button') }}</NButton>
-    </NSpace>
-    <NAlert v-if="devices.error" type="error" style="margin-top: 12px">{{ devices.error }}</NAlert>
-    <NEmpty v-else-if="devices.loadedAt && rows.length === 0" :description="t('dashboard.noDevices')" style="margin: 24px 0" />
-    <div v-else-if="mobile" style="display: grid; gap: 12px; margin-top: 12px">
+  <FrozenPage style="max-width: calc(1100px * var(--oc-scale, 1))">
+    <template #header>
+      <NSpace justify="space-between" align="center">
+        <NText depth="3">
+          {{ t('devices.intro') }}
+        </NText>
+        <NButton type="primary" data-test="enroll" @click="enrolling = true">{{ t('device.enroll.button') }}</NButton>
+      </NSpace>
+      <NAlert v-if="devices.error" type="error" style="margin-top: calc(12px * var(--oc-scale, 1))">{{ devices.error }}</NAlert>
+    </template>
+    <NEmpty v-if="!devices.error && devices.loadedAt && rows.length === 0" :description="t('dashboard.noDevices')" style="margin: calc(24px * var(--oc-scale, 1)) 0" />
+    <div v-else-if="!devices.error && mobile" style="display: grid; gap: calc(12px * var(--oc-scale, 1)); margin-top: calc(12px * var(--oc-scale, 1))">
       <DeviceCard v-for="d in rows" :key="d.id" :device="d" :now="now" :me="session.username" @action="(key) => act(key, d)" />
     </div>
-    <NDataTable v-else :columns="columns" :data="rows" :bordered="false" :row-key="(d: Device) => d.id" style="margin-top: 12px" />
-    <NButton v-if="revokedCount" text style="margin-top: 12px" @click="showRevoked = !showRevoked">
-      {{ showRevoked ? t('devices.hideRevoked') : t('devices.showRevoked', { n: revokedCount }) }}
-    </NButton>
+    <NDataTable v-else-if="!devices.error" class="frozen-grow" flex-height :columns="columns" :data="rows" :bordered="false" :row-key="(d: Device) => d.id" style="margin-top: calc(12px * var(--oc-scale, 1))" data-testid="devices-table" />
+    <template v-if="revokedCount" #footer>
+      <NButton text @click="showRevoked = !showRevoked">
+        {{ showRevoked ? t('devices.hideRevoked') : t('devices.showRevoked', { n: revokedCount }) }}
+      </NButton>
+    </template>
 
     <SwitchWorkerDialog :device="switching" :devices="devices.list" :workers="workers.list" :submit="submitSwitch" @close="switching = null" />
     <RenameDeviceDialog :device="renaming" :submit="submitRename" @close="renaming = null" />
     <DeviceSettingsDialog :device="configuring" :submit="submitConfig" @close="configuring = null" />
     <EnrollDeviceDialog :show="enrolling" @close="enrolling = false" />
-  </div>
+  </FrozenPage>
 </template>

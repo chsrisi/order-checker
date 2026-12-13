@@ -99,6 +99,8 @@ class MappedOrder:
     skip: Optional[str] = None
     split_or_combine: Optional[str] = None
     created_at: Optional[datetime] = None
+    paid_at: Optional[datetime] = None  # none for COD (T19.3)
+    updated_at: Optional[datetime] = None
 
     @property
     def gone(self) -> bool:
@@ -205,6 +207,8 @@ def map_order(order: dict[str, Any]) -> Optional[MappedOrder]:
         m.issues.append(Issue(UNKNOWN_STATUS, raw_status or None))
 
     m.created_at = _seconds(order.get("create_time"))
+    m.paid_at = _seconds(order.get("paid_time"))
+    m.updated_at = _seconds(order.get("update_time"))
     m.ship_by = _seconds(order.get("rts_sla_time")) or _seconds(order.get("shipping_due_time"))
     m.carrier = _text(order.get("shipping_provider"))
     m.delivery_option = _text(order.get("delivery_option_name"))

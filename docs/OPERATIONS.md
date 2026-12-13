@@ -270,6 +270,7 @@ If the server stops mid-rotation, it completes the half-written pair and removes
 | `SHOPEE_AUTO_SYNC_SECONDS` | int | `300` | No | Background Shopee sync interval (V2_ORDERS_DELTA Q48). The server syncs on its own every N seconds, as *Sync orders* does, and admins get the update live. `0` turns it off. It skips while a Shopee token error is unresolved (until *Reset sync state* or a token save), and does nothing extra when a sync just ran (cache). Runs in the one backend process (single worker). |
 | `SHOPEE_AUTO_SYNC_PAUSE` | `HH:MM-HH:MM` | `21:00-06:00` | No | Daily rest of the background sync, in business time (start included, end excluded, may pass midnight). Empty = no pause. *Sync orders* and operators' syncs still run. An invalid value logs a warning and uses the default. |
 | `BUSINESS_UTC_OFFSET` | `±HH:MM` | `+07:00` | No | Fixed offset of the business clock: History days, the sync pause, export times. No daylight saving. An invalid value logs a warning and uses the default. |
+| `ORDER_DAY_CUTOFF` | `HH:MM` | `17:00` | No | Business time from which a newly processable order is worked on the next day (T19.3): the console tags such orders *After 17:00*. Read at start-up; an invalid value logs a warning and uses the default. |
 
 ---
 
@@ -455,6 +456,31 @@ status (no buyer data). Without an argument it asks for a made-up SN, which show
 answers for an unknown or mistyped order (SHOPEE_CLAIM_DELTA CQ8). It stores nothing; an expired
 access token is renewed as the server would.
 
+### Order timestamps (read-only, T19.2)
+Samples of the times each marketplace gives, for *Our order created* (the time an order became
+ready to ship; IMPLEMENTATION_PLAN T19.3). Both print status and times only: raw Unix seconds
+and the same on the business clock (`…_at`), never buyer data. Needs no deploy beyond the
+release that carries the scripts. From the server's `backend` directory:
+
+```bash
+# Shopee: one prepaid and one COD order, ideally both in READY_TO_SHIP
+docker compose -f compose.yaml -f compose.prod.yaml exec -T server \
+    python -m scripts.shopee_order_probe --times <PREPAID_SN> <COD_SN>
+# Tokopedia / TikTok Shop: by order id (18 digits, from Seller Center), or the latest
+# orders awaiting shipment
+docker compose -f compose.yaml -f compose.prod.yaml exec -T server \
+    python -m scripts.tiktok_order_probe <ORDER_ID> ...
+docker compose -f compose.yaml -f compose.prod.yaml exec -T server \
+    python -m scripts.tiktok_order_probe --awaiting 5
+```
+
+Shopee prints `create_time`, `update_time`, `pay_time`, `pickup_done_time`, `ship_by_date`,
+`days_to_ship`, `cod` and `payment_method`; TikTok prints `status`, `commerce_platform`,
+`is_cod`, `delivery_option_name`, `create_time`, `paid_time`, `update_time`, `rts_time`,
+`rts_sla_time`, `collection_time` and `cancel_time`. A field the marketplace leaves out is not
+printed. Paste the output into the maintainer thread; it holds no personal data. The TikTok
+probe needs the stored authorization (`tiktok_connect --status`) but not `TIKTOK_SYNC`.
+
 ### Shopee format report (read-only)
 What Shopee ids, tracking numbers and scanned labels look like, and how clean the item and BOM
 data is (MARKETPLACE_DELTA Round 6). Prints counts and formats only. The database part runs in a
@@ -616,10 +642,12 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
 1. **In-Memory Dynamic Storage (Redis)**:
    - Live tokens are stored in Redis under `shopee:access_token` and `shopee:refresh_token`.
    - The backend automatically refreshes the `access_token` using the `refresh_token` when expired.
-   - The dev account views and updates tokens live at runtime in the console (Dev → Shopee, behind a password unlock; `/admin/shopee-config`) without restarting the service. Admins only see the server IP (Settings).
-   - **First tokens, or after the refresh token expired** (T11.4): in Dev → Shopee, unlock, then
-     "Authorize on Shopee". The shop owner logs in and approves; Shopee comes back to that page
-     with a one-time code already filled in; press Exchange. From the server shell instead:
+   - The dev account views and updates tokens live at runtime in the console (Dev → Marketplaces, behind a password unlock; `/admin/shopee-config`) without restarting the service. Admins only see the server IP (Settings).
+   - **First tokens, or after the refresh token expired** (T11.4): in Dev → Marketplaces, unlock,
+     then "Authorize on Shopee". The shop owner logs in and approves; Shopee comes back to that
+     page with a one-time code already filled in (or paste the whole address it sent you to,
+     which brings the shop ID with it); press Connect. The tokens themselves are under
+     *Tokens by hand* in the same card. From the server shell instead:
      `python -m scripts.shopee_get_token <code> [--shop-id N]` (prints only "saved"; if the sync
      had stopped after a token error, restart the server afterwards or save once from the
      console). This replaces the old `shopee_get_token.py` helper
@@ -656,6 +684,16 @@ Center: `TIKTOK_APP_KEY`, `TIKTOK_SERVICE_ID` in `.env`; the app secret in
 
 **Connecting, or renewing before the authorization ends** (every ~90 days; the server warns
 from 14 days before):
+
+In the console (dev account): **Dev → Marketplaces → TikTok Shop / Tokopedia**. Unlock with
+your password, press *Authorize on TikTok*, approve in Seller Center. If the app's **Redirect
+URL** in Partner Center is the console page (`https://<console host>/console/dev/marketplaces`),
+TikTok sends you back there with the code filled in (unlock again if the window ended); otherwise
+paste the whole address TikTok sent you to. Press Connect. The page shows the shop and the days
+left, never a token, and it is audited like the script (`tiktok.connect`). A Development Shop:
+paste the address from its console and tick *Development Shop*.
+
+From the server shell instead:
 
 ```bash
 docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.tiktok_connect

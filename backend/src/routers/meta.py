@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from .. import config
+from ..services import order_times
 
 router = APIRouter(tags=["meta"])
 
@@ -29,6 +30,11 @@ class MetaResponse(BaseModel):
     app_env: str
     stock_location_mode: str
     features: dict[str, bool]
+    order_day_cutoff: str = Field(
+        "17:00",
+        description="`ORDER_DAY_CUTOFF` as HH:MM, business time (T19.3): an order ready at or "
+        "after it is worked on the next day (`after_cutoff` on an order).",
+    )
 
 
 @router.get(
@@ -49,6 +55,7 @@ def get_meta() -> MetaResponse:
         ),
         app_env=config.APP_ENV,
         stock_location_mode=config.stock_location_mode(),
+        order_day_cutoff=order_times.ORDER_DAY_CUTOFF.strftime("%H:%M"),
         features={
             "self_registration": config.ALLOW_REGISTRATION,
             "pick_stock_restore": True,
