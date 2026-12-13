@@ -46,7 +46,7 @@ Epson A4), or a PDF download. Layouts, sizes and the open questions are in the s
 
 ### 2.1 Item data: there is an item master
 
-`warehouse.items` (`models.WarehouseItem`, `models.py:776`) is the ERP import, ~60 columns,
+`warehouse.items` (`models.WarehouseItem`, `models.py:794` at `c746bc2`) is the ERP import, ~60 columns,
 loaded by the admin spreadsheet import (`services/import_service.py`, `ITEM_COLUMNS`). The
 fields the labels need are all there:
 
@@ -142,7 +142,7 @@ dry-run that writes files.
 | R8 | Item names come from the ERP import and go into ZPL. | Sanitise every field in one place (strip `^` and `~`, control characters, length caps; LP6), as the PoC does. |
 | R9 | Layout and stock-profile files edited from the page would be a new kind of server-side config. | First build: templates and stock profiles are versioned files in the repo (`backend/src/labels/*.json`), read-only on the server; the page edits values for the **current preview only** and offers "download as JSON" to commit. No database table, no migration. |
 | R10 | Printing reaches CUPS over the network from a container; the raw queue must never be on the LAN (LP2). | See Q10. Working default: CUPS on the same host, reached on the container bridge only, `cups-client` added to the image (a system package, not a Python dependency). |
-| R11 | Item, carton and location labels are a console/backend feature; the operator app only scans them. | No app change and no change to the client contract (`client_v1.json`). |
+| R11 | Item, carton and location labels are a console/backend feature; the operator app only scans them. | No app change and no change to the client contract (`backend/tests/contracts/client_v2.json` since the v1 clean-up). |
 
 ## 5. Questions (with recommendations)
 
