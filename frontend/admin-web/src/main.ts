@@ -1,6 +1,9 @@
 import { createApp, watch } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
+// Lora: the app names in the top bar only (T19.7); Latin, the two weights used.
+import '@fontsource/lora/latin-400.css'
+import '@fontsource/lora/latin-600.css'
 import { router } from './router'
 import { useSession } from './stores/session'
 import { useLive } from './stores/live'

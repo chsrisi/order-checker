@@ -146,7 +146,7 @@ const summary = computed(() => t('changes.summary', { n: changes.total.value, co
   margin-left: calc(8px * var(--oc-scale, 1));
   font-size: calc(13px * var(--oc-scale, 1));
 }
-@media (max-width: calc(767px * var(--oc-scale, 1))) {
+@media (max-width: 767px) {
   .row {
     grid-template-columns: 1fr;
     gap: 2px;
