@@ -49,6 +49,7 @@ LOCATIONS = [
     {"location": "203", "cluster": "L2 Cluster 1"},
     {"location": "204", "cluster": ""},
     {"location": "101"},
+    {"location": "A-01-02", "cluster": "Lantai 2 Rak Kardus Besar"},  # a two-line name
 ]
 
 
@@ -88,11 +89,13 @@ def test_shipped_configuration_loads():
     assert {lay.kind for lay in cfg.layouts.values()} == {"item", "carton", "location"}
     assert {"small", "big"} <= set(cfg.stocks)
     assert cfg.stock("small").row_w == 100  # two 48 mm labels and a 4 mm gap
-    # D6: location labels on both stocks; D8: thermal transfer small, direct thermal big.
-    assert {cfg.layout(i).stock for i in cfg.layouts if cfg.layout(i).kind == "location"} == {
-        "small",
-        "big",
+    # Round 4 (D24): one stock per kind: item and location small, carton big.
+    assert {(lay.kind, lay.stock) for lay in cfg.layouts.values()} == {
+        ("item", "small"),
+        ("carton", "big"),
+        ("location", "small"),
     }
+    # D8: thermal transfer small, direct thermal big.
     assert cfg.stock("small").media == "thermal_transfer"
     assert cfg.stock("big").media == "direct_thermal"
 
@@ -296,6 +299,15 @@ def test_a_code_error_is_reported_not_drawn():
 def test_code128_too_wide_is_an_error():
     cfg = config.load()
     lay = cfg.layout("location_small")
+    # Code 128 is off in the shipped location layout (round 4: QR); switch it on.
+    lay = lay.model_copy(
+        update={
+            "elements": [
+                e.model_copy(update={"enabled": True}) if e.kind == "code128" else e
+                for e in lay.elements
+            ]
+        }
+    )
     built = layout.build(lay, cfg.type("location"), {"location": "A-VERY-LONG-LOCATION-NAME-123"})
     assert any("Code 128" in e for e in built.errors)
 
@@ -375,8 +387,8 @@ def test_pdf_one_page_per_row():
     out = pdf.render(rows, stock)
     assert out.startswith(b"%PDF-1.4") and out.rstrip().endswith(b"%%EOF")
     assert b"/Count 1" in out and b"/MediaBox [0 0 283.46 70.87]" in out
-    _, rows, stock = _job("location_big")
-    assert b"/Count 3" in pdf.render(rows, stock)
+    _, rows, stock = _job("carton_big")
+    assert b"/Count 2" in pdf.render(rows, stock)  # one carton per page
 
 
 def test_svg_is_true_size_and_escaped():

@@ -178,98 +178,6 @@
       ]
     },
     {
-      "id": "item_big",
-      "name": "Item on the big label",
-      "kind": "item",
-      "stock": "big",
-      "elements": [
-        {
-          "kind": "text",
-          "id": "sku",
-          "x": 5,
-          "y": 5,
-          "w": 90,
-          "size": 12,
-          "format": "{sku}",
-          "min_size": 8,
-          "bold": true
-        },
-        {
-          "kind": "text",
-          "id": "desc",
-          "x": 5,
-          "y": 20,
-          "w": 90,
-          "size": 7,
-          "format": "{desc}",
-          "min_size": 4.5,
-          "max_lines": 2,
-          "bold": true
-        },
-        {
-          "kind": "text",
-          "id": "qty",
-          "x": 5,
-          "y": 40,
-          "w": 55,
-          "size": 6,
-          "format": "QTY {qty} {uom}",
-          "min_size": 4
-        },
-        {
-          "kind": "text",
-          "id": "note",
-          "x": 5,
-          "y": 49,
-          "w": 55,
-          "size": 4.5,
-          "format": "{note}",
-          "min_size": 3.5,
-          "max_lines": 2
-        },
-        {
-          "kind": "qr",
-          "id": "qr",
-          "x": 62,
-          "y": 38,
-          "size": 33
-        },
-        {
-          "kind": "code128",
-          "id": "code128",
-          "x": 5,
-          "y": 80,
-          "w": 90,
-          "h": 22,
-          "align": "center",
-          "max_module": 5
-        },
-        {
-          "kind": "text",
-          "id": "sku_text",
-          "x": 5,
-          "y": 103,
-          "w": 90,
-          "size": 5,
-          "format": "{sku}",
-          "align": "center",
-          "requires": [
-            "sku"
-          ]
-        },
-        {
-          "kind": "text",
-          "id": "category",
-          "x": 5,
-          "y": 140,
-          "w": 45,
-          "size": 4,
-          "format": "{category}",
-          "enabled": false
-        }
-      ]
-    },
-    {
       "id": "carton_big",
       "name": "Carton (dus)",
       "kind": "carton",
@@ -527,42 +435,33 @@
       ]
     },
     {
-      "id": "carton_small",
-      "name": "Carton on the small roll",
-      "kind": "carton",
+      "id": "location_small",
+      "name": "Location",
+      "kind": "location",
       "stock": "small",
       "elements": [
         {
           "kind": "text",
-          "id": "desc",
+          "id": "location",
           "x": 1.5,
-          "y": 1.5,
+          "y": 1.2,
           "w": 31,
-          "size": 3.6,
-          "format": "{desc}",
-          "min_size": 2.6,
-          "max_lines": 2,
+          "size": 7.5,
+          "format": "{location}",
+          "min_size": 4,
           "bold": true
         },
         {
           "kind": "text",
-          "id": "box",
+          "id": "cluster",
           "x": 1.5,
-          "y": 10.5,
+          "y": 9.6,
           "w": 31,
-          "size": 3,
-          "format": "{qty_per_box} {uom} / carton",
-          "min_size": 2.4
-        },
-        {
-          "kind": "text",
-          "id": "note",
-          "x": 1.5,
-          "y": 15,
-          "w": 31,
-          "size": 2.6,
-          "format": "{note}",
-          "min_size": 2.2
+          "size": 6.5,
+          "format": "{cluster}",
+          "min_size": 3.5,
+          "max_lines": 2,
+          "bold": true
         },
         {
           "kind": "qr",
@@ -572,122 +471,13 @@
           "size": 13
         },
         {
-          "kind": "text",
-          "id": "sku",
-          "x": 18,
-          "y": 19,
-          "w": 28.5,
-          "size": 4.5,
-          "format": "{sku}",
-          "min_size": 3,
-          "bold": true,
-          "align": "right"
-        }
-      ]
-    },
-    {
-      "id": "location_small",
-      "name": "Location on the small roll",
-      "kind": "location",
-      "stock": "small",
-      "elements": [
-        {
-          "kind": "text",
-          "id": "location",
-          "x": 1.5,
-          "y": 1,
-          "w": 45,
-          "size": 9,
-          "format": "{location}",
-          "min_size": 5,
-          "bold": true
-        },
-        {
-          "kind": "text",
-          "id": "cluster",
-          "x": 1.5,
-          "y": 11.5,
-          "w": 45,
-          "size": 3.2,
-          "format": "{cluster}",
-          "min_size": 2.4
-        },
-        {
           "kind": "code128",
           "id": "code128",
           "x": 1.5,
           "y": 16,
           "w": 45,
-          "h": 7.5
-        },
-        {
-          "kind": "qr",
-          "id": "qr",
-          "x": 33.5,
-          "y": 1.5,
-          "size": 13,
+          "h": 7.5,
           "enabled": false
-        }
-      ]
-    },
-    {
-      "id": "location_big",
-      "name": "Location on the big label",
-      "kind": "location",
-      "stock": "big",
-      "elements": [
-        {
-          "kind": "text",
-          "id": "location",
-          "x": 5,
-          "y": 8,
-          "w": 90,
-          "size": 32,
-          "format": "{location}",
-          "min_size": 12,
-          "bold": true,
-          "align": "center"
-        },
-        {
-          "kind": "text",
-          "id": "cluster",
-          "x": 5,
-          "y": 48,
-          "w": 90,
-          "size": 9,
-          "format": "{cluster}",
-          "min_size": 5,
-          "align": "center"
-        },
-        {
-          "kind": "code128",
-          "id": "code128",
-          "x": 5,
-          "y": 70,
-          "w": 90,
-          "h": 40,
-          "align": "center",
-          "max_module": 5
-        },
-        {
-          "kind": "qr",
-          "id": "qr",
-          "x": 32.5,
-          "y": 70,
-          "size": 35,
-          "enabled": false
-        },
-        {
-          "kind": "text",
-          "id": "note",
-          "x": 5,
-          "y": 125,
-          "w": 90,
-          "size": 6,
-          "format": "{note}",
-          "min_size": 4,
-          "max_lines": 2,
-          "align": "center"
         }
       ]
     }

@@ -164,8 +164,9 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   pydantic model. Orders frozen at `SHIPPED` stop refreshing: KNOWN_LIMITATIONS #19, countermeasure
   open (#18).
 - **Item, carton and location labels** (review `docs/LABEL_PRINTING_SPEC.md`, delta
-  `docs/LABEL_PRINTING_DELTA.md`; branch `docs/label-printing`): rounds 1–3 decided 2026-12-13,
-  item editing (edit only) joins the step. **Step 22** (T22.1–T22.7, P-304–P-313): T22.1–T22.6
+  `docs/LABEL_PRINTING_DELTA.md`; branch `feat/labels`): rounds 1–3 decided 2026-12-13,
+  item editing (edit only) joins the step; round 4 (2026-12-19) drops three layouts and redraws
+  the location label, Q24 (carton caption wording) open. **Step 22** (T22.1–T22.7, P-304–P-313): T22.1–T22.6
   built on `feat/labels` (2026-12-13, local commits), acceptance open: the golden label SVGs, the
   printer setup notes, the Labels page at both widths. T22.7 (real prints, label size Q1) waits
   for device day 3. Not in the next release; backend 2.1.0, console 0.5.0.

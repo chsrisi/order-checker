@@ -155,3 +155,23 @@ The maintainer answered Q20–Q23. Checked against `dev` @ `c746bc2`.
 
 Every "before planning" question is answered. Next: the plan (step 22, P-304 onward), on the
 maintainer's go-ahead.
+
+---
+
+## Round 4 (2026-12-19)
+
+The maintainer's review of the built layouts in the mock console.
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D24 | Layouts per stock (D3, D6) | **Vetoed:** item on the big label, carton on the small roll, location on the big label. | One stock per type: item and location on `small`, carton on `big`. The layouts `item_big`, `carton_small` and `location_big` and their golden files are removed; `item_small` and `item_small_sku` stay as the two item options (D3). Supersedes D6's "both stocks". |
+| D25 | Location label | The **name** (cluster label) as large as the location code, room for **2 lines**; the code as **QR on the right**. | `location_small`: code 7.5 mm bold, name 6.5 mm bold on up to 2 lines (shrinks to 3.5 mm before cutting), QR 13 mm on the right; Code 128 kept as an element, off. |
+
+### Open questions
+
+| # | Question | Status | Working default | Needed |
+|---|---|---|---|---|
+| Q1 | Item label size | ❓ | 48 x 25 mm, 2 across, 4 mm gap | Device day 3 |
+| Q24 | Caption wording on the carton label (English `UoM`, `Qty per carton`, `Carton n / m`; the Access label said `QTY per DUS`, `CATATAN`) | ❓ | English as built | Before T22.7 closes |

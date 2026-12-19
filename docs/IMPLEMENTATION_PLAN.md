@@ -137,6 +137,7 @@ Planning defaults:
 - **P-306** Stocks (D6, D8, D15): `small` (item stock, 2 across, thermal transfer `^MTT`, size
   from Q1, default 48 x 25 mm with a 4 mm gap) and `big` (100 x 150 mm, direct thermal `^MTD`).
   Item and location labels default to `small`, carton labels to `big`; any type may use either.
+  *Delta round 4 (D24):* one stock per type, the other layouts are removed.
 - **P-307** Code payload (D2, D22): a template per label type, default `{sku}` (location labels:
   `{location}`), preset `access` = `{sku}*{qty}*{uom}***`. Code type QR, Code 128 or both (D5).
   Values are checked before they reach a payload: a value holding `*` (or anything outside
