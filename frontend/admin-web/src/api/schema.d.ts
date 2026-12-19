@@ -1990,7 +1990,10 @@ export interface components {
         };
         /** Body_upload_import_admin_imports_post */
         Body_upload_import_admin_imports_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /**
              * Mode
