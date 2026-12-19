@@ -226,6 +226,9 @@ Planning defaults:
   refocus unchanged); the strip's idle pause, keyboard fold and stop rules (P-320); the sheet
   (P-321); feedback and *Camera beep* (P-322); the permission flow and denied state (P-323).
   The wedge keeps working on a camera device (a Bluetooth scanner).
+  Colours and text roles come from `ui/AppStyle.kt` (`AppColors`, `AppText`; CODE_RULES §2.4 on
+  `feat/history-shipped-orders` 8da5df2, enforced by `StyleRulesTest`): no `Color(0x…)` or
+  `fontSize =` in the camera composables.
 - Tests: Compose UI (Robolectric): the strip folds while the keyboard is open, pauses under a
   `TrayPanel`, shows *Tap to scan* after 20 s (test clock), shows the denied state; the sheet
   closes on a read and on ✕ without one; a `WEDGE` field renders no camera. Unit: a camera read
