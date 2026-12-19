@@ -57,6 +57,8 @@ one-line pointer here.
    `*.env.example`) and #8 (operator client contract v2: additive changes only).
 2. `docs/SYSTEM_REFERENCE.md` for current behaviour, §15 for the change checklist.
 3. Task-specific guides via `docs/PROJECT.md`. `docs/archive/` is history, not current state.
+4. `docs/CODE_RULES.md` before writing code: backend routers → services → queries/managers
+   (`tests/test_layering.py`), one shared component per UI concept in each frontend.
 
 ### Current focus (temporary)
 
@@ -89,6 +91,9 @@ T21.5 (the old "shopee" order names) is left, pinned at the top of TODO.md. New 
   needs both layouts (below 768 px: cards and stacked controls, not a squeezed table) and is
   checked at both widths before it is done (`docs/UX.md` §1.3). A page or tab with a list freezes
   its header, footer and table header row (`components/FrozenPage.vue`, `docs/UX.md` §1.3).
+- When a console change is ready, keep a mock running for the maintainer to check (a local
+  backend on a throwaway seeded database, `scripts.seed_dev`, with the console's Vite dev server
+  in front of it) and give its URL and login. Stop it only when they are done with it.
 - Every Android screen is checked at the MT67's size (480×800 at 240 dpi, an AVD with
   `hw.mainKeys=no`; `docs/TESTING.md`) before it is done.
 - Every fix comes with a test that fails without it. Stock logic is tested in both
@@ -149,6 +154,9 @@ Follow it for any multi-step change.
 - This machine is for development only. Production and live data are on the server. To diagnose
   a live issue, ask the maintainer for samples or give them the commands to run there. Don't
   treat local logs or the local database as evidence of production behaviour.
+- **Production is on this LAN** (`192.168.1.50`, port 8000 and the console on 3000). Never point
+  a development build, script, test, mock or request at it: build the app with
+  `-Poc.defaultServer=http://10.0.2.2:<mock port>` (debug builds default to `10.0.2.2:8000`).
 - The Docker socket may be unavailable; rootless Podman works for the PostgreSQL test
   database (`postgres:18.4-alpine`, any `*_test` database via `TEST_DATABASE_URL`).
 - Backend tests that fail only in the main checkout (for example `test_stock_queries.py`'s

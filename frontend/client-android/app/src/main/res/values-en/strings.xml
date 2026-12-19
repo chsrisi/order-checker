@@ -159,8 +159,6 @@
     <string name="tray_part_qty">%1$d× per item</string>
     <string name="tray_parts_loading">Loading the parts…</string>
     <string name="tray_parts_failed">Couldn\'t load the parts.</string>
-    <string name="tray_expand">Expand</string>
-    <string name="tray_collapse">Collapse</string>
     <string name="finder_location_row">📍 Location %1$s · items: %2$d</string>
     <string name="location_sheet_title">Location %1$s</string>
     <string name="location_sheet_empty">No stock recorded here.</string>

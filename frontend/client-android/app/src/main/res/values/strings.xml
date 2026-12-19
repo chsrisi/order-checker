@@ -163,8 +163,6 @@
     <string name="tray_part_qty">%1$d× per barang</string>
     <string name="tray_parts_loading">Memuat komponen…</string>
     <string name="tray_parts_failed">Komponen tidak bisa dimuat.</string>
-    <string name="tray_expand">Perbesar</string>
-    <string name="tray_collapse">Perkecil</string>
     <string name="finder_location_row">📍 Lokasi %1$s · barang: %2$d</string>
     <string name="location_sheet_title">Lokasi %1$s</string>
     <string name="location_sheet_empty">Tidak ada stok tercatat di sini.</string>

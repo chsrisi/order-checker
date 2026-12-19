@@ -107,7 +107,7 @@ const columns = computed<DataTableColumns<Device>>(() => [
       </NSpace>
       <NAlert v-if="devices.error" type="error" style="margin-top: calc(12px * var(--oc-scale, 1))">{{ devices.error }}</NAlert>
     </template>
-    <NEmpty v-if="!devices.error && devices.loadedAt && rows.length === 0" :description="t('dashboard.noDevices')" style="margin: calc(24px * var(--oc-scale, 1)) 0" />
+    <NEmpty v-if="!devices.error && devices.loadedAt && rows.length === 0" class="oc-empty" :description="t('dashboard.noDevices')" />
     <div v-else-if="!devices.error && mobile" style="display: grid; gap: calc(12px * var(--oc-scale, 1)); margin-top: calc(12px * var(--oc-scale, 1))">
       <DeviceCard v-for="d in rows" :key="d.id" :device="d" :now="now" :me="session.username" @action="(key) => act(key, d)" />
     </div>

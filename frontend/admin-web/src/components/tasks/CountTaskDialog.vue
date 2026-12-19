@@ -59,7 +59,7 @@ async function onSubmit() {
 </script>
 
 <template>
-  <NModal :show="show" preset="card" :title="t('countTask.title')" style="width: min(480px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
+  <NModal :show="show" preset="card" :title="t('countTask.title')" style="width: min(480px, calc(100vw - calc(32px * var(--oc-scale, 1))))" @update:show="emit('update:show', $event)">
     <NForm @submit.prevent="onSubmit">
       <NText depth="3" tag="p" style="margin: 0 0 calc(12px * var(--oc-scale, 1))">
         {{ t('countTask.intro') }}

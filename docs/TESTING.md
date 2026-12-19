@@ -125,6 +125,12 @@ cd frontend/client-android
 ./gradlew assembleRelease -Poc.unsignedRelease=true   # without a key; signed: see its README
 ```
 
+**Compose UI tests** run with the unit tests (`testDebugUnitTest`) on Robolectric, so they need
+no emulator: `createAndroidComposeRule<ComponentActivity>()`, `@RunWith(RobolectricTestRunner)`
+and `@Config(sdk = [30], application = android.app.Application::class)` (API 30 like the MT67;
+a plain `Application`, because the app's own starts the updater through WorkManager). Example:
+`ui/ops/TrayPanelTest.kt`. A screen still gets its check on the MT67 AVD.
+
 The camera decoder (zxing-cpp) is native, so its image test is an **instrumented** test
 (step 23, T23.2): `DecoderImagesTest` reads every image in `app/src/androidTest/assets/labels`
 and expects exactly the codes listed in its `expected.tsv`. The set is synthetic for now
@@ -182,6 +188,11 @@ the API 30 image. Checks on it are provisional; correct it from `adb shell wm si
 - Add a regression test with every bug fix.
 - Assert status and stable response shape at router boundaries.
 - Never place real credentials, order numbers, labels, or customer data in fixtures.
+- Patch a name where the code under test looks it up (the module that calls it), not a
+  package re-export (`docs/CODE_RULES.md` §1).
+- `tests/test_layering.py` reads the source and fails on an import against the backend's
+  layers (`docs/CODE_RULES.md` §1); `tests/test_event_loop.py` fails on blocking work in
+  `async def`.
 
 Ruff currently enforces syntax/name correctness and deterministic formatting.
 Modern typing/import rules are intentionally not enabled until the inherited
@@ -191,8 +202,8 @@ cleanup can be reviewed as a separate mechanical change.
 finding where the fix is type-only or clearly behaviour-neutral. Where ty can't see an
 invariant (a CHECK constraint behind a `Literal`, a query that excludes NULLs, redis-py's
 stubs), suppress that one line with `# ty: ignore[<rule>]` followed by the reason. mypy-style
-`# type: ignore[...]` codes are not honoured by ty. `ty` is pre-1.0: a new version can bring new
-diagnostics, which is why Dependabot proposes it in a PR of its own.
+`# type: ignore[...]` codes are not honoured by ty. `ty` 1.x (from 1.2.0, 2026-12-19) still adds
+diagnostics in new releases, which is why Dependabot proposes it in a PR of its own.
 
 ## Release gate
 

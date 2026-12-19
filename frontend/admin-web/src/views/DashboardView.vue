@@ -97,7 +97,7 @@ const colors = computed(() => ({ '--ov-border': vars.value.borderColor, '--ov-wa
 .name {
   font-family: 'Lora', Georgia, serif;
   font-weight: 600;
-  font-size: calc(16px * var(--oc-scale, 1));
+  font-size: var(--oc-title);
 }
 .nums {
   display: flex;
@@ -106,12 +106,12 @@ const colors = computed(() => ({ '--ov-border': vars.value.borderColor, '--ov-wa
   margin: 0;
 }
 .num dt {
-  font-size: var(--oc-font-small, 12px);
+  font-size: var(--oc-font-small);
   opacity: 0.75;
 }
 .num dd {
   margin: 0;
-  font-size: calc(20px * var(--oc-scale, 1));
+  font-size: var(--oc-figure);
   font-weight: 600;
 }
 .num.warn dd {

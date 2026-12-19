@@ -24,6 +24,21 @@ describe('the size setting', () => {
     localStorage.setItem(SIZE_KEY, '70') // a choice that no longer exists (delta round 4)
     expect(readSize()).toBe(80)
   })
+
+  it('is Medium (90 %) on a phone until chosen', () => {
+    const phone = (q: string) => ({ matches: q.includes('max-width: 767px'), media: q, addEventListener: () => {}, removeEventListener: () => {} })
+    vi.stubGlobal('matchMedia', phone)
+    try {
+      expect(readSize()).toBe(90)
+      saveSize(90) // the phone's default is not stored either
+      expect(localStorage.getItem(SIZE_KEY)).toBeNull()
+      saveSize(80) // a desktop's default, chosen on a phone, is
+      expect(localStorage.getItem(SIZE_KEY)).toBe('80')
+      expect(readSize()).toBe(80)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 describe('size tokens', () => {

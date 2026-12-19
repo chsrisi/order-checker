@@ -61,7 +61,7 @@ defineExpose({ fill })
   flex: none;
 }
 .frozen-page.fill > .frozen-foot {
-  padding-top: 8px;
+  padding-top: calc(8px * var(--oc-scale, 1));
 }
 .frozen-page.fill > .frozen-body {
   flex: 1;

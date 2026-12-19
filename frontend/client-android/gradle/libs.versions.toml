@@ -1,6 +1,8 @@
 # Approved dependencies only (V2_DELTA Q12): Kotlin, Compose (BOM), AndroidX Activity/Lifecycle/
 # Navigation, OkHttp, kotlinx.serialization, DataStore, WorkManager; CameraX and zxing-cpp for camera
 # scanning (CAMERA_SCAN_DELTA Q2, 2026-12-19). No Firebase/Play services.
+# Tests only (accepted 2026-12-19): Robolectric and Compose's ui-test, for Compose UI tests that
+# run with the unit tests (testDebugUnitTest).
 [versions]
 agp = "9.5.3"
 kotlin = "2.4.21"
@@ -19,6 +21,7 @@ camerax = "1.7.0"
 zxingCpp = "3.2.2"
 androidxTestRunner = "1.7.0"
 androidxTestExtJunit = "1.3.0"
+robolectric = "4.18.1"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -30,6 +33,8 @@ compose-ui = { module = "androidx.compose.ui:ui" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
@@ -45,6 +50,7 @@ androidx-camera-compose = { module = "androidx.camera:camera-compose", version.r
 zxing-cpp = { module = "io.github.zxing-cpp:android", version.ref = "zxingCpp" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExtJunit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

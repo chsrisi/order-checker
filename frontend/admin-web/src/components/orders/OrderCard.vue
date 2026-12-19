@@ -2,17 +2,16 @@
 import { computed } from 'vue'
 import { NCheckbox, NTag, NText, NTooltip } from 'naive-ui'
 import MarketplaceMark from './MarketplaceMark.vue'
-import { isInstant, isLate, livePackages, showsAfterCutoff, timeLeft, orderStateLabel, packageCoverage, pickupCode, progress, scansFor, skuLabel, type Order, type Outbound, type PickEntry } from '../../lib/orders'
+import { ORDER_STATE_TAG, isInstant, isLate, livePackages, showsAfterCutoff, timeLeft, orderStateLabel, packageCoverage, pickupCode, progress, scansFor, type Order, type Outbound, type PickEntry } from '../../lib/orders'
 import { formatClock, formatShort } from '../../lib/time'
 import { useOrderDayCutoff } from '../../lib/orderDay'
 import { useMinuteClock } from '../../lib/minuteClock'
 import { useOrdersBoard } from '../../stores/ordersBoard'
 import ClaimActions from './ClaimActions.vue'
+import OrderLines from './OrderLines.vue'
 import WorkerDot from '../WorkerDot.vue'
 import { useWorkerColor } from '../../lib/useWorkerColor'
 import { cardLineStyle } from '../../lib/workerColor'
-import { useLayout } from '../../stores/layout'
-import { displayLocations } from '../../lib/locations'
 import { t } from '../../i18n'
 
 /**
@@ -38,8 +37,6 @@ const workerColor = useWorkerColor()
 const ownerLine = computed(() => cardLineStyle(workerColor(props.order.owner_user)))
 // Paired rows carry the jump mark and highlight themselves (T15.2).
 const jumpHere = computed(() => !board.paired && board.focus === props.order.order_sn)
-const layout = useLayout()
-void layout.ensure()
 const open = computed(() => board.isOpen(props.order))
 const p = computed(() => progress(props.order, props.picks))
 const code = computed(() => pickupCode(props.order))
@@ -56,9 +53,6 @@ const packages = computed(() => livePackages(props.order))
 const created = computed(() => props.order.ready_at ?? props.order.first_seen_at ?? null)
 const cutoff = useOrderDayCutoff()
 const notes = computed(() => (props.order.info ?? []).map((i) => i.note).filter(Boolean))
-
-const stateType = { not_started: 'default', partial: 'warning', done: 'success', extra: 'error' } as const
-const lineType = { none: 'default', partial: 'warning', done: 'success', over: 'error' } as const
 </script>
 
 <template>
@@ -88,7 +82,7 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
         <div class="line2">
           <MarketplaceMark :platform="order.platform" />
           <NTag v-if="instant" size="small" type="warning" :bordered="false" data-test="instant">{{ t('order.instant') }}</NTag>
-          <NTag size="small" :type="stateType[p.state]" :bordered="false">{{ t('order.skuProgress', { state: orderStateLabel(p.state), done: p.touchedSkus, total: p.requiredSkus }) }}</NTag>
+          <NTag size="small" :type="ORDER_STATE_TAG[p.state]" :bordered="false">{{ t('order.skuProgress', { state: orderStateLabel(p.state), done: p.touchedSkus, total: p.requiredSkus }) }}</NTag>
           <NTag v-if="packed" size="small" type="success" round>{{ t('order.packed') }}</NTag>
           <NTag v-else-if="partly" size="small" type="warning" round>
             {{ t('order.partlyPacked') }}<template v-if="coverage">{{ t('order.packages', { scanned: coverage.scanned, total: coverage.total }) }}</template>
@@ -107,20 +101,14 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
       <span class="chevron" :class="{ open }">›</span>
     </div>
     <div v-if="open" class="lines">
-      <div v-for="line in p.lines" :key="line.sku" class="sku">
-        <div>
-          <div>{{ line.name }}</div>
-          <NText depth="3">{{ skuLabel(line.sku) }}<template v-if="line.location"> · {{ displayLocations(line.location, layout.index) }}</template></NText>
-        </div>
-        <NTag size="small" :type="lineType[line.state]" :bordered="false">{{ line.picked }} / {{ line.required }}</NTag>
-      </div>
+      <OrderLines :lines="p.lines" />
       <ClaimActions v-if="order.owner_user" :order="order" :picks="picks" />
       <NText v-if="packages.length > 1" depth="3" class="block">{{ t('order.split', { n: packages.length }) }}</NText>
       <NText v-if="notes.length" depth="3" class="block">{{ t('order.note', { notes: notes.join(' · ') }) }}</NText>
       <NText v-if="mine.length" depth="3" class="block">
         {{ t('order.outboundScans') }}
         <template v-for="(s, i) in mine" :key="s.id"
-          ><template v-if="i">, </template><span class="mono">{{ s.content }}</span> ({{ s.owner_user ?? '—' }} · {{ formatShort(s.created_at) }})</template
+          ><template v-if="i">, </template><span class="oc-mono">{{ s.content }}</span> ({{ s.owner_user ?? '—' }} · {{ formatShort(s.created_at) }})</template
         >
       </NText>
     </div>
@@ -129,12 +117,12 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
 
 <style scoped>
 .card {
-  border: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
+  border: 1px solid var(--oc-line);
   border-radius: 6px;
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .card.unclaimed {
-  background: rgba(128, 128, 128, 0.08);
+  background: var(--oc-fill);
 }
 .card.done .sn {
   text-decoration: line-through;
@@ -142,12 +130,12 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
 .head {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: calc(10px * var(--oc-scale, 1));
+  padding: calc(10px * var(--oc-scale, 1)) calc(12px * var(--oc-scale, 1));
   cursor: pointer;
 }
 .tick {
-  padding-top: 2px;
+  padding-top: calc(2px * var(--oc-scale, 1));
 }
 .main {
   flex: 1;
@@ -156,7 +144,7 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
 .line1 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   flex-wrap: wrap;
 }
 .line1 .code {
@@ -166,7 +154,7 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 6px;
+  gap: 0 calc(6px * var(--oc-scale, 1));
 }
 /* phone: number and pickup code on top, the times on their own row (no dangling "·") */
 @media (max-width: 767px) {
@@ -181,16 +169,16 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
 
 .line2 {
   display: flex;
-  gap: 6px;
+  gap: calc(6px * var(--oc-scale, 1));
   flex-wrap: wrap;
   align-items: center;
-  margin-top: 4px;
-  font-size: calc(13px * var(--oc-scale, 1));
+  margin-top: calc(4px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
 }
 .recipient {
   display: block;
-  font-size: calc(13px * var(--oc-scale, 1));
-  margin-top: 2px;
+  font-size: var(--oc-font-note);
+  margin-top: calc(2px * var(--oc-scale, 1));
 }
 .chevron {
   font-size: calc(20px * var(--oc-scale, 1));
@@ -202,22 +190,12 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
   transform: rotate(90deg);
 }
 .lines {
-  border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
-  padding: 8px 12px 10px 44px;
+  border-top: 1px solid var(--oc-line);
+  padding: calc(8px * var(--oc-scale, 1)) calc(12px * var(--oc-scale, 1)) calc(10px * var(--oc-scale, 1)) calc(44px * var(--oc-scale, 1));
 }
 .block {
   display: block;
-  font-size: calc(13px * var(--oc-scale, 1));
-  margin-top: 4px;
-}
-.mono {
-  font-family: ui-monospace, monospace;
-}
-.sku {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
+  font-size: var(--oc-font-note);
+  margin-top: calc(4px * var(--oc-scale, 1));
 }
 </style>

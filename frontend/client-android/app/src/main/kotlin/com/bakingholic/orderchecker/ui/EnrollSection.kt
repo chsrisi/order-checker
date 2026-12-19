@@ -51,7 +51,7 @@ fun EnrollSection(onEnroll: (String, (EnrollResult) -> Unit) -> Unit) {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.enroll_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.enroll_title), style = AppText.sectionTitle)
         Text(stringResource(R.string.enroll_hint), style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
             value = input,

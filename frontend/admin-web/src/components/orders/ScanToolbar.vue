@@ -37,7 +37,7 @@ async function exportCsv() {
     </div>
     <NButton size="small" :loading="exporting" @click="exportCsv">{{ t('outbound.export') }}</NButton>
   </div>
-  <NAlert v-if="data.lastClose" type="success" closable style="margin-bottom: 6px" @close="data.lastClose = null">
+  <NAlert v-if="data.lastClose" type="success" closable style="margin-bottom: calc(6px * var(--oc-scale, 1))" @close="data.lastClose = null">
     {{ t('outbound.lastClose', { scans: data.lastClose.outbound, orders: data.lastClose.orders_done })
     }}{{ data.lastClose.unknown ? t('outbound.lastCloseUnknown', { n: data.lastClose.unknown }) : '' }}.
   </NAlert>
@@ -63,13 +63,13 @@ async function exportCsv() {
   margin-bottom: calc(6px * var(--oc-scale, 1));
 }
 .title {
-  font-size: var(--oc-title, 16px);
+  font-size: var(--oc-title);
   white-space: nowrap;
 }
 .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: calc(6px * var(--oc-scale, 1));
   flex: 1;
   min-width: 0;
 }
@@ -79,6 +79,6 @@ async function exportCsv() {
   align-items: center;
   min-height: calc(28px * var(--oc-scale, 1));
   padding: 0 2px calc(6px * var(--oc-scale, 1));
-  font-size: var(--oc-font-note, 13px);
+  font-size: var(--oc-font-note);
 }
 </style>

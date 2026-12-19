@@ -174,7 +174,7 @@ const columns = computed<DataTableColumns<Worker>>(() => [
       {{ t('worker.intro') }} {{ t('worker.language.note') }}
     </NText>
 
-    <NEmpty v-if="!workers.error && workers.loaded && rows.length === 0" :description="t(search ? 'device.switchDialog.noMatch' : 'device.switchDialog.noWorkers')" style="margin: calc(24px * var(--oc-scale, 1)) 0">
+    <NEmpty v-if="!workers.error && workers.loaded && rows.length === 0" class="oc-empty" :description="t(search ? 'device.switchDialog.noMatch' : 'device.switchDialog.noWorkers')">
       <template v-if="!search" #extra><NButton @click="creating = true">{{ t('worker.createFirst') }}</NButton></template>
     </NEmpty>
     <div v-else-if="!workers.error && mobile" class="cards">

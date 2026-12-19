@@ -167,10 +167,12 @@ def test_the_stock_csv_adds_the_label(data_dir, monkeypatch):
             return R()
 
     monkeypatch.setattr(csv_export, "get_db", lambda: Db())
-    lines = csv_export.get_export_stocks_csv().splitlines()
+    lines = csv_export.get_export_stocks_csv(layout_service.label_lookup()).splitlines()
     assert lines[0] == "ID,SKU,Item Name,Stock,Location,Location Label"
     assert lines[1:] == ["1,A,Mug,3,203,L2 Cluster 1", "2,B,,1,999,", "3,C,X,0,,"]
 
     monkeypatch.setattr(config, "WAREHOUSE_DATA_DIR", str(data_dir / "nowhere"))
     layout_service.reset_cache()
-    assert csv_export.get_export_stocks_csv().splitlines()[1] == "1,A,Mug,3,203,"
+    assert csv_export.get_export_stocks_csv(layout_service.label_lookup()).splitlines()[1] == (
+        "1,A,Mug,3,203,"
+    )

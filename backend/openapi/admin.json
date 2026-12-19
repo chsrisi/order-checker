@@ -110,9 +110,16 @@
             "type": "string"
           },
           "orders_done": {
-            "description": "Completed orders with a scan of that day.",
+            "description": "History orders of that day: completed by a close, or left (shipped, to confirm, completed, to return) without one. The name is kept from when only completed orders counted.",
             "minimum": 0.0,
             "title": "Orders Done",
+            "type": "integer"
+          },
+          "orders_unscanned": {
+            "default": 0,
+            "description": "Of those, orders with no closed scan: on the day they were done, else on their ship-by day.",
+            "minimum": 0.0,
+            "title": "Orders Unscanned",
             "type": "integer"
           },
           "outbound": {
@@ -1133,6 +1140,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           },
@@ -2043,6 +2051,62 @@
           "owner_user"
         ],
         "title": "OutboundResponse",
+        "type": "object"
+      },
+      "PickItemEntryResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Name"
+          },
+          "order_sn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Sn"
+          },
+          "owner_user": {
+            "title": "Owner User",
+            "type": "string"
+          },
+          "qty": {
+            "title": "Qty",
+            "type": "integer"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "qty",
+          "timestamp",
+          "owner_user"
+        ],
+        "title": "PickItemEntryResponse",
         "type": "object"
       },
       "RefreshTokenRequest": {
@@ -5337,7 +5401,7 @@
     },
     "/admin/history/days": {
       "get": {
-        "description": "One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made that day, the completed orders they belong to, and the scans' tags. Optional day range, and `q`: only days holding a scan or an order that matches (same fields as the two history lists).",
+        "description": "One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made that day, the History orders of that day (`orders_done`: those of its scans, and those with no scan on the day they were done, else their ship-by day; `orders_unscanned` of them had no scan), and the scans' tags. Optional day range, and `q`: only days holding a scan or an order that matches (same fields as the two history lists).",
         "operationId": "get_day_history_admin_history_days_get",
         "parameters": [
           {
@@ -5474,7 +5538,7 @@
     },
     "/admin/history/days/{day}": {
       "get": {
-        "description": "All closed scans made on one business day and the completed orders of that day.",
+        "description": "All closed scans made on one business day and the History orders of that day.",
         "operationId": "get_day_admin_history_days__day__get",
         "parameters": [
           {
@@ -5533,7 +5597,7 @@
     },
     "/admin/history/orders": {
       "get": {
-        "description": "Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).",
+        "description": "History orders: orders that left (`SHIPPED`, `TO_CONFIRM_RECEIVE`, `COMPLETED`, `TO_RETURN`) and orders a close completed, newest first by close time, else by ship-by time. One that left without a close has `done: false`. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).",
         "operationId": "get_orders_history_admin_history_orders_get",
         "parameters": [
           {
@@ -5719,7 +5783,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Get completed order history",
+        "summary": "Get shipped and completed order history",
         "tags": [
           "admin"
         ]
@@ -6729,6 +6793,81 @@
           }
         ],
         "summary": "Sync every marketplace now",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
+        ]
+      }
+    },
+    "/admin/orders/{order_sn}/picks": {
+      "get": {
+        "description": "Every pick of one order, ongoing or done, by SKU, as the `pick_item_entries_update` frame sends them. The console's History order drawer sets them against the order's `item_list` (picked / required per item).",
+        "operationId": "order_picks_admin_orders__order_sn__picks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PickItemEntryResponse"
+                  },
+                  "title": "Response Order Picks Admin Orders  Order Sn  Picks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order not found (`order_not_found`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "What was picked for an order",
         "tags": [
           "admin",
           "admin \u00b7 orders"

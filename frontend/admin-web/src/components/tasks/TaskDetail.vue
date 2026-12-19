@@ -178,7 +178,7 @@ const logColumns = computed<DataTableColumns<LogRow>>(() => [
     <NText v-if="!task.stock_log.length" depth="3">{{ t('task.detail.noneYet') }}</NText>
     <NDataTable v-else :columns="logColumns" :data="task.stock_log" size="small" :bordered="false" :scroll-x="560" />
 
-    <NModal :show="cancelling" preset="card" :title="t('task.cancel.title')" style="width: min(440px, calc(100vw - 32px))" @update:show="cancelling = $event">
+    <NModal :show="cancelling" preset="card" :title="t('task.cancel.title')" style="width: min(440px, calc(100vw - calc(32px * var(--oc-scale, 1))))" @update:show="cancelling = $event">
       <NText tag="p" style="margin-top: 0">{{ t('task.detail.pickedAsk') }}</NText>
       <NRadioGroup v-model:value="returnStock">
         <NSpace vertical>

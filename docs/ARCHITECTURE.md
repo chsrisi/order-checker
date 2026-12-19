@@ -23,7 +23,8 @@ src/main.py
   -> services/      business workflows and domain-error translation
   -> services/queries/  transaction-scoped SQLAlchemy persistence
   -> services/managers/ long-lived key, ticket, cache, token, and socket state
-  -> models.py      SQLAlchemy entities and Pydantic API models
+  -> models/        tables (orm), API schemas (api), Shopee shapes, shared types
+  -> domain/        pure rules, no I/O; any layer may import them
 ```
 
 `routers/v2/` serves operator-client contract v2 under `/v2`: it registers the client
@@ -169,6 +170,7 @@ Redis keys use these namespaces:
 ## Dependency direction
 
 Allowed imports flow from routers to services to queries/models. Query modules
-must not import routers, and domain services should not depend on client-specific
-payloads. Circular imports currently avoided through narrow local imports should
+must not import services, managers or routers, and domain services should not depend on
+client-specific payloads. `tests/test_layering.py` checks the direction; where code goes and
+the known exceptions are in [CODE_RULES.md](CODE_RULES.md). Circular imports currently avoided through narrow local imports should
 be removed as services mature.

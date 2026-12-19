@@ -80,8 +80,10 @@ from .stocks import (
     merge_all_to_single,
     InsufficientStockError,
 )
+from .catalog import item_parts
 from .pick_items import (
     get_pie_data,
+    order_pick_entries,
     clear_open_pick_entries,
     pick_for_order,
     unassign_from_order,
@@ -106,6 +108,7 @@ from .csv_export import (
 )
 
 __all__ = [
+    "item_parts",
     "list_console_accounts",
     "record_audit",
     "list_audit",
@@ -196,6 +199,7 @@ __all__ = [
     "OrderClosedError",
     "resolve_barcode_to_item",
     "item_names_for",
+    "order_pick_entries",
     "find_warehouse_items",
     "get_standard_bom_node_internal",
     "get_bom_headers",

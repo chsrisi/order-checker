@@ -20,7 +20,7 @@ from typing import List, NamedTuple, Optional
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
-from ...models import PickItemEntry, PickStockAllocation, MarketplaceOrder, StocksLog
+from ...models import MarketplaceOrder, PickItemEntry, PickStockAllocation, StocksLog
 from .engine import get_db
 from .orders import ACTIVE_ORDER_STATUSES
 from .stocks import deduct_for_pick, restore_pick_quantity
@@ -71,6 +71,14 @@ def get_pie_data(
         return list(db.execute(query).scalars().all())
     with get_db() as db_session:
         return list(db_session.execute(query).scalars().all())
+
+
+def order_pick_entries(order_sn: str) -> Optional[List[PickItemEntry]]:
+    """Every pick of one order, done or not; ``None`` when there is no such order."""
+    with get_db() as db:
+        if db.get(MarketplaceOrder, order_sn) is None:
+            return None
+        return get_pie_data(order_sn=order_sn, db=db)
 
 
 def _lock_claimed_order(db: Session, order_sn: str, username: str) -> str:

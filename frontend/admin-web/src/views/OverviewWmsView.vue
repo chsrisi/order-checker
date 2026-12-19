@@ -13,7 +13,7 @@ const top = computed(() => (unrecorded.coverage?.unrecorded ?? []).slice(0, WMS_
 <template>
   <OverviewPage app="wms" :alerts="alerts" :figures="figures">
     <section v-if="top.length" class="block" data-test="wms-top">
-      <h3>{{ t('overview.wms.topTitle') }}</h3>
+      <h3 class="oc-h3">{{ t('overview.wms.topTitle') }}</h3>
       <ul class="parts">
         <li v-for="p in top" :key="p.sku">
           <NText code>{{ p.sku }}</NText>
@@ -28,11 +28,6 @@ const top = computed(() => (unrecorded.coverage?.unrecorded ?? []).slice(0, WMS_
 <style scoped>
 .block {
   margin-bottom: calc(20px * var(--oc-scale, 1));
-}
-.block h3 {
-  margin: 0 0 calc(8px * var(--oc-scale, 1));
-  font-size: var(--oc-title, 16px);
-  font-weight: 500;
 }
 .parts {
   list-style: none;

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { NButton, NEmpty, NSpin, NTag, NText, useThemeVars } from 'naive-ui'
+import { NButton, NEmpty, NSpin, NTag, NText } from 'naive-ui'
 import CloseAction from './CloseAction.vue'
 import OrderCard from './OrderCard.vue'
+import GroupToggle from './GroupToggle.vue'
+import PackedDivider from './PackedDivider.vue'
 import OrderFilters from './OrderFilters.vue'
 import ScanRow from './ScanRow.vue'
 import ScanToolbar from './ScanToolbar.vue'
@@ -17,7 +19,6 @@ import { t } from '../../i18n'
  */
 const store = useOrders()
 const board = useOrdersBoard()
-const themeVars = useThemeVars()
 
 const isPacked = (x: { order: Order } | undefined) => !!x && store.packed.has(x.order.order_sn)
 const firstPacked = (items: { order: Order }[], i: number) => isPacked(items[i]) && !isPacked(items[i - 1])
@@ -58,13 +59,10 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
     </div>
 
     <div class="pbody">
-      <NSpin v-if="!store.loaded.orders || !store.loaded.scans" style="display: block; margin: 32px auto" />
+      <NSpin v-if="!store.loaded.orders || !store.loaded.scans" class="oc-loading" />
       <template v-else>
         <template v-if="board.strays.length">
-          <button class="group warn" type="button" :aria-expanded="!board.collapsed.has(STRAY_GROUP)" @click="board.toggleGroup(STRAY_GROUP)">
-            <span>{{ board.collapsed.has(STRAY_GROUP) ? '▸' : '▾' }} {{ t('paired.strayGroup') }}</span>
-            <NText depth="3">{{ board.strays.length }}</NText>
-          </button>
+          <GroupToggle warn :label="t('paired.strayGroup')" :count="board.strays.length" :collapsed="board.collapsed.has(STRAY_GROUP)" @toggle="board.toggleGroup(STRAY_GROUP)" />
           <template v-if="!board.collapsed.has(STRAY_GROUP)">
             <div v-for="s in board.strays" :key="s.id" class="prow">
               <div class="slot empty stray">
@@ -76,13 +74,10 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
         </template>
 
         <section v-for="g in board.rows" :key="g.status">
-          <button class="group" type="button" :aria-expanded="!board.collapsed.has(g.status)" @click="board.toggleGroup(g.status)">
-            <span>{{ board.collapsed.has(g.status) ? '▸' : '▾' }} {{ statusLabel(g.status) }}</span>
-            <NText depth="3">{{ g.items.length }}</NText>
-          </button>
+          <GroupToggle :label="statusLabel(g.status)" :count="g.items.length" :collapsed="board.collapsed.has(g.status)" @toggle="board.toggleGroup(g.status)" />
           <template v-if="!board.collapsed.has(g.status)">
             <template v-for="(x, i) in g.items" :key="x.order.order_sn">
-              <div v-if="firstPacked(g.items, i)" class="divider"><span>{{ t('orders.packedDivider', { n: packedCount(g.items) }) }}</span></div>
+              <PackedDivider v-if="firstPacked(g.items, i)" :count="packedCount(g.items)" />
               <div class="prow" :class="{ 'oc-jump': board.focus === x.order.order_sn }" :data-jump="x.order.order_sn">
                 <OrderCard
                   :order="x.order"
@@ -105,7 +100,7 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
           </template>
         </section>
 
-        <NEmpty v-if="!board.strays.length && !board.rows.length" :description="t(store.orders.length || store.scans.length ? 'paired.nothingMatches' : 'paired.empty')" style="margin: 24px 0">
+        <NEmpty v-if="!board.strays.length && !board.rows.length" class="oc-empty" :description="t(store.orders.length || store.scans.length ? 'paired.nothingMatches' : 'paired.empty')">
           <template v-if="board.filtersActive" #extra><NButton size="small" @click="board.clearFilters()">{{ t('orders.clearFilters') }}</NButton></template>
         </NEmpty>
       </template>
@@ -140,20 +135,20 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
 .pfoot {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 20px;
+  gap: 0 calc(20px * var(--oc-scale, 1));
 }
 .phead {
   align-items: start;
-  border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
+  border-bottom: 1px solid var(--oc-line);
 }
 .title {
-  font-size: var(--oc-title, 16px);
+  font-size: var(--oc-title);
   white-space: nowrap;
 }
 .pbody {
   flex: 1;
   overflow-y: auto;
-  padding: 4px 4px 4px 0;
+  padding: calc(4px * var(--oc-scale, 1)) calc(4px * var(--oc-scale, 1)) calc(4px * var(--oc-scale, 1)) 0;
   overflow-anchor: auto; /* live frames above the viewport must not move what you look at (E9) */
 }
 .prow {
@@ -164,69 +159,41 @@ function emptySlot(order: Order): { text: string; wait: boolean } {
 .prow:hover :deep(.card),
 .prow:hover :deep(.scan),
 .prow:hover .slot.empty {
-  /* Naive's primary colour: #18a058 light, #63e2b7 dark. It follows the theme toggle. */
-  border-color: v-bind('themeVars.primaryColor');
+  border-color: var(--oc-primary);
 }
 .prow:hover :deep(.scan.on) {
-  border-color: #d03050;
+  border-color: var(--oc-error);
 }
 .slot.empty {
-  border: 1px dashed rgba(128, 128, 128, 0.35);
+  border: 1px dashed var(--oc-line-strong);
   border-radius: 6px;
-  padding: 10px 12px;
-  font-size: calc(13px * var(--oc-scale, 1));
+  padding: calc(10px * var(--oc-scale, 1)) calc(12px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
   opacity: 0.75;
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .slot.empty.wait {
-  border-color: #f0a020;
-  background: rgba(240, 160, 32, 0.1);
+  border-color: var(--oc-warning);
+  background: color-mix(in srgb, var(--oc-warning) 10%, transparent);
   opacity: 1;
 }
 .slot.stray {
-  border-color: #f0a020;
+  border-color: var(--oc-warning);
 }
 .notes {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 6px;
-}
-.group {
-  all: unset;
-  box-sizing: border-box;
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 4px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.group.warn {
-  color: #d08000;
-}
-.divider {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 8px;
-  font-size: calc(12px * var(--oc-scale, 1));
-  opacity: 0.7;
-}
-.divider::before,
-.divider::after {
-  content: '';
-  flex: 1;
-  border-top: 1px dashed rgba(128, 128, 128, 0.4);
+  gap: calc(4px * var(--oc-scale, 1));
+  margin-bottom: calc(6px * var(--oc-scale, 1));
 }
 .pfoot {
   align-items: end;
-  padding-top: 10px;
-  border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
+  padding-top: calc(10px * var(--oc-scale, 1));
+  border-top: 1px solid var(--oc-line);
 }
 .note {
   display: block;
-  font-size: calc(13px * var(--oc-scale, 1));
-  margin-bottom: 6px;
+  font-size: var(--oc-font-note);
+  margin-bottom: calc(6px * var(--oc-scale, 1));
 }
 </style>
