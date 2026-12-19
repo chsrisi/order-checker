@@ -35,10 +35,10 @@ import { t } from '../i18n'
 
 /**
  * Warehouse → Labels (IMPLEMENTATION_PLAN T22.5; LABEL_PRINTING_DELTA): item, carton and
- * location labels. The kind is a tab; the layout and code sit beside it. Top: the preview (drawn
- * by the server at true size, so it shows what prints) and the output (print, PDF, ZPL), within
- * reach while the list grows. Below: adding items (search) or locations, then the job's lines in
- * a full-width table and the layout settings.
+ * location labels. The kind is a tab. Top: the preview (drawn by the server at true size, so it
+ * shows what prints) and the output (print, PDF, ZPL, the printing state), within reach while the
+ * list grows. Below: adding items (search) or locations, the job's lines in a full-width table,
+ * and the closed label settings (layout, code content, element positions), rarely needed.
  */
 const store = useLabels()
 const account = useAccount()
@@ -177,14 +177,6 @@ const kindLabel = (k: LabelKind) => t(`labels.kind.${k}` as never)
       <NTabs :value="store.kind" type="line" size="small" class="kinds" data-testid="label-kinds" @update:value="(k: LabelKind) => store.setKind(k)">
         <NTab v-for="k in KINDS" :key="k" :name="k">{{ kindLabel(k) }}</NTab>
       </NTabs>
-      <div class="toolbar">
-        <NSelect :value="store.layout" :options="layoutOptions" size="small" class="layout" :placeholder="t('labels.layout')" @update:value="(id: string) => store.setLayout(id)" />
-        <NSelect v-model:value="payloadChoice" :options="payloadOptions" size="small" class="payload" clearable :placeholder="t('labels.payloadDefault')" />
-        <NInput v-if="payloadChoice === CUSTOM" v-model:value="customPayload" size="small" class="payload" placeholder="{sku}" />
-        <NTag :type="printing === 'cups' ? 'success' : printing === 'dry_run' ? 'warning' : 'default'" size="small" round>
-          {{ t(`labels.printing.${printing}` as never) }}
-        </NTag>
-      </div>
       <NAlert v-if="store.error" type="error" style="margin-top: calc(8px * var(--oc-scale, 1))">{{ store.error }}</NAlert>
     </template>
 
@@ -210,7 +202,15 @@ const kindLabel = (k: LabelKind) => t(`labels.kind.${k}` as never)
           </div>
         </NCard>
 
-        <NCard size="small" :title="t('labels.output')" class="output">
+        <NCard size="small" class="output">
+          <template #header>
+            <span class="output-title">
+              {{ t('labels.output') }}
+              <NTag :type="printing === 'cups' ? 'success' : printing === 'dry_run' ? 'warning' : 'default'" size="small" round data-testid="label-printing-state">
+                {{ t(`labels.printing.${printing}` as never) }}
+              </NTag>
+            </span>
+          </template>
           <NSpace align="center" wrap>
             <NInputNumber v-model:value="copies" :min="1" :max="50" size="small" class="copies">
               <template #suffix>{{ t('labels.copies') }}</template>
@@ -268,6 +268,11 @@ const kindLabel = (k: LabelKind) => t(`labels.kind.${k}` as never)
 
       <NCollapse v-if="store.currentLayout" class="settings">
         <NCollapseItem :title="t('labels.settings.title')" name="settings">
+          <div class="toolbar">
+            <NSelect :value="store.layout" :options="layoutOptions" size="small" class="layout" :placeholder="t('labels.layout')" @update:value="(id: string) => store.setLayout(id)" />
+            <NSelect v-model:value="payloadChoice" :options="payloadOptions" size="small" class="payload" clearable :placeholder="t('labels.payloadDefault')" />
+            <NInput v-if="payloadChoice === CUSTOM" v-model:value="customPayload" size="small" class="payload" placeholder="{sku}" />
+          </div>
           <LabelSettings />
         </NCollapseItem>
       </NCollapse>
@@ -285,14 +290,17 @@ const kindLabel = (k: LabelKind) => t(`labels.kind.${k}` as never)
 .page {
   max-width: calc(1400px * var(--oc-scale, 1));
 }
-.kinds {
-  margin-bottom: calc(8px * var(--oc-scale, 1));
-}
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   gap: calc(8px * var(--oc-scale, 1));
   align-items: center;
+  margin-bottom: calc(10px * var(--oc-scale, 1));
+}
+.output-title {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .layout {
   width: calc(240px * var(--oc-scale, 1));

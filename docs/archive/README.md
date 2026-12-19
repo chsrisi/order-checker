@@ -150,5 +150,5 @@ Accepted tasks of step 22 on `feat/labels`; the step stays open in the plan unti
 
 | File | What it was |
 |---|---|
-| [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | T22.1 (label core) with its tracker row |
+| [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | T22.1 (label core) and T22.5 (Labels page) with their tracker rows |
 

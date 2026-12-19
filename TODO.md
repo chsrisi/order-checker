@@ -165,9 +165,9 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   open (#18).
 - **Item, carton and location labels** (review `docs/LABEL_PRINTING_SPEC.md`, delta
   `docs/LABEL_PRINTING_DELTA.md`, rounds 1–8; branch `feat/labels`, PR to `dev`). **Step 22**
-  (T22.1–T22.7, P-304–P-313): T22.1 accepted 2026-12-19 (layouts) and archived. T22.2–T22.6
-  built, acceptance open: the printer setup notes, the Labels page and the item edit dialog at
-  both widths. T22.7 (real prints and scans) waits for device day 3. Not in the next release
+  (T22.1–T22.7, P-304–P-313): T22.1 (layouts) and T22.5 (Labels page) accepted 2026-12-19 and
+  archived. T22.2–T22.4 and T22.6 built, acceptance open: the printer setup notes, the item edit
+  dialog at both widths. T22.7 (real prints and scans) waits for device day 3. Not in the next release
   unless decided; backend 2.1.0, console 0.5.0.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",

@@ -11,6 +11,7 @@
 | Task | Status | Built so far | What is left |
 |---|---|---|---|
 | T22.1 | done (accepted 2026-12-19) | `backend/src/domain/labels/` (model, config, fitting, payloads, SVG / PDF / ZPL), shipped templates and stocks, `segno`, golden tests; backend 2.1.0; SYSTEM_REFERENCE §7.12. | Accepted 2026-12-19 (layouts of LABEL_PRINTING_DELTA rounds 4–8). |
+| T22.5 | done (accepted 2026-12-19) | `views/LabelsView.vue` at `/warehouse/labels` (Warehouse group, `labels.print`), `stores/labels.ts`, `lib/labels.ts`, `components/labels/` (entries, settings); EN and ID; console 0.5.0; both widths checked against a local backend (2026-12-13); UX.md §3.7. | Accepted 2026-12-19: kind tabs, preview and output on top, then Add, the full-width table and the closed *Label settings*. |
 
 ## Tasks
 
@@ -32,3 +33,17 @@
 - Docs: SYSTEM_REFERENCE (new "Labels" section).
 - Accept: definition of done; the maintainer looks at the golden SVGs.
 
+**T22.5 Console Labels page**
+- Goal: pick, preview, adjust and print labels in the console.
+- Refs: spec R5; delta D3–D6, D19; P-304–P-307; UX.md §1.3.
+- Change: `views/LabelsView.vue` at `/warehouse/labels` in the Warehouse group after Import
+  (`nav.ts`, permission `labels.print`, so the WMS overview lists it); label type and stock;
+  items by search (several SKUs, per-print Desc, Qty, note, carton fields) or locations (list,
+  filter by cluster); true-size SVG preview with outlines and the two-across view; settings
+  panel on a copy of the template and stock, "Download JSON"; output: print (copies), download
+  PDF, show ZPL; queue state. Lists in `FrozenPage`. Strings in EN and ID. Console version per
+  P-304.
+- Tests: Vitest for the page's state (selection, overrides, payload preview), `check:api`.
+- Docs: UX.md (the page at both widths).
+- Accept: typecheck, lint, Vitest, build, `check:api` green; both widths checked; the
+  maintainer's UX acceptance.

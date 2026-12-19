@@ -523,7 +523,7 @@ export const id = {
   'labels.emptyLocations': "Belum ada lokasi. Pilih lokasi di atas.",
   'labels.total': "{n} label",
   'labels.clear': "Kosongkan",
-  'labels.settings.title': "Pengaturan tata letak",
+  'labels.settings.title': "Pengaturan label",
   'labels.settings.note': "Perubahan di sini hanya untuk pratinjau dan cetakan di halaman ini. Unduh JSON untuk menyimpannya di repo.",
   'labels.settings.download': "Unduh JSON",
   'labels.settings.reset': "Kembalikan",

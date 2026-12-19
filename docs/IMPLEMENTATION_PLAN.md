@@ -102,7 +102,6 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T22.2 | built, acceptance open | `services/label_print.py` (`LABEL_PRINT` off / dry_run / cups, `lp` and `lpstat` on the host's CUPS, job id, `labels.print` log line), `cups-client` in the image, compose `extra_hosts`, `.env.example`; OPERATIONS "Label printers", DEPLOY_RUNBOOK draft, TESTING. | The maintainer's read of the setup notes; the host setup itself with T22.7. |
 | T22.3 | built, acceptance open | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
 | T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
-| T22.5 | built, acceptance open | `views/LabelsView.vue` at `/warehouse/labels` (Warehouse group, `labels.print`), `stores/labels.ts`, `lib/labels.ts`, `components/labels/` (entries, settings); EN and ID; console 0.5.0; both widths checked against a local backend (2026-12-13); UX.md §3.7. | The maintainer's UX acceptance at both widths. |
 | T22.6 | built, acceptance open | `components/labels/ItemEditDialog.vue` (from the Labels page and Stock's item card, `warehouse.import`; the eight fields, *console's* marks, hand back), `lib/itemEdit.ts`. | The maintainer's UX acceptance. |
 | T22.7 | todo | — | Printer and floor acceptance on device day 3 (item stock measured, D26); close-out. |
 
@@ -207,21 +206,6 @@ Planning defaults:
 - Docs: SYSTEM_REFERENCE §2 (`warehouse.items`) and the import section, API.md, OPERATIONS
   (import report).
 - Accept: definition of done.
-
-**T22.5 Console Labels page**
-- Goal: pick, preview, adjust and print labels in the console.
-- Refs: spec R5; delta D3–D6, D19; P-304–P-307; UX.md §1.3.
-- Change: `views/LabelsView.vue` at `/warehouse/labels` in the Warehouse group after Import
-  (`nav.ts`, permission `labels.print`, so the WMS overview lists it); label type and stock;
-  items by search (several SKUs, per-print Desc, Qty, note, carton fields) or locations (list,
-  filter by cluster); true-size SVG preview with outlines and the two-across view; settings
-  panel on a copy of the template and stock, "Download JSON"; output: print (copies), download
-  PDF, show ZPL; queue state. Lists in `FrozenPage`. Strings in EN and ID. Console version per
-  P-304.
-- Tests: Vitest for the page's state (selection, overrides, payload preview), `check:api`.
-- Docs: UX.md (the page at both widths).
-- Accept: typecheck, lint, Vitest, build, `check:api` green; both widths checked; the
-  maintainer's UX acceptance.
 
 **T22.6 Console item editing**
 - Goal: edit an item's label fields where labels are made.
@@ -349,4 +333,4 @@ Their full task text is in the 2026-12-12 archive; what is left is in §2.
 |---|---|
 | [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md) | The whole plan as it stood on 2026-12-12: working agreement of the time, planning decisions P-1–P-286, steps 0–18, finding and v2 decision coverage, the full tracker. Rows still open that day are marked *continued* and carried here. |
 | [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md) | Steps 19 (compact console and order fixes: T19.3, T19.5–T19.7) and 20 (overview pages and a new Dashboard: T20.1–T20.4), accepted 2026-12-13, with P-287–P-297 and their tracker rows. T19.1, T19.2, T19.4 are in the 2026-12-12 archive. |
-| [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | Step 22 tasks as they are accepted: T22.1 (label core). |
+| [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | Step 22 tasks as they are accepted: T22.1 (label core), T22.5 (Labels page). |

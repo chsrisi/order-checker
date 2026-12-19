@@ -517,7 +517,7 @@ export const en: Dict = {
   'labels.emptyLocations': "No locations yet. Pick one above.",
   'labels.total': { one: "{n} label", other: "{n} labels" },
   'labels.clear': "Clear",
-  'labels.settings.title': "Layout settings",
+  'labels.settings.title': "Label settings",
   'labels.settings.note': "Changes here apply to this page's preview and output only. Download the JSON to keep them in the repository.",
   'labels.settings.download': "Download JSON",
   'labels.settings.reset': "Reset",
