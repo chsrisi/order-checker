@@ -32,7 +32,7 @@ from ..managers import conn_mgr
 from ..redis_service import redis_mgr
 from ...models import WSMessageType
 from .client import DETAIL_MAX_IDS, TikTokClient, TikTokConfig, TikTokError
-from .mapping import TOKOPEDIA, MappedOrder, map_order
+from ...domain.tiktok_mapping import TOKOPEDIA, MappedOrder, map_order
 from .tokens import KeyValueStore, TikTokTokens
 
 logger = logging.getLogger("backend.services.tiktok.sync")

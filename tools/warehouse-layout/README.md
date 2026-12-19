@@ -21,7 +21,7 @@ There are no rooms and no walls. Every bounded region is one of:
 - **floor**: the walkable space, one per floor: the largest unnamed region on the sheet.
 
 Lines are cluster **outlines** (`outlines.below` / `outlines.right`), never used for routing.
-The rules and the validation are in `backend/src/layout_data.py`, which the server uses too.
+The rules and the validation are in `backend/src/domain/layout_data.py`, which the server uses too.
 
 ## Locations and labels (`cluster-locations.json`)
 

@@ -52,7 +52,7 @@ function confirmReset() {
 <style scoped>
 .actions {
   display: flex;
-  gap: 4px;
+  gap: calc(4px * var(--oc-scale, 1));
   margin-left: auto;
 }
 </style>

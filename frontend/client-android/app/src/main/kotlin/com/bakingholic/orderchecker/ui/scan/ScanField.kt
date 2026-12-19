@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.nativeKeyCode
@@ -48,6 +47,7 @@ import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.scan.splitInline
 import com.bakingholic.orderchecker.scan.suffixEnding
 import com.bakingholic.orderchecker.scan.typedText
+import com.bakingholic.orderchecker.ui.AppColors
 
 /** State of one [ScanField]; screens keep it to show feedback and take focus back after a dialog. */
 @Stable
@@ -188,8 +188,8 @@ fun ScanField(
 private fun FeedbackLine(feedback: ScanFeedback) {
     val (text, color) = when (feedback) {
         ScanFeedback.None -> return
-        is ScanFeedback.Ok -> "✓ ${feedback.message.asString()}" to Color(0xFF2E7D32)
-        is ScanFeedback.Warning -> "! ${feedback.message.asString()}" to Color(0xFFB26A00)
+        is ScanFeedback.Ok -> "✓ ${feedback.message.asString()}" to AppColors.ok
+        is ScanFeedback.Warning -> "! ${feedback.message.asString()}" to AppColors.warning
         is ScanFeedback.Error -> "✕ ${feedback.message.asString()}" to MaterialTheme.colorScheme.error
     }
     Text(text, color = color, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("scan_feedback"))

@@ -19,7 +19,8 @@ Interactive API documentation is available at `/docs` and `/redoc`.
 
 ```text
 src/main.py       Application lifecycle, middleware, and router assembly
-src/models.py     SQLAlchemy entities and Pydantic schemas
+src/models/       Tables (orm.py), API schemas (api.py), Shopee shapes, shared types
+src/domain/       Pure rules with no I/O (order times, TikTok mapping, warehouse layout)
 src/routers/      HTTP and WebSocket transport
 src/services/     Business workflows and external integration
 src/services/queries/  PostgreSQL persistence functions

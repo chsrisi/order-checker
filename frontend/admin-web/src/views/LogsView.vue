@@ -108,7 +108,7 @@ const columns = computed<DataTableColumns<LogEntry>>(() => [
   cursor: pointer;
 }
 .logger {
-  font-size: calc(12px * var(--oc-scale, 1));
+  font-size: var(--oc-font-small);
 }
 .wrap {
   overflow-wrap: anywhere;

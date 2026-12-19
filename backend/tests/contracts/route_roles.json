@@ -143,6 +143,12 @@
     "admin": true,
     "dev": true
   },
+  "GET /admin/orders/{order_sn}/picks": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "GET /admin/shopee-config": {
     "login": true,
     "client": false,

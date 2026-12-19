@@ -63,19 +63,19 @@ onBeforeUnmount(() => clearInterval(timer))
     :show="show"
     preset="card"
     :title="t('device.enroll.title')"
-    style="width: min(420px, calc(100vw - 32px))"
+    style="width: min(420px, calc(100vw - calc(32px * var(--oc-scale, 1))))"
     @update:show="(open: boolean) => !open && emit('close')"
   >
     <NAlert v-if="enrolled" type="success" data-test="enrolled">
       {{ t('device.enroll.done', { name: deviceName(enrolled) }) }}
     </NAlert>
     <NAlert v-else-if="error" type="error">{{ error }}</NAlert>
-    <NSpin v-else-if="loading" style="display: block; margin: calc(24px * var(--oc-scale, 1)) auto" />
+    <NSpin v-else-if="loading" class="oc-loading" />
     <div v-else-if="code" style="display: grid; justify-items: center; gap: calc(8px * var(--oc-scale, 1))">
       <NText depth="3">{{ t('device.enroll.intro') }}</NText>
       <!-- bwip-js output: paths only, no text from outside (lib/qr.ts) -->
       <div v-if="secondsLeft > 0" class="qr" data-test="qr" v-html="svg" /><!-- eslint-disable-line vue/no-v-html -- bwip-js SVG, see above -->
-      <NText strong style="font-size: calc(28px * var(--oc-scale, 1)); letter-spacing: 2px; font-family: monospace" data-test="code">{{ groupCode(code.code) }}</NText>
+      <NText strong class="oc-mono" style="font-size: var(--oc-display); letter-spacing: calc(2px * var(--oc-scale, 1))" data-test="code">{{ groupCode(code.code) }}</NText>
       <NText v-if="secondsLeft > 0" depth="3">{{ t('device.enroll.left', { left: formatLeft(secondsLeft), address: code.address }) }}</NText>
       <NText v-else type="warning">{{ t('device.enroll.expired') }}</NText>
     </div>
@@ -92,6 +92,6 @@ onBeforeUnmount(() => clearInterval(timer))
 .qr :deep(svg) {
   width: calc(240px * var(--oc-scale, 1));
   height: calc(240px * var(--oc-scale, 1));
-  background: #fff;
+  background: #fff; /* oc-allow-colour: a QR code needs a white quiet zone in either theme */
 }
 </style>

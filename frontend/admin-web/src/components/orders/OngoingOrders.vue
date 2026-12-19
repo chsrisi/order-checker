@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { NButton, NEmpty, NSpin, NText } from 'naive-ui'
+import { NButton, NEmpty, NSpin } from 'naive-ui'
 import FrozenPage from '../FrozenPage.vue'
 import OrderCard from './OrderCard.vue'
+import GroupToggle from './GroupToggle.vue'
+import PackedDivider from './PackedDivider.vue'
 import OrderFilters from './OrderFilters.vue'
 import SyncActions from './SyncActions.vue'
 import { useOrders } from '../../stores/orders'
@@ -28,20 +30,17 @@ const firstPacked = (list: { order_sn: string }[], i: number) => isPacked(list[i
       </OrderFilters>
     </template>
 
-    <NSpin v-if="!store.loaded.orders" style="display: block; margin: 32px auto" />
-    <NEmpty v-else-if="store.orders.length === 0" :description="t('orders.noOngoing')" style="margin: 24px 0" />
-    <NEmpty v-else-if="board.filtered.length === 0" :description="t('orders.noMatch')" style="margin: 24px 0">
+    <NSpin v-if="!store.loaded.orders" class="oc-loading" />
+    <NEmpty v-else-if="store.orders.length === 0" class="oc-empty" :description="t('orders.noOngoing')" />
+    <NEmpty v-else-if="board.filtered.length === 0" class="oc-empty" :description="t('orders.noMatch')">
       <template #extra><NButton size="small" @click="board.clearFilters()">{{ t('orders.clearFilters') }}</NButton></template>
     </NEmpty>
     <div v-else class="list">
       <section v-for="g in groups" :key="g.status">
-        <button class="group" type="button" :aria-expanded="!board.collapsed.has(g.status)" @click="board.toggleGroup(g.status)">
-          <span>{{ board.collapsed.has(g.status) ? '▸' : '▾' }} {{ statusLabel(g.status) }}</span>
-          <NText depth="3">{{ g.orders.length }}</NText>
-        </button>
+        <GroupToggle :label="statusLabel(g.status)" :count="g.orders.length" :collapsed="board.collapsed.has(g.status)" @toggle="board.toggleGroup(g.status)" />
         <template v-if="!board.collapsed.has(g.status)">
           <template v-for="(o, i) in g.orders" :key="o.order_sn">
-            <div v-if="firstPacked(g.orders, i)" class="divider"><span>{{ t('orders.packedDivider', { n: packedCount(g.orders) }) }}</span></div>
+            <PackedDivider v-if="firstPacked(g.orders, i)" :count="packedCount(g.orders)" />
             <OrderCard
               :order="o"
               :picks="store.picks"
@@ -60,28 +59,4 @@ const firstPacked = (list: { order_sn: string }[], i: number) => isPacked(list[i
 </template>
 
 <style scoped>
-.group {
-  all: unset;
-  box-sizing: border-box;
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 4px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.divider {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 8px;
-  font-size: calc(12px * var(--oc-scale, 1));
-  opacity: 0.7;
-}
-.divider::before,
-.divider::after {
-  content: '';
-  flex: 1;
-  border-top: 1px dashed rgba(128, 128, 128, 0.4);
-}
 </style>

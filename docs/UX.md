@@ -37,6 +37,17 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   (approve a device, log one out).
 - **One way to refresh: live data.** Lists follow the WebSocket events; no refresh buttons except
   where the server work is explicit (Sync orders).
+- **One look per role** (2026-12-19): the same role (a heading, a secondary line, a tray
+  title, a done or partly picked state) has the same size, weight and colour on every page,
+  tab, tray and screen, in both apps. The roles and their tokens are in
+  [CODE_RULES.md](CODE_RULES.md) §2.4; tests in each app fail on a literal size or colour.
+- **Mobile trays** (2026-12-19): on a phone (console below 768 px, the scanner app always) a
+  tray (an item, a location, an order or a task opened from a list) covers the view **under the app's
+  top bar**, which stays visible: no strip of the page, its toolbar or its search shows. Its
+  title row has the close button (✕); no larger/smaller switch. One component draws every tray
+  and the view draws inside it: `components/TrayPanel.vue` in the console (a right-hand drawer
+  on a desktop), `ui/ops/TrayPanel.kt` in the scanner app. In the scanner app it stays
+  non-modal: a scan still goes to the field underneath and replaces it; Back closes it.
 
 ### 1.2 Scanner app
 
@@ -66,9 +77,12 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   A page is checked at 390 px and at desktop width before it is done.
 - **Size** (T19.4; CONSOLE_COMPACT_DELTA rounds 1 and 3): everything (text, controls, menu,
   top bar, padding) is drawn at one factor, chosen per browser in the account menu like the theme:
-  **Small** (80 %, default), **Medium** (90 %) or **Large** (100 %, the console's size before). The same sizes on both widths.
+  **Small** (80 %, the default on a desktop), **Medium** (90 %, the default on a phone: below
+  768 px when the console loads) or **Large** (100 %, the console's size before). A size chosen
+  in the menu is kept per browser and wins over either default.
   Built from `lib/tokens.ts`: Naive UI's sizes scaled through `themeOverrides`, ours as CSS
-  variables (`--oc-bar-h`, `--oc-pad`, `--oc-font`, `--oc-font-note`, …). A page sets no fixed
+  variables (`--oc-bar-h`, `--oc-pad`, `--oc-font`, `--oc-font-note`, `--oc-figure`, `--oc-display`, …; the
+  roles that use them: CODE_RULES.md §2.4). A page sets no fixed
   pixel sizes of its own: it uses the variables, or `calc(13px * var(--oc-scale, 1))`; media
   query breakpoints stay plain px (no `var()` there: the build rejects it; `cssRules.test.ts`). A list
   page's tab bar (`frozen-tabs`) is slim: 6 px around the tab text, and below it on the desktop.
@@ -181,8 +195,9 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 ### 2.7 Finder
 
 - One scan/search field. Results show each item's locations. A search with **one result**, or a
-  tap, opens the **tray**: a panel at the bottom (half the screen, *Perbesar* to 80 %, ✕), not a
-  modal, so a new scan goes to the field and replaces it. The tray survives leaving the Finder.
+  tap, opens the **tray**: the screen under the top bar, with ✕ (the mobile tray rule, §1.1;
+  3.1.1, before: half the screen with *Perbesar*), not a modal, so a new scan goes to the field
+  and replaces it; Back closes it. The tray survives leaving the Finder.
 - **Tray content** (live): each location with its quantity, most first; stock without a location;
   the total. No stock: *Stok belum dicatat* and **Catat lokasi** (a Count locked to the item,
   inside the Finder). An assembled item without stock lists its parts (*Dirakit dari*), each
@@ -264,7 +279,7 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
 - **Marketplace** (T18.9): every order card, paired row and history row carries a small outlined
   mark in the marketplace's colour (Shopee orange, Tokopedia green, TikTok Shop black, white in
   the dark theme (T19.1); an unfamiliar one in grey, as it came). The marketplace filter appears beside the courier filter once the ongoing orders come
-  from two marketplaces; History → Orders done has its own (scans and days have no marketplace).
+  from two marketplaces (History has none since it shows only days).
   An instant or same-day order shows an *Instant / same day* tag: the delivery option says so
   (Tokopedia's "Instant", "Same day economy", "Same-day delivery", "Same Day 8 hours"), or the
   courier name does (Shopee's "SPX Instant", "Anteraja Sameday"); hyphens count as spaces. The
@@ -296,9 +311,15 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
   Hand-ticks live in this browser only.
 - **Close:** the button names its scope (*Close all N scans…*, *… "tag"…*, *Close N selected…*);
   the review is frozen when it opens and lists scans per tag and the orders that become done.
-- **History:** *By day* · *By close* · *Orders done* · *Closed scans*, one server-side search
-  (from 2 characters, `/` focuses, Esc clears), a date range, *Load more*; an exact SN, tracking
-  number or label answers "did it leave?".
+- **History:** *By day* only (the *Orders* and *Closed scans* views went in 2.1.0), one
+  server-side search (from 2 characters, `/` focuses, Esc clears), a date range, *Load more*; an
+  exact SN, tracking number or label answers "did it leave?". A day lists every order that left
+  (shipped, to confirm, completed, to return) and every order a close completed, next to that
+  day's scans. Operations scan every order, so an order with no scan is tagged *Not scanned* and
+  the day header counts them (*⚠ N not scanned*); one that left unscanned sits on its ship-by
+  day. An order row opens its tray (side panel on desktop, under the app bar on a phone, §1.1):
+  marketplace, status, SKU progress, worker, courier, buyer, times, each item with *picked /
+  ordered* (the line tags of the order card), its packages and notes.
 - *Sync orders* on demand (`POST /admin/orders/sync`, T19.1): TikTok Shop / Tokopedia (unless its
   sync is off, running, or ran less than 30 s ago), then Shopee with a refresh. The message says
   what each did, e.g. *Shopee synced · TikTok Shop / Tokopedia synced less than 30 seconds ago*: green when
@@ -327,7 +348,7 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
   last 7 days by default, filters; reasons in words with links to the order or task) and
   **To record** (*Belum dicatat*: parts sold in 90 days with no location, with the coverage line;
   CSV).
-- **Item card** (side panel / full-width drawer): name, SKU, barcode, each location with its
+- **Item card** (side panel on desktop / the tray on a phone, §1.1): name, SKU, barcode, each location with its
   quantity and the total, open orders needing it, its last changes.
 - Locations show their labels when a layout is loaded.
 - **Finder tray** (Stock tab; built, T17.1–T17.5; spec and decisions in
@@ -356,10 +377,11 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
     location list and the table's filter. The sidebar ✕, the same cluster again or the filter's
     × clear both; an item opened from the filtered table keeps the filter, and its ✕ goes back
     to the location list. Clearing a selection keeps the map on the floor it showed.
-  - **Phone (below 768 px):** the toolbar sticks under the app bar while the cards scroll; the
-    head sits under the toolbar and the map opens inline; the
-    tray is a non-modal bottom panel (half height, *Perbesar* to 80 %, ✕) that collapses the
-    map while large. Items opened from To record and Changes keep the full-width drawer.
+  - **Phone (below 768 px):** with no tray open, the toolbar and the map (head, and the drawing
+    when open, at most a third of the screen) stick under the app bar while the cards scroll.
+    A selection opens the tray under the app bar (§1.1, mobile trays), on every tab: the item
+    (SKU, name and ✕ in the tray's title row) with the map right under its location lines, or a
+    location's items with the map under them. No size switch.
   - No *Catat lokasi*, no parts of assembled items (TODO.md §7), no trial events.
 
 ### 3.7 Settings, Import and Dev

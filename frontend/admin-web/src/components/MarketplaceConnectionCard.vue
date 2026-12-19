@@ -97,7 +97,7 @@ const emit = defineEmits<{ authorize: []; connect: [] }>()
   margin-bottom: calc(12px * var(--oc-scale, 1));
 }
 .note {
-  font-size: var(--oc-font-note, 13px);
+  font-size: var(--oc-font-note);
 }
 
 .status {

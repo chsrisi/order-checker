@@ -40,10 +40,10 @@ async function copy() {
 .row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   flex-wrap: wrap;
 }
 .body {
-  margin-top: 4px;
+  margin-top: calc(4px * var(--oc-scale, 1));
 }
 </style>

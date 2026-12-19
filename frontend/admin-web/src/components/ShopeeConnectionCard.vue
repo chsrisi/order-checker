@@ -216,6 +216,6 @@ function revert() {
   margin-top: 0;
 }
 .note {
-  font-size: var(--oc-font-note, 13px);
+  font-size: var(--oc-font-note);
 }
 </style>

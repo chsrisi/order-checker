@@ -36,7 +36,7 @@ function go(target: { to: string; before?: () => void }) {
     <OverviewAlerts v-if="alerts" :alerts="alerts" />
 
     <section v-if="figures?.length" class="block" data-test="overview-figures">
-      <h3>{{ t('overview.numbers') }}</h3>
+      <h3 class="oc-h3">{{ t('overview.numbers') }}</h3>
       <div class="figures">
         <button v-for="f in figures" :key="f.key" type="button" class="figure" :class="{ warn: f.warn }" :data-test="`figure-${f.key}`" @click="go(f)">
           <span class="value">{{ f.value }}</span>
@@ -48,7 +48,7 @@ function go(target: { to: string; before?: () => void }) {
     <slot />
 
     <section v-if="pages.length" class="block" data-test="overview-pages">
-      <h3>{{ t('overview.pages') }}</h3>
+      <h3 class="oc-h3">{{ t('overview.pages') }}</h3>
       <ul class="pages">
         <li v-for="p in pages" :key="p.name">
           <RouterLink :to="p.path" class="page-link">{{ p.label }}</RouterLink>
@@ -68,11 +68,6 @@ function go(target: { to: string; before?: () => void }) {
 }
 .block {
   margin-bottom: calc(20px * var(--oc-scale, 1));
-}
-.block h3 {
-  margin: 0 0 calc(8px * var(--oc-scale, 1));
-  font-size: var(--oc-title, 16px);
-  font-weight: 500;
 }
 .figures {
   display: grid;
@@ -97,7 +92,7 @@ function go(target: { to: string; before?: () => void }) {
   border-color: var(--ov-primary);
 }
 .figure .value {
-  font-size: calc(22px * var(--oc-scale, 1));
+  font-size: var(--oc-figure);
   font-weight: 600;
   line-height: 1.2;
 }
@@ -105,7 +100,7 @@ function go(target: { to: string; before?: () => void }) {
   color: var(--ov-warn);
 }
 .figure .label {
-  font-size: var(--oc-font-small, 12px);
+  font-size: var(--oc-font-small);
   opacity: 0.75;
 }
 .pages {

@@ -19,8 +19,8 @@ const index = computed(() => labelIndex(store.orders))
 <template>
   <FrozenPage nested data-testid="outbound-page">
     <template #header><ScanToolbar /></template>
-    <NSpin v-if="!store.loaded.scans" style="display: block; margin: 32px auto" />
-    <NEmpty v-else-if="board.shown.length === 0" :description="t('outbound.noOpen')" style="margin: 24px 0" />
+    <NSpin v-if="!store.loaded.scans" class="oc-loading" />
+    <NEmpty v-else-if="board.shown.length === 0" class="oc-empty" :description="t('outbound.noOpen')" />
     <div v-else class="list">
       <ScanRow v-for="s in board.shown" :key="s.id" :scan="s" :packs="orderForScan(index, s)" />
     </div>
