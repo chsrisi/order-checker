@@ -39,8 +39,8 @@ LONG = {
     "qty_per_box": "20x50",
 }
 CARTON_EXTRAS = {
-    "date": "2026-12-13",
-    "batch": "B12",
+    "date": "13 Des 2026",
+    "location_name": "L2 Cluster 1",
     "carton_no": "3",
     "carton_total": "12",
     "note": "+tutup",
@@ -279,9 +279,10 @@ def test_hidden_elements_and_requires():
     lay = cfg.layout("carton_big")
     built = layout.build(lay, cfg.type("carton"), data.item_fields(LONG, "carton", {}))
     ids = {op.id for op in built.ops}
-    # 20x50 → no packs per carton, and its caption goes with it; no date, batch or carton number.
+    # 20x50 → no packs per carton, and its caption goes with it; no date or carton number.
     assert "packs" not in ids and "packs_caption" not in ids
     assert not ids & {"date", "batch", "carton", "note", "location"}
+    assert all(e.id != "batch" for e in lay.elements)  # removed (delta D28)
     assert "whole" not in ids  # disabled in the shipped layout
     assert {"sku", "qr", "code128", "box", "box_caption"} <= ids
 
@@ -417,3 +418,69 @@ if __name__ == "__main__" and "--write" in sys.argv:
         for name, body in _outputs(layout_id).items():
             (GOLDEN / name).write_bytes(body)
     print(f"wrote {GOLDEN}")
+
+
+# --- round 6: `below`, location names, the print date ----------------------------------------
+
+
+def _loc(cluster: str):
+    cfg = config.load()
+    lay = cfg.layout("location_small")
+    built = layout.build(lay, cfg.type("location"), {"location": "203", "cluster": cluster})
+    return {op.id: op for op in built.ops if isinstance(op, layout.TextOp)}
+
+
+def test_below_moves_the_code_up_under_a_one_line_name():
+    one = _loc("L2 Cluster 1")
+    two = _loc("Lantai 2 Rak Kardus Besar")
+    assert len(one["cluster"].lines) == 1 and len(two["cluster"].lines) == 2
+    assert one["location"].y < two["location"].y
+    # Right under the name's last line, never below the configured place.
+    assert one["location"].y == pytest.approx(one["cluster"].y + one["cluster"].h + 0.6)
+    assert two["location"].y <= config.load().layout("location_small").elements[1].y + 1e-9
+
+
+def test_a_location_without_a_name_shows_its_code_large():
+    """`unless`: the large code stands in when the map has no name for the location."""
+    ops = _loc("")
+    assert set(ops) == {"location_alone"} and ops["location_alone"].size == 7
+    named = _loc("L2 Cluster 1")
+    assert set(named) == {"cluster", "location"}
+
+
+def test_below_takes_a_hidden_elements_place():
+    cfg = config.load()
+    lay = cfg.layout("location_small")
+    elements = [
+        e.model_copy(update={"requires": []}) for e in lay.elements if e.id != "location_alone"
+    ]
+    lay = lay.model_copy(update={"elements": elements})
+    built = layout.build(lay, cfg.type("location"), {"location": "203", "cluster": ""})
+    ops = {op.id: op for op in built.ops if isinstance(op, layout.TextOp)}
+    assert "cluster" not in ops
+    assert ops["location"].y == pytest.approx(1.2 + 0.6)
+
+
+def test_below_must_name_an_earlier_text_element():
+    templates, stocks = _raw()
+    templates = copy.deepcopy(templates)
+    lay = next(x for x in templates["layouts"] if x["id"] == "location_small")
+    lay["elements"][0]["below"] = "location"  # a later element
+    with pytest.raises(ValueError, match="below"):
+        config.check(LabelTemplates.model_validate(templates), LabelStocks.model_validate(stocks))
+
+
+def test_location_label_name_dot_code():
+    with_name = data.item_fields({**ITEM, "location_name": "L2 Cluster 1"}, "carton", {})
+    assert with_name["location_label"] == "L2 Cluster 1 · 203"
+    assert data.item_fields(ITEM, "carton", {})["location_label"] == "203"
+    typed = data.item_fields({**ITEM, "location_name": "X"}, "carton", {"location": ""})
+    assert typed["location_label"] == "X"
+
+
+def test_middle_dot_has_a_width_and_renders_everywhere():
+    assert text_width("·", 10) < text_width("a", 10)
+    _, rows, stock = _job("carton_big")
+    assert "· 203" in svg.render_row(rows[0], stock)
+    assert "· 203".encode() in zpl.render(rows, stock)
+    assert b"\xb7 203" in pdf.render(rows, stock)

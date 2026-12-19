@@ -203,6 +203,7 @@ BOLD = (
 )
 
 DEFAULT = 600
+EXTRA = {0xB7: 278}  # the middle dot (periodcentered), same in Helvetica and Helvetica-Bold
 
 
 def text_width(text: str, size: float, bold: bool = False) -> float:
@@ -211,5 +212,5 @@ def text_width(text: str, size: float, bold: bool = False) -> float:
     units = 0
     for ch in text:
         code = ord(ch)
-        units += table[code - 32] if 32 <= code <= 126 else DEFAULT
+        units += table[code - 32] if 32 <= code <= 126 else EXTRA.get(code, DEFAULT)
     return units * size / 1000

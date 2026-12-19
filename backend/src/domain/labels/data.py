@@ -67,9 +67,12 @@ def item_fields(item: Mapping[str, Any], kind: str, overrides: Mapping[str, Any]
         "whole_uom": clean(item.get("whole_uom")),
         "whole_deno": number(item.get("whole_deno")),
         "location": clean(item.get("location")),
+        "location_name": clean(item.get("location_name")),
     }
     for key, value in overrides.items():
         out[key] = clean(value)
+    # "name · code" when the location has a name on the warehouse map, else the code alone.
+    out["location_label"] = " · ".join(v for v in (out["location_name"], out["location"]) if v)
     return out
 
 

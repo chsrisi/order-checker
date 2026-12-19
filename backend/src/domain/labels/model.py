@@ -25,6 +25,8 @@ ITEM_FIELDS = (
     "whole_uom",
     "whole_deno",
     "location",
+    "location_name",
+    "location_label",
     "date",
     "batch",
     "carton_no",
@@ -92,6 +94,8 @@ class _Element(_Strict):
     y: MM
     requires: list[str] = Field(default_factory=list, max_length=8)
     """Hide the element when any of these fields is empty (captions of optional values)."""
+    unless: list[str] = Field(default_factory=list, max_length=8)
+    """Hide the element when any of these fields has a value (a stand-in for a missing one)."""
 
 
 class TextElement(_Element):
@@ -103,6 +107,10 @@ class TextElement(_Element):
     bold: bool = False
     align: Literal["left", "center", "right"] = "left"
     format: str = Field(max_length=120)
+    below: str | None = Field(None, pattern=_ID)
+    """Move up to ``gap`` mm under this earlier text element when it takes fewer lines (or is
+    hidden); ``y`` is the lowest place, used when it takes all of its lines."""
+    gap: Annotated[float, Field(ge=0, le=20)] = 0.5
 
     @property
     def smallest(self) -> float:
@@ -155,8 +163,14 @@ class LabelLayout(_Strict):
         for el in self.elements:
             if el.id in ids:
                 raise ValueError(f"layout {self.id}: element id {el.id} twice")
+            if isinstance(el, TextElement) and el.below is not None:
+                ref = next((e for e in self.elements if e.id == el.below), None)
+                if not isinstance(ref, TextElement) or el.below not in ids:
+                    raise ValueError(
+                        f"layout {self.id}, {el.id}: below names no earlier text element"
+                    )
             ids.add(el.id)
-            names = list(el.requires)
+            names = [*el.requires, *el.unless]
             if isinstance(el, TextElement):
                 names += format_fields(el.format)
             unknown = sorted(set(names) - allowed)

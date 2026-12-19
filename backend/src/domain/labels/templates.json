@@ -74,11 +74,12 @@
           "kind": "text",
           "id": "note",
           "x": 1.5,
-          "y": 15.6,
-          "w": 17.5,
-          "size": 2.4,
+          "y": 15.4,
+          "w": 18,
+          "size": 3.4,
           "format": "{note}",
-          "min_size": 2
+          "min_size": 2.4,
+          "bold": true
         },
         {
           "kind": "qr",
@@ -122,42 +123,42 @@
           "x": 1.5,
           "y": 1.2,
           "w": 33,
-          "size": 5,
+          "size": 3.2,
           "format": "{sku}",
-          "min_size": 3.5,
-          "bold": true
+          "min_size": 2.6
         },
         {
           "kind": "text",
           "id": "desc",
           "x": 1.5,
-          "y": 7.2,
+          "y": 5,
           "w": 33,
-          "size": 3.2,
+          "size": 4,
           "format": "{desc}",
-          "min_size": 2.4,
-          "max_lines": 2
+          "min_size": 2.6,
+          "max_lines": 2,
+          "bold": true
         },
         {
           "kind": "text",
           "id": "qty",
           "x": 1.5,
-          "y": 15.2,
+          "y": 15.6,
           "w": 17,
           "size": 3,
           "format": "QTY {qty} {uom}",
-          "min_size": 2.2,
-          "bold": true
+          "min_size": 2.2
         },
         {
           "kind": "text",
           "id": "note",
           "x": 19,
-          "y": 15.6,
+          "y": 15.4,
           "w": 29.5,
-          "size": 2.4,
+          "size": 3.4,
           "format": "{note}",
-          "min_size": 2
+          "min_size": 2.4,
+          "bold": true
         },
         {
           "kind": "qr",
@@ -185,26 +186,27 @@
       "elements": [
         {
           "kind": "text",
-          "id": "sku",
+          "id": "desc",
           "x": 5,
           "y": 4,
-          "w": 70,
-          "size": 12,
-          "format": "{sku}",
-          "min_size": 8,
+          "w": 90,
+          "size": 9,
+          "format": "{desc}",
+          "min_size": 5,
+          "max_lines": 2,
           "bold": true
         },
         {
           "kind": "text",
-          "id": "desc",
+          "id": "sku",
           "x": 5,
-          "y": 18.5,
+          "y": 25.4,
           "w": 90,
           "size": 6,
-          "format": "{desc}",
-          "min_size": 4,
-          "max_lines": 2,
-          "bold": true
+          "format": "{sku}",
+          "bold": false,
+          "below": "desc",
+          "gap": 0.8
         },
         {
           "kind": "rule",
@@ -386,7 +388,7 @@
           "y": 109,
           "w": 90,
           "size": 4.5,
-          "format": "Lokasi {location}",
+          "format": "Lokasi: {location_label}",
           "min_size": 3.5
         },
         {
@@ -398,26 +400,17 @@
           "size": 4.5,
           "format": "Catatan: {note}",
           "min_size": 3.5,
-          "max_lines": 3
+          "max_lines": 3,
+          "bold": true
         },
         {
           "kind": "text",
           "id": "date",
           "x": 5,
-          "y": 136,
+          "y": 138,
           "w": 45,
           "size": 4,
-          "format": "Diterima {date}",
-          "min_size": 3
-        },
-        {
-          "kind": "text",
-          "id": "batch",
-          "x": 5,
-          "y": 141.5,
-          "w": 45,
-          "size": 4,
-          "format": "Batch {batch}",
+          "format": "Dicetak {date}",
           "min_size": 3
         },
         {
@@ -442,26 +435,45 @@
       "elements": [
         {
           "kind": "text",
-          "id": "location",
+          "id": "cluster",
           "x": 1.5,
-          "y": 1,
+          "y": 1.2,
           "w": 33,
-          "size": 6,
-          "format": "{location}",
-          "min_size": 3.5,
+          "size": 5.5,
+          "format": "{cluster}",
+          "min_size": 3.2,
+          "max_lines": 2,
           "bold": true
         },
         {
           "kind": "text",
-          "id": "cluster",
+          "id": "location",
           "x": 1.5,
-          "y": 8,
+          "y": 14.4,
           "w": 33,
-          "size": 5,
-          "format": "{cluster}",
-          "min_size": 3,
-          "max_lines": 2,
-          "bold": true
+          "size": 4,
+          "format": "{location}",
+          "min_size": 2.8,
+          "bold": true,
+          "below": "cluster",
+          "gap": 0.6,
+          "requires": [
+            "cluster"
+          ]
+        },
+        {
+          "kind": "text",
+          "id": "location_alone",
+          "x": 1.5,
+          "y": 1.2,
+          "w": 33,
+          "size": 7,
+          "format": "{location}",
+          "min_size": 3.5,
+          "bold": true,
+          "unless": [
+            "cluster"
+          ]
         },
         {
           "kind": "qr",

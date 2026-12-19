@@ -120,14 +120,15 @@ def _hidden(el, fields: Mapping[str, str]) -> bool:
     names = list(el.requires)
     if isinstance(el, TextElement):
         names += format_fields(el.format)
-    return any(not fields.get(n) for n in names)
+    return any(not fields.get(n) for n in names) or any(fields.get(n) for n in el.unless)
 
 
-def _text(el: TextElement, fields: Mapping[str, str], label: Label) -> None:
+def _text(el: TextElement, fields: Mapping[str, str], label: Label, y: float) -> float:
+    """Draw ``el`` from ``y``; returns the bottom of its last line (``y`` when nothing shows)."""
     text = el.format.format_map({n: fields.get(n, "") for n in format_fields(el.format)})
     fitted = fit(text, el.w, el.size, el.smallest, el.max_lines, el.bold)
     if not fitted.lines:
-        return
+        return y
     if fitted.cut:
         label.warnings.append(f"{el.id}: text cut to fit ({text!r})")
     lines = []
@@ -138,8 +139,9 @@ def _text(el: TextElement, fields: Mapping[str, str], label: Label) -> None:
             x = el.x + max(0.0, (el.w - width) / 2)
         elif el.align == "right":
             x = el.x + max(0.0, el.w - width)
-        lines.append(TextLine(round(x, 3), round(el.y + i * fitted.size * LINE_HEIGHT, 3), line))
-    label.ops.append(TextOp(el.id, el.x, el.y, el.w, fitted.size, el.bold, el.align, tuple(lines)))
+        lines.append(TextLine(round(x, 3), round(y + i * fitted.size * LINE_HEIGHT, 3), line))
+    label.ops.append(TextOp(el.id, el.x, y, el.w, fitted.size, el.bold, el.align, tuple(lines)))
+    return y + len(lines) * fitted.size * LINE_HEIGHT
 
 
 def _qr(el: QrElement, data: str, label: Label) -> None:
@@ -190,11 +192,17 @@ def build(
         data, error = make_payload(payload_format or label_type.payload, fields)
         if error:
             label.errors.append(error)
+    bottoms: dict[str, float] = {}  # text elements' bottoms, for `below`
     for el in layout.elements:
+        y = el.y
+        if isinstance(el, TextElement) and el.below in bottoms:
+            y = min(el.y, bottoms[el.below] + el.gap)
         if _hidden(el, fields):
+            if isinstance(el, TextElement):
+                bottoms[el.id] = y  # a hidden element gives its place to the next
             continue
         if isinstance(el, TextElement):
-            _text(el, fields, label)
+            bottoms[el.id] = _text(el, fields, label, y)
         elif isinstance(el, RuleElement):
             label.ops.append(RuleOp(el.id, el.x, el.y, el.w, el.h))
         elif data and isinstance(el, QrElement):

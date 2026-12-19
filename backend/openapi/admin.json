@@ -1222,6 +1222,14 @@
             "title": "Requires",
             "type": "array"
           },
+          "unless": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unless",
+            "type": "array"
+          },
           "w": {
             "exclusiveMinimum": 0.0,
             "maximum": 120.0,
@@ -3240,6 +3248,14 @@
             "title": "Size",
             "type": "number"
           },
+          "unless": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unless",
+            "type": "array"
+          },
           "x": {
             "maximum": 300.0,
             "minimum": 0.0,
@@ -3308,6 +3324,14 @@
             },
             "maxItems": 8,
             "title": "Requires",
+            "type": "array"
+          },
+          "unless": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unless",
             "type": "array"
           },
           "w": {
@@ -4584,6 +4608,18 @@
             "title": "Align",
             "type": "string"
           },
+          "below": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Below"
+          },
           "bold": {
             "default": false,
             "title": "Bold",
@@ -4598,6 +4634,13 @@
             "maxLength": 120,
             "title": "Format",
             "type": "string"
+          },
+          "gap": {
+            "default": 0.5,
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Gap",
+            "type": "number"
           },
           "id": {
             "pattern": "^[a-z][a-z0-9_]{0,39}$",
@@ -4643,6 +4686,14 @@
             "maximum": 100.0,
             "title": "Size",
             "type": "number"
+          },
+          "unless": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unless",
+            "type": "array"
           },
           "w": {
             "exclusiveMinimum": 0.0,

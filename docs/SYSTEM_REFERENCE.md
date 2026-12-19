@@ -988,17 +988,24 @@ millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
   (measured, delta D26), `big` = 100 x 150 mm) and `templates.json` (per label type the code payload, its
   presets and how a short last row is filled; layouts per type and stock: `text`, `qr`,
   `code128` and `rule` elements). Shipped layouts (delta D24, one stock per type): `item_small`
-  and `item_small_sku` (small), `carton_big` (big), `location_small` (small: code and cluster
-  name large, the name on up to 2 lines, QR on the right, D25). Captions are Indonesian (D27). `labels/config.py` checks both together (`model.py`):
-  elements inside the label, only the type's fields (`model.FIELDS`), plain `{field}`
-  placeholders. An element is hidden when disabled or when a field it names (or lists in
-  `requires`) is empty.
+  and `item_small_sku` (small), `carton_big` (big), `location_small` (small: the cluster
+  name large on up to 2 lines, the code smaller right under it, or the code large when the map
+  has no name; QR on the right). The item name leads, bold; the SKU is smaller; the note is
+  bold (delta D28). Captions are Indonesian (D27). `labels/config.py` checks both together
+  (`model.py`): elements inside the label, only the type's fields (`model.FIELDS`), plain
+  `{field}` placeholders, `below` naming an earlier text element. An element is hidden when
+  disabled, when a field it names (or lists in `requires`) is empty, or when a field in
+  `unless` has a value. A text element with `below` moves up to `gap` mm under that element's
+  last line when it takes fewer lines or is hidden; its `y` is the lowest place, so the bounds
+  check uses it.
 - **Values** (`data.py`): every value is cleaned once (control characters, `^`, `~`, at most 120
   characters). Item and carton labels: `desc` = `desc_label`, else `item_name`; `qty` =
   `qty_per_pack` on an item label, `qty_per_box` (text as stored) on a carton label;
   `packs_per_carton` only when `qty_per_box` is a plain number that `qty_per_pack` divides.
-  Values typed on the page override them. Location labels: `location` as stored, `cluster` from
-  the warehouse layout.
+  Values typed on the page override them. `location_label` = `name · code` when the item's
+  location (or the one typed) has a name on the warehouse map, else the code; `date` = the
+  print date in business time, `19 Des 2026`. Location labels: `location` as stored, `cluster`
+  from the warehouse layout.
 - **Code payload**: default `{sku}` (locations `{location}`); preset `access` =
   `{sku}*{qty}*{uom}***`, the old MS Access format. A value with anything but
   `A-Z a-z 0-9 space _ - . / : # + , ( ) &`, or an empty one, is an error and the label isn't

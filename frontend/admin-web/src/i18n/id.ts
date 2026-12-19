@@ -572,6 +572,7 @@ export const id = {
   'labels.element.size': "Ukuran (mm)",
   'labels.element.min_size': "Ukuran min. (mm)",
   'labels.element.max_lines': "Baris maks.",
+  'labels.element.gap': "Jarak di bawah (mm)",
   'labels.element.max_module': "Modul maks. (dot)",
   'labels.element.align': "Rata",
   'labels.element.bold': "Tebal",

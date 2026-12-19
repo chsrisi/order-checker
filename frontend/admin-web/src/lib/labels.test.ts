@@ -79,7 +79,7 @@ describe('labels (T22.5)', () => {
   it('counts labels and offers the values to type per kind', () => {
     expect(totalLabels([entry('a', 2), entry('b', 5)])).toBe(7)
     expect(typedFields('item')).toEqual(['desc', 'qty', 'note'])
-    expect(typedFields('carton')).toContain('batch')
+    expect(typedFields('carton')).toEqual(['desc', 'qty', 'note'])
     expect(typedFields('location')).toEqual(['note'])
   })
 

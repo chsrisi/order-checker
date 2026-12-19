@@ -97,7 +97,8 @@ export function buildJob(state: JobState): LabelJob {
 /** The per-entry values the page offers to type, by kind (the rest come from the item). */
 export function typedFields(kind: LabelKind): string[] {
   if (kind === 'location') return ['note']
-  if (kind === 'carton') return ['desc', 'qty', 'note', 'date', 'batch']
+  // The carton's date is the print date, filled by the server (delta D28).
+  if (kind === 'carton') return ['desc', 'qty', 'note']
   return ['desc', 'qty', 'note']
 }
 

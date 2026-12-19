@@ -245,3 +245,24 @@ def test_queues(env):
     body = env.login().get("/admin/labels/queues").json()
     assert {q["queue"] for q in body} >= {"labels_small", "labels_big"}
     assert all(q["state"] == "unknown" for q in body)
+
+
+def test_carton_shows_location_name_and_print_date(env, monkeypatch):
+    """Delta round 6: `Lokasi: name · code` from the warehouse map; `Dicetak` today, in
+    Indonesian; a location typed on the page takes that location's name."""
+    import datetime as dt
+
+    monkeypatch.setattr(label_service, "business_time", lambda: dt.datetime(2026, 12, 19, 9))
+    job = {"kind": "carton", "layout": "carton_big", "items": [{"sku": "A01_009"}]}
+    row = env.login().post("/admin/labels/preview", json=job).json()["rows"][0]
+    assert "Lokasi: L2 Cluster 1 · 203" in row and "Dicetak 19 Des 2026" in row
+    job["items"][0]["values"] = {"location": "101"}
+    row = env.login().post("/admin/labels/preview", json=job).json()["rows"][0]
+    assert "Lokasi: 101" in row and "·" not in row
+
+
+def test_printed_date_months_are_indonesian():
+    import datetime as dt
+
+    assert label_service.printed_date(dt.date(2026, 8, 3)) == "3 Agu 2026"
+    assert label_service.printed_date(dt.date(2026, 5, 31)) == "31 Mei 2026"

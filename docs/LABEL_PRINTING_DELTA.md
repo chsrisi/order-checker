@@ -195,3 +195,20 @@ rebased onto `dev` after #87 (the label package now lives in `src/domain/labels/
 
 None. T22.7 (real prints on both Zebras, scans on the floor) waits for device day 3.
 
+---
+
+## Round 6 (2026-12-19)
+
+The maintainer's review of the 50 x 20 mm layouts and the carton label.
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D28 | Hierarchy and the note | **The item name leads** (larger, bold), **the SKU is smaller** (not bold) on `item_small_sku` and the carton label. **The note is larger and bold** on every label, so a `+tutup` (lid) isn't missed. Carton: **no batch**; the date is the **print date**, `Dicetak 19 Des 2026`; `Catatan` bold; `Lokasi: {name} · {code}` (the middle dot prints on all three outputs). | `templates.json` redrawn; the date is filled by the server (business time), no longer typed on the page; `location_name` / `location_label` fields from the warehouse map. |
+| D29 | Location label | **Name large, up to 2 lines; the code below, smaller.** The maintainer asked whether the code can follow the name instead of a fixed place. | Yes: a text element may name another with `below` (and a `gap`); it moves up when that one takes fewer lines and keeps its configured `y` as the lowest place. With no name on the map, `unless` shows the code large instead. Both settings are generic, so any layout can use them. |
+
+### Open questions
+
+None.
+

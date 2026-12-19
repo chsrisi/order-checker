@@ -8,8 +8,10 @@ a renderer (:mod:`labels`) or the printer (:mod:`services.label_print`).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 
 from ..exceptions import DomainException
+from ..timezone import business_time
 from ..domain.labels import config as label_config
 from ..domain.labels import data as label_data
 from ..domain.labels import layout as label_layout
@@ -60,6 +62,15 @@ def _payload(label_type: LabelType, requested: str | None) -> str:
     return requested
 
 
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
+
+
+def printed_date(day: date | None = None) -> str:
+    """Today in business time, the Indonesian way: ``19 Des 2026`` (LABEL_PRINTING_DELTA D28)."""
+    day = day or business_time().date()
+    return f"{day.day} {_MONTHS[day.month - 1]} {day.year}"
+
+
 def _values(kind: str, values: dict[str, str | None]) -> dict[str, str | None]:
     unknown = sorted(set(values) - set(FIELDS[kind]))
     if unknown:
@@ -108,13 +119,18 @@ def build(job: LabelJob) -> BuiltJob:
             )
     else:
         found = queries.label_items(e.sku for e in job.items)
+        label_of = layout_service.label_lookup()
+        printed = printed_date()
         for entry in job.items:
             values = _values(job.kind, entry.values)
             item = found.get(entry.sku)
             if item is None:
                 results.append(LabelResult(subject=entry.sku, warnings=[], errors=["unknown SKU"]))
                 continue
-            fields = label_data.item_fields(item, job.kind, values)
+            # The location's name on the warehouse map, for the location typed on the page if any.
+            location = values.get("location") or item.get("location")
+            item = {**item, "location_name": label_of(location) if location else None}
+            fields = label_data.item_fields(item, job.kind, {"date": printed, **values})
             label = label_layout.build(layout, label_type, fields, payload)
             labels += [label] * entry.count
             subjects.append(fields["sku"])

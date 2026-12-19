@@ -2200,6 +2200,8 @@ export interface components {
             max_module: number;
             /** Requires */
             requires?: string[];
+            /** Unless */
+            unless?: string[];
             /** W */
             w: number;
             /** X */
@@ -3050,6 +3052,8 @@ export interface components {
             requires?: string[];
             /** Size */
             size: number;
+            /** Unless */
+            unless?: string[];
             /** X */
             x: number;
             /** Y */
@@ -3081,6 +3085,8 @@ export interface components {
             kind: "rule";
             /** Requires */
             requires?: string[];
+            /** Unless */
+            unless?: string[];
             /** W */
             w: number;
             /** X */
@@ -3549,6 +3555,8 @@ export interface components {
              * @enum {string}
              */
             align: "left" | "center" | "right";
+            /** Below */
+            below?: string | null;
             /**
              * Bold
              * @default false
@@ -3561,6 +3569,11 @@ export interface components {
             enabled: boolean;
             /** Format */
             format: string;
+            /**
+             * Gap
+             * @default 0.5
+             */
+            gap: number;
             /** Id */
             id: string;
             /**
@@ -3579,6 +3592,8 @@ export interface components {
             requires?: string[];
             /** Size */
             size: number;
+            /** Unless */
+            unless?: string[];
             /** W */
             w: number;
             /** X */

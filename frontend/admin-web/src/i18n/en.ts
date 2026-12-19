@@ -566,6 +566,7 @@ export const en: Dict = {
   'labels.element.size': "Size (mm)",
   'labels.element.min_size': "Min. size (mm)",
   'labels.element.max_lines': "Max. lines",
+  'labels.element.gap': "Gap below (mm)",
   'labels.element.max_module': "Max. module (dots)",
   'labels.element.align': "Align",
   'labels.element.bold': "Bold",
