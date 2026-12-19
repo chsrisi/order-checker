@@ -37,12 +37,13 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   (approve a device, log one out).
 - **One way to refresh: live data.** Lists follow the WebSocket events; no refresh buttons except
   where the server work is explicit (Sync orders).
-- **Mobile trays fill the whole screen** (2026-12-19): on a phone (console below 768 px, the
-  scanner app always) a tray (an item, a location, an order opened from a list) covers the
-  whole view: no strip of the page, its toolbar or its search left above it. It has a close
-  button (✕) at its top and no larger/smaller switch. In the scanner app it stays non-modal: a
-  scan still goes to the field underneath and replaces it; Back closes it. In the console, Stock
-  & finder's tray and the item and order drawers follow it.
+- **Mobile trays** (2026-12-19): on a phone (console below 768 px, the scanner app always) a
+  tray (an item, a location, an order opened from a list) covers the view **under the app's
+  top bar**, which stays visible: no strip of the page, its toolbar or its search shows. Its
+  title row has the close button (✕); no larger/smaller switch. One component draws every tray
+  and the view draws inside it: `components/TrayPanel.vue` in the console (a right-hand drawer
+  on a desktop), `ui/ops/TrayPanel.kt` in the scanner app. In the scanner app it stays
+  non-modal: a scan still goes to the field underneath and replaces it; Back closes it.
 
 ### 1.2 Scanner app
 
@@ -189,9 +190,9 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 ### 2.7 Finder
 
 - One scan/search field. Results show each item's locations. A search with **one result**, or a
-  tap, opens the **tray**: the whole screen with ✕ (the mobile tray rule, §1.1; 3.1.1, before:
-  half the screen with *Perbesar*), not a modal, so a new scan goes to the field and replaces
-  it; Back closes it. The tray survives leaving the Finder.
+  tap, opens the **tray**: the screen under the top bar, with ✕ (the mobile tray rule, §1.1;
+  3.1.1, before: half the screen with *Perbesar*), not a modal, so a new scan goes to the field
+  and replaces it; Back closes it. The tray survives leaving the Finder.
 - **Tray content** (live): each location with its quantity, most first; stock without a location;
   the total. No stock: *Stok belum dicatat* and **Catat lokasi** (a Count locked to the item,
   inside the Finder). An assembled item without stock lists its parts (*Dirakit dari*), each
@@ -373,10 +374,9 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
     to the location list. Clearing a selection keeps the map on the floor it showed.
   - **Phone (below 768 px):** with no tray open, the toolbar and the map (head, and the drawing
     when open, at most a third of the screen) stick under the app bar while the cards scroll.
-    A selection opens the tray over the whole screen (§1.1, mobile trays; console 0.4.1): the
-    item card with its ✕ and the map right under its location lines, or a location's items with
-    the map under them. No size switch. Items opened from To record and Changes keep the
-    full-width drawer.
+    A selection opens the tray under the app bar (§1.1, mobile trays), on every tab: the item
+    (SKU, name and ✕ in the tray's title row) with the map right under its location lines, or a
+    location's items with the map under them. No size switch.
   - No *Catat lokasi*, no parts of assembled items (TODO.md §7), no trial events.
 
 ### 3.7 Settings, Import and Dev

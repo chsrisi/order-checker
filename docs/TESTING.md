@@ -125,6 +125,12 @@ cd frontend/client-android
 ./gradlew assembleRelease -Poc.unsignedRelease=true   # without a key; signed: see its README
 ```
 
+**Compose UI tests** run with the unit tests (`testDebugUnitTest`) on Robolectric, so they need
+no emulator: `createAndroidComposeRule<ComponentActivity>()`, `@RunWith(RobolectricTestRunner)`
+and `@Config(sdk = [30], application = android.app.Application::class)` (API 30 like the MT67;
+a plain `Application`, because the app's own starts the updater through WorkManager). Example:
+`ui/ops/TrayPanelTest.kt`. A screen still gets its check on the MT67 AVD.
+
 Vue admin console (`frontend/admin-web`, Node 24):
 
 ```bash

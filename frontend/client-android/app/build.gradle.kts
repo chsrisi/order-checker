@@ -110,6 +110,8 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Compose UI tests run on Robolectric with the unit tests and need the app's resources.
+        unitTests.isIncludeAndroidResources = true
     }
 
     // The language is chosen in the app (V2_LOCALIZATION_DELTA LQ2), so every language must be in
@@ -137,6 +139,8 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     debugImplementation(libs.compose.ui.tooling)
+    // The empty activity Compose UI tests host their content in.
+    debugImplementation(libs.compose.ui.test.manifest)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
@@ -146,4 +150,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
 }

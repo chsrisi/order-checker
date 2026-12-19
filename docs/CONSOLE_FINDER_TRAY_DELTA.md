@@ -144,3 +144,16 @@ opened from a cluster lists the location's items with the map under them; the pi
 keeps at most a third of the screen for its drawing so the cards still show. In the scanner app
 the tray is a popup that never takes focus, so the scan field keeps the scanner's keystrokes;
 Back closes the tray.
+
+## Round 8 (2026-12-19): one tray component, under the top bar
+
+| # | Decision | Status |
+|---|---|---|
+| Q28 | A mobile tray keeps the app's top bar visible and covers the view under it; replaces round 7's "fills the whole view" (Q25), the rest of Q25 stands (no page, toolbar or search showing, ✕, no size switch) | ✅ |
+| Q29 | One tray component draws every tray, the view inside it: console `components/TrayPanel.vue` (Stock & finder on every tab, History's order view; a right-hand drawer on a desktop), scanner app `ui/ops/TrayPanel.kt` (the Finder) | ✅ |
+| Q30 | The scanner app gets Compose UI tests (Robolectric and Compose ui-test, run with the unit tests; dependencies accepted) | ✅ |
+
+Consequences: the History and tray-fix branches are merged and released together (backend
+2.1.0, console 0.5.0, scanner app 3.1.1). The scanner app's tray is no longer a popup: it is
+drawn over the Finder's content, so the shell's top bar and footer stay; the scan field keeps
+the focus under it.
