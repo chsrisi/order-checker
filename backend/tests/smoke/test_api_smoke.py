@@ -60,12 +60,7 @@ def test_meta_answers_without_login(client: httpx.Client):
     for path in ("/meta", "/v2/meta"):
         response = client.get(path)
         assert response.status_code == 200, (path, response.text)
-    assert response.json()["client_contract"] == {"min": 1, "max": 2}
-
-
-def test_jwks_publishes_a_signing_key(client: httpx.Client):
-    keys = client.get("/.well-known/jwks.json").json()["keys"]
-    assert keys and all(k["kty"] == "RSA" for k in keys)
+    assert response.json()["client_contract"] == {"min": 2, "max": 2}
 
 
 def test_admin_routes_refuse_without_a_token(client: httpx.Client):

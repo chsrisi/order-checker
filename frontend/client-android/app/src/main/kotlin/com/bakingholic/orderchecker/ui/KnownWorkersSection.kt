@@ -29,7 +29,7 @@ import com.bakingholic.orderchecker.R
 fun KnownWorkersSection(names: List<String>, onForget: (String) -> Unit, onForgetAll: () -> Unit) {
     var confirmAll by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.workers_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.workers_title), style = AppText.sectionTitle)
         if (names.isEmpty()) {
             Text(stringResource(R.string.workers_empty))
             return@Column

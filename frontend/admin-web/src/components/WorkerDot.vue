@@ -15,10 +15,10 @@ const c = computed(() => color(props.name))
 <style scoped>
 .worker-dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: calc(8px * var(--oc-scale, 1));
+  height: calc(8px * var(--oc-scale, 1));
   border-radius: 50%;
-  margin-right: 5px;
+  margin-right: calc(5px * var(--oc-scale, 1));
   vertical-align: 0.05em;
   flex: none;
 }

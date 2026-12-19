@@ -19,6 +19,7 @@ import com.bakingholic.orderchecker.core.asString
 import com.bakingholic.orderchecker.scan.ScanEnding
 import com.bakingholic.orderchecker.scan.ScanFeedback
 import com.bakingholic.orderchecker.scan.ScanSuffix
+import com.bakingholic.orderchecker.ui.AppText
 
 /**
  * Hidden-settings section: pick the wedge suffix and see what the scanner actually sends. It
@@ -29,7 +30,7 @@ fun ScannerTest(suffix: ScanSuffix, onSuffixChange: (ScanSuffix) -> Unit) {
     val state = rememberScanFieldState()
     val log = remember { mutableStateListOf<UiText>() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.scanner_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.scanner_title), style = AppText.sectionTitle)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.scanner_suffix))
             ScanSuffix.entries.forEach { option ->

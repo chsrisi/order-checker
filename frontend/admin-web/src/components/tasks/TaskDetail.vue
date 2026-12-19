@@ -134,7 +134,7 @@ const logColumns = computed<DataTableColumns<LogRow>>(() => [
       <NText depth="3">#{{ task.id }} · {{ t(task.type === 'count' ? 'task.type.count' : 'task.type.pick') }}</NText>
     </NSpace>
 
-    <NDescriptions :column="1" label-placement="left" size="small" style="margin-top: 12px">
+    <NDescriptions :column="1" label-placement="left" size="small" style="margin-top: calc(12px * var(--oc-scale, 1))">
       <NDescriptionsItem :label="t('task.detail.worker')">
         <NText v-if="task.assigned_to">{{ task.assigned_to }}</NText>
         <NText v-else type="warning">{{ t('task.detail.unassignedWas', { name: task.assigned_name ?? '—' }) }}</NText>
@@ -146,25 +146,25 @@ const logColumns = computed<DataTableColumns<LogRow>>(() => [
     </NDescriptions>
 
     <template v-if="task.type === 'count'">
-      <NDescriptions :column="1" label-placement="left" size="small" style="margin-top: 8px">
+      <NDescriptions :column="1" label-placement="left" size="small" style="margin-top: calc(8px * var(--oc-scale, 1))">
         <NDescriptionsItem :label="t('task.col.item')">{{ task.lines[0]?.sku }} {{ task.lines[0]?.item_name }}</NDescriptionsItem>
         <NDescriptionsItem :label="t('task.col.where')">{{ show(task.lines[0]?.location) ?? show(task.current_location) ?? t('task.detail.noLocation') }}</NDescriptionsItem>
       </NDescriptions>
-      <NAlert v-if="result" :type="task.difference === 0 ? 'success' : 'warning'" :show-icon="false" style="margin-top: 12px">
+      <NAlert v-if="result" :type="task.difference === 0 ? 'success' : 'warning'" :show-icon="false" style="margin-top: calc(12px * var(--oc-scale, 1))">
         <NText strong>{{ result }}</NText>
       </NAlert>
     </template>
     <template v-else>
-      <NText v-if="entered(task).some((l) => !leaves(task).some((leaf) => leaf.sku === l.sku))" depth="3" tag="p" style="margin: 12px 0 4px">
+      <NText v-if="entered(task).some((l) => !leaves(task).some((leaf) => leaf.sku === l.sku))" depth="3" tag="p" style="margin: calc(12px * var(--oc-scale, 1)) 0 calc(4px * var(--oc-scale, 1))">
         {{ t('task.detail.asEntered') }} <span v-for="l in entered(task)" :key="l.id">{{ l.qty }} × {{ l.sku }} {{ l.item_name }}; </span>
       </NText>
-      <NDataTable :columns="lineColumns" :data="leaves(task)" size="small" :bordered="false" style="margin-top: 8px" />
+      <NDataTable :columns="lineColumns" :data="leaves(task)" size="small" :bordered="false" style="margin-top: calc(8px * var(--oc-scale, 1))" />
     </template>
 
     <template v-if="actionable">
       <div class="actions" :style="{ borderTopColor: theme.dividerColor }">
         <NSpace :size="8" align="center">
-          <WorkerSelect v-model:value="reassignTo" :placeholder="t('task.detail.giveTo')" style="width: 180px" />
+          <WorkerSelect v-model:value="reassignTo" :placeholder="t('task.detail.giveTo')" style="width: calc(180px * var(--oc-scale, 1))" />
           <NButton :disabled="!reassignTo" @click="reassign">{{ t('task.detail.reassign') }}</NButton>
         </NSpace>
         <NSpace :size="8">
@@ -174,11 +174,11 @@ const logColumns = computed<DataTableColumns<LogRow>>(() => [
       </div>
     </template>
 
-    <NText tag="h4" style="margin: 20px 0 8px; display: block">{{ t('task.detail.stockChanges') }}</NText>
+    <NText tag="h4" style="margin: calc(20px * var(--oc-scale, 1)) 0 calc(8px * var(--oc-scale, 1)); display: block">{{ t('task.detail.stockChanges') }}</NText>
     <NText v-if="!task.stock_log.length" depth="3">{{ t('task.detail.noneYet') }}</NText>
     <NDataTable v-else :columns="logColumns" :data="task.stock_log" size="small" :bordered="false" :scroll-x="560" />
 
-    <NModal :show="cancelling" preset="card" :title="t('task.cancel.title')" style="width: min(440px, calc(100vw - 32px))" @update:show="cancelling = $event">
+    <NModal :show="cancelling" preset="card" :title="t('task.cancel.title')" style="width: min(440px, calc(100vw - calc(32px * var(--oc-scale, 1))))" @update:show="cancelling = $event">
       <NText tag="p" style="margin-top: 0">{{ t('task.detail.pickedAsk') }}</NText>
       <NRadioGroup v-model:value="returnStock">
         <NSpace vertical>
@@ -199,10 +199,10 @@ const logColumns = computed<DataTableColumns<LogRow>>(() => [
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: calc(12px * var(--oc-scale, 1));
   justify-content: space-between;
-  margin-top: 16px;
-  padding-top: 12px;
+  margin-top: calc(16px * var(--oc-scale, 1));
+  padding-top: calc(12px * var(--oc-scale, 1));
   border-top: 1px solid;
 }
 </style>

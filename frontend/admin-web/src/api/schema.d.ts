@@ -4,26 +4,6 @@
  */
 
 export interface paths {
-    "/.well-known/jwks.json": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get JSON Web Key Set
-         * @description Returns public RSA keys used to verify Order Checker access tokens.
-         */
-        get: operations["jwks_endpoint__well_known_jwks_json_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/bom/headers": {
         parameters: {
             query?: never;
@@ -461,7 +441,7 @@ export interface paths {
         };
         /**
          * List history days
-         * @description One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made that day, the completed orders they belong to, and the scans' tags. Optional day range, and `q`: only days holding a scan or an order that matches (same fields as the two history lists).
+         * @description One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made that day, the History orders of that day (`orders_done`: those of its scans, and those with no scan on the day they were done, else their ship-by day; `orders_unscanned` of them had no scan), and the scans' tags. Optional day range, and `q`: only days holding a scan or an order that matches (same fields as the two history lists).
          */
         get: operations["get_day_history_admin_history_days_get"];
         put?: never;
@@ -481,7 +461,7 @@ export interface paths {
         };
         /**
          * Get one history day
-         * @description All closed scans made on one business day and the completed orders of that day.
+         * @description All closed scans made on one business day and the History orders of that day.
          */
         get: operations["get_day_admin_history_days__day__get"];
         put?: never;
@@ -500,8 +480,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get completed order history
-         * @description Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).
+         * Get shipped and completed order history
+         * @description History orders: orders that left (`SHIPPED`, `TO_CONFIRM_RECEIVE`, `COMPLETED`, `TO_RETURN`) and orders a close completed, newest first by close time, else by ship-by time. One that left without a close has `done: false`. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).
          */
         get: operations["get_orders_history_admin_history_orders_get"];
         put?: never;
@@ -753,6 +733,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/orders/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync every marketplace now
+         * @description The console's *Sync orders*: runs the TikTok Shop / Tokopedia sync (unless it is off, already running, or a run finished in the last 30 seconds), then the Shopee sync with `refresh` (as `GET /orders?refresh=true`), and says what each did. A Shopee failure is reported in the answer (`shopee: failed` and its code), not as an error status, so the TikTok outcome still reaches the console; `orders` is then empty.
+         */
+        post: operations["sync_orders_admin_orders_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{order_sn}/picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What was picked for an order
+         * @description Every pick of one order, ongoing or done, by SKU, as the `pick_item_entries_update` frame sends them. The console's History order drawer sets them against the order's `item_list` (picked / required per item).
+         */
+        get: operations["order_picks_admin_orders__order_sn__picks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orders/{order_sn}/reassign": {
         parameters: {
             query?: never;
@@ -891,6 +911,26 @@ export interface paths {
          * @description Re-authenticates the administrator and returns a separate temporary configuration token.
          */
         post: operations["unlock_shopee_config_admin_shopee_config_unlock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/shopee-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shopee connection
+         * @description The authorized shop (GetShopInfo, cached for a few hours) and how long the authorization and the tokens last. No unlock: no secret. A status read never refreshes a token; what Shopee cannot answer is null.
+         */
+        get: operations["shopee_connection_admin_shopee_connection_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1119,6 +1159,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/tiktok-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TikTok Shop connection
+         * @description The connected shop and how long its authorization lasts. No unlock: no secret.
+         */
+        get: operations["tiktok_connection_admin_tiktok_connection_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tiktok-connection/auth-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * TikTok Shop seller authorization link
+         * @description Our link with a one-time `state`, kept 30 minutes for this account. 409 `tiktok_service_id_missing` without `TIKTOK_SERVICE_ID`; 503 `tiktok_not_configured`.
+         */
+        post: operations["tiktok_auth_link_admin_tiktok_connection_auth_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tiktok-connection/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect TikTok Shop with the seller's authorization
+         * @description Exchanges the `code` from TikTok's redirect and stores the shop, as `scripts.tiktok_connect` does. 400 `tiktok_code_missing`, `tiktok_state_mismatch` (not this account's link, used, or older than 30 minutes; start again), `tiktok_connect_failed` (TikTok refused: the code is used or expired, several shops without `shop_id`, …). Audited.
+         */
+        post: operations["tiktok_connect_admin_tiktok_connection_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users": {
         parameters: {
             query?: never;
@@ -1327,26 +1427,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Synchronize active orders
-         * @description Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.
-         */
-        get: operations["get_orders_orders_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/outbound/close": {
         parameters: {
             query?: never;
@@ -1361,27 +1441,6 @@ export interface paths {
          * @description Closes matching open scans and completes orders found by order or tracking number. Duplicate input values are counted once.
          */
         post: operations["close_outbound_period_outbound_close_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/shopee/orders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Synchronize active orders
-         * @deprecated
-         * @description Old name of `/orders`. Synchronizes with Shopee, then returns active orders of every marketplace: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization and, when the TikTok Shop sync is on, runs it first unless it ran in the last 30 seconds.
-         */
-        get: operations["old_get_orders_shopee_orders_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1478,9 +1537,15 @@ export interface components {
             day: string;
             /**
              * Orders Done
-             * @description Completed orders with a scan of that day.
+             * @description History orders of that day: completed by a close, or left (shipped, to confirm, completed, to return) without one. The name is kept from when only completed orders counted.
              */
             orders_done: number;
+            /**
+             * Orders Unscanned
+             * @description Of those, orders with no closed scan: on the day they were done, else on their ship-by day.
+             * @default 0
+             */
+            orders_unscanned: number;
             /**
              * Outbound
              * @description Scans closed.
@@ -2175,7 +2240,7 @@ export interface components {
             /**
              * Api Version
              * @deprecated
-             * @description Deprecated: the same value as server_version, kept for compatibility. Removed when v1 is sunset.
+             * @description The same value as server_version, kept as a permanent alias (scanner app 3.0.0 requires it). Read server_version.
              */
             api_version: string;
             /** App Env */
@@ -2185,6 +2250,12 @@ export interface components {
             features: {
                 [key: string]: boolean;
             };
+            /**
+             * Order Day Cutoff
+             * @description `ORDER_DAY_CUTOFF` as HH:MM, business time (T19.3): an order ready at or after it is worked on the next day (`after_cutoff` on an order).
+             * @default 17:00
+             */
+            order_day_cutoff: string;
             /**
              * Server Version
              * @description Backend release version (SemVer). Not the contract: see client_contract.
@@ -2272,6 +2343,34 @@ export interface components {
             username: string;
         };
         /**
+         * OrderSyncResponse
+         * @description What the console's *Sync orders* did, per connection (IMPLEMENTATION_PLAN T19.1, P-288).
+         */
+        OrderSyncResponse: {
+            /**
+             * Orders
+             * @description Active orders of every marketplace, as `GET /orders` returns them to an admin.
+             */
+            orders?: components["schemas"]["ShopeeOrderResponse"][];
+            /**
+             * Shopee
+             * @description Whether the Shopee sync went through.
+             * @enum {string}
+             */
+            shopee: "ok" | "failed";
+            /**
+             * Shopee Error
+             * @description The error code when `shopee` is `failed`: `shopee_fetch_failed` or `shopee_reauth_required`.
+             */
+            shopee_error?: string | null;
+            /**
+             * Tiktok
+             * @description The TikTok Shop / Tokopedia sync: `ok` ran; `shadow` ran in shadow mode (nothing shows in the lists); `recent` a run finished less than 30 s ago and went well; `running` one is running now; `off` the sync is switched off (`TIKTOK_SYNC`); `failed` this run, or the one less than 30 s ago, failed (see `tiktok.sync.failed` in the log).
+             * @enum {string}
+             */
+            tiktok: "ok" | "shadow" | "recent" | "running" | "off" | "failed";
+        };
+        /**
          * OrderTaskResponse
          * @description A claimed order that is not *Picked* yet, shown as a task (derived, V2_TASKS_DELTA R1.3).
          */
@@ -2338,6 +2437,26 @@ export interface components {
             /** Tags */
             tags?: string[];
         };
+        /** PickItemEntryResponse */
+        PickItemEntryResponse: {
+            /** Id */
+            id: number;
+            /** Item Name */
+            item_name?: string | null;
+            /** Order Sn */
+            order_sn?: string | null;
+            /** Owner User */
+            owner_user: string;
+            /** Qty */
+            qty: number;
+            /** Sku */
+            sku: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
+        };
         /** RefreshTokenRequest */
         RefreshTokenRequest: {
             /**
@@ -2396,6 +2515,48 @@ export interface components {
              * @description Shopee refresh token; never returned in logs.
              */
             refresh_token: string;
+        };
+        /**
+         * ShopeeConnectionStatus
+         * @description Dev → Marketplaces (Shopee): what is connected and how long it lasts. Never a token.
+         */
+        ShopeeConnectionStatus: {
+            /**
+             * Access Days Left
+             * @description Days (a fraction: 4 hours at most) the access token still works; the server renews it by itself. Unknown for tokens saved by hand.
+             */
+            access_days_left?: number | null;
+            /**
+             * Authorization Days Left
+             * @description Days until the seller must authorize again (GetShopInfo `expire_time`).
+             */
+            authorization_days_left?: number | null;
+            /**
+             * Configured
+             * @description `SHOPEE_URL`, `PARTNER_ID`, `PARTNER_KEY`, `SHOP_ID` set.
+             */
+            configured: boolean;
+            /**
+             * Connected
+             * @description An access and a refresh token are stored.
+             */
+            connected: boolean;
+            /**
+             * Reauth Required
+             * @description The refresh token was refused: the sync stopped until the shop authorizes again.
+             */
+            reauth_required: boolean;
+            /**
+             * Refresh Days Left
+             * @description Days the refresh token still works (30 from when it was issued; each refresh issues a new one). Unknown for tokens saved by hand.
+             */
+            refresh_days_left?: number | null;
+            /** Shop Id */
+            shop_id?: string | null;
+            /** Shop Name */
+            shop_name?: string | null;
+            /** Shop Region */
+            shop_region?: string | null;
         };
         /**
          * ShopeeIpStatus
@@ -2463,6 +2624,12 @@ export interface components {
         /** ShopeeOrderResponse */
         ShopeeOrderResponse: {
             /**
+             * After Cutoff
+             * @description `ready_at` (else `first_seen_at`) is at or after `ORDER_DAY_CUTOFF` (business time, default 17:00) on its day: the order is worked on the next day.
+             * @default false
+             */
+            after_cutoff: boolean;
+            /**
              * Delivery Option
              * @description The delivery speed the buyer chose, when the marketplace names it.
              */
@@ -2474,20 +2641,40 @@ export interface components {
             done: boolean;
             /** Done At */
             done_at?: string | null;
+            /**
+             * First Seen At
+             * @description When our sync first stored the order; empty for older orders.
+             */
+            first_seen_at?: string | null;
             /** Info */
             info?: components["schemas"]["ShopeeOrderInfoResponse"][];
             /** Item List */
             item_list?: components["schemas"]["ShopeeOrderItemBOMResponse"][];
+            /**
+             * Marketplace Created At
+             * @description When the buyer placed the order, as the marketplace says.
+             */
+            marketplace_created_at?: string | null;
             /** Order Sn */
             order_sn: string;
             /** Owner User */
             owner_user?: string | null;
+            /**
+             * Paid At
+             * @description When the buyer paid; empty for cash on delivery.
+             */
+            paid_at?: string | null;
             /**
              * Platform
              * @description Where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`. Show an unfamiliar value as it is.
              * @default shopee
              */
             platform: string;
+            /**
+             * Ready At
+             * @description When the order became processable (Shopee ready to ship, TikTok awaiting shipment): the console's *Our order created*. Set once.
+             */
+            ready_at?: string | null;
             recipient_address?: components["schemas"]["ShopeeOrderRecipientResponse"] | null;
             /**
              * Ship By
@@ -2731,6 +2918,76 @@ export interface components {
              */
             token: string;
         };
+        /** TikTokAuthLink */
+        TikTokAuthLink: {
+            /**
+             * Expires In
+             * @description Seconds the `state` stays valid.
+             */
+            expires_in: number;
+            /**
+             * Url
+             * @description The seller authorization link, with a one-time `state`.
+             */
+            url: string;
+        };
+        /** TikTokConnectRequest */
+        TikTokConnectRequest: {
+            /**
+             * Address
+             * @description The whole address TikTok sent the browser to (its `code` and `state` are read from it). Or give `code` and `state`.
+             */
+            address?: string | null;
+            /** Code */
+            code?: string | null;
+            /**
+             * Dev Shop
+             * @description The link came from a Development Shop's own console: it carries no `state` of ours, so none is checked (OPERATIONS).
+             * @default false
+             */
+            dev_shop: boolean;
+            /**
+             * Shop Id
+             * @description When the seller authorized more than one shop.
+             */
+            shop_id?: string | null;
+            /** State */
+            state?: string | null;
+        };
+        /**
+         * TikTokConnectionStatus
+         * @description Dev → Marketplaces (TikTok Shop / Tokopedia): what is connected. Never a token.
+         */
+        TikTokConnectionStatus: {
+            /**
+             * Access Days Left
+             * @description Days the access token still works; the server renews it by itself.
+             */
+            access_days_left?: number | null;
+            /**
+             * Authorization Days Left
+             * @description Days until the seller must authorize again (about 90 after it).
+             */
+            authorization_days_left?: number | null;
+            /**
+             * Configured
+             * @description `TIKTOK_APP_KEY` and the app secret are set.
+             */
+            configured: boolean;
+            /** Connected */
+            connected: boolean;
+            /**
+             * Service Id Set
+             * @description `TIKTOK_SERVICE_ID` is set (needed for our link).
+             */
+            service_id_set: boolean;
+            /** Shop Id */
+            shop_id?: string | null;
+            /** Shop Name */
+            shop_name?: string | null;
+            /** Shop Region */
+            shop_region?: string | null;
+        };
         /** Token */
         Token: {
             /**
@@ -2873,26 +3130,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    jwks_endpoint__well_known_jwks_json_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
     get_bom_headers_admin_bom_headers_get: {
         parameters: {
             query?: never;
@@ -4572,6 +4809,84 @@ export interface operations {
             };
         };
     };
+    sync_orders_admin_orders_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSyncResponse"];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    order_picks_admin_orders__order_sn__picks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_sn: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickItemEntryResponse"][];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order not found (`order_not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reassign_admin_orders__order_sn__reassign_post: {
         parameters: {
             query?: never;
@@ -4922,6 +5237,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    shopee_connection_admin_shopee_connection_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopeeConnectionStatus"];
                 };
             };
         };
@@ -5531,6 +5866,112 @@ export interface operations {
             };
         };
     };
+    tiktok_connection_admin_tiktok_connection_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TikTokConnectionStatus"];
+                };
+            };
+        };
+    };
+    tiktok_auth_link_admin_tiktok_connection_auth_link_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token returned by POST /admin/shopee-config/unlock. */
+                "X-Config-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TikTokAuthLink"];
+                };
+            };
+            /** @description Configuration session invalid or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tiktok_connect_admin_tiktok_connection_connect_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token returned by POST /admin/shopee-config/unlock. */
+                "X-Config-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TikTokConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TikTokConnectionStatus"];
+                };
+            };
+            /** @description Configuration session invalid or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_users_admin_users_get: {
         parameters: {
             query?: never;
@@ -6038,51 +6479,6 @@ export interface operations {
             };
         };
     };
-    get_orders_orders_get: {
-        parameters: {
-            query?: {
-                refresh?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShopeeOrderResponse"][];
-                };
-            };
-            /** @description Invalid bearer token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Shopee request failed */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     close_outbound_period_outbound_close_post: {
         parameters: {
             query?: never;
@@ -6120,51 +6516,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-        };
-    };
-    old_get_orders_shopee_orders_get: {
-        parameters: {
-            query?: {
-                refresh?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShopeeOrderResponse"][];
-                };
-            };
-            /** @description Invalid bearer token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Shopee request failed */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

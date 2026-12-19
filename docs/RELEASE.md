@@ -9,8 +9,7 @@ runs (when, backup, deploy, smoke test, rollback, and each release's own steps) 
 
 A release is the **backend and the console** (the console's image ships with the backend). The
 **Android operator app** is released on its own schedule over the air (§5); it keeps working
-across backend releases as long as its contract holds. The frozen v1 Flutter app is never part
-of a release (KNOWN_LIMITATIONS #8).
+across backend releases as long as its contract holds (KNOWN_LIMITATIONS #8).
 
 ## 1. Prepare (release branch off `dev`)
 
@@ -34,15 +33,12 @@ of a release (KNOWN_LIMITATIONS #8).
 
 ## 2. Release PR (`dev` → `master`)
 
-- [ ] CI green: `ci-ok` (versions bumped, backend with contract v1 and PostgreSQL, migration gate,
+- [ ] CI green: `ci-ok` (versions bumped, backend with contracts and PostgreSQL, migration gate,
       `android (client-android)`, `admin-web (Vue console)`, workflow lint). The release PR
-      changes many areas, so every job runs. The Flutter jobs are not part of `ci-ok` (v1 apps,
-      CI_HARDENING_DELTA CQ4).
-- [ ] **Contract v1 sign-off.** `backend/tests/contracts/client_v1.json` is unchanged, or every
-      change is additive and explained in the PR. WS frames still carry `data` as a list of
-      objects, and the WS handshake still rejects with 403.
-- [ ] Contract v2 (`client_v2.json`) only grew: no removed or changed operation the app in the
-      field calls.
+      changes many areas, so every job runs.
+- [ ] **Contract v2 sign-off.** `backend/tests/contracts/client_v2.json` only grew: no removed or
+      changed operation an app in the field calls (KNOWN_LIMITATIONS #8); any change is explained
+      in the PR. WS frames still carry `data` as a list of objects.
 - [ ] The PR description has the release notes and links the DEPLOY_RUNBOOK section.
 
 ## 3. Tag (maintainer, after the merge)

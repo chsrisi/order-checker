@@ -19,7 +19,6 @@ SAFE_PROD = GuardInputs(
     mock_order_bypass=False,
     database_url="postgresql+psycopg://bh:pw@db:5432/bakingholic",
     redis_url="redis://:secret@redis:6379/0",
-    allow_registration=False,
     retention_days=30,
 )
 
@@ -43,7 +42,6 @@ def test_safe_production_config_is_accepted():
         ({"database_url": "sqlite:///./local.db"}, "DATABASE_URL"),
         ({"redis_url": "redis://redis:6379/0"}, "REDIS_URL"),
         ({"redis_url": None}, "REDIS_URL"),
-        ({"allow_registration": True}, "ALLOW_REGISTRATION"),
         ({"retention_days": 91}, "RECIPIENT_RETENTION_DAYS"),
         ({"retention_days": 0}, "RECIPIENT_RETENTION_DAYS"),
     ],
@@ -73,7 +71,6 @@ def test_development_allows_local_defaults():
         mock_order_bypass=True,
         database_url=None,
         redis_url="redis://localhost:6379/0",
-        allow_registration=True,
         retention_days=365,
     )
     assert collect_violations(dev) == []

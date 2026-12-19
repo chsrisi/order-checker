@@ -28,13 +28,12 @@ def error_code(exc: BaseException) -> tuple[Optional[str], Optional[dict[str, An
     return getattr(exc, "code", None), getattr(exc, "params", None)
 
 
-# The admin console's own login lives at the root but is no part of operator contract v1.
+# The console's login at the root carries codes; its other root routes answer as they always did.
 CODED_ROOT_PATHS = {"/auth/admin"}
 
 
 def coded_paths(path: str) -> bool:
-    """Codes go to the v2 operator contract and the admin API only: v1 bodies stay as they were
-    (KNOWN_LIMITATIONS #8)."""
+    """Codes go to the v2 operator contract, the admin API and the console login."""
     return path.startswith("/v2/") or path.startswith("/admin/") or path in CODED_ROOT_PATHS
 
 

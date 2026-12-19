@@ -1130,7 +1130,7 @@
         "properties": {
           "api_version": {
             "deprecated": true,
-            "description": "Deprecated: the same value as server_version, kept for compatibility. Removed when v1 is sunset.",
+            "description": "The same value as server_version, kept as a permanent alias (scanner app 3.0.0 requires it). Read server_version.",
             "title": "Api Version",
             "type": "string"
           },
@@ -1147,6 +1147,12 @@
             },
             "title": "Features",
             "type": "object"
+          },
+          "order_day_cutoff": {
+            "default": "17:00",
+            "description": "`ORDER_DAY_CUTOFF` as HH:MM, business time (T19.3): an order ready at or after it is worked on the next day (`after_cutoff` on an order).",
+            "title": "Order Day Cutoff",
+            "type": "string"
           },
           "server_version": {
             "description": "Backend release version (SemVer). Not the contract: see client_contract.",
@@ -1587,6 +1593,12 @@
       },
       "ShopeeOrderResponse": {
         "properties": {
+          "after_cutoff": {
+            "default": false,
+            "description": "`ready_at` (else `first_seen_at`) is at or after `ORDER_DAY_CUTOFF` (business time, default 17:00) on its day: the order is worked on the next day.",
+            "title": "After Cutoff",
+            "type": "boolean"
+          },
           "delivery_option": {
             "anyOf": [
               {
@@ -1616,6 +1628,19 @@
             ],
             "title": "Done At"
           },
+          "first_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When our sync first stored the order; empty for older orders.",
+            "title": "First Seen At"
+          },
           "info": {
             "items": {
               "$ref": "#/components/schemas/ShopeeOrderInfoResponse"
@@ -1629,6 +1654,19 @@
             },
             "title": "Item List",
             "type": "array"
+          },
+          "marketplace_created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the buyer placed the order, as the marketplace says.",
+            "title": "Marketplace Created At"
           },
           "order_sn": {
             "title": "Order Sn",
@@ -1645,11 +1683,37 @@
             ],
             "title": "Owner User"
           },
+          "paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the buyer paid; empty for cash on delivery.",
+            "title": "Paid At"
+          },
           "platform": {
             "default": "shopee",
             "description": "Where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`. Show an unfamiliar value as it is.",
             "title": "Platform",
             "type": "string"
+          },
+          "ready_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the order became processable (Shopee ready to ship, TikTok awaiting shipment): the console's *Our order created*. Set once.",
+            "title": "Ready At"
           },
           "recipient_address": {
             "anyOf": [

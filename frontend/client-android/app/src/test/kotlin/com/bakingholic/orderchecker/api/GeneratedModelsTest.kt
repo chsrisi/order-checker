@@ -27,4 +27,12 @@ class GeneratedModelsTest {
         val meta = json.decodeFromString(MetaResponse.serializer(), body)
         assertEquals(2, meta.clientContract.max)
     }
+
+    @Test
+    fun serverLineReadsServerVersionNotTheAlias() {
+        val body = """{"server_version":"2.0.0","api_version":"1.9.9","client_contract":{"min":2,"max":2},
+            "app_env":"production","stock_location_mode":"multi","features":{}}"""
+        val meta = json.decodeFromString(MetaResponse.serializer(), body)
+        assertEquals("2.0.0 · production", com.bakingholic.orderchecker.meta.serverLine(meta))
+    }
 }

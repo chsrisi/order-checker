@@ -1,8 +1,10 @@
-"""The admin image's nginx must proxy every backend path the console calls (same origin).
+"""The admin image's nginx must proxy every backend path the console calls (same origin), and
+nothing the console serves as a page.
 
-A path missing from the proxy regex falls through to the Flutter admin's ``index.html`` (HTTP 200,
-HTML), which the console cannot tell from a failure: v0.11.0 shipped without ``/v2/layout``
-proxied, so the Finder tray's map never showed.
+A path missing from the proxy regex falls through to ``index.html`` (HTTP 200, HTML), which the
+console cannot tell from a failure: v0.11.0 shipped without ``/v2/layout`` proxied, so the
+Finder tray's map never showed. Since the console moved to ``/`` (T21.2), a page whose path
+starts with a proxied prefix would go to the backend instead.
 """
 
 import re
@@ -50,3 +52,29 @@ def test_the_vite_dev_proxy_forwards_the_same_paths_as_nginx():
     assert match, "apiPaths not found in vite.config.ts"
     dev = {p.strip().strip("'\"").lstrip("/") for p in match.group(1).split(",") if p.strip()}
     assert dev == _proxied_prefixes()
+
+
+def _console_page_paths() -> set[str]:
+    nav = (CONSOLE_SRC / "nav.ts").read_text(encoding="utf-8")
+    router = (CONSOLE_SRC / "router" / "index.ts").read_text(encoding="utf-8")
+    paths = set(re.findall(r"page\(\s*'[^']+',\s*'(/[^']*)'", nav))
+    paths.add("/overview")  # overview('<app>') pages: /overview/<app>
+    paths |= set(re.findall(r"path: '(/[^':]*)'", router))
+    assert "/" in paths and "/orders" in paths, f"page paths not found: {sorted(paths)}"
+    return paths
+
+
+def test_no_console_page_is_sent_to_the_backend():
+    prefixes = _proxied_prefixes() | {"ws"}
+    clashes = {path for path in _console_page_paths() if path.strip("/").split("/")[0] in prefixes}
+    assert not clashes, f"console pages nginx would proxy: {sorted(clashes)}"
+
+
+def test_the_old_console_address_redirects_to_the_root():
+    """P-300: /console and /console/<page> answer 301 to the page at the root, for one release."""
+    text = TEMPLATE.read_text(encoding="utf-8")
+    assert re.search(r"location = /console \{[^}]*rewrite \^ / permanent;", text)
+    assert re.search(
+        r"location \^~ /console/ \{[^}]*rewrite \^/console\(/\.\*\)\$ \$1 permanent;", text
+    )
+    assert "absolute_redirect off;" in text

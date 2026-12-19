@@ -1,7 +1,7 @@
 /**
  * Location ids and readable labels (T13.7, V2_STOCK_DELTA round 9, MQ11, P-89, P-90). The id
  * (`203`) is what is stored and sent; the label (*L2 Cluster 1*) comes from the warehouse layout
- * (`GET /v2/layout`). The same rules as the server's `layout_data.py` and the app's.
+ * (`GET /v2/layout`). The same rules as the server's `domain/layout_data.py` and the app's.
  */
 
 /** The part of `GET /v2/layout` the labels need (the route is v2-only, so not in the admin schema). */
