@@ -64,7 +64,8 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   field, 30 % of the screen high (at least 160 dp), with a red aiming line, a torch and a pause
   button. Only a code under the line counts, and a label is read once while it stays in view.
   After 20 s without a read the camera stops and the strip shows its last frame with *Tap to
-  scan*. It folds away while the keyboard is open and stops under a tray, a dialog, or when the
+  scan*. It folds away while the keyboard is open and comes back when it closes (closing the keyboard
+  ends typing on a camera device). It stops under a tray, a dialog, or when the
   app leaves the screen. A **sheet** is a camera button in the field. It opens the camera full
   screen; the first code under the line closes it and is submitted, and ✕ or Back closes it
   without a read. A read flashes the frame green, gives a haptic tick and a short beep (hidden

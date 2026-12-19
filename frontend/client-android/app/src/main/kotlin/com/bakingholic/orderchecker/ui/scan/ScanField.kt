@@ -67,6 +67,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.delay
+import android.view.ViewTreeObserver
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 /** State of one [ScanField]; screens keep it to show feedback and take focus back after a dialog. */
 @Stable
@@ -198,6 +202,18 @@ fun ScanField(
             state.flash(CameraFlash.REFUSED)
         }
     }
+    // On a camera device, closing the keyboard (Back) ends typing: the field scans again and the
+    // strip comes back. The wedge field keeps its typing mode until a submit, as before.
+    val imeVisible = keyboardOpen()
+    var imeShown by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible) {
+        if (imeVisible) {
+            imeShown = true
+        } else if (imeShown) {
+            imeShown = false
+            if (onCamera) state.typing = false
+        }
+    }
     LaunchedEffect(state.flashTick) {
         if (state.cameraFlash != CameraFlash.NONE) {
             delay(CAMERA_FLASH_MS)
@@ -223,7 +239,7 @@ fun ScanField(
                 onRead = { submit(it, ScanEnding.CAMERA) },
                 flash = state.cameraFlash,
                 // The soft keyboard is open (or about to be): the strip folds and its camera stops.
-                folded = state.typing || WindowInsets.isImeVisible,
+                folded = state.typing || imeVisible,
             )
         }
         OutlinedTextField(
@@ -270,6 +286,26 @@ fun ScanField(
         )
         FeedbackLine(state.feedback)
     }
+}
+
+/**
+ * Whether the soft keyboard is open. Compose's `WindowInsets.isImeVisible` stays false in a window
+ * that fits the system windows (this activity on API 30, the MT67), so the window's own insets are
+ * read on every layout too; with `adjustResize` the keyboard always causes one.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun keyboardOpen(): Boolean {
+    val view = LocalView.current
+    var open by remember { mutableStateOf(false) }
+    DisposableEffect(view) {
+        val listener = ViewTreeObserver.OnGlobalLayoutListener {
+            open = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        view.viewTreeObserver.addOnGlobalLayoutListener(listener)
+        onDispose { view.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
+    }
+    return open || WindowInsets.isImeVisible
 }
 
 /** How long the camera frame shows a read's colour (P-322). */

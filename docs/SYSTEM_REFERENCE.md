@@ -1341,7 +1341,9 @@ unchanged: its six-digit rule lets TikTok ids through, and the server decides by
   fake through `LocalCameraHost`. The strip runs only while the permission is granted, it isn't
   paused (20 s idle or the pause button), no `TrayPanel` is shown (`CoversCamera` /
   `LocalCameraCovers`), the window has the focus (a dialog is its own window) and the screen is
-  resumed. On stopping, the surface keeps the last analysed frame. A read is submitted as
+  resumed. It folds while the keyboard is open (`keyboardOpen()` reads the window's insets, since
+  the activity fits the system windows on API 30). On a camera device, closing the keyboard ends
+  typing. On stopping, the surface keeps the last analysed frame. A read is submitted as
   `ScanEnding.CAMERA` through the field's own `ScanGate` (300 ms double-read rule, busy
   refusal).
 - **Permission:** `CAMERA` with `uses-feature android.hardware.camera required=false`. It is asked

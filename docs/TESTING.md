@@ -177,6 +177,15 @@ fleet changes.
 **`oc_phone`** AVD has its screen (CAMERA_SCAN_DELTA round 4): 720×1612 at 320 dpi (360×806 dp), `hw.mainKeys=no`, no hardware
 keyboard, the back camera as the emulator's virtual scene (`hw.camera.back=virtualscene`), on
 the API 30 image (the phone runs Android 15: its device day covers what the API level changes).
+Start it with labels on the virtual scene's posters, for example
+`emulator -avd oc_phone -port 5560 -virtualscene-poster wall=<label.png> -virtualscene-poster table=<label.png>`
+(the synthetic labels are in `app/src/androidTest/assets/labels`). **The AVD shows the camera but
+can't test reading:** its virtual camera stamps every frame with the same timestamp, and CameraX's
+keep-only-latest analysis drops a frame that isn't newer, so the decoder gets only the first
+frame (`dumpsys media.camera` shows frames produced, all with one timestamp). The strip, the
+sheet, the permission flow, the idle pause and the keyboard fold can be checked there; reading
+codes is checked on the phone. To switch the debug app to the camera before the hidden setting
+exists (T23.4), write `scan_input` = `CAMERA` into its DataStore with `run-as`.
 
 ## Test conventions
 
