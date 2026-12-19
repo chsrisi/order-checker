@@ -5,7 +5,8 @@ does today, what a phone needs, the choices with a recommendation each, and ques
 changes. Decisions go to `CAMERA_SCAN_DELTA.md` (created with the first reply), which then wins
 over this file.
 **Checked against:** `dev` at `5097241` (v2.0.0 released; Android app 3.1.0 / versionCode 12).
-Every claim below about current behaviour was checked in that code.
+Every claim below about current behaviour was checked in that code. Updated 2026-12-19: the
+shipping label codes (S5), the mobile tray rule from `fix/mobile-trays` (F3, F5), versions.
 
 The request (2026-12-13): start the spec for barcode scanning from the camera. These devices
 (operations phones) get a slightly different layout: their screen is much longer and slightly
@@ -93,17 +94,33 @@ dialog (`DeviceSettingsDialog.vue`, a radio group *Default / Wedge*) and applied
 
 ### S5. What the camera will read
 
-| Where | What | Symbology (known so far) |
+**Marketplace shipping labels use only QR and Code 128** (maintainer, 2026-12-19):
+
+| Label | Codes | What they hold |
 |---|---|---|
-| Picking order scan | marketplace order label: order SN (YYMMDD… shape checked first), Tokopedia/TikTok ids | label has several codes: Code 128 and QR (LABEL_PRINTING_FINDINGS §2, partly unknown, Q2 there) |
-| Outbound | the label's tracking code; operators scan the QR (V2_DEVICE_CONTROL_SPEC §1) | QR, Code 128 |
-| Picking SKU, Stockkeeping item, Tasks, Finder | SKU, supplier barcode | EAN-13 / UPC-A, Code 128 |
-| Stockkeeping location | location code | today hand-made; step 22 prints QR and/or Code 128 (P-307) |
-| Item labels (step 22) | `{sku}` or the preset `{sku}*{qty}*{uom}***` | QR and/or Code 128 |
+| Shopee instant / same day | QR + Code 128 | both the order SN |
+| Shopee regular | QR + **two** Code 128 | one Code 128 the order SN; the other Code 128 and the QR the courier's tracking number |
+| TikTok Shop / Tokopedia regular | QR + Code 128 | both the **courier's tracking number**; no order SN anywhere |
+| TikTok Shop / Tokopedia instant / same day | unknown | to be checked on a real label |
+
+Until 2026-12-19 a TikTok/Tokopedia regular label could not be claimed by a scan at all: the app
+sends only values that start with six digits (`ORDER_SN_PATTERN`), and the server claims by order
+number only. That is being fixed separately (a claim also finds the stored order whose package
+carries the scanned tracking number), so on every label **any** code on it claims the order;
+F4's aiming line then only decides which of equal answers is read first.
+
+| Where | What | Symbology |
+|---|---|---|
+| Picking order scan | a shipping label (above) | QR, Code 128 |
+| Outbound | the same label; operators scan the QR (V2_DEVICE_CONTROL_SPEC §1) | QR, Code 128 |
+| Picking SKU, Stockkeeping item, Tasks, Finder | SKU (our item labels, step 22) or a supplier barcode on the product | QR, Code 128; EAN-13 / UPC-A on supplier barcodes |
+| Stockkeeping location | location code (step 22's location labels) | QR, Code 128 |
+| Item and carton labels (step 22) | `{sku}`, or the preset `access` `{sku}*{qty}*{uom}***`; characters `[A-Za-z0-9 _\-./:#+,()&]` | QR, Code 128 |
 | Enrollment | `oc-enroll:1:<address>:<code>` from the console's **screen** | QR |
 
-So the reader needs at least **QR, Code 128, EAN-13/8, UPC-A/E**, and probably Code 39 and Data
-Matrix for supplier codes (cheap to enable in either library).
+So the reader needs **QR and Code 128** for everything we and the marketplaces print, and
+**EAN-13/8, UPC-A/E** only for supplier barcodes on products (Q11). Fewer formats make the
+decoder faster and cut false reads.
 
 ### S6. Distribution and network
 
@@ -168,16 +185,23 @@ extra tap), and the phone's extra height is exactly the room it needs. The strip
 - shows only on screens with a scan field, and only for camera devices;
 - **folds away while the soft keyboard is open** (typing a quantity or a search) and comes back
   when it closes;
-- stops the camera when the app goes to the background, the screen locks, or a dialog or the
-  Finder tray at 80 % covers it;
+- stops the camera when the app goes to the background, the screen locks, or a dialog or a
+  tray covers it. Since 2026-12-19 a tray on a phone fills the whole screen (UX.md §1.1, mobile
+  trays; app 3.1.1): the Finder's tray is a non-focusable popup over the screen, its scan field
+  still composed and focused underneath, so the strip pauses while `OpsController.tray` is set
+  and a wedge scan still replaces the tray. A camera device closes the tray (✕ or Back) to scan
+  again;
 - a read flashes the strip's frame green and gives the existing haptic tick plus a short beep
   (setting; Q6); a refused read (busy, wrong shape) flashes orange with the line under the field
   as now.
 
 ### F4. Several codes on one label
 
-A wedge reads what it is aimed at. A camera sees a whole shipping label: tracking Code 128,
-QR, sometimes an order-id barcode and the sender's codes. Options:
+A wedge reads what it is aimed at. A camera sees a whole shipping label: two or three codes
+(S5), and on Shopee regular they hold different values (the SN and the courier's tracking
+number). Once a claim also accepts the tracking number (S5), every code on a label leads to the
+same order, so the choice matters less for claiming; it still matters for Outbound's record and
+for our item labels lying side by side on a shelf. Options:
 
 1. **Aiming line** (recommended): only a code that crosses the line in the middle of the strip
    counts; if two do, the one nearest the centre. Operators already aim a wedge, so it is the
@@ -186,9 +210,9 @@ QR, sometimes an order-id barcode and the sender's codes. Options:
    Outbound: the tracking code) and the reader picks a matching code anywhere in view.
 3. Show all codes found and let the operator tap one.
 
-**Recommendation: 1 now.** 2 is a useful later addition once the label codes are known for all
-three marketplaces (LABEL_PRINTING_FINDINGS Q2 is still open); it belongs with the "barcode rules
-as configuration" backlog item. 3 is slow for the floor.
+**Recommendation: 1 now.** 2 is a useful later addition once the TikTok/Tokopedia instant
+labels are known (S5); it belongs with the "barcode rules as configuration" backlog item. 3 is
+slow for the floor.
 
 ### F5. Phone layout ("slightly different", not a second app)
 
@@ -202,7 +226,7 @@ The screens stay the same; these rules change on a camera device or a tall scree
 | Primary action (Submit, Confirm, *Count 36*) | in the flow | kept above the keyboard (`imePadding`), never hidden behind it |
 | Focus rules (`noKeyFocus`, refocus) | needed for the wedge | kept: harmless, and a Bluetooth wedge may be paired |
 | Home | buttons fill the height, 48–72 dp | buttons stop at 72 dp; a tall phone shows them in the **lower** part, within thumb reach (Q5) |
-| Finder tray | half the screen, *Perbesar* to 80 % | the same; the strip pauses while the tray is at 80 % |
+| Finder tray | the whole screen with ✕ since 3.1.1 (mobile tray rule, UX.md §1.1) | the same; the strip pauses while it is open |
 | Text size | as is | as is (Android's font scale applies) |
 
 What decides the layout: **the device's scan input** (`camera` → strip and keyboard rules), not
@@ -241,8 +265,9 @@ second target size; TESTING.md the AVD). Until the model is known (Q1): 1080×24
   migration: the settings are kept as JSON in the device's `config` column and validated through
   the model (`device_config_service.settings_of`).
 - **Console:** the radio, the device list column, i18n (`en`, `id`).
-- **Versions:** app 3.2.0 (versionCode 13), backend and console a minor each, unless they ride a
-  release that already bumped them.
+- **Versions:** app 3.2.0 (versionCode 14; 3.1.1 / 13 is taken by the mobile tray patch, not yet
+  on `dev`), backend and console a minor each, unless they ride a release that already bumped
+  them.
 
 ### F9. Testing
 
@@ -282,6 +307,7 @@ Each with a recommendation; "when" says when the answer is needed.
 | Q7 | Viewfinder strip (A) or a full-screen scan sheet (B)? | **A**, pausing after 60 s without a read | before planning |
 | Q8 | Several codes in view: aiming line only (F4.1)? | **Yes**; per-screen preference later with the barcode rules | before planning |
 | Q9 | Do phones run every screen, or only some (for example Finder and Stockkeeping, not Picking/Outbound)? | **Every screen**: the role decides what a worker sees, not the device | before planning |
+| Q11 | Beyond QR and Code 128: read EAN-13/8 and UPC-A/E (supplier barcodes on products)? Anything else (Code 39, Data Matrix)? | **QR, Code 128, EAN, UPC**; nothing else unless a product turns up with it | planning |
 | Q10 | Release: its own app release (3.2.0) with a small backend/console change, or wait for the next server release? | Ship the backend/console part with the next server release (the value is harmless before an app uses it), then the app | planning |
 
 **Before planning:** Q1–Q3, Q7–Q9. The rest can be answered with the plan's P-* defaults.
