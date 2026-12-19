@@ -187,8 +187,9 @@ extra tap), and the phone's extra height is exactly the room it needs. The strip
   when it closes;
 - stops the camera when the app goes to the background, the screen locks, or a dialog or a
   tray covers it. Since 2026-12-19 a tray fills the view **below the shell's top bar** (mobile
-  tray rule, revised the same day; a shared `Tray(title, onClose, content)` component in the app,
-  `Tray.vue` in the console; on the `feat/history-shipped-orders` branch, not on `dev` yet). The
+  tray rule, revised the same day; a shared `TrayPanel(title, onClose, modifier) { content }` in the app's
+  `ui/ops/TrayPanel.kt`, last inside a full-size Box over the screen's content, and `Tray.vue` in
+  the console; on `feat/history-shipped-orders`, not on `dev` yet). The
   screen's scan field stays composed and focused underneath, so a wedge scan still replaces the
   tray and Back closes it; the strip pauses while a tray is open (`OpsController.tray != null`
   for the Finder). A camera device closes the tray (✕ or Back) to scan again;
@@ -272,6 +273,10 @@ second target size; TESTING.md the AVD). Until the model is known (Q1): 1080×24
 
 ### F9. Testing
 
+- **Compose UI (JVM):** Robolectric + `ui-test-junit4` run in `testDebugUnitTest` (added on
+  `feat/history-shipped-orders`; `@Config(sdk = [30], application = android.app.Application::class)`,
+  example `TrayPanelTest.kt`): the strip folding with the keyboard, pausing under a `TrayPanel`,
+  the permission-denied state. No new test dependency needed for that.
 - **Unit (JVM):** the code choice under the aiming line, the 2 s repeat rule, `ScanInputKind`
   parsing with `camera`, the config sync applying it, `ScanField` with `ScanEnding.CAMERA`
   through the same gate and busy rules.
