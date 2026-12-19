@@ -74,6 +74,23 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
+### Next release (draft): item, carton and location labels
+
+Backend 2.1.0, console 0.5.0 (IMPLEMENTATION_PLAN step 22). Filled in as the step's tasks land;
+finished before the release PR.
+
+- **Printing starts off** (`LABEL_PRINT=off`): the console's Labels page previews and downloads.
+  To print, set up the host's CUPS once (OPERATIONS "Label printers"), then `LABEL_PRINT=cups`
+  and restart the server.
+- The image now installs `cups-client` (the build needs the Debian mirrors), and the server
+  service gains `extra_hosts: host.docker.internal:host-gateway`.
+- Item editing (T22.4): label fields saved in the console are kept by the workbook import
+  (warning `console_owned_kept` in its report).
+
+**Migration:** `d5e8a1c3f7b2` adds `warehouse.items.console_fields` (an empty array for every
+item; additive, quick). Rollback revision: **`c4a7e2f9d1b6`** (v2.0.0's head); the downgrade drops
+the column, edited values stay in their columns.
+
 ### v2.0.0: the console's new shell and overviews, order times, v1 removed (two migrations, no relogin)
 
 Backend 2.0.0, console 0.4.0 (shown at the foot of its menu), scanner app 3.1.0 (versionCode 12,

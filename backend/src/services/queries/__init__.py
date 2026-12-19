@@ -94,6 +94,8 @@ from .warehouse import (
     resolve_barcode_to_item,
     item_names_for,
     find_warehouse_items,
+    label_items,
+    stock_locations,
 )
 from .bom import (
     get_standard_bom_node_internal,
@@ -201,6 +203,8 @@ __all__ = [
     "item_names_for",
     "order_pick_entries",
     "find_warehouse_items",
+    "label_items",
+    "stock_locations",
     "get_standard_bom_node_internal",
     "get_bom_headers",
     "get_marketplace_bom_headers",

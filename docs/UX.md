@@ -215,9 +215,9 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 
 Groups and pages (`src/nav.ts`): **Dashboard** · **Administration**: Overview, Workers, Devices,
 Settings · **Operations**: Overview, Orders, Tasks · **Warehouse**: Overview, Stock & finder,
-Import · **CRM**: Overview (CRM is parked, no release planned) · **Dev** (dev account): Accounts,
+Import, Labels · **CRM**: Overview (CRM is parked, no release planned) · **Dev** (dev account): Accounts,
 Marketplaces, Logs, Audit log. Indonesian names: Ringkasan, Administrasi (Pekerja, Perangkat,
-Pengaturan), Operasional (Pesanan, Tugas), Gudang (Stok & cari barang); Dashboard stays English.
+Pengaturan), Operasional (Pesanan, Tugas), Gudang (Stok & cari barang, Impor, Label); Dashboard stays English.
 **Overview** (step 20, CONSOLE_ONBOARDING_DELTA round 1; `/overview/oc|wms|crm|admin`, first in
 each group, where the app's tile leads): one frame (`OverviewPage`) for every app: *Needs you now*
 (alerts with *Open*, or "Nothing needs you right now."), *Numbers* (each opens its page, filtered
@@ -384,11 +384,27 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
     location's items with the map under them. No size switch.
   - No *Catat lokasi*, no parts of assembled items (TODO.md §7), no trial events.
 
-### 3.7 Settings, Import and Dev
+### 3.7 Settings, Import, Labels and Dev
 
 - **Settings:** the server IP Shopee last refused, with copy.
 - **Warehouse → Import** (admins and dev): upload an Excel file, always a dry run first, then
   apply; seeding outside development needs a typed confirmation.
+- **Warehouse → Labels** (`/warehouse/labels`, `labels.print`: admins and dev; step 22):
+  item, carton and location labels. Header: the kind as tabs (*Item*, *Carton*, *Location*),
+  then the layout, the code content (default, a preset such as the Access format, or an own
+  format) and the printing state (*Printing off*, *Test printing*, *Printers ready*). Top, within
+  reach: the preview, drawn by the server at true size (each row an image as wide as the roll, in
+  mm; a long job scrolls inside it), *Outlines* off by default, errors and warnings per line (a
+  refused code, cut text); beside it *Output*: *Print* with copies (off while `LABEL_PRINT` is
+  off or the preview has an error), *Download PDF*, *Show ZPL* and the queues' state. Below:
+  *Add* (item search as everywhere; locations one by one, a whole cluster or all; carton
+  numbering, *carton n of m*), then the job's lines in a full-width table (label count, the
+  values typed for them, empty = the item's own; *Edit item*, also on Stock's item card, with
+  `warehouse.import`: the eight label fields, a saved field marked *console's* and can be handed
+  back to the import), then a closed *Layout settings* section that edits a copy of the layout
+  and stock for this page only (*Download JSON* to commit it). Phone: one column in the same
+  order, lines as cards, the preview fits the width. Checked at both widths (2026-12-19, mock
+  backend with test data).
 - **Dev → Accounts** (admin accounts), **Marketplaces** (was *Shopee*, `/dev/shopee` still
   leads there; one password unlock for both connections, a window that keeps edits when it
   ends). Every marketplace is one card in the same layout (`MarketplaceConnectionCard`), top to
