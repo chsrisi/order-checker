@@ -17,6 +17,7 @@ import com.bakingholic.orderchecker.net.AppEvent
 import com.bakingholic.orderchecker.net.ServerProfile
 import com.bakingholic.orderchecker.net.ServerUnreachableException
 import com.bakingholic.orderchecker.net.UpgradeRequiredException
+import com.bakingholic.orderchecker.scan.ScanInputKind
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.ui.ops.OpsController
 import kotlinx.coroutines.CancellationException
@@ -113,6 +114,10 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
     val deviceStatus = graph.device.status
     val scanSuffix: StateFlow<ScanSuffix> =
         graph.scanPrefs.suffix.stateIn(viewModelScope, SharingStarted.Eagerly, ScanSuffix.ENTER)
+    val scanInput: StateFlow<ScanInputKind> =
+        graph.scanPrefs.input.stateIn(viewModelScope, SharingStarted.Eagerly, ScanInputKind.WEDGE)
+    val cameraBeep: StateFlow<Boolean> =
+        graph.scanPrefs.cameraBeep.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val knownWorkers: StateFlow<List<String>> =
         graph.knownWorkers.names.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val foreground = MutableStateFlow(false)

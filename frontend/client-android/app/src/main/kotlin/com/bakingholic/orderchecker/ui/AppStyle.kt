@@ -30,6 +30,14 @@ object AppColors {
     /** The connection banner: a notice, not an error. */
     val bannerBackground = Color(0xFFFFE0A3)
     val bannerText = Color(0xFF3D2B00)
+
+    /** The camera views (step 23): the frame behind the picture, a dimmed picture, and what sits on it. */
+    val cameraBackground = Color(0xFF000000)
+    val cameraScrim = Color(0x99000000)
+    val onCamera = Color(0xFFFFFFFF)
+
+    /** The torch button while the torch is on. */
+    val torchOn = Color(0xFFFFD54F)
 }
 
 /** An order's picking state, as Picking and Tasks colour it (the console's `ORDER_STATE_TAG`). */

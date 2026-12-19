@@ -236,6 +236,14 @@
     <string name="reason_damaged">Rusak</string>
 
     <!-- Scan field and scanner test -->
+    <string name="camera_why">Kamera dipakai untuk membaca barcode.</string>
+    <string name="camera_allow">Izinkan kamera</string>
+    <string name="camera_denied">Kamera tidak diizinkan. Ketik, atau izinkan kamera di pengaturan Android.</string>
+    <string name="camera_open_settings">Buka pengaturan</string>
+    <string name="camera_tap_to_scan">Ketuk untuk scan</string>
+    <string name="camera_torch">Senter</string>
+    <string name="camera_pause">Jeda</string>
+    <string name="camera_open">Scan dengan kamera</string>
     <string name="scan_type">Ketik</string>
     <string name="scan_still_saving">Masih menyimpan. Scan %1$s lagi.</string>
     <string name="scan_read">Terbaca %1$s</string>

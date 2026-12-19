@@ -47,7 +47,26 @@ import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.scan.splitInline
 import com.bakingholic.orderchecker.scan.suffixEnding
 import com.bakingholic.orderchecker.scan.typedText
+import com.bakingholic.orderchecker.scan.ScanInputKind
 import com.bakingholic.orderchecker.ui.AppColors
+import com.bakingholic.orderchecker.ui.ops.noKeyFocus
+import com.bakingholic.orderchecker.ui.scan.camera.CameraFlash
+import com.bakingholic.orderchecker.ui.scan.camera.CameraPresentation
+import com.bakingholic.orderchecker.ui.scan.camera.CameraSheet
+import com.bakingholic.orderchecker.ui.scan.camera.CameraStrip
+import com.bakingholic.orderchecker.ui.scan.camera.LocalCameraBeep
+import com.bakingholic.orderchecker.ui.scan.camera.LocalScanInput
+import android.media.AudioManager
+import android.media.ToneGenerator
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.res.painterResource
+import kotlinx.coroutines.delay
 
 /** State of one [ScanField]; screens keep it to show feedback and take focus back after a dialog. */
 @Stable
@@ -63,6 +82,18 @@ class ScanFieldState(val gate: ScanGate = ScanGate()) {
 
     /** Kept text ([ScanField] `keepText`) that the next scan replaces. */
     internal var replaceNext by mutableStateOf(false)
+
+    /** The camera frame's answer to the last camera read (P-322). */
+    internal var cameraFlash by mutableStateOf(CameraFlash.NONE)
+    internal var flashTick by mutableIntStateOf(0)
+
+    /** The full-screen camera is open ([CameraPresentation.SHEET]). */
+    internal var sheetOpen by mutableStateOf(false)
+
+    internal fun flash(kind: CameraFlash) {
+        cameraFlash = kind
+        flashTick++
+    }
 
     /** Empties the field and takes the focus back. */
     fun clear() {
@@ -90,7 +121,14 @@ fun rememberScanFieldState(): ScanFieldState = remember { ScanFieldState() }
  * [enabled] false (the screen is saving) keeps the field focused and refuses scans with "scan
  * again": a disabled field would lose the focus, and the wedge's next Enter would press whatever
  * button took it (seen on the device: Outbound's back arrow, losing the scan).
+ *
+ * On a camera device ([input] `CAMERA`, step 23) the field also reads from the camera, as
+ * [camera] asks: a viewfinder strip above it, or a camera button that opens the full-screen
+ * sheet. A camera read goes through the same [submit] path (gate, busy refusal, feedback,
+ * [keepText], refocus) as a wedge scan, with [ScanEnding.CAMERA]. The wedge and Type keep
+ * working there (a Bluetooth scanner).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScanField(
     state: ScanFieldState,
@@ -102,9 +140,15 @@ fun ScanField(
     acceptAnySuffix: Boolean = false,
     keepText: Boolean = false,
     refocusAfterScan: () -> Boolean = { true },
+    input: ScanInputKind = LocalScanInput.current,
+    camera: CameraPresentation = CameraPresentation.STRIP,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val haptics = LocalHapticFeedback.current
+    val onCamera = input == ScanInputKind.CAMERA
+    val beepOn = LocalCameraBeep.current
+    val tone = remember(onCamera) { if (onCamera) runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80) }.getOrNull() else null }
+    DisposableEffect(tone) { onDispose { tone?.release() } }
 
     val interactions = remember { MutableInteractionSource() }
 
@@ -113,10 +157,17 @@ fun ScanField(
         state.text = TextFieldValue(shown, TextRange(shown.length))
         state.replaceNext = keepText
         state.typing = false
-        val accepted = state.gate.accept(raw, busy = !enabled)?.also { onScan(Scan(it, ending)) }
+        val accepted = state.gate.accept(raw, busy = !enabled)
+        if (accepted != null && ending == ScanEnding.CAMERA) {
+            state.flash(CameraFlash.READ)
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            if (beepOn) tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 80)
+        }
+        accepted?.let { onScan(Scan(it, ending)) }
         if (accepted == null && !enabled && raw.isNotBlank()) {
             state.text = TextFieldValue("")
             state.feedback = ScanFeedback.Warning(UiText.res(R.string.scan_still_saving, raw.trim()))
+            if (ending == ScanEnding.CAMERA) state.flash(CameraFlash.REFUSED)
         }
         // A screen may move on to another field after a scan (v1: SKU → quantity).
         if (accepted == null || refocusAfterScan()) state.refocus()
@@ -142,9 +193,39 @@ fun ScanField(
     }
     LaunchedEffect(state.feedback) {
         if (state.feedback is ScanFeedback.Error) haptics.performHapticFeedback(HapticFeedbackType.Reject)
+        // The screen refused what the camera read (wrong shape, not found): the frame turns orange.
+        if (onCamera && state.cameraFlash == CameraFlash.READ && state.feedback.let { it is ScanFeedback.Warning || it is ScanFeedback.Error }) {
+            state.flash(CameraFlash.REFUSED)
+        }
+    }
+    LaunchedEffect(state.flashTick) {
+        if (state.cameraFlash != CameraFlash.NONE) {
+            delay(CAMERA_FLASH_MS)
+            state.cameraFlash = CameraFlash.NONE
+        }
+    }
+    if (state.sheetOpen) {
+        CameraSheet(
+            onRead = { value ->
+                state.sheetOpen = false
+                submit(value, ScanEnding.CAMERA)
+            },
+            onClose = {
+                state.sheetOpen = false
+                state.refocus()
+            },
+        )
     }
 
     Column(modifier = modifier) {
+        if (onCamera && camera == CameraPresentation.STRIP) {
+            CameraStrip(
+                onRead = { submit(it, ScanEnding.CAMERA) },
+                flash = state.cameraFlash,
+                // The soft keyboard is open (or about to be): the strip folds and its camera stops.
+                folded = state.typing || WindowInsets.isImeVisible,
+            )
+        }
         OutlinedTextField(
             value = state.text,
             onValueChange = { value ->
@@ -159,7 +240,14 @@ fun ScanField(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, showKeyboardOnFocus = false),
             keyboardActions = KeyboardActions(onDone = { submit(state.text.text, ScanEnding.IME) }),
             trailingIcon = {
-                TextButton(onClick = { state.typing = true }, enabled = enabled) { Text(stringResource(R.string.scan_type)) }
+                Row {
+                    if (onCamera && camera == CameraPresentation.SHEET) {
+                        IconButton(onClick = { state.sheetOpen = true }, modifier = Modifier.noKeyFocus().testTag("scan_camera")) {
+                            Icon(painterResource(R.drawable.ic_camera), contentDescription = stringResource(R.string.camera_open))
+                        }
+                    }
+                    TextButton(onClick = { state.typing = true }, enabled = enabled) { Text(stringResource(R.string.scan_type)) }
+                }
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -183,6 +271,9 @@ fun ScanField(
         FeedbackLine(state.feedback)
     }
 }
+
+/** How long the camera frame shows a read's colour (P-322). */
+private const val CAMERA_FLASH_MS = 400L
 
 @Composable
 private fun FeedbackLine(feedback: ScanFeedback) {

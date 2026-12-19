@@ -102,7 +102,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
 | T23.1 | built, acceptance open | `scan_input` accepts `camera` (backend 2.1.0); console radio *Camera* with a 3.2.0 note, a scan-input tag on the Devices table and cards (console 0.5.0) (2026-12-19). | The console checked at both widths (not done in a browser yet); ships with the next server release (P-329). |
 | T23.2 | built, acceptance open | CameraX 1.7.0 + zxing-cpp 3.2.2 (QR, Code 128), ARM ABIs (+x86_64 debug/rehearsal), `ScanInputKind.CAMERA`, `ScanEnding.CAMERA`, `chooseAimed`, `CameraRepeatRule`, `CAMERA` permission; app 3.2.0 / 15; instrumented `DecoderImagesTest` on synthetic labels; release APK 3.89 → 5.45 MB (2026-12-19). | The maintainer's look at the report; masked real label photos for the image set. |
-| T23.3 | in progress | — | App: the strip, the sheet and `ScanField`; Robolectric and `AppStyle` are on `dev` (#87, merged into the branch 2026-12-19). |
+| T23.3 | built, acceptance open | `CameraStrip` / `CameraSheet` over a swappable `CameraHost` (CameraX surface, permission); `ScanField` takes `input` (`LocalScanInput`) and `camera: CameraPresentation`, camera reads go through its gate as `ScanEnding.CAMERA`; 20 s idle pause, keyboard fold, stops under a tray, a dialog or when not resumed; flash, haptic, beep (`camera_beep`); permission ask and denied state; 12 Robolectric tests (2026-12-19). Release APK 6.29 MB. | The strip and sheet on the phone AVD with the virtual scene camera. |
 | T23.4 | todo | — | App: screens, hidden settings, phone layout, the phone AVD. |
 | T23.5 | todo | — | App: enrollment by camera. |
 | T23.6 | todo | — | Device day on the itel A6611L, after T23.3–T23.5 (its screen is 720×1612 at 320 dpi, delta round 4). |
@@ -216,7 +216,7 @@ Planning defaults:
 - Docs: TESTING.md (instrumented test, the label photo set), SYSTEM_REFERENCE (scan input).
 - Accept: definition of done; the app's checks; APK size before and after in the report.
 
-**T23.3 App: the strip, the sheet and `ScanField`** (todo; after T23.2 and the Robolectric setup on `dev`)
+**T23.3 App: the strip, the sheet and `ScanField`** (built, acceptance open)
 - Goal: on a camera device every `ScanField` reads from the camera, the way its screen asks.
 - Refs: spec F2, F3, F7; delta Q6, Q7; P-319–P-323, P-328.
 - Change: `CameraStrip` and `CameraSheet` composables over the T23.2 core; `ScanField` takes

@@ -106,7 +106,7 @@ i18n/           every visible text, en.ts and id.ts with the same keys
 
 - Screens live in `ui/ops/*Screen.kt`. Shared composables sit beside them:
   - `TrayPanel` (every tray)
-  - `ScanField` (the scan input, `ui/scan`)
+  - `ScanField` (the scan input, `ui/scan`; on a camera device its strip and sheet, `ui/scan/camera`)
   - `UnassignDialog`
   - `MarketplaceTag`
   - `noKeyFocus()` (anything tappable next to the scan field)

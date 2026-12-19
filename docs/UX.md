@@ -59,6 +59,19 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   the device's suffix (Enter by default, Tab per device), clears and takes the focus back after
   every submit and dialog, ignores blank input and a double-fire within 300 ms. A tap or **Type**
   opens the keyboard for typing by hand. The hidden settings have a scanner test.
+- **Camera input** (step 23, a device whose scan input is `camera`): the same `ScanField` also
+  reads from the back camera, in one of two ways chosen per screen. A **strip** sits above the
+  field, 30 % of the screen high (at least 160 dp), with a red aiming line, a torch and a pause
+  button. Only a code under the line counts, and a label is read once while it stays in view.
+  After 20 s without a read the camera stops and the strip shows its last frame with *Tap to
+  scan*. It folds away while the keyboard is open and stops under a tray, a dialog, or when the
+  app leaves the screen. A **sheet** is a camera button in the field. It opens the camera full
+  screen; the first code under the line closes it and is submitted, and ✕ or Back closes it
+  without a read. A read flashes the frame green, gives a haptic tick and a short beep (hidden
+  setting *Camera beep*). A read the screen refuses flashes it orange, with the usual line
+  under the field. The camera permission is asked when a camera view first opens. If it is
+  refused, the view says *Camera not allowed* with a button to Android's settings. Type and a
+  Bluetooth scanner keep working either way.
 - **The scan field keeps the focus.** The top bar, menus and the task ⋯ never take key focus, so
   a scanner's Enter can't press Back. A field is never disabled while saving: a scan in that
   moment is refused with "Still saving. Scan … again." (Stockkeeping, Tasks, Finder) or queued

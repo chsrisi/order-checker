@@ -37,6 +37,9 @@ import com.bakingholic.orderchecker.ui.UpdateBlockingScreen
 import com.bakingholic.orderchecker.ui.blocking
 import com.bakingholic.orderchecker.ui.VersionLabel
 import com.bakingholic.orderchecker.ws.WsClient
+import com.bakingholic.orderchecker.ui.scan.camera.LocalCameraBeep
+import com.bakingholic.orderchecker.ui.scan.camera.LocalScanInput
+import androidx.compose.runtime.CompositionLocalProvider
 
 class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels {
@@ -91,6 +94,16 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun App(vm: AppViewModel, language: Language) {
+    // Every scan field reads the device's scan input and camera beep from here (step 23).
+    val scanInput by vm.scanInput.collectAsStateWithLifecycle()
+    val cameraBeep by vm.cameraBeep.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalScanInput provides scanInput, LocalCameraBeep provides cameraBeep) {
+        AppScreens(vm, language)
+    }
+}
+
+@Composable
+private fun AppScreens(vm: AppViewModel, language: Language) {
     val screen by vm.screen.collectAsStateWithLifecycle()
     val settingsOpen by vm.settingsOpen.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()

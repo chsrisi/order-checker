@@ -1324,6 +1324,30 @@ the progress line so an 18-digit id keeps the title's width on the MT67. The gen
 defaults `platform` to `shopee`, so an older server's orders show *Shopee*. Scanning is
 unchanged: its six-digit rule lets TikTok ids through, and the server decides by shape (§7.2).
 
+### 12.6 Android operator app: camera scanning (step 23)
+
+- **Input:** `ScanPrefs.input` (`scan_input`: `WEDGE` by default, or `CAMERA`, pushed by
+  `DeviceConfigSync`) and `camera_beep` (on by default) reach every `ScanField` through
+  `LocalScanInput` / `LocalCameraBeep`, provided in `MainActivity`. On `CAMERA` a field takes a
+  `camera: CameraPresentation` (`STRIP` by default, or `SHEET`). On `WEDGE` it is unchanged.
+- **Decoding** (`scan/camera/`): CameraX `Preview` and `ImageAnalysis` (about 1280×720,
+  keep-only-latest, one background thread) in a `UseCaseGroup` whose `ViewPort` has the view's
+  shape, so the analysed crop is what the screen shows. `ZxingDecoder` (zxing-cpp, QR and
+  Code 128) gives boxes as fractions of the upright crop. `chooseAimed` keeps the code crossing
+  the middle line nearest the centre. `CameraRepeatRule` drops a value seen within 2 s, so a
+  label held in view is read once.
+- **Views** (`ui/scan/camera/`): `CameraStrip` and `CameraSheet` over a `CameraHost` (the
+  CameraX surface in `CameraXSurface.kt`, and the permission). The Compose UI tests swap in a
+  fake through `LocalCameraHost`. The strip runs only while the permission is granted, it isn't
+  paused (20 s idle or the pause button), no `TrayPanel` is shown (`CoversCamera` /
+  `LocalCameraCovers`), the window has the focus (a dialog is its own window) and the screen is
+  resumed. On stopping, the surface keeps the last analysed frame. A read is submitted as
+  `ScanEnding.CAMERA` through the field's own `ScanGate` (300 ms double-read rule, busy
+  refusal).
+- **Permission:** `CAMERA` with `uses-feature android.hardware.camera required=false`. It is asked
+  once per app start, when a view first opens. After a refusal the views show *Camera not
+  allowed* and open the app's Android settings. The permission is checked again on resume.
+
 ## 13. Tests and CI
 
 - `backend/tests/test_*.py`: unit, contract, OpenAPI, settings guard, event-loop guard,
