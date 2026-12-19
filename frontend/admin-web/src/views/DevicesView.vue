@@ -7,7 +7,7 @@ import { useSession } from '../stores/session'
 import { usePolling } from '../lib/usePolling'
 import { useNow } from '../lib/useNow'
 import { timeAgo } from '../lib/time'
-import { actionLabel, actionsFor, deviceName, deviceStatusLabel, presence, switchState, updateTokenText, commandStates, type DeviceAction } from '../lib/devices'
+import { actionLabel, actionsFor, deviceName, deviceStatusLabel, presence, scanInputLabel, switchState, updateTokenText, commandStates, type DeviceAction } from '../lib/devices'
 import { useDeviceActions } from '../lib/useDeviceActions'
 import FrozenPage from '../components/FrozenPage.vue'
 import DeviceCard from '../components/DeviceCard.vue'
@@ -67,7 +67,15 @@ const columns = computed<DataTableColumns<Device>>(() => [
   {
     title: t('devices.col.device'),
     key: 'name',
-    render: (d) => h('div', [h(NText, { strong: true }, () => deviceName(d)), h('br'), h(NText, { depth: 3, code: true }, () => d.id.slice(0, 8))]),
+    render: (d) => {
+      const input = scanInputLabel(d)
+      return h('div', [
+        h(NText, { strong: true }, () => deviceName(d)),
+        input ? h(NTag, { size: 'small', bordered: false, style: 'margin-left:6px', 'data-test': 'scan-input' }, () => input) : null,
+        h('br'),
+        h(NText, { depth: 3, code: true }, () => d.id.slice(0, 8)),
+      ])
+    },
   },
   { title: t('devices.col.status'), key: 'presence', render: statusCell },
   {

@@ -227,6 +227,8 @@ export const en: Dict = {
   'device.actions': "Device actions",
   'device.action.settings': "Device settings…",
   'device.done.settingsSaved': "Settings saved for {name}. The device picks them up at its next login or poll.",
+  'device.settings.camera': "Camera",
+  'device.settings.cameraNote': "Camera needs app 3.2.0 or later; older apps keep using the scanner.",
   'device.settings.badAddress': "Addresses start with http:// or https:// and have no path.",
   'device.settings.deviceDecides': "Device decides",
   'device.settings.fallback': "Fallback address (optional)",

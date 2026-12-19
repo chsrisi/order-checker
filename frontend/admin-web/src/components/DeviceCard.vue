@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { NButton, NCard, NDropdown, NTag, NText } from 'naive-ui'
 import type { Device } from '../stores/devices'
 import { timeAgo } from '../lib/time'
-import { actionLabel, actionsFor, deviceName, deviceStatusLabel, presence, switchState, updateTokenText, commandStates, type DeviceAction } from '../lib/devices'
+import { actionLabel, actionsFor, deviceName, deviceStatusLabel, presence, scanInputLabel, switchState, updateTokenText, commandStates, type DeviceAction } from '../lib/devices'
 import { t } from '../i18n'
 
 /** One device with its status line, the waiting switch and its actions (T8.6, V2_UX §2.8). */
@@ -15,6 +15,7 @@ const statusType = computed(() =>
   props.device.status === 'active' ? 'success' : props.device.status === 'revoked' ? 'error' : 'warning',
 )
 const here = computed(() => presence(props.device))
+const input = computed(() => scanInputLabel(props.device))
 const actions = computed(() => actionsFor(props.device))
 const sw = computed(() => switchState(props.device, props.now, props.me ?? null))
 const swType = computed(() => (sw.value?.kind === 'collected' ? 'success' : sw.value?.kind === 'waiting' ? 'info' : 'warning'))
@@ -23,6 +24,7 @@ const swType = computed(() => (sw.value?.kind === 'collected' ? 'success' : sw.v
 <template>
   <NCard size="small" :title="name">
     <template #header-extra>
+      <NTag v-if="input" size="small" :bordered="false" data-test="scan-input" style="margin-right: calc(4px * var(--oc-scale, 1))">{{ input }}</NTag>
       <NTag :type="statusType" size="small">{{ deviceStatusLabel(device.status) }}</NTag>
       <NDropdown v-if="actions.menu.length" trigger="click" :options="actions.menu" @select="(key: DeviceAction) => emit('action', key)">
         <NButton size="small" quaternary :aria-label="t('device.actions')" style="margin-left: calc(4px * var(--oc-scale, 1))">⋯</NButton>

@@ -248,8 +248,11 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
 - **Switch worker…:** search, *Log in directly (no password)* or *Select on the scanner*, a
   summary line saying exactly what happens; then the card shows waiting, done, expired (*Try
   again*), replaced or dropped.
-- **Device settings…:** server address and fallback, scan input, suffix, map; empty means the
+- **Device settings…:** server address and fallback, scan input (*Device decides*, *Scanner
+  (keyboard)*, *Camera*: a note says camera needs app 3.2.0+), suffix, map; empty means the
   device keeps its own. The device moves only after the new address answers.
+- A pushed scan input shows as a small tag beside the device's name (table and cards): *Camera*
+  or *Scanner (keyboard)*; none when the device decides (step 23, camera delta Q4).
 - **Enroll a device:** a one-time QR with the code in large type, its validity and address;
   "Enrolled: <name>" when the scanner uses it.
 

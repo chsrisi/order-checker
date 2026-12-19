@@ -2000,9 +2000,9 @@ export interface components {
         DeviceConfigSettings: {
             /**
              * Scan Input
-             * @description How the device scans. Only `wedge` (a keyboard-wedge scanner) until the camera reader exists (V2_DEVICE_CONTROL_DELTA DC8, DC12).
+             * @description How the device scans: `wedge` (a keyboard-wedge scanner) or `camera` (the phone's camera, app 3.2.0+; older apps read it as `wedge`). Step 23, P-324.
              */
-            scan_input?: "wedge" | null;
+            scan_input?: ("wedge" | "camera") | null;
             /**
              * Scan Suffix
              * @description The key the wedge scanner sends after each barcode.

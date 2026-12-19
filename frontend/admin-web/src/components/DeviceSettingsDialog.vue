@@ -61,8 +61,10 @@ async function onSubmit() {
         <NRadioGroup v-model:value="form.scanInput">
           <NRadioButton value="default">{{ t('device.settings.deviceDecides') }}</NRadioButton>
           <NRadioButton value="wedge">{{ t('device.settings.wedge') }}</NRadioButton>
+          <NRadioButton value="camera" data-test="scan-input-camera">{{ t('device.settings.camera') }}</NRadioButton>
         </NRadioGroup>
       </NFormItem>
+      <NText v-if="form.scanInput === 'camera'" depth="3" tag="p" data-test="camera-note" style="margin: calc(-8px * var(--oc-scale, 1)) 0 calc(12px * var(--oc-scale, 1))">{{ t('device.settings.cameraNote') }}</NText>
       <NFormItem :label="t('device.settings.scanSuffix')">
         <NRadioGroup v-model:value="form.scanSuffix">
           <NRadioButton value="default">{{ t('device.settings.deviceDecides') }}</NRadioButton>

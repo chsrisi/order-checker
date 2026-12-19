@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Schemas } from '../api'
-import { actionsFor, formatLeft, pickerRows, presence, switchState, switchSummary, updateTokenText, configBody, configForm, commandStates } from './devices'
+import { actionsFor, formatLeft, pickerRows, presence, switchState, switchSummary, updateTokenText, configBody, configForm, commandStates, scanInputLabel } from './devices'
 
 type Device = Schemas['AdminDeviceResponse']
 const NOW = new Date(Date.UTC(2026, 10, 27, 10, 0, 0))
@@ -145,6 +145,16 @@ describe('device settings form (T8.5, P-73)', () => {
     expect(configBody({ ...empty, primary: 'https://a.example.com', fallback: 'http://192.168.1.50:8000' })).toEqual({
       body: { server_profile: { primary: 'https://a.example.com', fallback: 'http://192.168.1.50:8000' } },
     })
+  })
+  it('reads and writes camera input (step 23)', () => {
+    expect(configForm(device({ config: { scan_input: 'camera' } }))).toEqual({ ...empty, scanInput: 'camera' })
+    expect(configBody({ ...empty, scanInput: 'camera' })).toEqual({ body: { scan_input: 'camera' } })
+  })
+  it('labels the pushed scan input for the list, nothing when the device decides', () => {
+    expect(scanInputLabel(device({ config: { scan_input: 'camera' } }))).toBe('Camera')
+    expect(scanInputLabel(device({ config: { scan_input: 'wedge' } }))).toBe('Scanner (keyboard)')
+    expect(scanInputLabel(device())).toBeNull()
+    expect(scanInputLabel(device({ config: { scan_suffix: 'tab' } }))).toBeNull()
   })
   it('refuses a fallback alone and addresses that are not http(s) hosts', () => {
     expect(configBody({ ...empty, fallback: 'http://192.168.1.50:8000' })).toEqual({ error: 'device.settings.needPrimary' })

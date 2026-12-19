@@ -100,7 +100,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
-| T23.1 | todo | — | Server and console: the `camera` input. |
+| T23.1 | built, acceptance open | `scan_input` accepts `camera` (backend 2.1.0); console radio *Camera* with a 3.2.0 note, a scan-input tag on the Devices table and cards (console 0.5.0) (2026-12-19). | The console checked at both widths (not done in a browser yet); ships with the next server release (P-329). |
 | T23.2 | todo | — | App: camera input core (dependencies, decoder, aiming line, repeat rule). |
 | T23.3 | todo | — | App: the strip, the sheet and `ScanField`; after T23.2 and Robolectric on `dev`. |
 | T23.4 | todo | — | App: screens, hidden settings, phone layout, the phone AVD. |
@@ -187,7 +187,7 @@ Planning defaults:
   3.2.0 after it. Implementation on `feat/camera-scan` from `dev`, one task at a time on the
   maintainer's go-ahead.
 
-**T23.1 Server and console: the `camera` input** (todo)
+**T23.1 Server and console: the `camera` input** (built, acceptance open)
 - Goal: a device can be set to camera input from the console, and the Devices list shows it.
 - Refs: spec S3, F6, F8; delta Q3, Q4; P-314, P-324.
 - Change: `scan_input: Optional[Literal["wedge", "camera"]]` in `DeviceConfigSettings` and
