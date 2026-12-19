@@ -57,4 +57,9 @@ body,
   --n-icon-margin: calc(5px * var(--oc-scale, 1)) calc(8px * var(--oc-scale, 1)) 0 calc(12px * var(--oc-scale, 1)) !important;
   --n-close-margin: calc(6px * var(--oc-scale, 1)) calc(12px * var(--oc-scale, 1)) 0 0 !important;
 }
+/* SNs, tracking numbers and scanned labels: monospace, broken anywhere only when a line overflows. */
+.oc-mono {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
 </style>

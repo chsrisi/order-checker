@@ -38,7 +38,7 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 - **One way to refresh: live data.** Lists follow the WebSocket events; no refresh buttons except
   where the server work is explicit (Sync orders).
 - **Mobile trays** (2026-12-19): on a phone (console below 768 px, the scanner app always) a
-  tray (an item, a location, an order opened from a list) covers the view **under the app's
+  tray (an item, a location, an order or a task opened from a list) covers the view **under the app's
   top bar**, which stays visible: no strip of the page, its toolbar or its search shows. Its
   title row has the close button (✕); no larger/smaller switch. One component draws every tray
   and the view draws inside it: `components/TrayPanel.vue` in the console (a right-hand drawer
@@ -312,7 +312,7 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
   (shipped, to confirm, completed, to return) and every order a close completed, next to that
   day's scans. Operations scan every order, so an order with no scan is tagged *Not scanned* and
   the day header counts them (*⚠ N not scanned*); one that left unscanned sits on its ship-by
-  day. An order row opens its drawer (side panel on desktop, full width on a phone):
+  day. An order row opens its tray (side panel on desktop, under the app bar on a phone, §1.1):
   marketplace, status, SKU progress, worker, courier, buyer, times, each item with *picked /
   ordered* (the line tags of the order card), its packages and notes.
 - *Sync orders* on demand (`POST /admin/orders/sync`, T19.1): TikTok Shop / Tokopedia (unless its
@@ -343,7 +343,7 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
   last 7 days by default, filters; reasons in words with links to the order or task) and
   **To record** (*Belum dicatat*: parts sold in 90 days with no location, with the coverage line;
   CSV).
-- **Item card** (side panel / full-width drawer): name, SKU, barcode, each location with its
+- **Item card** (side panel on desktop / the tray on a phone, §1.1): name, SKU, barcode, each location with its
   quantity and the total, open orders needing it, its last changes.
 - Locations show their labels when a layout is loaded.
 - **Finder tray** (Stock tab; built, T17.1–T17.5; spec and decisions in

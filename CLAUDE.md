@@ -57,6 +57,8 @@ one-line pointer here.
    `*.env.example`) and #8 (operator client contract v2: additive changes only).
 2. `docs/SYSTEM_REFERENCE.md` for current behaviour, §15 for the change checklist.
 3. Task-specific guides via `docs/PROJECT.md`. `docs/archive/` is history, not current state.
+4. `docs/CODE_RULES.md` before writing code: backend routers → services → queries/managers
+   (`tests/test_layering.py`), one shared component per UI concept in each frontend.
 
 ### Current focus (temporary)
 

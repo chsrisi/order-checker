@@ -27,12 +27,15 @@ from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
 from . import order_times
+from .queries.warehouse import item_names_for
 from ..models import (
     BOMDetail,
     ListingBOMPart,
     BOMHeader,
     ListingBOM,
     MarketplaceOrder,
+    PickItemEntry,
+    PickItemEntryResponse,
     ShopeeOrderInfoResponse,
     ShopeeOrderItemBOMResponse,
     ShopeeOrderRecipientResponse,
@@ -317,3 +320,21 @@ def unmapped_lines(db: Session, orders: list[MarketplaceOrder]) -> list[Unmapped
             )
         )
     return found
+
+
+def pick_entry_responses(entries: list[PickItemEntry]) -> list[PickItemEntryResponse]:
+    """Order picks as the ``pick_item_entries_update`` frame and ``GET /admin/orders/{sn}/picks``
+    send them, with item names (one query for all of them)."""
+    names = item_names_for(e.sku for e in entries)
+    return [
+        PickItemEntryResponse(
+            id=entry.id,
+            sku=entry.sku or "",
+            qty=entry.qty or 0,
+            order_sn=entry.order_sn,
+            timestamp=entry.timestamp,
+            owner_user=entry.owner_user,  # ty: ignore[invalid-argument-type]  # NOT_TASK: only task picks have no owner (ck_pick_item_entries_owner)
+            item_name=names.get(entry.sku or ""),
+        )
+        for entry in entries
+    ]

@@ -30,7 +30,7 @@ const tags = computed(() => board.tagsOf(props.scan))
     <NCheckbox :checked="on" :focusable="false" style="pointer-events: none" />
     <div class="body">
       <div class="line1">
-        <NText strong class="content">{{ scan.content }}</NText>
+        <NText strong class="content oc-mono">{{ scan.content }}</NText>
         <span class="scan-tags">
           <NTag v-for="tag in tags.tags" :key="tag" size="small" round :bordered="!tags.fromOrder" :title="tags.fromOrder ? t('scan.fromOrderTip') : undefined">
             {{ tag }}<template v-if="tags.fromOrder">{{ t('scan.fromOrder') }}</template>
@@ -69,10 +69,6 @@ const tags = computed(() => board.tagsOf(props.scan))
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-}
-.content {
-  word-break: break-all;
-  font-family: ui-monospace, monospace;
 }
 .scan-tags {
   display: inline-flex;

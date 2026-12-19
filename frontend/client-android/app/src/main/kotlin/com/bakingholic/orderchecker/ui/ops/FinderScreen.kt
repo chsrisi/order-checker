@@ -56,7 +56,8 @@ import com.bakingholic.orderchecker.ui.scan.rememberScanFieldState
  * Item finder (T13.4, FINDER_MAP_SPEC §4): scan or type a SKU or name; tapping a result (or a
  * single result) opens the tray (ui/ops/TrayPanel.kt) with where the item is and how many. The
  * tray covers this screen under the shell's top bar and is not a modal, so the scanner keeps
- * typing into the scan field and a new scan replaces the tray's item (P-82). A location on record gets a row of its own (P-83).
+ * typing into the scan field and a new scan replaces the tray's item (P-82). A location on
+ * record gets a row of its own (P-83).
  * *Catat lokasi* runs a Count locked to the item right here and comes back to the tray (P-84).
  */
 @Composable

@@ -37,6 +37,7 @@ const answers: Record<string, unknown> = {
   '/meta': { features: {} },
   '/admin/order-issues': { issues: [], unmapped: [], warnings: [] },
   '/admin/lookup': { orders: [], scans: [], day: null },
+  '/admin/tasks/1': { ...tasks[0], stock_log: [], recorded_before: null, difference: null },
 }
 vi.mock('../api', () => ({
   api: () => ({
@@ -169,6 +170,22 @@ describe('frozen lists, phone', () => {
     const root = await mount((await import('./TasksView.vue')).default, '/tasks?status=open')
     expect(root.querySelectorAll('[data-testid="task-card"]').length).toBe(3)
     expect(root.querySelector('[data-testid="tasks-table"]')).toBeNull()
+  })
+
+  it("Tasks: a task opens in the console's tray, under the app bar (docs/UX.md §1.1)", async () => {
+    width(true)
+    const root = await mount((await import('./TasksView.vue')).default, '/tasks?status=open')
+    root.querySelector<HTMLElement>('[data-testid="task-card"]')!.click()
+    await settle()
+    const tray = document.querySelector<HTMLElement>('[data-test="tray"]')!
+    expect(tray, 'tray').not.toBeNull()
+    expect(tray.style.top).toBe('var(--oc-bar-h)')
+    expect(tray.querySelectorAll('[data-test="tray-close"]').length).toBe(1)
+    // Not the full-width drawer, which covered the app bar too.
+    expect(document.querySelector('.n-drawer')).toBeNull()
+    tray.querySelector<HTMLElement>('[data-test="tray-close"]')!.click()
+    await settle()
+    expect(document.querySelector('[data-test="tray"]')).toBeNull()
   })
 
   it('Orders: the attention banner scrolls away; History has its header sticky', async () => {

@@ -110,9 +110,9 @@ describe('history by day', () => {
     expect(document.querySelector('[data-test="tray"]')?.textContent).toContain(shipped.order_sn)
     expect(drawer.textContent).toContain('not closed')
     expect(drawer.textContent).toContain('TRK-1')
-    const lines = [...drawer.querySelectorAll('[data-test="drawer-line"]')].map((l) => [
+    const lines = [...drawer.querySelectorAll('[data-test="order-line"]')].map((l) => [
       l.textContent?.includes('Anchor') ? 'Anchor' : 'Bolt',
-      l.querySelector('[data-test="drawer-qty"]')?.textContent?.trim(),
+      l.querySelector('[data-test="order-line-qty"]')?.textContent?.trim(),
     ])
     expect(lines).toEqual([
       ['Anchor', '2 / 2'],

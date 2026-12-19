@@ -53,6 +53,10 @@ export interface Progress {
   state: OrderState
 }
 
+/** The tag colour of an order's picking state and of one line's picked / required. */
+export const ORDER_STATE_TAG = { not_started: 'default', partial: 'warning', done: 'success', extra: 'error' } as const satisfies Record<OrderState, string>
+export const LINE_STATE_TAG = { none: 'default', partial: 'warning', done: 'success', over: 'error' } as const satisfies Record<LineState, string>
+
 function lineState(picked: number, required: number): LineState {
   if (picked === 0) return 'none'
   if (picked < required) return 'partial'

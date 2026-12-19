@@ -9,7 +9,7 @@ from .bom import bom_router
 from .admin_shopee import shopee_config_router, shopee_connection_router
 from .admin_tiktok import tiktok_connection_router
 from .admin_tasks import tasks_router
-from .admin_orders import old_orders_router, orders_router, sync_router
+from .admin_orders import new_router as new_orders_router, old_orders_router, orders_router
 from .admin_dev import dev_router
 from .admin_imports import imports_router
 from .admin_order_issues import order_issues_router
@@ -45,6 +45,7 @@ from ..services import (
     auth_service,
     device_assignment_service,
     device_service,
+    layout_service,
     login_request_service,
     outbound_service,
     queries,
@@ -64,7 +65,7 @@ router.include_router(order_issues_router)
 router.include_router(tasks_router)
 router.include_router(orders_router)
 router.include_router(old_orders_router)
-router.include_router(sync_router)
+router.include_router(new_orders_router)
 
 
 @router.get(
@@ -772,7 +773,7 @@ def export_scanned_items(current_user: User = Depends(require_admin)):
     responses={200: {"content": {"text/csv": {}}}, 403: {"description": "Admin scope required"}},
 )
 def export_stocks(current_user: User = Depends(require_admin)):
-    csv_data = queries.get_export_stocks_csv()
+    csv_data = queries.get_export_stocks_csv(layout_service.label_lookup())
     return StreamingResponse(
         iter([csv_data]),
         media_type="text/csv",

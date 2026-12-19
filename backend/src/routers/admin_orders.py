@@ -5,8 +5,6 @@ from __future__ import annotations
 
 from typing import Annotated
 
-import asyncio
-
 from fastapi import APIRouter, Depends, Path
 
 from ..dependencies import require_admin
@@ -19,13 +17,13 @@ from ..models import (
     PickItemEntryResponse,
     User,
 )
-from ..services import queries, shopee_service
+from ..services import pick_item_service, shopee_service
 from ..services.tiktok import sync as tiktok_sync
 from .old_names import old_names
 
 orders_router = APIRouter(tags=["admin · orders"])
-# Its own router: a new route, so it gets no old ``/shopee/`` name (``old_names`` below).
-sync_router = APIRouter(tags=["admin · orders"])
+# Routes newer than the ``/shopee/`` names: they get no old name (``old_names`` below).
+new_router = APIRouter(tags=["admin · orders"])
 
 OrderSn = Annotated[str, Path(min_length=1, max_length=ORDER_SN_MAX_LENGTH)]
 ADMIN = {403: {"description": "Console access required"}}
@@ -73,7 +71,7 @@ async def reassign(
     return await shopee_service.reassign_order(order_sn, body.username, current_user.username)
 
 
-@sync_router.post(
+@new_router.post(
     "/orders/sync",
     response_model=OrderSyncResponse,
     summary="Sync every marketplace now",
@@ -99,7 +97,7 @@ async def sync_orders(current_user: User = Depends(require_admin)):
     return OrderSyncResponse(shopee="ok", tiktok=tiktok, orders=orders)
 
 
-@sync_router.get(
+@new_router.get(
     "/orders/{order_sn}/picks",
     response_model=list[PickItemEntryResponse],
     summary="What was picked for an order",
@@ -110,11 +108,8 @@ async def sync_orders(current_user: User = Depends(require_admin)):
     ),
     responses={**ADMIN, **NOT_FOUND},
 )
-async def order_picks(order_sn: OrderSn, current_user: User = Depends(require_admin)):
-    entries = await asyncio.to_thread(queries.order_pick_entries, order_sn)
-    if entries is None:
-        raise CodedHTTPException(404, "Order not found", code="order_not_found")
-    return await asyncio.to_thread(queries.pick_entry_responses, entries)
+def order_picks(order_sn: OrderSn, current_user: User = Depends(require_admin)):
+    return pick_item_service.order_picks(order_sn)
 
 
 old_orders_router = old_names(orders_router, "/orders", "/shopee/orders")

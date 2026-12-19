@@ -169,6 +169,7 @@ Redis keys use these namespaces:
 ## Dependency direction
 
 Allowed imports flow from routers to services to queries/models. Query modules
-must not import routers, and domain services should not depend on client-specific
-payloads. Circular imports currently avoided through narrow local imports should
+must not import services, managers or routers, and domain services should not depend on
+client-specific payloads. `tests/test_layering.py` checks the direction; where code goes and
+the known exceptions are in [CODE_RULES.md](CODE_RULES.md). Circular imports currently avoided through narrow local imports should
 be removed as services mature.

@@ -6,7 +6,7 @@ import pytest
 from src.models import WSMessageType
 from src.services.managers import connection_manager
 from src.services.managers.connection_manager import ConnectionManager
-from src.services.queries import pick_items
+from src.services import order_payload
 
 
 class FakeWebSocket:
@@ -91,8 +91,8 @@ def test_get_data_builds_user_pick_and_stock_payloads(monkeypatch):
     monkeypatch.setattr(
         connection_manager.queries, "get_pie_data", lambda username=None: [pick_record()]
     )
-    # The frame's rows are built by queries.pick_entry_responses, which names the items.
-    monkeypatch.setattr(pick_items, "item_names_for", lambda skus: {s: "Cake" for s in skus})
+    # The frame's rows are built by order_payload.pick_entry_responses, which names the items.
+    monkeypatch.setattr(order_payload, "item_names_for", lambda skus: {s: "Cake" for s in skus})
     stock = SimpleNamespace(
         _mapping={"id": 1, "sku": "SKU", "stock": 2, "location": "A", "item_name": "Cake"}
     )

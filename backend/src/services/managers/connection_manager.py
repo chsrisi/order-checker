@@ -7,6 +7,7 @@ from fastapi import WebSocket
 from fastapi.encoders import jsonable_encoder
 
 from .. import queries
+from ..order_payload import pick_entry_responses
 from ...permissions import Perm, has
 from ...models import (
     OutboundResponse,
@@ -163,7 +164,7 @@ class ConnectionManager:
             data = build_shopee_order_responses(orders)
         elif message_type == WSMessageType.PICK_ITEM_ENTRIES:
             entries = queries.get_pie_data(username=None if is_admin else username)
-            data = queries.pick_entry_responses(entries)
+            data = pick_entry_responses(entries)
         elif message_type == WSMessageType.TASKS:
             from .. import task_service
 

@@ -181,8 +181,8 @@ def get_day_history(
 ) -> tuple[List[dict], int]:
     """History by business day, newest first (V2_ORDERS_DELTA C2, Q53): closed scans by the day
     they were made, History orders by ``_order_days`` (how many of them have no scan), and the
-    scans' tags. With ``f.q``, only days
-    holding a matching scan or order are listed, still with their full counts."""
+    scans' tags. With ``f.q``, only days holding a matching scan or order are listed, still with
+    their full counts."""
     scan_day = _scan_day(OutboundItem.created_at)
     order_days = _order_days()
     rows = union_all(
@@ -279,7 +279,8 @@ def get_day(day: date) -> dict:
 def lookup_label(label: str) -> dict:
     """Where an exact label is (V2_ORDERS_DELTA Q49): orders whose SN or a tracking number is
     ``label``, and scans of it, open or closed. Trimmed, then exact, like the close (Q57);
-    a few rows at most, newest first. ``day`` is the History day it left on, if it left (closed or not)."""
+    a few rows at most, newest first. ``day`` is the History day it left on, if it left
+    (closed or not)."""
     key = (label or "").strip()
     if not key:
         return {"orders": [], "scans": [], "day": None}

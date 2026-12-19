@@ -9,6 +9,7 @@ import { changeText, describeChange, ordersNeeding, type ItemStock, type StockCh
 import { useOrders } from '../../stores/orders'
 import { useLayout } from '../../stores/layout'
 import { displayLocation } from '../../lib/locations'
+import ItemTitle from './ItemTitle.vue'
 import { t } from '../../i18n'
 
 /**
@@ -31,11 +32,7 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
 <template>
   <div class="card">
     <div v-if="!bare" class="head">
-      <div>
-        <div class="sku">{{ item.sku }}</div>
-        <NText>{{ item.name ?? t('order.unknownItem') }}</NText>
-        <div v-if="barcode"><NText depth="3">{{ t('item.barcode', { code: barcode }) }}</NText></div>
-      </div>
+      <ItemTitle :sku="item.sku" :name="item.name" :barcode="barcode" />
       <NButton quaternary size="small" :aria-label="t('common.close')" @click="emit('close')">✕</NButton>
     </div>
 
@@ -84,10 +81,6 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
   display: flex;
   justify-content: space-between;
   gap: calc(8px * var(--oc-scale, 1));
-}
-.sku {
-  font-weight: 600;
-  font-size: calc(16px * var(--oc-scale, 1));
 }
 h4 {
   margin: 0 0 calc(6px * var(--oc-scale, 1));

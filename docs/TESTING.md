@@ -170,6 +170,11 @@ fleet changes.
 - Add a regression test with every bug fix.
 - Assert status and stable response shape at router boundaries.
 - Never place real credentials, order numbers, labels, or customer data in fixtures.
+- Patch a name where the code under test looks it up (the module that calls it), not a
+  package re-export (`docs/CODE_RULES.md` §1).
+- `tests/test_layering.py` reads the source and fails on an import against the backend's
+  layers (`docs/CODE_RULES.md` §1); `tests/test_event_loop.py` fails on blocking work in
+  `async def`.
 
 Ruff currently enforces syntax/name correctness and deterministic formatting.
 Modern typing/import rules are intentionally not enabled until the inherited

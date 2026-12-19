@@ -8,8 +8,6 @@ import {
   NCollapse,
   NCollapseItem,
   NDataTable,
-  NDrawer,
-  NDrawerContent,
   NDropdown,
   NEmpty,
   NSelect,
@@ -23,6 +21,7 @@ import FrozenPage from '../components/FrozenPage.vue'
 import CountTaskDialog from '../components/tasks/CountTaskDialog.vue'
 import PickTaskDialog from '../components/tasks/PickTaskDialog.vue'
 import TaskDetail from '../components/tasks/TaskDetail.vue'
+import TrayPanel from '../components/TrayPanel.vue'
 import WorkerSelect from '../components/tasks/WorkerSelect.vue'
 import { useTasks } from '../stores/tasks'
 import { useIsMobile } from '../lib/useIsMobile'
@@ -204,11 +203,10 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
       />
     </template>
 
-    <NDrawer :show="tasks.detail !== null" :width="mobile ? '100%' : 520" placement="right" @update:show="(v: boolean) => !v && tasks.closeDetail()">
-      <NDrawerContent :title="tasks.detail ? describe(tasks.detail) : ''" closable>
-        <TaskDetail v-if="tasks.detail" :task="tasks.detail" />
-      </NDrawerContent>
-    </NDrawer>
+    <TrayPanel :show="tasks.detail !== null" @close="tasks.closeDetail()">
+      <template #title>{{ tasks.detail ? describe(tasks.detail) : '' }}</template>
+      <TaskDetail v-if="tasks.detail" :task="tasks.detail" />
+    </TrayPanel>
 
     <CountTaskDialog :show="creating === 'count'" :mode="tasks.mode" :submit="(b) => createWith('count', b)" @update:show="(v: boolean) => !v && (creating = null)" />
     <PickTaskDialog :show="creating === 'pick'" :submit="(b) => createWith('pick', b)" @update:show="(v: boolean) => !v && (creating = null)" />

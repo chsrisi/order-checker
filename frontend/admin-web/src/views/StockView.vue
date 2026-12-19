@@ -19,6 +19,7 @@ import {
 import FinderMap from '../components/stock/FinderMap.vue'
 import TrayPanel from '../components/TrayPanel.vue'
 import ItemCard from '../components/stock/ItemCard.vue'
+import ItemTitle from '../components/stock/ItemTitle.vue'
 import LocationItems from '../components/stock/LocationItems.vue'
 import StockChanges from '../components/stock/StockChanges.vue'
 import UnrecordedParts from '../components/stock/UnrecordedParts.vue'
@@ -239,38 +240,38 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
       <NTabs v-model:value="tab" type="line" animated>
         <NTabPane name="stock" :tab="t('stock.tab.stock')">
           <div class="pin" data-testid="stock-pin">
-          <div class="toolbar" data-testid="stock-toolbar">
-            <NInput v-model:value="query" clearable :placeholder="t('stock.search')" :style="{ width: mobile ? '100%' : '300px' }" />
-            <NButton size="small" :type="zero ? 'primary' : 'default'" :secondary="zero" @click="zero = !zero">
-              {{ zero ? '✓ ' : '' }}{{ t('stock.zero') }}
-            </NButton>
-            <NButton size="small" :type="noLocation ? 'primary' : 'default'" :secondary="noLocation" @click="noLocation = !noLocation">
-              {{ noLocation ? '✓ ' : '' }}{{ t('stock.noLocationLabel') }}
-            </NButton>
-            <NSelect
-              :value="filterLocations"
-              :options="locations"
-              multiple
-              clearable
-              filterable
-              :max-tag-count="1"
-              size="small"
-              :placeholder="t('stock.col.location')"
-              style="width: calc(220px * var(--oc-scale, 1))"
-              data-testid="location-filter"
-              @update:value="onFilterLocations"
+            <div class="toolbar" data-testid="stock-toolbar">
+              <NInput v-model:value="query" clearable :placeholder="t('stock.search')" :style="{ width: mobile ? '100%' : '300px' }" />
+              <NButton size="small" :type="zero ? 'primary' : 'default'" :secondary="zero" @click="zero = !zero">
+                {{ zero ? '✓ ' : '' }}{{ t('stock.zero') }}
+              </NButton>
+              <NButton size="small" :type="noLocation ? 'primary' : 'default'" :secondary="noLocation" @click="noLocation = !noLocation">
+                {{ noLocation ? '✓ ' : '' }}{{ t('stock.noLocationLabel') }}
+              </NButton>
+              <NSelect
+                :value="filterLocations"
+                :options="locations"
+                multiple
+                clearable
+                filterable
+                :max-tag-count="1"
+                size="small"
+                :placeholder="t('stock.col.location')"
+                style="width: calc(220px * var(--oc-scale, 1))"
+                data-testid="location-filter"
+                @update:value="onFilterLocations"
+              />
+              <NButton size="small" @click="exportCsv">{{ t('outbound.export') }}</NButton>
+            </div>
+            <FinderMap
+              v-if="mobile && mapOn && layout.layout && !trayOpen"
+              :layout="layout.layout"
+              :open="tray.open"
+              :locations="planLocations"
+              :mobile="mobile"
+              @toggle="tray.toggle()"
+              @cluster="selectCluster"
             />
-            <NButton size="small" @click="exportCsv">{{ t('outbound.export') }}</NButton>
-          </div>
-          <FinderMap
-            v-if="mobile && mapOn && layout.layout && !trayOpen"
-            :layout="layout.layout"
-            :open="tray.open"
-            :locations="planLocations"
-            :mobile="mobile"
-            @toggle="tray.toggle()"
-            @cluster="selectCluster"
-          />
           </div>
           <NText depth="3">{{ t('stock.count', { shown: shown.length, total: stock.items.length }) }}</NText>
           <div v-if="barcodeHit" class="barcode">
@@ -333,11 +334,7 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
     </aside>
     <TrayPanel v-if="mobile" :show="trayOpen" @close="close">
       <template #title>
-        <template v-if="selected">
-          <div class="tray-sku">{{ selected.sku }}</div>
-          <NText>{{ selected.name ?? t('order.unknownItem') }}</NText>
-          <div v-if="barcode"><NText depth="3">{{ t('item.barcode', { code: barcode }) }}</NText></div>
-        </template>
+        <ItemTitle v-if="selected" :sku="selected.sku" :name="selected.name" :barcode="barcode" />
         <div v-else-if="selection?.kind === 'location'" class="tray-sku">{{ t('finder.location.title', { title: selection.title }) }}</div>
       </template>
       <ItemCard v-if="selected" bare :item="selected" :barcode="barcode" @close="close" @all-changes="(s) => { close(); allChanges(s) }">

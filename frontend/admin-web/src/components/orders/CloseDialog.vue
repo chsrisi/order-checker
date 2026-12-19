@@ -75,7 +75,7 @@ async function confirm() {
     <!-- nosemgrep: javascript.vue.security.audit.xss.templates.avoid-v-html.avoid-v-html -->
     <NText tag="p" style="margin-top: 0"><span v-html="summary" /></NText><!-- eslint-disable-line vue/no-v-html -- escaped, see above -->
     <NAlert v-for="p in partial" :key="p.sn" type="warning" :show-icon="false" style="margin-bottom: 8px">
-      <span class="mono">{{ p.sn }}</span>{{ t('close.partial', { scanned: p.c.scanned, total: p.c.total }) }}
+      <span class="oc-mono">{{ p.sn }}</span>{{ t('close.partial', { scanned: p.c.scanned, total: p.c.total }) }}
     </NAlert>
     <NAlert v-if="strays" type="warning" :show-icon="false" style="margin-bottom: 8px">
       {{ t('close.strays', { n: strays, count: strays }) }}
@@ -104,7 +104,4 @@ async function confirm() {
 </template>
 
 <style scoped>
-.mono {
-  font-family: ui-monospace, monospace;
-}
 </style>
