@@ -80,3 +80,35 @@ before the decoder task is built, not before planning.
 | Q5 | Home buttons at the top | ✅ | — |
 
 All the "before planning" questions (Q1–Q3, Q7–Q9) are answered: the plan step can be written.
+
+## Round 2 (2026-12-19)
+
+| # | Decision | Status |
+|---|---|---|
+| Q11 | Only **QR and Code 128** have been seen (labels and products); no EAN or UPC. The decoder reads **QR and Code 128 only** | ✅ (⚠️ revisit if a product turns up with another code) |
+| Q1a | The A6611L's screen size and density: pinned, no access to the device yet | 📌 |
+| Q7a | The other screens as in round 1's table: strip for Stockkeeping, Tasks, scanner test; sheet for Finder | ✅ |
+
+### Consequences of Q11
+
+- Adding a format later is cheap: `zxing-cpp` ships every format in the same native library, so
+  the app doesn't grow; the reader's format set (`BarcodeReader.formats`) is one line in the
+  decoder, plus a test image. It needs an app release to reach the phones.
+- Keeping the set small is still worth it: each extra format costs decode time on every frame
+  (the library's own advice is to enable only what is needed, which matters on the low-end
+  chip, round 1), and 1D formats raise the chance of a misread from a partly visible Code 128.
+- The spec's S5 table rows "EAN-13 / UPC-A on supplier barcodes" no longer apply.
+
+### Q1a: working default while pinned
+
+Planning and building go on with the round 1 default (720×1612 at 320 dpi, 360×806 dp) for
+the phone AVD. Layout checks on that AVD are provisional; the real size is checked on the
+device day, and the AVD is corrected then if it differs.
+
+### Open questions
+
+| # | Question | Status | Needed |
+|---|---|---|---|
+| Q1a | The A6611L's real screen size and density | 📌 default 720×1612 at 320 dpi | at the device day |
+| Q7a | Presentation for the other screens | ✅ | — |
+| Q11 | Symbologies | ✅ QR and Code 128 | — |

@@ -189,8 +189,8 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 
 - **Operations phones as devices, camera scanning** (plan §5, now in the plan archive; DC12, DC14): spec started
   2026-12-13, `docs/CAMERA_SCAN_SPEC.md`; decisions in `docs/CAMERA_SCAN_DELTA.md` (round 1,
-  2026-12-19: the before-planning questions are answered, plan step next). Open: Q1a the itel
-  A6611L's screen size, Q7a camera presentation for Stockkeeping/Tasks/Finder, Q11 symbologies.
+  2026-12-19: the before-planning questions are answered, plan step next). Pinned: Q1a the itel
+  A6611L's screen size (no access to the device yet; round 2).
 - **Stockkeeping "not on the map" warning** (V2_UX §2.10, ex T6.26): when a layout is loaded, a
   location that matches no cluster asks "203A isn't on the map: use it anyway?". Today only the
   Finder tray says *tidak ada di denah* (checked in the code 2026-12-05).
