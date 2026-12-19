@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildJob, defaultLayout, layoutsFor, presetsFor, problemList, settingsJson, totalLabels, typedFields, type Entry, type JobState, type LabelConfig } from './labels'
+import { buildJob, defaultLayout, layoutsFor, presetsFor, problemList, rowImage, settingsJson, totalLabels, typedFields, type Entry, type JobState, type LabelConfig } from './labels'
 import { EDITABLE_FIELDS, changedFields } from './itemEdit'
 
 const config = {
@@ -113,3 +113,18 @@ describe('item editing (T22.6)', () => {
     expect(changedFields(item, { ...item, category: '   ' })).toEqual({})
   })
 })
+
+describe('rowImage', () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="103mm"><rect class="oc-label-outline" stroke="none"/><text>A &amp; B</text></svg>'
+  it('is an SVG data URL holding the row as it came', () => {
+    const url = rowImage(svg)
+    expect(url.startsWith('data:image/svg+xml;charset=utf-8,')).toBe(true)
+    expect(decodeURIComponent(url.split(',')[1] ?? '')).toBe(svg)
+  })
+  it('adds the outline style right after the opening tag when asked', () => {
+    const body = decodeURIComponent(rowImage(svg, true).split(',')[1] ?? '')
+    expect(body).toMatch(/^<svg [^>]*><style>\.oc-label-outline\{stroke:#999\}/)
+    expect(body).toContain('<text>A &amp; B</text>')
+  })
+})
+

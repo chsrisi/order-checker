@@ -10,11 +10,11 @@ import {
   NInput,
   NInputNumber,
   NModal,
-  NRadioButton,
-  NRadioGroup,
   NSelect,
   NSpace,
   NSwitch,
+  NTab,
+  NTabs,
   NTag,
   NText,
   useMessage,
@@ -28,16 +28,17 @@ import { api, type Schemas } from '../api'
 import { useLabels } from '../stores/labels'
 import { useAccount } from '../stores/account'
 import { useIsMobile } from '../lib/useIsMobile'
-import { KINDS, MAX_LABELS, layoutsFor, presetsFor, problemList, type LabelKind } from '../lib/labels'
+import { KINDS, MAX_LABELS, layoutsFor, presetsFor, problemList, rowImage, type LabelKind } from '../lib/labels'
 import { saveBlob } from '../lib/download'
 import { errorText } from '../lib/errors'
 import { t } from '../i18n'
 
 /**
  * Warehouse → Labels (IMPLEMENTATION_PLAN T22.5; LABEL_PRINTING_DELTA): item, carton and
- * location labels. Pick the kind, layout and code; add items (search) or locations; the preview
- * is drawn by the server at true size, so it shows what prints. Print sends ZPL to the layout's
- * printer (when `LABEL_PRINT` allows), or download a PDF.
+ * location labels. The kind is a tab; the layout and code sit beside it. Top: the preview (drawn
+ * by the server at true size, so it shows what prints) and the output (print, PDF, ZPL), within
+ * reach while the list grows. Below: adding items (search) or locations, then the job's lines in
+ * a full-width table and the layout settings.
  */
 const store = useLabels()
 const account = useAccount()
@@ -133,6 +134,7 @@ onBeforeUnmount(() => {
 })
 
 const outlines = ref(false)
+const images = computed(() => (store.preview?.rows ?? []).map((row) => rowImage(row, outlines.value)))
 const problems = computed(() => problemList(store.preview?.results ?? []))
 const tooMany = computed(() => store.total > MAX_LABELS)
 
@@ -172,10 +174,10 @@ const kindLabel = (k: LabelKind) => t(`labels.kind.${k}` as never)
 <template>
   <FrozenPage class="page">
     <template #header>
+      <NTabs :value="store.kind" type="line" size="small" class="kinds" data-testid="label-kinds" @update:value="(k: LabelKind) => store.setKind(k)">
+        <NTab v-for="k in KINDS" :key="k" :name="k">{{ kindLabel(k) }}</NTab>
+      </NTabs>
       <div class="toolbar">
-        <NRadioGroup :value="store.kind" size="small" @update:value="(k: LabelKind) => store.setKind(k)">
-          <NRadioButton v-for="k in KINDS" :key="k" :value="k">{{ kindLabel(k) }}</NRadioButton>
-        </NRadioGroup>
         <NSelect :value="store.layout" :options="layoutOptions" size="small" class="layout" :placeholder="t('labels.layout')" @update:value="(id: string) => store.setLayout(id)" />
         <NSelect v-model:value="payloadChoice" :options="payloadOptions" size="small" class="payload" clearable :placeholder="t('labels.payloadDefault')" />
         <NInput v-if="payloadChoice === CUSTOM" v-model:value="customPayload" size="small" class="payload" placeholder="{sku}" />
@@ -186,55 +188,8 @@ const kindLabel = (k: LabelKind) => t(`labels.kind.${k}` as never)
       <NAlert v-if="store.error" type="error" style="margin-top: calc(8px * var(--oc-scale, 1))">{{ store.error }}</NAlert>
     </template>
 
-    <div :class="['columns', { mobile }]">
-      <div class="left">
-        <NCard size="small" :title="t('labels.add')">
-          <NSpace vertical>
-            <template v-if="store.kind !== 'location'">
-              <NSelect
-                :value="null"
-                :options="itemOptions"
-                :loading="searching"
-                filterable
-                remote
-                clearable
-                :placeholder="t('labels.searchItem')"
-                data-testid="label-item-search"
-                @search="search"
-                @update:value="addItem"
-              />
-              <div v-if="store.kind === 'carton'" class="switch">
-                <NSwitch v-model:value="store.numberCartons" size="small" />
-                <NText>{{ t('labels.numberCartons') }}</NText>
-              </div>
-            </template>
-            <template v-else>
-              <NSelect :value="null" :options="locationOptions" filterable clearable :placeholder="t('labels.pickLocation')" @update:value="addLocation" />
-              <NSpace align="center" wrap>
-                <NSelect :value="null" :options="clusterOptions" clearable size="small" class="cluster" :placeholder="t('labels.pickCluster')" @update:value="addCluster" />
-                <NButton size="small" :disabled="!store.locations.length" @click="addAllLocations">{{ t('labels.allLocations', { n: store.locations.length }) }}</NButton>
-              </NSpace>
-            </template>
-          </NSpace>
-        </NCard>
-
-        <NEmpty v-if="!store.entries.length" :description="t(store.kind === 'location' ? 'labels.emptyLocations' : 'labels.emptyItems')" class="empty" />
-        <template v-else>
-          <div class="entries-head">
-            <NText depth="3">{{ t('labels.total', { n: store.total }) }}</NText>
-            <NButton size="small" quaternary @click="store.clear()">{{ t('labels.clear') }}</NButton>
-          </div>
-          <LabelEntries :entries="store.entries" :kind="store.kind" :mobile="mobile" :can-edit="canEditItems" @remove="store.remove" @edit="(sku: string) => (editing = sku)" />
-        </template>
-
-        <NCollapse v-if="store.currentLayout" class="settings">
-          <NCollapseItem :title="t('labels.settings.title')" name="settings">
-            <LabelSettings />
-          </NCollapseItem>
-        </NCollapse>
-      </div>
-
-      <div class="right">
+    <div class="body">
+      <div :class="['top', { mobile }]">
         <NCard size="small" :title="t('labels.preview')">
           <template #header-extra>
             <div class="switch">
@@ -246,12 +201,12 @@ const kindLabel = (k: LabelKind) => t(`labels.kind.${k}` as never)
           <NAlert v-if="store.previewError" type="error" :show-icon="false">{{ store.previewError }}</NAlert>
           <NAlert v-for="(p, i) in problems" :key="i" :type="p.type" :show-icon="false" class="problem">{{ p.text }}</NAlert>
           <NText v-if="!store.preview" depth="3">{{ t('labels.previewEmpty') }}</NText>
-          <div v-else :class="['sheet', { outlines }]" data-testid="label-preview">
+          <div v-else class="sheet" data-testid="label-preview">
             <NText depth="3" class="size">
               {{ t('labels.size', { w: store.preview.label_w, h: store.preview.label_h, columns: store.preview.columns, n: store.preview.labels }) }}
             </NText>
-            <!-- Server-drawn SVG (labels/svg.py): every text is XML-escaped there. -->
-            <div v-for="(row, i) in store.preview.rows" :key="i" class="row" :style="mobile ? {} : { width: `${store.preview.row_w}mm` }" v-html="row" /><!-- eslint-disable-line vue/no-v-html -->
+            <!-- Server-drawn SVG rows as images: true size on the desktop, the width on a phone. -->
+            <img v-for="(src, i) in images" :key="i" :src="src" class="row" alt="" :style="mobile ? {} : { width: `${store.preview.row_w}mm` }" />
           </div>
         </NCard>
 
@@ -272,6 +227,50 @@ const kindLabel = (k: LabelKind) => t(`labels.kind.${k}` as never)
           </div>
         </NCard>
       </div>
+
+      <NCard size="small" :title="t('labels.add')">
+        <div :class="['add', { mobile }]">
+          <template v-if="store.kind !== 'location'">
+            <NSelect
+              :value="null"
+              :options="itemOptions"
+              :loading="searching"
+              filterable
+              remote
+              clearable
+              class="search"
+              :placeholder="t('labels.searchItem')"
+              data-testid="label-item-search"
+              @search="search"
+              @update:value="addItem"
+            />
+            <div v-if="store.kind === 'carton'" class="switch">
+              <NSwitch v-model:value="store.numberCartons" size="small" />
+              <NText>{{ t('labels.numberCartons') }}</NText>
+            </div>
+          </template>
+          <template v-else>
+            <NSelect :value="null" :options="locationOptions" filterable clearable class="search" :placeholder="t('labels.pickLocation')" @update:value="addLocation" />
+            <NSelect :value="null" :options="clusterOptions" clearable class="cluster" :placeholder="t('labels.pickCluster')" @update:value="addCluster" />
+            <NButton :disabled="!store.locations.length" @click="addAllLocations">{{ t('labels.allLocations', { n: store.locations.length }) }}</NButton>
+          </template>
+        </div>
+      </NCard>
+
+      <NEmpty v-if="!store.entries.length" :description="t(store.kind === 'location' ? 'labels.emptyLocations' : 'labels.emptyItems')" class="empty" />
+      <template v-else>
+        <div class="entries-head">
+          <NText depth="3">{{ t('labels.total', { n: store.total }) }}</NText>
+          <NButton size="small" quaternary @click="store.clear()">{{ t('labels.clear') }}</NButton>
+        </div>
+        <LabelEntries :entries="store.entries" :kind="store.kind" :mobile="mobile" :can-edit="canEditItems" @remove="store.remove" @edit="(sku: string) => (editing = sku)" />
+      </template>
+
+      <NCollapse v-if="store.currentLayout" class="settings">
+        <NCollapseItem :title="t('labels.settings.title')" name="settings">
+          <LabelSettings />
+        </NCollapseItem>
+      </NCollapse>
     </div>
 
     <NModal :show="zpl !== null" preset="card" :title="t('labels.showZpl')" class="zpl-modal" @update:show="(v: boolean) => !v && (zpl = null)">
@@ -286,6 +285,9 @@ const kindLabel = (k: LabelKind) => t(`labels.kind.${k}` as never)
 .page {
   max-width: calc(1400px * var(--oc-scale, 1));
 }
+.kinds {
+  margin-bottom: calc(8px * var(--oc-scale, 1));
+}
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -298,25 +300,40 @@ const kindLabel = (k: LabelKind) => t(`labels.kind.${k}` as never)
 .payload {
   width: calc(260px * var(--oc-scale, 1));
 }
-.cluster {
-  width: calc(200px * var(--oc-scale, 1));
-}
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: calc(16px * var(--oc-scale, 1));
-  align-items: start;
-  padding-top: calc(12px * var(--oc-scale, 1));
-}
-.columns.mobile {
-  grid-template-columns: minmax(0, 1fr);
-}
-.left,
-.right {
+.body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: calc(12px * var(--oc-scale, 1));
-  min-width: 0;
+  padding-top: calc(12px * var(--oc-scale, 1));
+}
+/* Preview and output side by side on the desktop, the output a narrow column. */
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(320px * var(--oc-scale, 1));
+  gap: calc(12px * var(--oc-scale, 1));
+  align-items: start;
+}
+.top.mobile {
+  grid-template-columns: minmax(0, 1fr);
+}
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8px * var(--oc-scale, 1));
+  align-items: center;
+}
+.add .search {
+  flex: 1 1 calc(320px * var(--oc-scale, 1));
+  max-width: calc(560px * var(--oc-scale, 1));
+}
+.add.mobile .search {
+  max-width: none;
+}
+.cluster {
+  width: calc(220px * var(--oc-scale, 1));
+}
+.add.mobile .cluster {
+  flex: 1 1 auto;
 }
 .entries-head {
   display: flex;
@@ -334,30 +351,23 @@ const kindLabel = (k: LabelKind) => t(`labels.kind.${k}` as never)
 .problem {
   margin-bottom: calc(6px * var(--oc-scale, 1));
 }
+/* A long job scrolls inside the preview, so Add and the list stay close below it. */
 .sheet {
   display: grid;
   gap: calc(6px * var(--oc-scale, 1));
-  overflow-x: auto;
+  max-height: 45vh;
+  overflow: auto;
 }
 .size {
   font-size: var(--oc-font-small);
 }
 /* True size on the desktop (the row's width in mm); the phone fits the width. */
 .row {
+  display: block;
   max-width: 100%;
+  height: auto;
   background: #fff; /* oc-allow-colour: label stock is white in both themes */
   box-shadow: 0 0 0 1px var(--oc-line);
-}
-.row :deep(svg) {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.sheet.outlines :deep(.oc-label-outline) {
-  stroke: var(--oc-line-strong);
-}
-.sheet.outlines :deep(.oc-element-outline) {
-  stroke: var(--oc-primary);
 }
 .copies {
   width: calc(170px * var(--oc-scale, 1));

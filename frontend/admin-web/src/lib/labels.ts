@@ -136,3 +136,16 @@ export function problemList(
   }
   return out
 }
+
+/**
+ * A server-drawn preview row as an image URL. Shown as `<img>`, never as markup in the page, so
+ * nothing inside it can run (semgrep avoid-v-html). Outlines are drawn with `stroke="none"`;
+ * `outlines` adds a style that shows them (label edges grey, elements blue).
+ */
+export function rowImage(svg: string, outlines = false): string {
+  const style = outlines
+    ? '<style>.oc-label-outline{stroke:#999}.oc-element-outline{stroke:#2080f0}</style>'
+    : ''
+  const body = style ? svg.replace(/(<svg\b[^>]*>)/, `$1${style}`) : svg
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(body)}`
+}

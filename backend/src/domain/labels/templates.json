@@ -479,7 +479,8 @@
           "bold": true,
           "unless": [
             "cluster"
-          ]
+          ],
+          "max_lines": 2
         },
         {
           "kind": "qr",

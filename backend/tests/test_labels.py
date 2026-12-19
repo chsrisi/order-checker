@@ -498,3 +498,13 @@ def test_item_qty_follows_the_name():
     assert len(ops[0]["desc"].lines) == 1 and len(ops[1]["desc"].lines) == 2
     assert ops[0]["qty"].y < ops[1]["qty"].y
     assert ops[0]["qty"].size > ops[0]["sku"].size and not ops[0]["sku"].bold
+
+
+def test_a_long_unnamed_location_code_wraps_instead_of_being_cut():
+    cfg = config.load()
+    built = layout.build(
+        cfg.layout("location_small"), cfg.type("location"), {"location": "GUDANG-BELAKANG-RAK-07"}
+    )
+    op = next(o for o in built.ops if isinstance(o, layout.TextOp))
+    assert [line.text for line in op.lines] == ["GUDANG-BELA", "KANG-RAK-07"]
+    assert not built.warnings

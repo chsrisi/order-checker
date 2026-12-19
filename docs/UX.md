@@ -390,19 +390,21 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
 - **Warehouse → Import** (admins and dev): upload an Excel file, always a dry run first, then
   apply; seeding outside development needs a typed confirmation.
 - **Warehouse → Labels** (`/warehouse/labels`, `labels.print`: admins and dev; step 22):
-  item, carton and location labels. Header: kind (*Item*, *Carton*, *Location*), layout, code
-  content (default, a preset such as the Access format, or an own format) and the printing state
-  (*Printing off*, *Test printing*, *Printers ready*). Left: *Add* (item search as everywhere;
-  locations one by one, a whole cluster or all), the job's lines with their label count and the
-  values typed for them (empty = the item's own), *Edit item* (also on Stock's item card, with `warehouse.import`; the eight label fields; a saved
-  field is marked *console's* and can be handed back to the import), carton numbering (*carton n
-  of m*), and a closed *Layout settings* section that edits a copy of the layout and stock for
-  this page only (*Download JSON* to commit it). Right: the preview, drawn by the server at true
-  size (a row of labels as wide as the roll, in mm), *Outlines* off by default, errors and
-  warnings per line (a refused code, cut text); then *Print* with copies (off while
-  `LABEL_PRINT` is off or the preview has an error), *Download PDF*, *Show ZPL* and the queues'
-  state. Phone: one column, lines as cards, the preview fits the width. Checked at both widths
-  (2026-12-13, local backend with test data).
+  item, carton and location labels. Header: the kind as tabs (*Item*, *Carton*, *Location*),
+  then the layout, the code content (default, a preset such as the Access format, or an own
+  format) and the printing state (*Printing off*, *Test printing*, *Printers ready*). Top, within
+  reach: the preview, drawn by the server at true size (each row an image as wide as the roll, in
+  mm; a long job scrolls inside it), *Outlines* off by default, errors and warnings per line (a
+  refused code, cut text); beside it *Output*: *Print* with copies (off while `LABEL_PRINT` is
+  off or the preview has an error), *Download PDF*, *Show ZPL* and the queues' state. Below:
+  *Add* (item search as everywhere; locations one by one, a whole cluster or all; carton
+  numbering, *carton n of m*), then the job's lines in a full-width table (label count, the
+  values typed for them, empty = the item's own; *Edit item*, also on Stock's item card, with
+  `warehouse.import`: the eight label fields, a saved field marked *console's* and can be handed
+  back to the import), then a closed *Layout settings* section that edits a copy of the layout
+  and stock for this page only (*Download JSON* to commit it). Phone: one column in the same
+  order, lines as cards, the preview fits the width. Checked at both widths (2026-12-19, mock
+  backend with test data).
 - **Dev → Accounts** (admin accounts), **Marketplaces** (was *Shopee*, `/dev/shopee` still
   leads there; one password unlock for both connections, a window that keeps edits when it
   ends). Every marketplace is one card in the same layout (`MarketplaceConnectionCard`), top to
