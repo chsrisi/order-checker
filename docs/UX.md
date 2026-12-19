@@ -37,6 +37,12 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   (approve a device, log one out).
 - **One way to refresh: live data.** Lists follow the WebSocket events; no refresh buttons except
   where the server work is explicit (Sync orders).
+- **Mobile trays fill the whole screen** (2026-12-19): on a phone (console below 768 px, the
+  scanner app always) a tray (an item, a location, an order opened from a list) covers the
+  whole view: no strip of the page, its toolbar or its search left above it. It has a close
+  button (✕) at its top and no larger/smaller switch. In the scanner app it stays non-modal: a
+  scan still goes to the field underneath and replaces it; Back closes it. In the console, Stock
+  & finder's tray and the item and order drawers follow it.
 
 ### 1.2 Scanner app
 
@@ -66,7 +72,9 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   A page is checked at 390 px and at desktop width before it is done.
 - **Size** (T19.4; CONSOLE_COMPACT_DELTA rounds 1 and 3): everything (text, controls, menu,
   top bar, padding) is drawn at one factor, chosen per browser in the account menu like the theme:
-  **Small** (80 %, default), **Medium** (90 %) or **Large** (100 %, the console's size before). The same sizes on both widths.
+  **Small** (80 %, the default on a desktop), **Medium** (90 %, the default on a phone: below
+  768 px when the console loads) or **Large** (100 %, the console's size before). A size chosen
+  in the menu is kept per browser and wins over either default.
   Built from `lib/tokens.ts`: Naive UI's sizes scaled through `themeOverrides`, ours as CSS
   variables (`--oc-bar-h`, `--oc-pad`, `--oc-font`, `--oc-font-note`, …). A page sets no fixed
   pixel sizes of its own: it uses the variables, or `calc(13px * var(--oc-scale, 1))`; media
@@ -181,8 +189,9 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 ### 2.7 Finder
 
 - One scan/search field. Results show each item's locations. A search with **one result**, or a
-  tap, opens the **tray**: a panel at the bottom (half the screen, *Perbesar* to 80 %, ✕), not a
-  modal, so a new scan goes to the field and replaces it. The tray survives leaving the Finder.
+  tap, opens the **tray**: the whole screen with ✕ (the mobile tray rule, §1.1; 3.1.1, before:
+  half the screen with *Perbesar*), not a modal, so a new scan goes to the field and replaces
+  it; Back closes it. The tray survives leaving the Finder.
 - **Tray content** (live): each location with its quantity, most first; stock without a location;
   the total. No stock: *Stok belum dicatat* and **Catat lokasi** (a Count locked to the item,
   inside the Finder). An assembled item without stock lists its parts (*Dirakit dari*), each
@@ -362,10 +371,12 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
     location list and the table's filter. The sidebar ✕, the same cluster again or the filter's
     × clear both; an item opened from the filtered table keeps the filter, and its ✕ goes back
     to the location list. Clearing a selection keeps the map on the floor it showed.
-  - **Phone (below 768 px):** the toolbar sticks under the app bar while the cards scroll; the
-    head sits under the toolbar and the map opens inline; the
-    tray is a non-modal bottom panel (half height, *Perbesar* to 80 %, ✕) that collapses the
-    map while large. Items opened from To record and Changes keep the full-width drawer.
+  - **Phone (below 768 px):** with no tray open, the toolbar and the map (head, and the drawing
+    when open, at most a third of the screen) stick under the app bar while the cards scroll.
+    A selection opens the tray over the whole screen (§1.1, mobile trays; console 0.4.1): the
+    item card with its ✕ and the map right under its location lines, or a location's items with
+    the map under them. No size switch. Items opened from To record and Changes keep the
+    full-width drawer.
   - No *Catat lokasi*, no parts of assembled items (TODO.md §7), no trial events.
 
 ### 3.7 Settings, Import and Dev

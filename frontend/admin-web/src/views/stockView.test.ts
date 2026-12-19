@@ -388,31 +388,38 @@ describe('Stock & finder tray, fallbacks', () => {
 describe('Stock & finder tray, phone', () => {
   beforeEach(() => width(true))
 
-  it('the head sits above the cards; an item opens the bottom panel, not the sidebar or a drawer', async () => {
+  it('no tray: the map is pinned with the toolbar above the cards', async () => {
     await mount()
-    expect(q('[data-testid="map-head"]')).not.toBeNull()
+    const pin = q('[data-testid="stock-pin"]')!
+    expect(pin.querySelector('[data-testid="stock-toolbar"]')).not.toBeNull()
+    expect(pin.querySelector('[data-testid="map-head"]')).not.toBeNull()
     expect(q('[data-testid="tray-side"]')).toBeNull()
+  })
+
+  it('an item opens a full-screen tray: the card with its ✕, then the map under the locations', async () => {
+    await mount()
     const { useFinderTray } = await import('../stores/finderTray')
     useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
     await settle()
-    expect(q('[data-testid="tray-panel"]')).not.toBeNull()
+    const panel = q('[data-testid="tray-panel"]')!
+    expect(panel.className).toContain('tray-full')
     expect(q('[data-testid="tray-side"]')).toBeNull()
-    expect(q('[data-testid="floor-map"]')).not.toBeNull() // half-height panel: the map stays
-  })
-
-  it('the larger panel collapses the map without making it a manual choice', async () => {
-    await mount()
-    const { useFinderTray } = await import('../stores/finderTray')
-    const tray = useFinderTray(pinia)
-    tray.select({ kind: 'item', sku: 'A1' })
+    // one map, inside the tray, right under the location lines (before *Needed by*)
+    expect(host.querySelectorAll('[data-testid="finder-map"]')).toHaveLength(1)
+    const card = panel.firstElementChild!
+    const map = panel.querySelector('[data-testid="finder-map"]')!
+    const sections = [...card.querySelectorAll(':scope > section:not([data-testid="finder-map"])')]
+    const after = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(after(sections[0]!, map)).toBe(true) // the locations
+    expect(after(map, sections[1]!)).toBe(true) // needed by
+    expect(panel.querySelector('[data-testid="floor-map"]')).not.toBeNull()
+    // no size switch: the tray is always the whole screen
+    expect(q('[data-testid="panel-size"]')).toBeNull()
+    expect(panel.textContent).not.toMatch(/Larger|Perbesar/)
+    // its ✕ closes it and the pinned map comes back
+    ;(card.querySelector('button[aria-label]') as HTMLElement).click()
     await settle()
-    q('[data-testid="panel-size"]')!.click()
-    await settle()
-    expect(q('[data-testid="tray-panel"]')!.className).toContain('large')
-    expect(q('[data-testid="floor-map"]')).toBeNull()
-    expect(tray.manuallyCollapsed).toBe(false)
-    tray.select({ kind: 'item', sku: 'B1' }) // a new pick under the large panel
-    await settle()
-    expect(q('[data-testid="floor-map"]')).toBeNull()
+    expect(q('[data-testid="tray-panel"]')).toBeNull()
+    expect(q('[data-testid="stock-pin"] [data-testid="map-head"]')).not.toBeNull()
   })
 })

@@ -1259,8 +1259,9 @@ Hosting & Deployment".
   and underscores read as spaces; the card tags such orders *Instant / same day* and shows the
   delivery option after the courier. The Sync button says *Sync orders* and calls
   `POST /admin/orders/sync` (T19.1, §7.1). TikTok Shop's mark is black, white in the dark theme.
-- **Size** (T19.4, P-287, P-293): `lib/size.ts` holds the choice (Small 80 % (default), Medium
-  90 %, Large 100 %; `localStorage` `oc.console.size`, the default not stored), like `lib/theme.ts`.
+- **Size** (T19.4, P-287, P-293): `lib/size.ts` holds the choice (Small 80 %, Medium 90 %,
+  Large 100 %; `localStorage` `oc.console.size`, the default not stored). The default is Medium
+  on a phone (below 768 px when the console loads, `defaultSize()`) and Small otherwise, like `lib/theme.ts`.
   `lib/tokens.ts` builds Naive UI's `themeOverrides` from it (every component's `self()`
   variables that are pixel lengths, times the factor; colours and corner radii untouched, so one
   set serves both themes; text to 0.1 px, other lengths to whole pixels) and the console's CSS

@@ -220,7 +220,8 @@ deletes the key: the device then registers as a new `pending` device.
   Device info with Log out) and the scaffold screens copied from v1.
 - Finder (T13.4, V2_UX §3.2): `ops/FinderLogic.kt` (pure: an item's locations and quantities
   from the stock snapshot, the parts of an assembled item, bin lookup) and
-  `ui/ops/FinderScreen.kt` (results, the tray panel, *Catat lokasi* as a `GuidedStockFlow`
+  `ui/ops/FinderScreen.kt` (results, the full-screen tray (a popup that never takes focus, so
+  the scan field keeps the scanner's keys; Back closes it), *Catat lokasi* as a `GuidedStockFlow`
   Count with `StockLock(task = false)`). The tray state lives in `OpsController.tray`; an
   assembled item's parts come from `OpsRepository.itemParts` (`GET /v2/items/{sku}/parts`).
 - Warehouse map and labels (T13.8): `ops/WarehouseLayout.kt` (the `/v2/layout` model,

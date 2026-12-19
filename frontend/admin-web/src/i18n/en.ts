@@ -461,8 +461,6 @@ export const en: Dict = {
   'finder.map.reset': "Reset zoom",
   'finder.map.zoomIn': "Zoom in",
   'finder.map.zoomOut': "Zoom out",
-  'finder.panel.collapse': "Smaller",
-  'finder.panel.expand': "Larger",
   'item.barcode': "Barcode {code}",
   'item.lastChanges': "Last changes",
   'item.locations': "Locations",

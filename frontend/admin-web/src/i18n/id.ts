@@ -467,8 +467,6 @@ export const id = {
   'finder.map.reset': "Atur ulang zoom",
   'finder.map.zoomIn': "Perbesar peta",
   'finder.map.zoomOut': "Perkecil peta",
-  'finder.panel.collapse': "Perkecil",
-  'finder.panel.expand': "Perbesar",
   'item.barcode': "Barcode {code}",
   'item.lastChanges': "Perubahan terakhir",
   'item.locations': "Lokasi",

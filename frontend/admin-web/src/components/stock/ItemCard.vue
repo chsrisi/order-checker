@@ -45,6 +45,8 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
       </div>
       <div class="row total"><span>{{ t('item.total') }}</span><strong>{{ item.total }}</strong></div>
     </section>
+    <!-- The phone tray puts the map here, right under the location lines. -->
+    <slot name="after-locations" />
 
     <section>
       <h4>{{ t('item.neededBy', { n: needs.length, count: needs.length }) }}</h4>

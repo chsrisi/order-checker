@@ -44,11 +44,6 @@ export const useFinderTray = defineStore('finderTray', () => {
     manuallyCollapsed.value = !open.value
   }
 
-  /** The bottom panel at 80 % hides the map (P-267); not a manual choice. */
-  function collapseForPanel() {
-    open.value = false
-  }
-
   const hasSelection = computed(() => selection.value !== null)
-  return { selection, open, manuallyCollapsed, mapEnabled, hasSelection, loadMeta, select, toggle, collapseForPanel }
+  return { selection, open, manuallyCollapsed, mapEnabled, hasSelection, loadMeta, select, toggle }
 })
