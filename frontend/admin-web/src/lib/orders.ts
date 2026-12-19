@@ -331,6 +331,9 @@ export function groupByStatus(orders: Order[], packed: Set<string> = new Set()):
     }))
 }
 
+/** Left the shop, a return included: History holds these, closed or not (backend `LEFT_ORDER_STATUSES`). */
+export const LEFT_STATUSES: readonly string[] = ['SHIPPED', 'TO_CONFIRM_RECEIVE', 'COMPLETED', 'TO_RETURN']
+
 /** The Shopee statuses with an agreed label (V2_LOCALIZATION_DELTA LQ6, LQ10). */
 export const KNOWN_STATUSES = [
   'READY_TO_SHIP',

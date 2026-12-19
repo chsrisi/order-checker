@@ -89,6 +89,9 @@ T21.5 (the old "shopee" order names) is left, pinned at the top of TODO.md. New 
   needs both layouts (below 768 px: cards and stacked controls, not a squeezed table) and is
   checked at both widths before it is done (`docs/UX.md` §1.3). A page or tab with a list freezes
   its header, footer and table header row (`components/FrozenPage.vue`, `docs/UX.md` §1.3).
+- When a console change is ready, keep a mock running for the maintainer to check (a local
+  backend on a throwaway seeded database, `scripts.seed_dev`, with the console's Vite dev server
+  in front of it) and give its URL and login. Stop it only when they are done with it.
 - Every Android screen is checked at the MT67's size (480×800 at 240 dpi, an AVD with
   `hw.mainKeys=no`; `docs/TESTING.md`) before it is done.
 - Every fix comes with a test that fails without it. Stock logic is tested in both

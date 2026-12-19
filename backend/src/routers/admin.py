@@ -639,10 +639,12 @@ def get_unrecorded_parts(
 @router.get(
     "/history/orders",
     response_model=List[ShopeeOrderResponse],
-    summary="Get completed order history",
+    summary="Get shipped and completed order history",
     description=(
-        "Returns only orders marked complete by outbound period closure. Optional filters: "
-        "completion (close) time range, day range, `q` over order SN, worker, "
+        "History orders: orders that left (`SHIPPED`, `TO_CONFIRM_RECEIVE`, `COMPLETED`, "
+        "`TO_RETURN`) and orders a close completed, newest first by close time, else by ship-by "
+        "time. One that left without a close has `done: false`. Optional "
+        "filters: completion (close) time range, day range, `q` over order SN, worker, "
         "tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, "
         "`tokopedia`, `tiktok_shop`)."
     ),
@@ -678,7 +680,9 @@ def get_orders_history(
     summary="List history days",
     description=(
         "One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made "
-        "that day, the completed orders they belong to, and the scans' tags. Optional day range, "
+        "that day, the History orders of that day (`orders_done`: those of its scans, and those "
+        "with no scan on the day they were done, else their ship-by day; `orders_unscanned` of "
+        "them had no scan), and the scans' tags. Optional day range, "
         "and `q`: only days holding a scan or an order that matches (same fields as the two "
         "history lists)."
     ),
@@ -706,7 +710,7 @@ def get_day_history(
     "/history/days/{day}",
     response_model=AdminDayDetailResponse,
     summary="Get one history day",
-    description="All closed scans made on one business day and the completed orders of that day.",
+    description="All closed scans made on one business day and the History orders of that day.",
     responses={403: {"description": "Admin scope required"}},
 )
 def get_day(day: date, _admin: User = Depends(require_admin)):

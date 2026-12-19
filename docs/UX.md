@@ -264,7 +264,7 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
 - **Marketplace** (T18.9): every order card, paired row and history row carries a small outlined
   mark in the marketplace's colour (Shopee orange, Tokopedia green, TikTok Shop black, white in
   the dark theme (T19.1); an unfamiliar one in grey, as it came). The marketplace filter appears beside the courier filter once the ongoing orders come
-  from two marketplaces; History → Orders done has its own (scans and days have no marketplace).
+  from two marketplaces (History has none since it shows only days).
   An instant or same-day order shows an *Instant / same day* tag: the delivery option says so
   (Tokopedia's "Instant", "Same day economy", "Same-day delivery", "Same Day 8 hours"), or the
   courier name does (Shopee's "SPX Instant", "Anteraja Sameday"); hyphens count as spaces. The
@@ -296,9 +296,15 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
   Hand-ticks live in this browser only.
 - **Close:** the button names its scope (*Close all N scans…*, *… "tag"…*, *Close N selected…*);
   the review is frozen when it opens and lists scans per tag and the orders that become done.
-- **History:** *By day* · *By close* · *Orders done* · *Closed scans*, one server-side search
-  (from 2 characters, `/` focuses, Esc clears), a date range, *Load more*; an exact SN, tracking
-  number or label answers "did it leave?".
+- **History:** *By day* only (the *Orders* and *Closed scans* views went in 2.1.0), one
+  server-side search (from 2 characters, `/` focuses, Esc clears), a date range, *Load more*; an
+  exact SN, tracking number or label answers "did it leave?". A day lists every order that left
+  (shipped, to confirm, completed, to return) and every order a close completed, next to that
+  day's scans. Operations scan every order, so an order with no scan is tagged *Not scanned* and
+  the day header counts them (*⚠ N not scanned*); one that left unscanned sits on its ship-by
+  day. An order row opens its drawer (side panel on desktop, full width on a phone):
+  marketplace, status, SKU progress, worker, courier, buyer, times, each item with *picked /
+  ordered* (the line tags of the order card), its packages and notes.
 - *Sync orders* on demand (`POST /admin/orders/sync`, T19.1): TikTok Shop / Tokopedia (unless its
   sync is off, running, or ran less than 30 s ago), then Shopee with a refresh. The message says
   what each did, e.g. *Shopee synced · TikTok Shop / Tokopedia synced less than 30 seconds ago*: green when

@@ -1836,7 +1836,18 @@ class AdminDayResponse(BaseModel):
 
     day: date
     outbound: int = Field(ge=0, description="Scans closed.")
-    orders_done: int = Field(ge=0, description="Completed orders with a scan of that day.")
+    orders_done: int = Field(
+        ge=0,
+        description="History orders of that day: completed by a close, or left (shipped, to "
+        "confirm, completed, to return) without one. The name is kept from when only completed "
+        "orders counted.",
+    )
+    orders_unscanned: int = Field(
+        0,
+        ge=0,
+        description="Of those, orders with no closed scan: on the day they were done, else on "
+        "their ship-by day.",
+    )
     tags: List[str] = Field(description="Distinct tags of the closed scans.")
 
 

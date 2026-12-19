@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import Annotated
 
+import asyncio
+
 from fastapi import APIRouter, Depends, Path
 
 from ..dependencies import require_admin
@@ -14,9 +16,10 @@ from ..models import (
     OrderHolderResponse,
     OrderReassignRequest,
     OrderSyncResponse,
+    PickItemEntryResponse,
     User,
 )
-from ..services import shopee_service
+from ..services import queries, shopee_service
 from ..services.tiktok import sync as tiktok_sync
 from .old_names import old_names
 
@@ -94,6 +97,24 @@ async def sync_orders(current_user: User = Depends(require_admin)):
             raise
         return OrderSyncResponse(shopee="failed", shopee_error=exc.code, tiktok=tiktok)
     return OrderSyncResponse(shopee="ok", tiktok=tiktok, orders=orders)
+
+
+@sync_router.get(
+    "/orders/{order_sn}/picks",
+    response_model=list[PickItemEntryResponse],
+    summary="What was picked for an order",
+    description=(
+        "Every pick of one order, ongoing or done, by SKU, as the `pick_item_entries_update` "
+        "frame sends them. The console's History order drawer sets them against the order's "
+        "`item_list` (picked / required per item)."
+    ),
+    responses={**ADMIN, **NOT_FOUND},
+)
+async def order_picks(order_sn: OrderSn, current_user: User = Depends(require_admin)):
+    entries = await asyncio.to_thread(queries.order_pick_entries, order_sn)
+    if entries is None:
+        raise CodedHTTPException(404, "Order not found", code="order_not_found")
+    return await asyncio.to_thread(queries.pick_entry_responses, entries)
 
 
 old_orders_router = old_names(orders_router, "/orders", "/shopee/orders")

@@ -20,11 +20,17 @@ from typing import List, NamedTuple, Optional
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
-from ...models import PickItemEntry, PickStockAllocation, MarketplaceOrder, StocksLog
+from ...models import (
+    MarketplaceOrder,
+    PickItemEntry,
+    PickItemEntryResponse,
+    PickStockAllocation,
+    StocksLog,
+)
 from .engine import get_db
 from .orders import ACTIVE_ORDER_STATUSES
 from .stocks import deduct_for_pick, restore_pick_quantity
-from .warehouse import resolve_barcode_to_item
+from .warehouse import item_names_for, resolve_barcode_to_item
 
 logger = logging.getLogger("backend.services.queries.pick_items")
 
@@ -71,6 +77,39 @@ def get_pie_data(
         return list(db.execute(query).scalars().all())
     with get_db() as db_session:
         return list(db_session.execute(query).scalars().all())
+
+
+def pick_entry_responses(entries: List[PickItemEntry]) -> List[PickItemEntryResponse]:
+    """Order picks as the ``pick_item_entries_update`` frame sends them, with item names."""
+    names = item_names_for(e.sku for e in entries)
+    return [
+        PickItemEntryResponse(
+            id=entry.id,
+            sku=entry.sku or "",
+            qty=entry.qty or 0,
+            order_sn=entry.order_sn,
+            timestamp=entry.timestamp,
+            owner_user=entry.owner_user,  # ty: ignore[invalid-argument-type]  # NOT_TASK: only task picks have no owner (ck_pick_item_entries_owner)
+            item_name=names.get(entry.sku or ""),
+        )
+        for entry in entries
+    ]
+
+
+def order_pick_entries(order_sn: str) -> Optional[List[PickItemEntry]]:
+    """Every pick of one order, done or not, by SKU; ``None`` when there is no such order."""
+    with get_db() as db:
+        if db.get(MarketplaceOrder, order_sn) is None:
+            return None
+        return list(
+            db.execute(
+                select(PickItemEntry)
+                .filter(PickItemEntry.order_sn == order_sn, NOT_TASK)
+                .order_by(PickItemEntry.sku, PickItemEntry.id)
+            )
+            .scalars()
+            .all()
+        )
 
 
 def _lock_claimed_order(db: Session, order_sn: str, username: str) -> str:

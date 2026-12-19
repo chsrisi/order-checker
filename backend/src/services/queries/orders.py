@@ -88,7 +88,9 @@ def get_all_shopee_order_data() -> List[MarketplaceOrder]:
 def get_shopee_orders_history(
     limit: Optional[int] = None, offset: int = 0, f: HistoryFilter = NO_FILTER
 ) -> tuple[List[MarketplaceOrder], int]:
-    """Completed orders, most recently completed first, one page at a time (T5.2).
+    """History orders, one page at a time (T5.2): orders that left, and orders a close
+    completed (``history.in_history``). Newest first by close time, else
+    (shipped, never closed) by ship-by time.
 
     ``f`` narrows by completion (close) time and search on the server (Delta 9, Q40).
     """
@@ -101,8 +103,7 @@ def get_shopee_orders_history(
             select(MarketplaceOrder)
             .filter(*conditions)
             .order_by(
-                MarketplaceOrder.done_at.desc().nulls_last(),
-                MarketplaceOrder.ship_by.desc(),
+                func.coalesce(MarketplaceOrder.done_at, MarketplaceOrder.ship_by).desc(),
                 MarketplaceOrder.order_sn,
             )
             .offset(offset)

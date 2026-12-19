@@ -1032,8 +1032,12 @@ user deletion/reset uses code 1008. A failed send drops that socket.
   `queries/csv_export.py`. The console saves them through a Blob URL and a hidden
   `<a download>`.
 - `GET /admin/history/outbound`, `/admin/history/orders`: `limit` 1–2000 (default
-  500), `offset`; total in `X-Total-Count`; the body stays a list. Order history is sorted
-  `done_at DESC NULLS LAST, ship_by DESC, order_sn`.
+  500), `offset`; total in `X-Total-Count`; the body stays a list. The console no longer
+  calls them (2.1.0: History shows days only). History orders (`history.in_history`) are every
+  order a close completed (`done`), whatever its status, and every order that left
+  (`LEFT_ORDER_STATUSES`: `SHIPPED`, `TO_CONFIRM_RECEIVE`, `COMPLETED`, `TO_RETURN`) even if no
+  close completed it (`done: false`). Sorted `COALESCE(done_at, ship_by) DESC, order_sn`. The
+  auto-close still uses `SHIPPED_ORDER_STATUSES` (no `TO_RETURN`).
   Optional server-side filters (`queries/history.py`, V2_DELTA D9): `closed_from`/`closed_to`
   on the close time (`closed_at` / `done_at`, inclusive), `day_from`/`day_to` on business days, and
   `q` (ILIKE with `%`/`_` escaped) over label, worker and tags, or SN, worker, tracking number,
@@ -1041,8 +1045,11 @@ user deletion/reset uses code 1008. A failed send drops that socket.
   `RECIPIENT_RETENTION_DAYS`). Orders only: `platform` keeps one marketplace's orders (T18.9;
   `HistoryFilter.platform`); scans and days have no marketplace.
 - `GET /admin/history/days` and `/days/{day}` (V2_ORDERS_DELTA C2, R4.2): one row per business
-  day, and all of one day unpaged. A closed scan belongs to the day it was **made**; a done order
-  is on every day one of its closed scans was made, or on the day it was done when it has none.
+  day, and all of one day unpaged. A closed scan belongs to the day it was **made**; a History
+  order is on every day one of its closed scans was made; with none, on the day it was done, else
+  on its ship-by day (`_order_days`). `orders_done` counts a day's History orders (the name is
+  older than the change), `orders_unscanned` those of them with no closed scan; the console flags
+  them, since operations scan every order. The lookup's `day` covers an order that left unclosed.
   A past day can grow when its scans close later. With `q`, only days holding a matching scan or
   order are listed, with their full counts.
 - `GET /admin/stock-changes` (`queries/stock_changes.py`, T7.13): `stocks_log` newest first,
@@ -1059,6 +1066,9 @@ user deletion/reset uses code 1008. A failed send drops that socket.
   V2_STOCK_DELTA MQ9; `test_stock_coverage_pg.py` checks it against the payload code on the dev
   seed. A BOM cycle ends the expansion (the payload code instead keeps the repeated item as a
   part).
+- `GET /admin/orders/{order_sn}/picks` (`queries.order_pick_entries`): every pick of one order,
+  ongoing or done, by SKU, shaped like the `pick_item_entries_update` frame (with item names);
+  404 `order_not_found`. The History order drawer sets them against `item_list`.
 - `GET /admin/lookup?label=` (`queries/history.lookup_label`): orders whose SN or a tracking
   number equals the label and the scans of it, open or closed; trimmed, then exact, at
   most 10 orders and 20 scans, and the History `day` it left on. The console's History answers "did it leave?" from it.
@@ -1244,7 +1254,7 @@ Hosting & Deployment".
   `MarketplaceMark.vue` names an order's `platform` (`lib/orders.marketplaceName`: Shopee,
   Tokopedia, TikTok Shop, else as it came) on cards, paired rows, History and day groups. The
   marketplace filter (`ordersBoard.platform`) shows once the ongoing orders span two
-  marketplaces; History → Orders done sends its own as `platform`. `isInstant` reads
+  marketplaces. History has no marketplace filter since 2.1.0 (days only). `isInstant` reads
   `delivery_option`, then `shipping_carrier`, for "instant", "same day" or "sameday", hyphens
   and underscores read as spaces; the card tags such orders *Instant / same day* and shows the
   delivery option after the courier. The Sync button says *Sync orders* and calls

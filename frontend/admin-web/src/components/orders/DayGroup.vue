@@ -6,17 +6,20 @@ import MarketplaceMark from './MarketplaceMark.vue'
 import { api, type Schemas } from '../../api'
 import { formatDay, formatShort } from '../../lib/time'
 import { dayPairs, matchingPairs } from '../../lib/history'
-import { pickupCode } from '../../lib/orders'
+import { pickupCode, statusLabel, type Order } from '../../lib/orders'
 import { t } from '../../i18n'
 import { errorText } from '../../lib/errors'
 import WorkerDot from '../WorkerDot.vue'
 
 /**
- * One business day in History (V2_ORDERS_DELTA C2): each completed order next to the scans of
- * that day, whenever they were closed, then the scans that matched no order. While searching it opens by itself and shows
+ * One business day in History (V2_ORDERS_DELTA C2): each order of the day next to the scans of
+ * that day, whenever they were closed, then the scans that matched no order. An order with no
+ * scan (left unscanned, or closed without one) is flagged: operations scan every order. A row
+ * opens the order's drawer. While searching it opens by itself and shows
  * only the matching pairs; collapsing it is remembered until the query changes.
  */
 const props = defineProps<{ day: Schemas['AdminDayResponse']; q?: string }>()
+const emit = defineEmits<{ open: [order: Order] }>()
 
 const manual = ref<boolean | null>(null)
 const showAll = ref(false)
@@ -70,6 +73,7 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
       <span class="counts">
         <NText>{{ t('day.scans', { n: day.outbound, count: day.outbound }) }}</NText>
         <NText depth="3">{{ t('day.ordersDone', { n: day.orders_done, count: day.orders_done }) }}</NText>
+        <NTag v-if="day.orders_unscanned" size="small" type="warning" :bordered="false" data-test="day-unscanned">{{ t('day.unscanned', { n: day.orders_unscanned, count: day.orders_unscanned }) }}</NTag>
       </span>
       <span class="tags"><NTag v-for="tag in day.tags" :key="tag" size="small" round><HighlightText :text="tag" :q="q" /></NTag></span>
       <NTag v-if="q && detail && !loading" size="small" type="success" :bordered="false">{{ t('day.matches', { n: matches, count: matches }) }}</NTag>
@@ -79,11 +83,22 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
       <NText v-else-if="error" type="error">{{ error }}</NText>
       <template v-else>
         <div class="pair head-row"><span>{{ t('day.col.order') }}</span><span>{{ t('day.col.scan') }}</span></div>
-        <div v-for="r in shown.rows" :key="r.order.order_sn" class="pair">
+        <div
+          v-for="r in shown.rows"
+          :key="r.order.order_sn"
+          class="pair order"
+          role="button"
+          tabindex="0"
+          :aria-label="t('history.order.open', { sn: r.order.order_sn })"
+          data-test="day-order-row"
+          @click="emit('open', r.order)"
+          @keyup.enter="emit('open', r.order)"
+        >
           <div>
             <span class="mono"><HighlightText :text="r.order.order_sn" :q="q" /></span>
             <NText v-if="pickupCode(r.order)" type="error"> · <HighlightText :text="pickupCode(r.order)" :q="q" /></NText>
             <MarketplaceMark :platform="r.order.platform" class="row-mark" />
+            <NTag v-if="!r.scans.length" size="small" type="warning" :bordered="false" class="row-mark" data-test="not-scanned">{{ t('day.notScanned') }}</NTag>
             <NText depth="3" class="meta" tag="div">
               <HighlightText :text="r.order.shipping_carrier ?? '—'" :q="q" /> · <WorkerDot :name="r.order.owner_user" /><HighlightText :text="r.order.owner_user ?? t('history.unclaimed')" :q="q" /> ·
               <HighlightText :text="r.order.recipient_address?.name ?? '—'" :q="q" />
@@ -95,7 +110,10 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
               <NTag v-for="tag in s.tags" :key="tag" size="small" round style="margin-left: 6px"><HighlightText :text="tag" :q="q" /></NTag>
               <NText depth="3" class="meta" tag="div"><WorkerDot :name="s.owner_user" /><HighlightText :text="s.owner_user ?? '—'" :q="q" />{{ t('history.scannedClosed', { scanned: formatShort(s.created_at), closed: formatShort(s.closed_at) }) }}</NText>
             </div>
-            <NText v-if="!r.scans.length" depth="3" class="meta">{{ t('day.noScan', { at: formatShort(r.order.done_at) }) }}</NText>
+            <template v-if="!r.scans.length">
+              <NText v-if="r.order.done" depth="3" class="meta">{{ t('day.noScan', { at: formatShort(r.order.done_at) }) }}</NText>
+              <NText v-else depth="3" class="meta" data-test="left-unscanned">{{ t('day.leftUnscanned', { status: statusLabel(r.order.status), date: formatShort(r.order.ship_by) }) }}</NText>
+            </template>
           </div>
         </div>
         <template v-if="shown.strays.length">
@@ -164,6 +182,13 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
   padding: 6px 0;
   border-bottom: 1px solid rgba(128, 128, 128, 0.15);
   font-size: calc(13px * var(--oc-scale, 1));
+}
+.order {
+  cursor: pointer;
+}
+.order:hover,
+.order:focus-visible {
+  background: rgba(128, 128, 128, 0.08);
 }
 .head-row {
   font-weight: 600;

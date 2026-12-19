@@ -441,7 +441,7 @@ export interface paths {
         };
         /**
          * List history days
-         * @description One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made that day, the completed orders they belong to, and the scans' tags. Optional day range, and `q`: only days holding a scan or an order that matches (same fields as the two history lists).
+         * @description One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made that day, the History orders of that day (`orders_done`: those of its scans, and those with no scan on the day they were done, else their ship-by day; `orders_unscanned` of them had no scan), and the scans' tags. Optional day range, and `q`: only days holding a scan or an order that matches (same fields as the two history lists).
          */
         get: operations["get_day_history_admin_history_days_get"];
         put?: never;
@@ -461,7 +461,7 @@ export interface paths {
         };
         /**
          * Get one history day
-         * @description All closed scans made on one business day and the completed orders of that day.
+         * @description All closed scans made on one business day and the History orders of that day.
          */
         get: operations["get_day_admin_history_days__day__get"];
         put?: never;
@@ -480,8 +480,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get completed order history
-         * @description Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).
+         * Get shipped and completed order history
+         * @description History orders: orders that left (`SHIPPED`, `TO_CONFIRM_RECEIVE`, `COMPLETED`, `TO_RETURN`) and orders a close completed, newest first by close time, else by ship-by time. One that left without a close has `done: false`. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).
          */
         get: operations["get_orders_history_admin_history_orders_get"];
         put?: never;
@@ -747,6 +747,26 @@ export interface paths {
          * @description The console's *Sync orders*: runs the TikTok Shop / Tokopedia sync (unless it is off, already running, or a run finished in the last 30 seconds), then the Shopee sync with `refresh` (as `GET /orders?refresh=true`), and says what each did. A Shopee failure is reported in the answer (`shopee: failed` and its code), not as an error status, so the TikTok outcome still reaches the console; `orders` is then empty.
          */
         post: operations["sync_orders_admin_orders_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{order_sn}/picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What was picked for an order
+         * @description Every pick of one order, ongoing or done, by SKU, as the `pick_item_entries_update` frame sends them. The console's History order drawer sets them against the order's `item_list` (picked / required per item).
+         */
+        get: operations["order_picks_admin_orders__order_sn__picks_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1517,9 +1537,15 @@ export interface components {
             day: string;
             /**
              * Orders Done
-             * @description Completed orders with a scan of that day.
+             * @description History orders of that day: completed by a close, or left (shipped, to confirm, completed, to return) without one. The name is kept from when only completed orders counted.
              */
             orders_done: number;
+            /**
+             * Orders Unscanned
+             * @description Of those, orders with no closed scan: on the day they were done, else on their ship-by day.
+             * @default 0
+             */
+            orders_unscanned: number;
             /**
              * Outbound
              * @description Scans closed.
@@ -2410,6 +2436,26 @@ export interface components {
             owner_user: string;
             /** Tags */
             tags?: string[];
+        };
+        /** PickItemEntryResponse */
+        PickItemEntryResponse: {
+            /** Id */
+            id: number;
+            /** Item Name */
+            item_name?: string | null;
+            /** Order Sn */
+            order_sn?: string | null;
+            /** Owner User */
+            owner_user: string;
+            /** Qty */
+            qty: number;
+            /** Sku */
+            sku: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
         };
         /** RefreshTokenRequest */
         RefreshTokenRequest: {
@@ -4788,6 +4834,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    order_picks_admin_orders__order_sn__picks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_sn: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickItemEntryResponse"][];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order not found (`order_not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
