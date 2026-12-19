@@ -91,16 +91,21 @@ watch(
 // ---- exact-match answer ----
 type Lookup = Schemas['AdminLookupResponse']
 const lookup = ref<Lookup | null>(null)
-watch(applied, async (label) => {
-  lookup.value = null
-  if (!label) return
-  try {
-    const found = await api().get<Lookup>(withQuery('/admin/lookup', { label }))
-    if (label === applied.value) lookup.value = found
-  } catch {
-    // no answer line
-  }
-})
+// Immediate: a search from a link (`find`) is applied before this watcher exists.
+watch(
+  applied,
+  async (label) => {
+    lookup.value = null
+    if (!label) return
+    try {
+      const found = await api().get<Lookup>(withQuery('/admin/lookup', { label }))
+      if (label === applied.value) lookup.value = found
+    } catch {
+      // no answer line
+    }
+  },
+  { immediate: true },
+)
 
 interface Answer {
   done: boolean

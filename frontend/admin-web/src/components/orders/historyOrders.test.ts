@@ -44,7 +44,8 @@ vi.mock('../../api', () => ({
       asked.push(path)
       if (path.startsWith('/admin/orders/')) return picks
       if (path === `/admin/history/days/${DAY}`) return { day: DAY, orders: [shipped, closed], scans: [scan] }
-      return path.startsWith('/admin/lookup') ? { orders: [], scans: [], day: null } : []
+      if (path.startsWith('/admin/lookup')) return path.includes(shipped.order_sn) ? { orders: [shipped], scans: [], day: DAY } : { orders: [], scans: [], day: null }
+      return []
     },
     page: async (path: string) =>
       path.startsWith('/admin/history/days')
@@ -70,11 +71,11 @@ const settle = async () => {
   await nextTick()
 }
 
-async function mountHistory() {
+async function mountHistory(find?: string) {
   const OrderHistory = (await import('./OrderHistory.vue')).default
   host = document.createElement('div')
   document.body.append(host)
-  app = createApp(defineComponent({ render: () => h(OrderHistory) }))
+  app = createApp(defineComponent({ render: () => h(OrderHistory, { find }) }))
   app.use(createPinia()).mount(host)
   await settle()
   // Open the day.
@@ -116,5 +117,10 @@ describe('history by day', () => {
       ['Anchor', '2 / 2'],
       ['Bolt', '0 / 1'],
     ])
+  })
+
+  it('a search from a link answers "did it leave?" too', async () => {
+    const root = await mountHistory(shipped.order_sn)
+    expect(root.querySelector('.answer')?.textContent).toContain(`${shipped.order_sn} has left: Shipped`)
   })
 })

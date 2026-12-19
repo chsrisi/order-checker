@@ -36,6 +36,7 @@ const answers: Record<string, unknown> = {
   '/admin/order-tasks': [],
   '/meta': { features: {} },
   '/admin/order-issues': { issues: [], unmapped: [], warnings: [] },
+  '/admin/lookup': { orders: [], scans: [], day: null },
 }
 vi.mock('../api', () => ({
   api: () => ({
