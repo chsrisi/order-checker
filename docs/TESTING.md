@@ -173,12 +173,10 @@ short AVD are both taller than the scanner, so a screen that fits there can stil
 MT67 (device day 1 finding 3, archive/V2_DEVICE_DAY_TODO). Record new device facts here when the
 fleet changes.
 
-**Operations phone: the itel A6611L** (Android 15; camera scanning, step 23). Its real screen
-size isn't known yet (CAMERA_SCAN_DELTA Q1a, pinned until the device day). Until then the
-**`oc_phone`** AVD stands in: 720×1612 at 320 dpi (360×806 dp), `hw.mainKeys=no`, no hardware
+**Operations phone: the itel A6611L** (Android 15; camera scanning, step 23). The
+**`oc_phone`** AVD has its screen (CAMERA_SCAN_DELTA round 4): 720×1612 at 320 dpi (360×806 dp), `hw.mainKeys=no`, no hardware
 keyboard, the back camera as the emulator's virtual scene (`hw.camera.back=virtualscene`), on
-the API 30 image. Checks on it are provisional; correct it from `adb shell wm size` and
-`adb shell wm density` on the phone.
+the API 30 image (the phone runs Android 15: its device day covers what the API level changes).
 
 ## Test conventions
 

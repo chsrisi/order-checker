@@ -121,3 +121,19 @@ device day, and the AVD is corrected then if it differs.
 
 Consequence: no Home change in step 23 (plan P-327); a tall phone shows the buttons in the
 middle of the screen.
+
+## Round 4 (2026-12-19): the phone's screen
+
+| # | Decision | Status |
+|---|---|---|
+| Q1a | The itel A6611L reports **720×1612 at 320 dpi** (`adb shell wm size`, `adb shell wm density`): the round 1 working default | ✅ (closes round 2's 📌) |
+
+Consequence: the `oc_phone` AVD already matches the phone (plan P-326); layout checks on it are
+no longer provisional. T23.6 no longer waits for the screen size, only for T23.3–T23.5 and a
+device day.
+
+### Open questions
+
+| # | Question | Status | Needed |
+|---|---|---|---|
+| Q1a | The A6611L's screen size and density | ✅ 720×1612 at 320 dpi | — |

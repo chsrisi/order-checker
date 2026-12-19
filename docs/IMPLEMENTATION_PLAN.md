@@ -102,10 +102,10 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
 | T23.1 | built, acceptance open | `scan_input` accepts `camera` (backend 2.1.0); console radio *Camera* with a 3.2.0 note, a scan-input tag on the Devices table and cards (console 0.5.0) (2026-12-19). | The console checked at both widths (not done in a browser yet); ships with the next server release (P-329). |
 | T23.2 | built, acceptance open | CameraX 1.7.0 + zxing-cpp 3.2.2 (QR, Code 128), ARM ABIs (+x86_64 debug/rehearsal), `ScanInputKind.CAMERA`, `ScanEnding.CAMERA`, `chooseAimed`, `CameraRepeatRule`, `CAMERA` permission; app 3.2.0 / 15; instrumented `DecoderImagesTest` on synthetic labels; release APK 3.89 → 5.45 MB (2026-12-19). | The maintainer's look at the report; masked real label photos for the image set. |
-| T23.3 | todo | — | App: the strip, the sheet and `ScanField`; after T23.2 and Robolectric on `dev`. |
+| T23.3 | in progress | — | App: the strip, the sheet and `ScanField`; Robolectric and `AppStyle` are on `dev` (#87, merged into the branch 2026-12-19). |
 | T23.4 | todo | — | App: screens, hidden settings, phone layout, the phone AVD. |
 | T23.5 | todo | — | App: enrollment by camera. |
-| T23.6 | blocked | — | Device day on the itel A6611L: no access to the device yet (delta Q1a). |
+| T23.6 | todo | — | Device day on the itel A6611L, after T23.3–T23.5 (its screen is 720×1612 at 320 dpi, delta round 4). |
 
 ---
 
@@ -170,9 +170,8 @@ Planning defaults:
 - **P-325** Enrollment (spec F6): a camera button beside the enrollment field on any device with
   a camera (`FEATURE_CAMERA_ANY`), whatever its scan input. It opens the sheet; a value that
   doesn't start with `oc-enroll:` is refused with a line and the sheet stays open.
-- **P-326** Phone AVD (delta Q1a, pinned): **720×1612 at 320 dpi** (360×806 dp), gesture
-  navigation, named `oc_phone`, beside the MT67 AVD. Checks on it are provisional until the real
-  phone's size is known. Every camera screen is checked on both AVDs (the MT67 one on `wedge`:
+- **P-326** Phone AVD (delta Q1a, confirmed in round 4): **720×1612 at 320 dpi** (360×806 dp),
+  gesture navigation, named `oc_phone`, beside the MT67 AVD, the phone's own size. Every camera screen is checked on both AVDs (the MT67 one on `wedge`:
   no visible change); the AVD's virtual scene camera shows a QR and a Code 128 label.
 - **P-327** Home (delta round 3, Q5): **no change.** The buttons stay centred vertically
   (`HomeMenu` in `Shell.kt`), capped at 72 dp, so a tall phone shows them in the middle.
@@ -262,11 +261,11 @@ Planning defaults:
 - Accept: definition of done; enrollment from the console's screen into the phone AVD's virtual
   camera.
 
-**T23.6 Device day on the phone** (blocked: no access to the device yet, delta Q1a)
+**T23.6 Device day on the phone** (after T23.3–T23.5; the screen size is known, delta round 4)
 - Goal: camera scanning accepted on the real itel A6611L.
 - Refs: spec F9; delta Q1a, Q7; P-326.
-- Change: none planned; findings become fixes or delta rounds. The phone AVD is corrected to
-  the real size (`adb shell wm size`, `adb shell wm density`).
+- Change: none planned; findings become fixes or delta rounds. (The phone AVD already has the
+  real size, delta round 4.)
 - Tests: on the phone, in the warehouse light: enroll by QR; each label kind in spec S5; our
   item and location labels (step 22); a shift of Outbound for heat, battery and reads per
   second; strip vs sheet per screen as the operators prefer it (delta Q7's "try").

@@ -189,8 +189,9 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 
 - **Operations phones as devices, camera scanning:** planned as **step 23** (T23.1–T23.6,
   `docs/IMPLEMENTATION_PLAN.md`, 2026-12-19) from `docs/CAMERA_SCAN_SPEC.md` and
-  `docs/CAMERA_SCAN_DELTA.md`; each task waits for the maintainer's go-ahead. Pinned: Q1a, the
-  itel A6611L's screen size (no access to the device yet), checked on T23.6's device day.
+  `docs/CAMERA_SCAN_DELTA.md`; each task waits for the maintainer's go-ahead. The itel
+  A6611L's screen (720×1612 at 320 dpi) is known (delta round 4); T23.6's device day follows
+  T23.3–T23.5.
 - **Stockkeeping "not on the map" warning** (V2_UX §2.10, ex T6.26): when a layout is loaded, a
   location that matches no cluster asks "203A isn't on the map: use it anyway?". Today only the
   Finder tray says *tidak ada di denah* (checked in the code 2026-12-05).
