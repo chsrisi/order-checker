@@ -105,8 +105,8 @@ dialog (`DeviceSettingsDialog.vue`, a radio group *Default / Wedge*) and applied
 
 Until 2026-12-19 a TikTok/Tokopedia regular label could not be claimed by a scan at all: the app
 sends only values that start with six digits (`ORDER_SN_PATTERN`), and the server claims by order
-number only. That is being fixed separately (a claim also finds the stored order whose package
-carries the scanned tracking number), so on every label **any** code on it claims the order;
+number only. Fixed on `fix/claim-by-tracking` (T18.11; backend 2.1.0, app 3.1.2): a claim
+also finds the stored order whose package carries the scanned tracking number, so on every label **any** code on it claims the order;
 F4's aiming line then only decides which of equal answers is read first.
 
 | Where | What | Symbology |
@@ -186,11 +186,12 @@ extra tap), and the phone's extra height is exactly the room it needs. The strip
 - **folds away while the soft keyboard is open** (typing a quantity or a search) and comes back
   when it closes;
 - stops the camera when the app goes to the background, the screen locks, or a dialog or a
-  tray covers it. Since 2026-12-19 a tray on a phone fills the whole screen (UX.md §1.1, mobile
-  trays; app 3.1.1): the Finder's tray is a non-focusable popup over the screen, its scan field
-  still composed and focused underneath, so the strip pauses while `OpsController.tray` is set
-  and a wedge scan still replaces the tray. A camera device closes the tray (✕ or Back) to scan
-  again;
+  tray covers it. Since 2026-12-19 a tray fills the view **below the shell's top bar** (mobile
+  tray rule, revised the same day; a shared `Tray(title, onClose, content)` component in the app,
+  `Tray.vue` in the console; on the `feat/history-shipped-orders` branch, not on `dev` yet). The
+  screen's scan field stays composed and focused underneath, so a wedge scan still replaces the
+  tray and Back closes it; the strip pauses while a tray is open (`OpsController.tray != null`
+  for the Finder). A camera device closes the tray (✕ or Back) to scan again;
 - a read flashes the strip's frame green and gives the existing haptic tick plus a short beep
   (setting; Q6); a refused read (busy, wrong shape) flashes orange with the line under the field
   as now.
@@ -226,7 +227,7 @@ The screens stay the same; these rules change on a camera device or a tall scree
 | Primary action (Submit, Confirm, *Count 36*) | in the flow | kept above the keyboard (`imePadding`), never hidden behind it |
 | Focus rules (`noKeyFocus`, refocus) | needed for the wedge | kept: harmless, and a Bluetooth wedge may be paired |
 | Home | buttons fill the height, 48–72 dp | buttons stop at 72 dp; a tall phone shows them in the **lower** part, within thumb reach (Q5) |
-| Finder tray | the whole screen with ✕ since 3.1.1 (mobile tray rule, UX.md §1.1) | the same; the strip pauses while it is open |
+| Finder tray | the view below the top bar with ✕ since 3.1.1 (mobile tray rule) | the same; the strip pauses while it is open |
 | Text size | as is | as is (Android's font scale applies) |
 
 What decides the layout: **the device's scan input** (`camera` → strip and keyboard rules), not
@@ -265,8 +266,8 @@ second target size; TESTING.md the AVD). Until the model is known (Q1): 1080×24
   migration: the settings are kept as JSON in the device's `config` column and validated through
   the model (`device_config_service.settings_of`).
 - **Console:** the radio, the device list column, i18n (`en`, `id`).
-- **Versions:** app 3.2.0 (versionCode 14; 3.1.1 / 13 is taken by the mobile tray patch, not yet
-  on `dev`), backend and console a minor each, unless they ride a release that already bumped
+- **Versions:** app 3.2.0 (versionCode 15; 3.1.1 / 13 is the mobile tray patch and 3.1.2 / 14 the
+  tracking-number claim, neither on `dev` yet), backend and console a minor each, unless they ride a release that already bumped
   them.
 
 ### F9. Testing
