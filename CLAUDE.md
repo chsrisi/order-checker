@@ -68,9 +68,10 @@ reconciliation (step 16) went out in v0.10.0 and the console Finder tray (step 1
 v0.11.1 (deployed) fixes its nginx `/v2` proxy and the tunnel address; the map defects found
 on it are fixed in #74. The tray's UX acceptance is open (TODO.md §5). **v3 = v1.0.0** (step 18,
 Tokopedia and TikTok Shop orders) is deployed and switched on (2026-12-13). Steps 19–20 and
-**step 21, the v1 clean-up** (accepted 2026-12-13, #84) go out together as **v2.0.0** (TODO.md §1):
-the root operator routes, the Flutter apps and contract v1 are gone, the console is at `/`. Only
-T21.5 (the old "shopee" order names) is left, pinned at the top of TODO.md. New features are normal features of the current version: no `V2_` prefix.
+**step 21, the v1 clean-up** (accepted 2026-12-13, #84) went out together as **v2.0.0** (deployed,
+app 3.1.0 published, 2026-12-19): the root operator routes, the Flutter apps and contract v1 are
+gone, the console is at `/`. T21.5 (the old "shopee" order names) closed step 21 for backend
+2.1.0. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
 
@@ -91,6 +92,9 @@ T21.5 (the old "shopee" order names) is left, pinned at the top of TODO.md. New 
   its header, footer and table header row (`components/FrozenPage.vue`, `docs/UX.md` §1.3).
 - Every Android screen is checked at the MT67's size (480×800 at 240 dpi, an AVD with
   `hw.mainKeys=no`; `docs/TESTING.md`) before it is done.
+- An AVD you start for testing stays running when you finish, with the mock it shows (the
+  backend or mock data behind it, the app on the screen you checked), so the maintainer can
+  check it. Say which AVD it is and what it shows; stop it only when the maintainer says so.
 - Every fix comes with a test that fails without it. Stock logic is tested in both
   `STOCK_LOCATION_MODE`s.
 - Definition of done: Ruff clean (lint and format), `ty check` clean, full pytest including PostgreSQL integration tests, the
