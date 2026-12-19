@@ -122,8 +122,10 @@ class OrderLogicTest {
     }
 
     @Test
-    fun orderLabelsMustStartWithADate() {
-        assertTrue(ORDER_SN_PATTERN.matches("251120ABCDEF"))
-        assertFalse(ORDER_SN_PATTERN.matches("SPX123"))
+    fun aClaimAnswerNamesTheOrderClaimed() {
+        assertEquals("579000000000000001", claimedOrder("""{"message":"ok","order_sn":"579000000000000001"}"""))
+        assertNull(claimedOrder("{}"))
+        assertNull(claimedOrder(""))
+        assertNull(claimedOrder("""{"order_sn":""}"""))
     }
 }

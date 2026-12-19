@@ -101,7 +101,6 @@
     <string name="err_offline">Cannot connect to server. Please check your network connection.</string>
     <string name="err_server">Server error occurred.</string>
     <string name="msg_order_gone">%1$s (%2$s) is no longer in your list: it was completed, cancelled, released or taken over.</string>
-    <string name="msg_invalid_sn">Invalid Order SN. Must start with YYMMDD.</string>
     <string name="msg_order_refresh">Order not found; refreshing from the server…</string>
     <string name="msg_order_not_found">Order not found. Please check it.</string>
     <string name="msg_no_order">No order selected.</string>

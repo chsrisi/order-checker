@@ -242,7 +242,7 @@ async def test_outbound_router_create_and_close(monkeypatch):
 @pytest.mark.asyncio
 async def test_shopee_router_operations(monkeypatch):
     monkeypatch.setattr(orders.shopee_service, "sync_shopee_orders", AsyncMock(return_value=[]))
-    monkeypatch.setattr(orders.shopee_service, "acquire_order", AsyncMock())
+    monkeypatch.setattr(orders.shopee_service, "acquire_order", AsyncMock(return_value="ORDER"))
     assert await orders.get_orders(False, actor()) == []
     assert (await orders.acquire_order("ORDER", actor()))["order_sn"] == "ORDER"
     shopee.cache_mgr.set_token_fatal(True)

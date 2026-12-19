@@ -128,8 +128,10 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 ### 2.3 Picking
 
 - Two tabs: **Input** and **List** (*Daftar*).
-- **Input, Order mode:** only the scan box; scanning an order label claims it (YYMMDD… shape
-  checked first). **Item mode** (after a claim): SKU, quantity, Submit and the selected order's
+- **Input, Order mode:** only the scan box; scanning an order label claims it: any code on the
+  label, the order number or the courier's tracking number (TikTok Shop and Tokopedia regular
+  labels hold only that; 3.1.2). Every scan goes to the server, which names the order it claimed;
+  a scan that names no order is red *Order not found* after one sync. **Item mode** (after a claim): SKU, quantity, Submit and the selected order's
   card. Over-quantity is warned after the pick, on the SKU the server stored.
 - **Scan queue** (order scans): each scan gets a line, orange *… queued* while waiting or sending
   (*Order not found; refreshing…* while it syncs), gone when saved, red *… failed, please rescan*

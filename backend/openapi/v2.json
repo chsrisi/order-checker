@@ -4384,7 +4384,7 @@
     },
     "/v2/orders/acquire": {
       "post": {
-        "description": "Assigns an existing synchronized order to the authenticated operator.",
+        "description": "Assigns an existing synchronized order to the authenticated operator. `order_sn` is what was scanned: an order number, or a courier tracking number stored on one of the order's packages (a TikTok Shop or Tokopedia regular label holds only that). The answer's `order_sn` is the order claimed; a 409 `order_claimed_by_other` names it in `params.order_sn` too.",
         "operationId": "v2_acquire_order_v2_orders_acquire_post",
         "parameters": [
           {
@@ -5104,7 +5104,7 @@
     "/v2/shopee/orders/acquire": {
       "post": {
         "deprecated": true,
-        "description": "Old name of `/orders/acquire`. Assigns an existing synchronized order to the authenticated operator.",
+        "description": "Old name of `/orders/acquire`. Assigns an existing synchronized order to the authenticated operator. `order_sn` is what was scanned: an order number, or a courier tracking number stored on one of the order's packages (a TikTok Shop or Tokopedia regular label holds only that). The answer's `order_sn` is the order claimed; a 409 `order_claimed_by_other` names it in `params.order_sn` too.",
         "operationId": "v2_old_acquire_order_v2_shopee_orders_acquire_post",
         "parameters": [
           {

@@ -93,7 +93,7 @@ A look in the console or on the emulator.
 | Task | Tracker status | What is left |
 |---|---|---|
 | T21.5 | waiting | The old v3 names: when every scanner runs 3.0.0 (Q6); pinned at the top. |
-| T18.11 | blocked | MQ8: a real Tokopedia label, on device day 3. |
+| T18.11 | built, acceptance open | A claim also takes a stored tracking number (backend 2.1.0, app 3.1.2). On a device: claim a TikTok Shop and a Tokopedia regular label; instant / same-day labels still unknown (MQ8). |
 
 ## 3. Acceptance waits
 
@@ -105,8 +105,9 @@ Device day 2 is done (2026-12-06; checklist archived, `docs/archive/V2_DEVICE_DA
 The next one is **device day 3**:
 
 - [ ] The map (T13.8): UX acceptance, then the floor trial (`WAREHOUSE_MAP` is on).
-- [ ] MQ8 / T18.11: a photo or scan of a real Tokopedia label (ideally one per courier, J&T Cargo
-      first).
+- [ ] T18.11: claim a TikTok Shop and a Tokopedia regular label (either code) on a scanner.
+- [ ] MQ8: what a TikTok Shop / Tokopedia **instant or same-day** label carries (regular ones are
+      known, MARKETPLACE_DELTA round 11).
 
 ### On the server (maintainer)
 
@@ -137,7 +138,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 | Q22 | Newland broadcast scan API | Later, optional; wedge stays | V2_DELTA |
 | Q43 | "Disable worker" that keeps history | Kept as is; needs an additive column | V2_DELTA |
 | Q84 | Finder: who uses it and for what (F1) | The tray answered most of it; ask operators | V2_DELTA, V2_UX §3.1 |
-| MQ8 | What does a Tokopedia label carry: the order id as a barcode? | Until known, operators type the 18-digit order id; T18.11 waits | MARKETPLACE_DELTA |
+| MQ8 | What does a TikTok Shop / Tokopedia instant or same-day label carry? (Regular: QR + Code 128, both the courier's tracking number, round 11) | A claim takes the order id or a stored tracking number, so either kind of code works once the sync stored it | MARKETPLACE_DELTA |
 | MQ13 | Should the sync respect partly cancelled lines? | Cancelled lines are left out of the quantity; revisit with the Shopee sync refactor, once it is seen to happen | MARKETPLACE_DELTA |
 | UX-T6, T7 | Count screen: skip the location scan? Task screens iterated once used | No for now; revisit after use | V2_UX §2.9, V2_TASKS_DELTA |
 
@@ -149,7 +150,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   - SKUs: 6 Shopee listings without a SKU or BOM, up to 34 TikTok Shop / Tokopedia listings
     without a SKU;
   - the switch-on stages (DEPLOY_RUNBOOK "v3"), each on the maintainer's go-ahead;
-  - T18.11 and MQ8 (can a Tokopedia label be claimed), device day 3; MQ13 (§4);
+  - T18.11's device check and MQ8 (instant / same-day labels), device day 3; MQ13 (§4);
   - still unseen live (MARKETPLACE_SANDBOX_FINDINGS): dead refresh token behaviour,
     `PARTIALLY_SHIPPING`, rate limits, unpaid and bundle orders. Once these and MQ8 are
     settled, MARKETPLACE_DELTA and the findings move to `docs/archive/` too.
