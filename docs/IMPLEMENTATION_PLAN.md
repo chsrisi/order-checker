@@ -102,7 +102,6 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T22.2 | built, acceptance open | `services/label_print.py` (`LABEL_PRINT` off / dry_run / cups, `lp` and `lpstat` on the host's CUPS, job id, `labels.print` log line), `cups-client` in the image, compose `extra_hosts`, `.env.example`; OPERATIONS "Label printers", DEPLOY_RUNBOOK draft, TESTING. | The maintainer's read of the setup notes; the host setup itself with T22.7. |
 | T22.3 | built, acceptance open | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
 | T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
-| T22.6 | built, acceptance open | `components/labels/ItemEditDialog.vue` (from the Labels page and Stock's item card, `warehouse.import`; the eight fields, *console's* marks, hand back), `lib/itemEdit.ts`. | The maintainer's UX acceptance. |
 | T22.7 | todo | — | Printer and floor acceptance on device day 3 (item stock measured, D26); close-out. |
 
 ---
@@ -206,15 +205,6 @@ Planning defaults:
 - Docs: SYSTEM_REFERENCE §2 (`warehouse.items`) and the import section, API.md, OPERATIONS
   (import report).
 - Accept: definition of done.
-
-**T22.6 Console item editing**
-- Goal: edit an item's label fields where labels are made.
-- Refs: T22.4; delta D20, D23.
-- Change: an edit dialog from the Labels page and from Stock's item card: the eight fields, the
-  ones the console owns marked, "hand back to the import" per field.
-- Tests: Vitest (save, owned marks, hand-back).
-- Docs: UX.md.
-- Accept: as T22.5.
 
 **T22.7 Printer and floor acceptance; close-out**
 - Goal: real labels on both Zebras, scanned on the floor; the step closed.
@@ -333,4 +323,4 @@ Their full task text is in the 2026-12-12 archive; what is left is in §2.
 |---|---|
 | [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md) | The whole plan as it stood on 2026-12-12: working agreement of the time, planning decisions P-1–P-286, steps 0–18, finding and v2 decision coverage, the full tracker. Rows still open that day are marked *continued* and carried here. |
 | [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md) | Steps 19 (compact console and order fixes: T19.3, T19.5–T19.7) and 20 (overview pages and a new Dashboard: T20.1–T20.4), accepted 2026-12-13, with P-287–P-297 and their tracker rows. T19.1, T19.2, T19.4 are in the 2026-12-12 archive. |
-| [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | Step 22 tasks as they are accepted: T22.1 (label core), T22.5 (Labels page). |
+| [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | Step 22 tasks as they are accepted: T22.1 (label core), T22.5 (Labels page), T22.6 (item editing). |

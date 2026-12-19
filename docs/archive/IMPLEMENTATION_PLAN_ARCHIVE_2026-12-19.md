@@ -12,6 +12,7 @@
 |---|---|---|---|
 | T22.1 | done (accepted 2026-12-19) | `backend/src/domain/labels/` (model, config, fitting, payloads, SVG / PDF / ZPL), shipped templates and stocks, `segno`, golden tests; backend 2.1.0; SYSTEM_REFERENCE §7.12. | Accepted 2026-12-19 (layouts of LABEL_PRINTING_DELTA rounds 4–8). |
 | T22.5 | done (accepted 2026-12-19) | `views/LabelsView.vue` at `/warehouse/labels` (Warehouse group, `labels.print`), `stores/labels.ts`, `lib/labels.ts`, `components/labels/` (entries, settings); EN and ID; console 0.5.0; both widths checked against a local backend (2026-12-13); UX.md §3.7. | Accepted 2026-12-19: kind tabs, preview and output on top, then Add, the full-width table and the closed *Label settings*. |
+| T22.6 | done (accepted 2026-12-19) | `components/labels/ItemEditDialog.vue` (from the Labels page and Stock's item card, `warehouse.import`; the eight fields, *console's* marks, hand back), `lib/itemEdit.ts`. | Accepted 2026-12-19 (UX at both widths). |
 
 ## Tasks
 
@@ -47,3 +48,12 @@
 - Docs: UX.md (the page at both widths).
 - Accept: typecheck, lint, Vitest, build, `check:api` green; both widths checked; the
   maintainer's UX acceptance.
+
+**T22.6 Console item editing**
+- Goal: edit an item's label fields where labels are made.
+- Refs: T22.4; delta D20, D23.
+- Change: an edit dialog from the Labels page and from Stock's item card: the eight fields, the
+  ones the console owns marked, "hand back to the import" per field.
+- Tests: Vitest (save, owned marks, hand-back).
+- Docs: UX.md.
+- Accept: as T22.5.
