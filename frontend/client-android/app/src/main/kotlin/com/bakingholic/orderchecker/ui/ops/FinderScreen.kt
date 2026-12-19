@@ -1,5 +1,6 @@
 package com.bakingholic.orderchecker.ui.ops
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,13 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -24,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,13 +35,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.core.asString
@@ -65,9 +69,9 @@ import com.bakingholic.orderchecker.ui.scan.rememberScanFieldState
 
 /**
  * Item finder (T13.4, FINDER_MAP_SPEC §4): scan or type a SKU or name; tapping a result (or a
- * single result) opens the tray with where the item is and how many. The tray is a panel of
- * this screen, not a modal sheet, so the scanner keeps typing into the scan field and a new scan
- * replaces the tray's item (P-82). A location on record gets a row of its own (P-83).
+ * single result) opens the tray with where the item is and how many. The tray fills the screen
+ * (a popup that never takes focus), not a modal sheet, so the scanner keeps typing into the scan
+ * field and a new scan replaces the tray's item (P-82). A location on record gets a row of its own (P-83).
  * *Catat lokasi* runs a Count locked to the item right here and comes back to the tray (P-84).
  */
 @Composable
@@ -150,40 +154,41 @@ private fun FinderSearch(ops: OpsController, suffix: ScanSuffix, onRecord: (Stri
 
 @Composable
 private fun TrayPanel(tray: Tray, stocks: List<StockRow>, ops: OpsController, onRecord: (String) -> Unit) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val maxHeight = window * if (expanded) 0.8f else 0.5f
-    Surface(
-        tonalElevation = 3.dp,
-        shadowElevation = 6.dp,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight).testTag("finder_tray"),
-    ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val title = when (tray) {
-                    is Tray.Item -> tray.name ?: tray.sku
-                    is Tray.Location -> stringResource(R.string.location_sheet_title, ops.locations.collectAsStateWithLifecycle().value.displayLocation(tray.location))
+    // Mobile trays fill the whole screen, with a close button and no size switch (docs/UX.md
+    // §1.3). A popup covers the app's top bar too; it never takes focus, so a scan still goes to
+    // the Finder's field underneath and replaces the tray (P-82). Back closes it.
+    BackHandler { ops.openTray(null); ops.requestRefocus() }
+    Popup(popupPositionProvider = FullScreen, properties = PopupProperties(focusable = false, clippingEnabled = false)) {
+        // Within the system bars, so the status bar keeps its own colour and icons.
+        Surface(modifier = Modifier.fillMaxSize().systemBarsPadding().testTag("finder_tray")) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val title = when (tray) {
+                        is Tray.Item -> tray.name ?: tray.sku
+                        is Tray.Location -> stringResource(R.string.location_sheet_title, ops.locations.collectAsStateWithLifecycle().value.displayLocation(tray.location))
+                    }
+                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { ops.openTray(null); ops.requestRefocus() }, modifier = Modifier.noKeyFocus().testTag("finder_tray_close")) {
+                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.action_close), modifier = Modifier.size(24.dp))
+                    }
                 }
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                TextButton(onClick = { expanded = !expanded; ops.requestRefocus() }, modifier = Modifier.noKeyFocus()) {
-                    Text(stringResource(if (expanded) R.string.tray_collapse else R.string.tray_expand))
-                }
-                IconButton(onClick = { ops.openTray(null); ops.requestRefocus() }, modifier = Modifier.noKeyFocus().testTag("finder_tray_close")) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.action_close), modifier = Modifier.size(24.dp))
-                }
-            }
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                when (tray) {
-                    is Tray.Item -> key(tray.sku) { ItemTray(itemStock(stocks, tray.sku, tray.name), stocks, ops, onRecord) }
-                    is Tray.Location -> key(tray.location) {
-                        MapSection(listOf(TrayLocation(tray.location, 0)), ops)
-                        LocationTray(itemsAt(stocks, tray.location), ops)
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    when (tray) {
+                        is Tray.Item -> key(tray.sku) { ItemTray(itemStock(stocks, tray.sku, tray.name), stocks, ops, onRecord) }
+                        is Tray.Location -> key(tray.location) {
+                            MapSection(listOf(TrayLocation(tray.location, 0)), ops)
+                            LocationTray(itemsAt(stocks, tray.location), ops)
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/** Places a popup at the window's top left, so with `fillMaxSize` it covers the whole window. */
+private object FullScreen : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) = IntOffset.Zero
 }
 
 /** The state of an unrecorded item's parts lookup. */

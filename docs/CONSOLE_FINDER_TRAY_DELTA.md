@@ -125,3 +125,22 @@ filter. The dropdown shows the first location and *+N*.
 |---|---|---|
 | Q21 | The open desktop map strip is **30 vh** (head included); replaces round 4's 25 % (Q16) | ✅ |
 | Q22 | Clearing the selection (its filter's ×, the ✕, the same cluster again) keeps the map on the floor that was showing, not the first floor | ✅ |
+
+## Round 7 (2026-12-19): phone tray, after checking it at phone size
+
+Found on a phone: the bottom panel left the app bar, the toolbar, the search and half the map
+above it, and the map was cut by the panel.
+
+| # | Decision | Status |
+|---|---|---|
+| Q23 | Phone, no tray open: the map (head, and the drawing when open) is pinned with the toolbar under the app bar while the cards scroll | ✅ |
+| Q24 | Phone, a tray opened from a stock row: the map shows inside the tray, right under the item's location lines | ✅ |
+| Q25 | Rule for every mobile tray (docs/UX.md §1.1): it fills the whole view (no page, toolbar or search left above it), has a close button and no larger/smaller switch. Replaces round 1's phone panel (half height, *Perbesar* to 80 %, ✕) and its collapse of the map at 80 % | ✅ |
+| Q26 | The scanner app's Finder tray follows Q25, as a patch release (3.1.1) | ✅ |
+| Q27 | The console's default size on a phone is Medium (90 %); Small (80 %) stays the desktop default | ✅ |
+
+Consequences: the store's `collapseForPanel` (the 80 % panel hiding the map) is gone; a tray
+opened from a cluster lists the location's items with the map under them; the pinned open map
+keeps at most a third of the screen for its drawing so the cards still show. In the scanner app
+the tray is a popup that never takes focus, so the scan field keeps the scanner's keystrokes;
+Back closes the tray.
