@@ -1296,8 +1296,8 @@ class OrderReassignRequest(BaseModel):
 # ------------------------------------------------------------------------------
 # Labels (IMPLEMENTATION_PLAN T22.3; LABEL_PRINTING_DELTA)
 # ------------------------------------------------------------------------------
-from ..labels.model import FIELDS as LABEL_FIELDS  # noqa: E402
-from ..labels.model import LabelKind, LabelLayout, LabelStock, LabelType  # noqa: E402
+from ..domain.labels.model import FIELDS as LABEL_FIELDS  # noqa: E402
+from ..domain.labels.model import LabelKind, LabelLayout, LabelStock, LabelType  # noqa: E402
 
 LabelValues = Annotated[
     dict[str, Optional[str]],

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from src.labels import config
+from src.domain.labels import config
 from src.models import User
 from src.services import auth_service, label_print, label_service
 

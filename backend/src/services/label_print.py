@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Literal
 
 from ..config import get_config_value
-from ..labels.model import LabelStock
+from ..domain.labels.model import LabelStock
 
 logger = logging.getLogger("backend.services.label_print")
 

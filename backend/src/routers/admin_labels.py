@@ -31,7 +31,7 @@ _ERRORS = "400 `labels_bad_request` (unknown layout, field or payload; nothing t
     "/config",
     response_model=LabelConfigResponse,
     summary="Label types, layouts and stocks",
-    description="The shipped configuration (`backend/src/labels/*.json`) and whether printing "
+    description="The shipped configuration (`backend/src/domain/labels/*.json`) and whether printing "
     "is `off`, `dry_run` or `cups` (`LABEL_PRINT`).",
 )
 def label_config(current_user: User = Depends(_print)):

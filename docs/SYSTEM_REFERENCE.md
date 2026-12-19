@@ -977,7 +977,7 @@ One TikTok Shop Partner API connection serves Tokopedia and TikTok Shop. Only th
   The console shows them above Orders (`OrderAttention.vue`, reloaded after `orders_update`
   frames at most every 10 s and on reconnect).
 
-### 7.12 Labels (`backend/src/labels/`, step 22)
+### 7.12 Labels (`backend/src/domain/labels/`, step 22)
 
 *Added 2026-12-13 (T22.1).* Item, carton and location labels drawn from one layout in
 millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).

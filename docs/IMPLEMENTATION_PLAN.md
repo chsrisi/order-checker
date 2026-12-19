@@ -99,7 +99,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
-| T22.1 | built, acceptance open | `backend/src/labels/` (model, config, fitting, payloads, SVG / PDF / ZPL), shipped templates and stocks, `segno`, golden tests; backend 2.1.0; SYSTEM_REFERENCE §7.12. | The maintainer's look at the golden SVGs (`backend/tests/labels_golden/`). |
+| T22.1 | built, acceptance open | `backend/src/domain/labels/` (model, config, fitting, payloads, SVG / PDF / ZPL), shipped templates and stocks, `segno`, golden tests; backend 2.1.0; SYSTEM_REFERENCE §7.12. | The maintainer's look at the golden SVGs (`backend/tests/labels_golden/`). |
 | T22.2 | built, acceptance open | `services/label_print.py` (`LABEL_PRINT` off / dry_run / cups, `lp` and `lpstat` on the host's CUPS, job id, `labels.print` log line), `cups-client` in the image, compose `extra_hosts`, `.env.example`; OPERATIONS "Label printers", DEPLOY_RUNBOOK draft, TESTING. | The maintainer's read of the setup notes; the host setup itself with T22.7. |
 | T22.3 | built, acceptance open | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
 | T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
@@ -127,7 +127,7 @@ Planning defaults:
 
 - **P-304** Versions: backend **2.1.0** and console **0.5.0** if v2.0.0 is released before this
   lands (the bump rule otherwise). Android unchanged.
-- **P-305** Code layout: `backend/src/labels/` holds the layout model, the text fitting, the
+- **P-305** Code layout: `backend/src/domain/labels/` holds the layout model, the text fitting, the
   renderers (`svg.py`, `pdf.py` (stdlib, from the PoC), `zpl.py`) and the versioned config
   `templates.json` (per label type: elements, sizes, on/off fields, code type and payload
   template, presets) and `stocks.json` (per stock: size, columns, gaps, dpi 203, `^MT` mode,
@@ -172,7 +172,7 @@ Planning defaults:
 - Goal: the three label types render to SVG, PDF and ZPL from one layout.
 - Refs: spec §2.1, R3, R6–R8; delta D2–D6, D9, D18, D22; P-305–P-308, P-313; starter spec §3–§5;
   PoC `labels.py`.
-- Change: `backend/src/labels/` (model, fitting, renderers, `templates.json`, `stocks.json`), QR
+- Change: `backend/src/domain/labels/` (model, fitting, renderers, `templates.json`, `stocks.json`), QR
   through `segno` (`uv add segno`, D11), Code 128 from the PoC; item label fields (Desc =
   `desc_label`, else `item_name`; Qty prefilled from `qty_per_pack`; `uom`; SKU; optional
   `category` and note), carton fields (all of D4, each switchable; packs per carton only when

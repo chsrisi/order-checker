@@ -65,7 +65,7 @@ without a reason written beside the entry.
 - **`domain/`** holds rules and data shapes with no I/O (no session, HTTP, Redis or manager):
   `order_times.py`, `tiktok_mapping.py`, `layout_data.py`. Any layer may import them; they
   import nothing above `config` and `timezone` (`test_layering.test_domain_stays_pure`). A new
-  pure package, such as label rendering on `feat/labels`, goes under `domain/` too.
+  pure package goes under `domain/` too (`domain/labels/`, label rendering, step 22).
 
 ## 2. Frontends: shared implementations
 
@@ -194,7 +194,7 @@ for effort.
 
 | # | Change | Why | Size |
 | --- | --- | --- | --- |
-| R1 ✅ | **Done 2026-12-19.** A `src/domain/` package for pure modules (`order_times`, `tiktok_mapping`, `layout_data`; later `labels/`). | Queries imported them from `services/`, which read as an upward import. In `domain/`, any layer may use them and they test without a database. | Moves + imports. |
+| R1 ✅ | **Done 2026-12-19.** A `src/domain/` package for pure modules (`order_times`, `tiktok_mapping`, `layout_data`; `labels/` since step 22). | Queries imported them from `services/`, which read as an upward import. In `domain/`, any layer may use them and they test without a database. | Moves + imports. |
 | R2 ✅ | **Done 2026-12-19.** `order_payload.py` split: the batched catalog loader and line resolution (`Catalog`, `load_for_orders`, `order_leaves`, `expand_lines`, `item_parts`, `unmapped_lines`) → `queries/catalog.py`; the payload builders stay in services. | `test_layering.ALLOWED` is now empty: no query reaches into services. | Covered by the payload and coverage oracle tests. |
 | R3 ✅ | **Done 2026-12-19.** `models.py` (2 170 lines) → `models/` with `common`, `orm`, `api` and `shopee_wire` (§1.1), re-exported as `src.models`. | Tables and schemas change for different reasons: migrations versus the contract (`openapi/`, `client_v2.json`). One file mixed the reviews of both. | Mechanical; migration gate and drift check pass. |
 | R4 | Services and tests import the query module (`from .queries import pick_items`) instead of the package re-export. Retire `queries/__init__.py`'s 200-line list over time. | One name per function means patches land where the call looks it up (§1, the test hang), and the import graph shows real dependencies. | Gradual, file by file. |

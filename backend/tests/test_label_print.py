@@ -4,7 +4,7 @@ import logging
 
 import pytest
 
-from src.labels import config
+from src.domain.labels import config
 from src.services import label_print as lp
 
 ZPL = b"^XA^FDtest^FS^XZ\n"

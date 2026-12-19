@@ -1096,7 +1096,7 @@ the database.
 ### Setting up the host (once)
 
 Fedora, as in LABEL_PRINTING_FINDINGS §3 (`cups cups-filters` installed, `cupsd` running). The
-queue names are fixed in `backend/src/labels/stocks.json`: `labels_small` (item roll, ribbon:
+queue names are fixed in `backend/src/domain/labels/stocks.json`: `labels_small` (item roll, ribbon:
 thermal transfer) and `labels_big` (100 x 150 mm, direct thermal).
 
 1. Plug in both printers and find their device URIs. The two are the same model, so the URI must

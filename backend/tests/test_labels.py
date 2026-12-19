@@ -13,10 +13,10 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from src.labels import code128, config, data, layout, pdf, svg, zpl
-from src.labels.fit import ELLIPSIS, fit, wrap
-from src.labels.metrics import text_width
-from src.labels.model import LabelStocks, LabelTemplates
+from src.domain.labels import code128, config, data, layout, pdf, svg, zpl
+from src.domain.labels.fit import ELLIPSIS, fit, wrap
+from src.domain.labels.metrics import text_width
+from src.domain.labels.model import LabelStocks, LabelTemplates
 
 GOLDEN = Path(__file__).parent / "labels_golden"
 

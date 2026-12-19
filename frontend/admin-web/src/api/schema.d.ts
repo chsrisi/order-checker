@@ -626,7 +626,7 @@ export interface paths {
         };
         /**
          * Label types, layouts and stocks
-         * @description The shipped configuration (`backend/src/labels/*.json`) and whether printing is `off`, `dry_run` or `cups` (`LABEL_PRINT`).
+         * @description The shipped configuration (`backend/src/domain/labels/*.json`) and whether printing is `off`, `dry_run` or `cups` (`LABEL_PRINT`).
          */
         get: operations["label_config_admin_labels_config_get"];
         put?: never;

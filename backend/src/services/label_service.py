@@ -10,11 +10,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..exceptions import DomainException
-from ..labels import config as label_config
-from ..labels import data as label_data
-from ..labels import layout as label_layout
-from ..labels import pdf, svg, zpl
-from ..labels.model import FIELDS, LabelType, LabelLayout, LabelStock
+from ..domain.labels import config as label_config
+from ..domain.labels import data as label_data
+from ..domain.labels import layout as label_layout
+from ..domain.labels import pdf, svg, zpl
+from ..domain.labels.model import FIELDS, LabelType, LabelLayout, LabelStock
 from ..models import LabelJob, LabelResult
 from . import label_print, layout_service, queries
 
