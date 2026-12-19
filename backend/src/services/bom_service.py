@@ -4,8 +4,6 @@ from typing import Optional
 from ..exceptions import DomainException
 from ..models import ItemPartResponse, ItemPartsResponse
 from . import queries
-from .order_payload import item_parts as expand_item_parts
-from .queries.engine import get_db
 
 logger = logging.getLogger("backend.services.bom")
 
@@ -24,8 +22,7 @@ def get_marketplace_bom_node(listing_id: str, qty: int = 1) -> Optional[dict]:
 
 def item_parts(sku: str) -> ItemPartsResponse:
     """An item's standard BOM expanded to parts (``/v2/items/{sku}/parts``, T13.3)."""
-    with get_db() as db:
-        found = expand_item_parts(db, sku)
+    found = queries.item_parts(sku)
     if found is None:
         raise DomainException(404, f"Item '{sku}' not found", "item_not_found", {"sku": sku})
     assembled, parts = found

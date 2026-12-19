@@ -148,7 +148,7 @@ Warehouse map (T13.6; workers and admins):
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /v2/layout` | The warehouse layout, schema v2 (`backend/src/layout_data.py`, `tools/warehouse-layout/README.md`): `{version: 2, locationRule, floors: [{index, name, grid: {colX, rowY}, outlines: {below, right}, regions: [{id, kind, name, labelAt, cells, locations?, label?}]}], connectors}`; `kind` is `cluster`, `stairs`, `lift`, `wc` or `floor`; clusters carry `locations` and `label` (empty and null for an unnamed one). **Not version-gated** (the console reads it). `ETag`; `If-None-Match` → 304. 404 `layout_missing`; 503 `layout_invalid` |
+| `GET /v2/layout` | The warehouse layout, schema v2 (`backend/src/domain/layout_data.py`, `tools/warehouse-layout/README.md`): `{version: 2, locationRule, floors: [{index, name, grid: {colX, rowY}, outlines: {below, right}, regions: [{id, kind, name, labelAt, cells, locations?, label?}]}], connectors}`; `kind` is `cluster`, `stairs`, `lift`, `wc` or `floor`; clusters carry `locations` and `label` (empty and null for an unnamed one). **Not version-gated** (the console reads it). `ETag`; `If-None-Match` → 304. 404 `layout_missing`; 503 `layout_invalid` |
 | `POST /v2/events` `{name, props?}` | One trial event of the map (S6), logged as a `client_event` line with the user and session; nothing stored → `{recorded: true}`. `name`: `finder_tray_opened`, `map_floor_switched`, `cluster_tapped`, `full_map_opened`, `record_location_tapped`, `bin_lookup`; `props`: at most 8, plain values, strings ≤ 100. 422 otherwise |
 
 Tasks (T9.2; only the assigned worker, admins get 403; 404 when the task is not the caller's):

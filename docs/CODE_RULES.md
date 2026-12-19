@@ -13,13 +13,13 @@ routers/            HTTP and WebSocket: validation, auth dependencies, status co
   → services/       workflows: rules, error translation, notifications, payloads
     → services/queries/   SQL: one short transaction per function, ORM rows out
     → services/managers/  process state: keys, tickets, caches, tokens, sockets
-      → models.py, config, timezone, pure modules (§1.1)
+      → models/, domain/ (§1.1), config, timezone
 ```
 
 | Layer | Does | Does not |
 | --- | --- | --- |
 | `routers/` | Declare the route (summary, description, `responses`), check scope (`require_admin`, `get_current_user`), call **one** service function, set headers. A plain read may call `queries.*` directly, plus a pure response mapping. | Open a session, import `sqlalchemy`, hold rules, loop over business data, call Shopee/TikTok. |
-| `services/` | Business rules and workflows, `DomainException` with a code, WebSocket broadcasts after the commit, building response models (`order_payload.py` builds the order and pick payloads). | Import from `routers/`. Raise FastAPI's `HTTPException` (§3 R5). |
+| `services/` | Business rules and workflows, `DomainException` with a code, WebSocket broadcasts after the commit, building response models (`order_payload.py` builds the order and pick payloads). | Import from `routers/`, open sessions (ask a query; `item_parts(sku, db=None)` shows the pattern). Raise FastAPI's `HTTPException` (§3 R5). |
 | `services/queries/` | One transaction per function (`with get_db()`), optional `db` argument to join a caller's transaction, ORM rows or plain tuples/dicts out, `LookupError`/domain `ValueError`s for the service to translate. | Import a service, a manager or a router; build Pydantic responses; broadcast. |
 | `services/managers/` | Long-lived per-process state (`conn_mgr`, `token_mgr`, `cache_mgr`, …). | Hold business rules that belong to a service. |
 
@@ -49,13 +49,23 @@ import no `sqlalchemy` and no session; services import no router; pure modules s
 `ALLOWED` set lists the known exceptions, each with its reason. Shrink it; never grow it
 without a reason written beside the entry.
 
-### 1.1 Pure modules
+### 1.1 Models and pure modules
 
-A module with no I/O (no session, no HTTP, no Redis, no manager) may be imported by any layer.
-Today these are `services/order_times.py` and `services/tiktok/mapping.py`, listed in
-`test_layering.PURE`, and the top-level `layout_data.py`. A new pure package (for example
-`labels/` for label rendering on `feat/labels`) sits at `src/<name>/` or, once R1 is done, under
-`src/domain/`.
+- **`models/`** is one package, imported as `src.models` (every name is re-exported):
+  - `common.py`: enums, value sets, size limits, `UTCDateTime`. These are shared by the tables
+    and the schemas.
+  - `orm.py`: the tables. A change here comes with an Alembic migration.
+  - `api.py`: the request and response schemas. A change here regenerates `openapi/*.json`;
+    operator-facing ones are contract v2, additive only.
+  - `shopee_wire.py`: Shopee's own response shapes.
+
+  Put a new name in the file for what it is. The import order is
+  `common` ← `orm`, `api`, `shopee_wire`: a table never imports a schema, and the other way
+  round.
+- **`domain/`** holds rules and data shapes with no I/O (no session, HTTP, Redis or manager):
+  `order_times.py`, `tiktok_mapping.py`, `layout_data.py`. Any layer may import them; they
+  import nothing above `config` and `timezone` (`test_layering.test_domain_stays_pure`). A new
+  pure package, such as label rendering on `feat/labels`, goes under `domain/` too.
 
 ## 2. Frontends: shared implementations
 
@@ -124,9 +134,9 @@ for effort.
 
 | # | Change | Why | Size |
 | --- | --- | --- | --- |
-| R1 | A `src/domain/` package for pure modules (`order_times`, `tiktok/mapping`, `layout_data`, later `labels/`). | Today queries import them from `services/`, which reads as an upward import. In `domain/`, any layer may use them and they test without a database. | Small, mechanical (moves + imports). |
-| R2 | Split `order_payload.py`: the batched catalog loader (`_Catalog`, `expand_lines`, `unmapped_lines`) → `queries/catalog.py`; the payload builders stay in services. | Removes both `ALLOWED` entries in `test_layering.py`; queries then never reach into services. | Medium; covered by the payload tests. |
-| R3 | Split `models.py` (2 170 lines) into ORM entities (`models/orm.py`) and API schemas (`schemas/`), keeping `models` as a re-export at first. | They change for different reasons: migrations versus the contract (`openapi/`, `client_v2.json`). One file mixes the reviews of both. | Large but mechanical. |
+| R1 ✅ | **Done 2026-12-19.** A `src/domain/` package for pure modules (`order_times`, `tiktok_mapping`, `layout_data`; later `labels/`). | Queries imported them from `services/`, which read as an upward import. In `domain/`, any layer may use them and they test without a database. | Moves + imports. |
+| R2 ✅ | **Done 2026-12-19.** `order_payload.py` split: the batched catalog loader and line resolution (`Catalog`, `load_for_orders`, `order_leaves`, `expand_lines`, `item_parts`, `unmapped_lines`) → `queries/catalog.py`; the payload builders stay in services. | `test_layering.ALLOWED` is now empty: no query reaches into services. | Covered by the payload and coverage oracle tests. |
+| R3 ✅ | **Done 2026-12-19.** `models.py` (2 170 lines) → `models/` with `common`, `orm`, `api` and `shopee_wire` (§1.1), re-exported as `src.models`. | Tables and schemas change for different reasons: migrations versus the contract (`openapi/`, `client_v2.json`). One file mixed the reviews of both. | Mechanical; migration gate and drift check pass. |
 | R4 | Services and tests import the query module (`from .queries import pick_items`) instead of the package re-export. Retire `queries/__init__.py`'s 200-line list over time. | One name per function means patches land where the call looks it up (§1, the test hang), and the import graph shows real dependencies. | Gradual, file by file. |
 | R5 | Five services raise FastAPI's `HTTPException` (`auth_service`, `shopee_service`, `device_command_service`, `device_assignment_service`, `login_request_service`). Use `DomainException` instead. | Services stop depending on the transport, and every error carries a code. | Small per service; check `test_error_codes.py`. |
 | R6 | Split `routers/admin.py` (≈ 800 lines) by area, as `admin_orders`, `admin_tasks` and `admin_imports` already are. | Smaller files with one tag each; easier reviews. | Small; `route_roles.json` unchanged. |

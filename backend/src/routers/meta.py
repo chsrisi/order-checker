@@ -5,7 +5,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from .. import config
-from ..services import order_times
+from ..domain import order_times
 
 router = APIRouter(tags=["meta"])
 

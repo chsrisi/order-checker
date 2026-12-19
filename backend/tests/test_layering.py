@@ -9,16 +9,11 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[1] / "src"
 
 # Pure modules: no I/O, no session, no state. Any layer may import them (CODE_RULES.md §1.1).
-# They sit under services/ for now; §3 recommends a domain/ package for them.
-PURE = ("services.order_times", "services.tiktok.mapping")
+PURE = ("domain",)
 
-# Known exceptions, each with its reason; CODE_RULES.md §3 recommends removing them.
-# order_payload loads the catalog in batches on a session it is given and builds payloads;
-# queries share its loader. §3: move the loader into queries/, keep the payloads in services.
-ALLOWED = {
-    ("services/queries/tasks.py", "services.order_payload"),
-    ("services/queries/order_issues.py", "services.order_payload"),
-}
+# Known exceptions as (file, imported module prefix), each with its reason beside it. Keep it
+# empty: CODE_RULES.md §1.
+ALLOWED: set[tuple[str, str]] = set()
 
 
 def _imports(path: Path) -> set[str]:
@@ -86,8 +81,8 @@ def test_services_import_no_router():
     assert _violations("services", lambda m: m.startswith("routers")) == []
 
 
-def test_pure_modules_stay_pure():
-    io = ("sqlalchemy", "aiohttp", "fastapi", "redis", "services.queries", "services.managers")
-    for module in PURE:
-        path = SRC / (module.replace(".", "/") + ".py")
-        assert [m for m in _imports(path) if m.startswith(io)] == [], module
+def test_domain_stays_pure():
+    """``domain/`` imports no I/O library and nothing of the layers (``config`` and ``timezone``
+    are fine)."""
+    io = ("sqlalchemy", "aiohttp", "fastapi", "redis", "httpx", "services", "routers", "models")
+    assert _violations("domain", lambda m: m.startswith(io)) == []

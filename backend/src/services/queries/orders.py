@@ -18,7 +18,7 @@ from ...models import (
 from ... import config
 from ...permissions import Perm, has
 from ...timezone import as_utc
-from .. import order_times
+from ...domain import order_times
 from .engine import get_db
 from .history import NO_FILTER, HistoryFilter, order_conditions
 from .bom import get_marketplace_bom_node, get_standard_bom_node_internal

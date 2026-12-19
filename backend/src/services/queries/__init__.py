@@ -80,6 +80,7 @@ from .stocks import (
     merge_all_to_single,
     InsufficientStockError,
 )
+from .catalog import item_parts
 from .pick_items import (
     get_pie_data,
     order_pick_entries,
@@ -107,6 +108,7 @@ from .csv_export import (
 )
 
 __all__ = [
+    "item_parts",
     "list_console_accounts",
     "record_audit",
     "list_audit",

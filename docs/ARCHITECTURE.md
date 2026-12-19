@@ -23,7 +23,8 @@ src/main.py
   -> services/      business workflows and domain-error translation
   -> services/queries/  transaction-scoped SQLAlchemy persistence
   -> services/managers/ long-lived key, ticket, cache, token, and socket state
-  -> models.py      SQLAlchemy entities and Pydantic API models
+  -> models/        tables (orm), API schemas (api), Shopee shapes, shared types
+  -> domain/        pure rules, no I/O; any layer may import them
 ```
 
 `routers/v2/` serves operator-client contract v2 under `/v2`: it registers the client

@@ -17,8 +17,8 @@ from src.models import (
 )
 from src.services import queries
 from src.services.order_payload import build_order_responses
-from src.services.tiktok import mapping as mp
-from src.services.tiktok.mapping import map_order
+from src.domain import tiktok_mapping as mp
+from src.domain.tiktok_mapping import map_order
 
 from .factories import add_item, add_order, add_user
 
