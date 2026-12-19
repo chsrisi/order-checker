@@ -154,6 +154,9 @@ Follow it for any multi-step change.
 - This machine is for development only. Production and live data are on the server. To diagnose
   a live issue, ask the maintainer for samples or give them the commands to run there. Don't
   treat local logs or the local database as evidence of production behaviour.
+- **Production is on this LAN** (`192.168.1.50`, port 8000 and the console on 3000). Never point
+  a development build, script, test, mock or request at it: build the app with
+  `-Poc.defaultServer=http://10.0.2.2:<mock port>` (debug builds default to `10.0.2.2:8000`).
 - The Docker socket may be unavailable; rootless Podman works for the PostgreSQL test
   database (`postgres:18.4-alpine`, any `*_test` database via `TEST_DATABASE_URL`).
 - Backend tests that fail only in the main checkout (for example `test_stock_queries.py`'s

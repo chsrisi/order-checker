@@ -18,6 +18,11 @@ fun secret(key: String, env: String): String? = signing.getProperty(key) ?: Syst
 // Without the flag and without a key, a release build fails instead of producing junk.
 val unsignedRelease = providers.gradleProperty("oc.unsignedRelease").orNull == "true"
 
+// Production is on the LAN; only a release build may start there. Development builds start at a
+// local backend on the emulator's host unless -Poc.defaultServer=… says otherwise.
+val PRODUCTION_SERVER = "http://192.168.1.50:8000"
+val developmentServer = providers.gradleProperty("oc.defaultServer").orElse("http://10.0.2.2:8000").get()
+
 // API models generated from the committed contract-v2 export (P-14, build time only).
 val openApiSpec = rootProject.file("../../backend/openapi/v2.json")
 val generatedApi = layout.buildDirectory.dir("generated/openapi")
@@ -55,9 +60,10 @@ android {
         versionCode = providers.gradleProperty("oc.versionCode").get().toInt()
         versionName = providers.gradleProperty("oc.versionName").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Stage-1 server (V2_SERVER_ADDRESS §4.2); -Poc.defaultServer=http://10.0.2.2:8000 for
-        // an emulator rehearsal against a local backend.
-        val defaultServer = providers.gradleProperty("oc.defaultServer").orElse("http://192.168.1.50:8000").get()
+        // The production server (V2_SERVER_ADDRESS §4.2): release builds only. Debug and
+        // rehearsal builds default to a local backend on the emulator host (below), so a
+        // development build never talks to production; -Poc.defaultServer=… picks another one.
+        val defaultServer = providers.gradleProperty("oc.defaultServer").orElse(PRODUCTION_SERVER).get()
         buildConfigField("String", "DEFAULT_SERVER", "\"$defaultServer\"")
         // Hidden-settings PIN (P-13): from ~/.gradle/gradle.properties, -P or OC_SETTINGS_PIN;
         // never committed. Empty → the settings cannot be opened.
@@ -85,6 +91,7 @@ android {
         debug {
             applicationIdSuffix = ".debug" // installs beside the release app
             versionNameSuffix = "-debug"
+            buildConfigField("String", "DEFAULT_SERVER", "\"$developmentServer\"")
         }
         // Emulator OTA rehearsal (T6.14): exactly the release build (R8, release signing,
         // production application id) plus plain HTTP to the emulator host 10.0.2.2
@@ -93,6 +100,7 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
             versionNameSuffix = "-rehearsal"
+            buildConfigField("String", "DEFAULT_SERVER", "\"$developmentServer\"")
         }
     }
 

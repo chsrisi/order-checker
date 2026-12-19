@@ -1282,9 +1282,10 @@ Checked 2026-12-06. How the app finds the backend (decided in archive/V2_SERVER_
 server side is OPERATIONS "Domain access").
 
 - **Profile** (`ServerProfile`, kept by `settings/ProfileStore`): `primary`, optional
-  `fallback`, optional Access service token (`accessClientId`, `accessClientSecret`). The build
-  default is the LAN address only (`http://192.168.1.50:8000`, `-Poc.defaultServer` for other
-  builds). The `CF-Access-Client-Id` / `-Secret` headers are added only when both halves are
+  `fallback`, optional Access service token (`accessClientId`, `accessClientSecret`). A release
+  build's default is the production LAN address (`http://192.168.1.50:8000`); debug and
+  rehearsal builds default to `http://10.0.2.2:8000` (a local backend on the emulator's host),
+  so a development build never starts at production. `-Poc.defaultServer` overrides both. The `CF-Access-Client-Id` / `-Secret` headers are added only when both halves are
   set, to every API call, the WebSocket upgrade, the updater and the probes. Addresses must be
   `http://` or `https://`.
 - **Switch rule** (`AddressSelector`, used by `ApiClient`): the active address is the last one
