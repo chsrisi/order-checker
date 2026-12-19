@@ -10,7 +10,6 @@ from fastapi import APIRouter, Depends, Path
 from ...dependencies import require_operator
 from ...models import ORDER_SN_MAX_LENGTH, OrderHolderResponse, User
 from ...services import shopee_service
-from ..old_names import old_names
 from . import GATE_RESPONSES, require_client_version
 
 router = APIRouter(
@@ -41,6 +40,3 @@ OrderSn = Annotated[str, Path(min_length=1, max_length=ORDER_SN_MAX_LENGTH)]
 )
 async def take_over(order_sn: OrderSn, current_user: User = Depends(require_operator)):
     return await shopee_service.take_over_order(order_sn, current_user.username)
-
-
-old_router = old_names(router, "/v2/orders", "/v2/shopee/orders")

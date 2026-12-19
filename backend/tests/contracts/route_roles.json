@@ -107,12 +107,6 @@
     "admin": true,
     "dev": true
   },
-  "GET /admin/history/shopee/orders": {
-    "login": true,
-    "client": false,
-    "admin": true,
-    "dev": true
-  },
   "GET /admin/login-requests": {
     "login": true,
     "client": false,
@@ -257,12 +251,6 @@
     "admin": true,
     "dev": true
   },
-  "GET /v2/shopee/orders": {
-    "login": true,
-    "client": true,
-    "admin": true,
-    "dev": true
-  },
   "GET /v2/tasks": {
     "login": true,
     "client": true,
@@ -387,18 +375,6 @@
     "login": true,
     "client": false,
     "admin": false,
-    "dev": true
-  },
-  "POST /admin/shopee/orders/{order_sn}/reassign": {
-    "login": true,
-    "client": false,
-    "admin": true,
-    "dev": true
-  },
-  "POST /admin/shopee/orders/{order_sn}/release": {
-    "login": true,
-    "client": false,
-    "admin": true,
     "dev": true
   },
   "POST /admin/tasks/count": {
@@ -594,30 +570,6 @@
     "dev": false
   },
   "POST /v2/outbound": {
-    "login": true,
-    "client": true,
-    "admin": false,
-    "dev": false
-  },
-  "POST /v2/shopee/orders/acquire": {
-    "login": true,
-    "client": true,
-    "admin": false,
-    "dev": false
-  },
-  "POST /v2/shopee/orders/{order_sn}/picks": {
-    "login": true,
-    "client": true,
-    "admin": false,
-    "dev": false
-  },
-  "POST /v2/shopee/orders/{order_sn}/picks/unassign": {
-    "login": true,
-    "client": true,
-    "admin": false,
-    "dev": false
-  },
-  "POST /v2/shopee/orders/{order_sn}/takeover": {
     "login": true,
     "client": true,
     "admin": false,

@@ -260,9 +260,7 @@ app.include_router(client_release.router)
 app.include_router(device.router)
 app.include_router(meta.router)
 app.include_router(order_picks.router)
-app.include_router(order_picks.old_router)
 app.include_router(order_claims.router)
-app.include_router(order_claims.old_router)
 app.include_router(v2_items.router)
 app.include_router(v2_layout.router)
 app.include_router(login_requests.router)
@@ -276,7 +274,6 @@ include_v2(
         auth.v2_source,
         outbound.v2_source,
         orders.v2_source,
-        orders.old_router,
         items.router,
         stocks.v2_source,
         meta.router,

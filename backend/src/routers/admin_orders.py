@@ -18,10 +18,8 @@ from ..models import (
 )
 from ..services import shopee_service
 from ..services.tiktok import sync as tiktok_sync
-from .old_names import old_names
 
 orders_router = APIRouter(tags=["admin · orders"])
-# Its own router: a new route, so it gets no old ``/shopee/`` name (``old_names`` below).
 sync_router = APIRouter(tags=["admin · orders"])
 
 OrderSn = Annotated[str, Path(min_length=1, max_length=ORDER_SN_MAX_LENGTH)]
@@ -94,6 +92,3 @@ async def sync_orders(current_user: User = Depends(require_admin)):
             raise
         return OrderSyncResponse(shopee="failed", shopee_error=exc.code, tiktok=tiktok)
     return OrderSyncResponse(shopee="ok", tiktok=tiktok, orders=orders)
-
-
-old_orders_router = old_names(orders_router, "/orders", "/shopee/orders")

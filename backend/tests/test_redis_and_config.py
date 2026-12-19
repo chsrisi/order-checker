@@ -234,14 +234,14 @@ def test_versioning_and_jwt_config_defaults():
     "env, app_env, expected, warns",
     [
         ({"SERVER_VERSION": "9.9.9-dev"}, "development", "9.9.9-dev", False),
-        ({"API_VERSION": "8.8.8-dev"}, "development", "8.8.8-dev", True),  # old name, one release
+        ({"API_VERSION": "8.8.8-dev"}, "development", None, False),  # old name, gone in 2.1.0
         ({"SERVER_VERSION": "9.9.9", "API_VERSION": "8.8.8"}, "development", "9.9.9", False),
         ({"SERVER_VERSION": "9.9.9"}, "production", None, True),
         ({}, "development", None, False),
     ],
 )
 def test_server_version_override(env, app_env, expected, warns, caplog):
-    """P-303: SERVER_VERSION in development only; API_VERSION still read, with a warning."""
+    """P-303: SERVER_VERSION in development only; the old API_VERSION is ignored (T21.5)."""
     with caplog.at_level("WARNING", logger=config.logger.name):
         assert config.server_version_override(app_env, get=env.get) == expected
     assert bool(caplog.records) is warns

@@ -108,10 +108,10 @@ and answer 404.
 Request and response fields, examples, constraints, and error responses are kept
 in OpenAPI so generated clients do not need to duplicate this table.
 
-**Old names (T18.3).** Until T21.5 (once every scanner runs 3.0.0), every `/orders…` path under
-`/v2` and under `/admin` also answers with `shopee/` before `orders`; the command `get_shopee_orders` still
-works, and each `orders_update` frame is followed by the same one named `shopee_orders_update`.
-Use the new names.
+**Old names, removed in 2.1.0 (T21.5).** The `/v2/shopee/orders…`, `/admin/shopee/orders…` and
+`/admin/history/shopee/orders` paths (T18.3), the command `get_shopee_orders` and the duplicate
+`shopee_orders_update` frame are gone; the old paths answer 404. Every scanner runs 3.0.0 or
+later, which uses only the new names.
 
 ## Operator-client contract v2 (`/v2`)
 
