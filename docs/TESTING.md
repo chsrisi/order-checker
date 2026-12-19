@@ -184,8 +184,8 @@ cleanup can be reviewed as a separate mechanical change.
 finding where the fix is type-only or clearly behaviour-neutral. Where ty can't see an
 invariant (a CHECK constraint behind a `Literal`, a query that excludes NULLs, redis-py's
 stubs), suppress that one line with `# ty: ignore[<rule>]` followed by the reason. mypy-style
-`# type: ignore[...]` codes are not honoured by ty. `ty` is pre-1.0: a new version can bring new
-diagnostics, which is why Dependabot proposes it in a PR of its own.
+`# type: ignore[...]` codes are not honoured by ty. `ty` 1.x (from 1.2.0, 2026-12-19) still adds
+diagnostics in new releases, which is why Dependabot proposes it in a PR of its own.
 
 ## Release gate
 
