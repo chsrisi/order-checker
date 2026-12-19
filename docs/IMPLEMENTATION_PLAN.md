@@ -174,10 +174,8 @@ Planning defaults:
   navigation, named `oc_phone`, beside the MT67 AVD. Checks on it are provisional until the real
   phone's size is known. Every camera screen is checked on both AVDs (the MT67 one on `wedge`:
   no visible change); the AVD's virtual scene camera shows a QR and a Code 128 label.
-- **P-327** Home (delta Q5): buttons stay **at the top**, capped at 72 dp. The spec said "at the
-  top (as now)", but the code centres them (`Arrangement.spacedBy(…, Alignment.CenterVertically)`
-  in `Shell.kt`'s `HomeMenu`), so on a tall screen they move to the top; on the MT67 they fill
-  the height, so it looks the same.
+- **P-327** Home (delta round 3, Q5): **no change.** The buttons stay centred vertically
+  (`HomeMenu` in `Shell.kt`), capped at 72 dp, so a tall phone shows them in the middle.
 - **P-328** Tests (spec F9): the Compose UI tests use Robolectric + `ui-test-junit4` from
   `feat/history-shipped-orders` (11ecce1), so T23.3 starts after that branch is on `dev`. The
   decoder is native, so its image test is an **instrumented** test (`app/src/androidTest`, the
@@ -238,14 +236,13 @@ Planning defaults:
 
 **T23.4 App: screens, hidden settings and the phone layout** (todo; after T23.3)
 - Goal: every scanning screen works on a phone, with the presentation decided per screen.
-- Refs: spec F5, F6; delta Q5, Q7, Q7a, Q9; P-319, P-324, P-326, P-327.
+- Refs: spec F5, F6; delta Q7, Q7a, Q9, round 3; P-319, P-324, P-326, P-327.
 - Change: each `ScanField` gets its presentation (P-319); hidden settings gain *Scan input:
-  Scanner / Camera* and *Camera beep*; Home's buttons top-aligned (P-327); on each scanning
+  Scanner / Camera* and *Camera beep*; Home unchanged (P-327); on each scanning
   screen the primary action (Submit, Confirm, *Count N*) stays above the open keyboard
   (`imePadding` where the edge-to-edge window doesn't resize); the phone AVD (P-326).
 - Tests: unit for the hidden settings storing both values; Compose UI: a scanning screen's
-  primary action is shown with the keyboard open; Home's first button is at the top on a tall
-  screen.
+  primary action is shown with the keyboard open.
 - Docs: TESTING.md (the `oc_phone` AVD), UX.md §1.2 (second target size, phone rules from spec
   F5), CLAUDE.md's AVD line (both sizes).
 - Accept: definition of done; every scanning screen checked on both AVDs (the MT67 one on

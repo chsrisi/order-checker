@@ -112,3 +112,12 @@ device day, and the AVD is corrected then if it differs.
 | Q1a | The A6611L's real screen size and density | 📌 default 720×1612 at 320 dpi | at the device day |
 | Q7a | Presentation for the other screens | ✅ | — |
 | Q11 | Symbologies | ✅ QR and Code 128 | — |
+
+## Round 3 (2026-12-19): Home layout
+
+| # | Decision | Status |
+|---|---|---|
+| Q5 | **Keep Home's current layout:** the buttons stay centred vertically, capped at 72 dp. Round 1's "at the top" came from the spec's wrong claim that they are at the top today; the code centres them (`Arrangement.spacedBy(…, Alignment.CenterVertically)` in `Shell.kt`'s `HomeMenu`) | ✅ (replaces round 1's Q5) |
+
+Consequence: no Home change in step 23 (plan P-327); a tall phone shows the buttons in the
+middle of the screen.
