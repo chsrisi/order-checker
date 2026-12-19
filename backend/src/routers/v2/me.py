@@ -1,5 +1,4 @@
-"""The logged-in worker's own settings (v2 only; IMPLEMENTATION_PLAN T10.7, P-39). Not mirrored
-from v1: contract v1 has no such operation and stays byte-identical."""
+"""The logged-in worker's own settings (v2 only; IMPLEMENTATION_PLAN T10.7, P-39)."""
 
 from __future__ import annotations
 

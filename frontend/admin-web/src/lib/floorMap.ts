@@ -3,7 +3,7 @@ import { norm, type Layout, type LayoutFloor, type LayoutRegion } from './locati
 /**
  * The map's logic (T17.2, P-270), without a DOM: which cluster a location is on, which floors an
  * item's stock touches, and which region is under a point. The same rules as the app's
- * `WarehouseLayout.kt` and the server's `layout_data.py`: `exact` (equal) or `prefix` (the
+ * `WarehouseLayout.kt` and the server's `domain/layout_data.py`: `exact` (equal) or `prefix` (the
  * longest location value the stock location starts with); locations compare trimmed, spaces
  * collapsed, case ignored.
  */

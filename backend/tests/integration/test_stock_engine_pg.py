@@ -8,9 +8,10 @@ import threading
 import pytest
 from sqlalchemy import select, text
 
-from src.models import PickItemEntry, PickStockAllocation, Stock, StocksLog
+from src.models import MarketplaceOrder, PickItemEntry, PickStockAllocation, Stock, StocksLog
 from src.services import queries
 from src.services.queries import pick_items as pick_queries
+from src.services.queries.stocks import restore_for_pick
 
 from .conftest import alembic_config
 from .factories import add_item, add_order, add_stock, add_user
@@ -61,11 +62,30 @@ def _race(n, fn):
     assert errors == []
 
 
+def _order_for(factory, username: str) -> str:
+    """The user's claimed order ``ORD-<username>``, created once."""
+    order_sn = f"ORD-{username}"
+    with factory() as db:
+        if db.get(MarketplaceOrder, order_sn) is None:
+            add_order(db, order_sn, owner=username)
+            db.commit()
+    return order_sn
+
+
+def _pick(factory, qty: int, username: str = "op") -> PickItemEntry:
+    """A pick into the user's order (the only kind since v1's pool left, T21.3)."""
+    order_sn = _order_for(factory, username)
+    queries.pick_for_order(order_sn, SKU, qty, username)
+    with factory() as db:
+        return db.execute(select(PickItemEntry).filter_by(order_sn=order_sn, sku=SKU)).scalar_one()
+
+
 def test_concurrent_picks_never_lose_updates_or_overallocate(pg_session_factory, mode):
     users = [f"op{i}" for i in range(8)]
     _seed(pg_session_factory, users, bins=(("A-01", 5),))
+    orders = [_order_for(pg_session_factory, user) for user in users]
 
-    _race(8, lambda i: queries.create_pick_item_entry(SKU, 1, users[i]))
+    _race(8, lambda i: queries.pick_for_order(orders[i], SKU, 1, users[i]))
 
     assert _bins(pg_session_factory) == {}
     with pg_session_factory() as db:
@@ -79,9 +99,9 @@ def test_concurrent_picks_by_one_user_merge_into_one_entry(pg_session_factory, m
     with pg_session_factory() as db:
         add_order(db, "ORD-1", owner="op")
         db.commit()
-    queries.create_pick_item_entry(SKU, 1, "op", order_sn="ORD-1")  # entry exists -> FOR UPDATE
+    queries.pick_for_order("ORD-1", SKU, 1, "op")  # the line exists -> FOR UPDATE
 
-    _race(6, lambda i: queries.create_pick_item_entry(SKU, 1, "op", order_sn="ORD-1"))
+    _race(6, lambda i: queries.pick_for_order("ORD-1", SKU, 1, "op"))
 
     with pg_session_factory() as db:
         (entry,) = db.execute(select(PickItemEntry)).scalars().all()
@@ -90,37 +110,28 @@ def test_concurrent_picks_by_one_user_merge_into_one_entry(pg_session_factory, m
     assert _bins(pg_session_factory) == {"A-01": 13}
 
 
+def _restore(session_factory, entry_id: int, actor: str = "op") -> None:
+    """What worker deletion does with an open pick (was also v1's delete, T21.1)."""
+    with session_factory() as db:
+        entry = db.get(PickItemEntry, entry_id)
+        restore_for_pick(db, entry, actor=actor)
+        db.delete(entry)
+        db.commit()
+
+
 def test_restore_after_shortfall_creates_no_phantom_stock(pg_session_factory, mode):
     _seed(pg_session_factory, bins=(("A-01", 2),))
-    pie = queries.create_pick_item_entry(SKU, 5, "op")
-    assert queries.delete_pie(pie.id, "op")
+    pie = _pick(pg_session_factory, 5)
+    _restore(pg_session_factory, pie.id)
     assert _bins(pg_session_factory) == {"A-01": 2}
-
-
-def test_split_then_delete_restores_the_right_amounts(pg_session_factory, mode):
-    _seed(
-        pg_session_factory, bins=(("A-01", 3), ("B-02", 2)) if mode == "multi" else (("A-01", 5),)
-    )
-    with pg_session_factory() as db:
-        add_order(db, "ORD-1", owner="op")
-        db.commit()
-    pie = queries.create_pick_item_entry(SKU, 7, "op")  # 5 deducted, 2 short
-    assigned = queries.assign_pick_item_entry(pie.id, "ORD-1", 4, "op")
-    assert sum(a.qty for a in assigned.allocations) == 4
-
-    assert queries.delete_pie(assigned.id, "op")
-    expected = {"A-01": 3, "B-02": 1} if mode == "multi" else {"A-01": 4}
-    assert _bins(pg_session_factory) == expected
-    assert queries.delete_pie(pie.id, "op")
-    assert sum(_bins(pg_session_factory).values()) == 5
 
 
 def test_multi_restore_recreates_original_bin(pg_session_factory, monkeypatch):
     monkeypatch.setenv("STOCK_LOCATION_MODE", "multi")
     _seed(pg_session_factory, bins=(("A-01", 2), ("B-02", 9)))
-    pie = queries.create_pick_item_entry(SKU, 2, "op")
+    pie = _pick(pg_session_factory, 2)
     assert _bins(pg_session_factory) == {"B-02": 9}
-    assert queries.delete_pie(pie.id, "op")
+    _restore(pg_session_factory, pie.id)
     assert _bins(pg_session_factory) == {"A-01": 2, "B-02": 9}
 
 
@@ -130,7 +141,7 @@ def test_pick_on_done_order_is_rejected_without_side_effects(pg_session_factory,
         add_order(db, "ORD-DONE", owner="op", done=True)
         db.commit()
     with pytest.raises(pick_queries.OrderClosedError):
-        queries.create_pick_item_entry(SKU, 1, "op", order_sn="ORD-DONE")
+        queries.pick_for_order("ORD-DONE", SKU, 1, "op")
     assert _bins(pg_session_factory) == {"A-01": 10}
 
 
@@ -158,7 +169,7 @@ def test_cutover_clear_deletes_entries_without_restoring(pg_session_factory):
     from scripts import clear_open_pick_entries
 
     _seed(pg_session_factory)
-    queries.create_pick_item_entry(SKU, 3, "op")
+    _pick(pg_session_factory, 3)
     assert clear_open_pick_entries.main([]) == 2
     assert clear_open_pick_entries.main(["--confirm"]) == 0
     with pg_session_factory() as db:

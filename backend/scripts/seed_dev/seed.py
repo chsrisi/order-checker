@@ -113,7 +113,6 @@ PICKING = [
     ),
     ("08", "SHIPPED", "dev_op1", True, [(900000001, 1)], {"Z90_001": (2, [("A-01", 2)])}),
 ]
-PICKING_POOL = ("dev_op1", "Z90_002", 1, "A-02")  # a v1 pool row: hidden in v2
 
 
 class SeedRefused(RuntimeError):
@@ -360,11 +359,6 @@ def seed_picking(now: datetime | None = None) -> int:
                     )
                 db.add(entry)
             created += 1
-        if created:
-            owner, sku, qty, location = PICKING_POOL
-            pool = PickItemEntry(sku=sku, qty=qty, order_sn=None, owner_user=owner)
-            pool.allocations.append(PickStockAllocation(sku=sku, location=location, qty=qty))
-            db.add(pool)
         db.commit()
     return created
 

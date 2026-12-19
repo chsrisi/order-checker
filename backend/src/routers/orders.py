@@ -1,5 +1,5 @@
-"""Orders of every marketplace: sync and claim. Also served under their old ``/shopee/orders``
-names (T18.3)."""
+"""Orders of every marketplace: sync and claim. Served only under ``/v2`` (routers/v2), also
+with their old ``/shopee/orders`` names (T18.3) until the old names go (T21.5)."""
 
 import logging
 from typing import List
@@ -13,10 +13,10 @@ from .old_names import old_names
 
 logger = logging.getLogger("backend.routers.orders")
 
-router = APIRouter(prefix="/orders", tags=["Orders"])
+v2_source = APIRouter(prefix="/orders", tags=["Orders"])
 
 
-@router.get(
+@v2_source.get(
     "",
     response_model=List[ShopeeOrderResponse],
     summary="Synchronize active orders",
@@ -44,7 +44,7 @@ async def get_orders(
     )
 
 
-@router.post(
+@v2_source.post(
     "/acquire",
     response_model=ShopeeAcquireResponse,
     summary="Claim an order",
@@ -68,4 +68,4 @@ async def acquire_order(
     return {"message": "Order assigned successfully", "order_sn": order_sn}
 
 
-old_router = old_names(router, "/orders", "/shopee/orders")
+old_router = old_names(v2_source, "/orders", "/shopee/orders")

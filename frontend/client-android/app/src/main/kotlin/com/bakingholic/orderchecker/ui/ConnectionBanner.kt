@@ -10,7 +10,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -50,12 +49,12 @@ fun connectionBannerVisible(
 @Composable
 fun ConnectionBanner(visible: Boolean) {
     if (!visible) return
-    Surface(color = Color(0xFFFFE0A3), modifier = Modifier.fillMaxWidth().testTag("connection_banner")) {
+    Surface(color = AppColors.bannerBackground, modifier = Modifier.fillMaxWidth().testTag("connection_banner")) {
         Box(Modifier.heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
             Text(
                 stringResource(R.string.connection_banner),
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF3D2B00),
+                color = AppColors.bannerText,
             )
         }
     }

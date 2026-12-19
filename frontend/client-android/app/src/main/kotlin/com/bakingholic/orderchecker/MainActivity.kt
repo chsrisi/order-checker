@@ -148,7 +148,7 @@ private fun App(vm: AppViewModel, language: Language) {
                             InfoRow("user", stringResource(R.string.info_logged_in_as), user ?: "—"),
                             InfoRow("device", stringResource(R.string.info_device), deviceLine(device)),
                             InfoRow("app", stringResource(R.string.info_app), graph.appInfo.label),
-                            meta?.let { InfoRow("server", stringResource(R.string.info_server), "${it.apiVersion} · ${it.appEnv}") },
+                            meta?.let { InfoRow("server", stringResource(R.string.info_server), com.bakingholic.orderchecker.meta.serverLine(it)) },
                             meta?.let { InfoRow("stock_mode", stringResource(R.string.info_stock_mode), it.stockLocationMode) },
                             meta?.let { InfoRow("contract", stringResource(R.string.info_contract), "${it.clientContract.min}–${it.clientContract.max}") },
                             InfoRow(

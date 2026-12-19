@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { NAlert, NButton, NDatePicker, NEmpty, NInput, NSelect, NSpin, NTag, NText } from 'naive-ui'
+import FrozenPage from '../FrozenPage.vue'
 import { withQuery } from '../../api/http'
 import { usePaged } from '../../lib/usePaged'
 import { formatShort } from '../../lib/time'
@@ -63,23 +64,25 @@ const summary = computed(() => t('changes.summary', { n: changes.total.value, co
 </script>
 
 <template>
-  <div class="changes">
-    <div class="filters">
-      <NDatePicker v-model:value="range" type="daterange" clearable size="small" :style="{ width: mobile ? '100%' : '260px' }" />
-      <NInput v-model:value="sku" size="small" clearable :placeholder="t('changes.item')" :style="{ width: mobile ? '100%' : '160px' }" />
-      <NInput v-model:value="worker" size="small" clearable :placeholder="t('changes.worker')" :style="{ width: mobile ? '100%' : '140px' }" />
-      <NSelect
-        v-model:value="reasons"
-        multiple
-        clearable
-        size="small"
-        :options="reasonOptions()"
-        :placeholder="t('changes.anyReason')"
-        :style="{ width: mobile ? '100%' : '260px' }"
-      />
-    </div>
-    <NText depth="3">{{ summary }}{{ range ? '' : t('changes.allTime') }}</NText>
-    <NAlert v-if="changes.error.value" type="error" :show-icon="false">{{ changes.error.value }}</NAlert>
+  <FrozenPage nested class="changes" data-testid="changes-page">
+    <template #header>
+      <div class="filters">
+        <NDatePicker v-model:value="range" type="daterange" clearable size="small" :style="{ width: mobile ? '100%' : 'calc(260px * var(--oc-scale, 1))' }" />
+        <NInput v-model:value="sku" size="small" clearable :placeholder="t('changes.item')" :style="{ width: mobile ? '100%' : 'calc(160px * var(--oc-scale, 1))' }" />
+        <NInput v-model:value="worker" size="small" clearable :placeholder="t('changes.worker')" :style="{ width: mobile ? '100%' : 'calc(140px * var(--oc-scale, 1))' }" />
+        <NSelect
+          v-model:value="reasons"
+          multiple
+          clearable
+          size="small"
+          :options="reasonOptions()"
+          :placeholder="t('changes.anyReason')"
+          :style="{ width: mobile ? '100%' : 'calc(260px * var(--oc-scale, 1))' }"
+        />
+      </div>
+      <NText depth="3" tag="div" class="summary">{{ summary }}{{ range ? '' : t('changes.allTime') }}</NText>
+      <NAlert v-if="changes.error.value" type="error" :show-icon="false">{{ changes.error.value }}</NAlert>
+    </template>
     <NSpin :show="changes.loading.value && !changes.items.value.length">
       <NEmpty v-if="!changes.items.value.length && !changes.loading.value" :description="t('changes.noMatch')" />
       <div v-for="c in changes.items.value" :key="c.id" class="row">
@@ -106,50 +109,51 @@ const summary = computed(() => t('changes.summary', { n: changes.total.value, co
         </div>
       </div>
     </NSpin>
-    <NButton v-if="changes.items.value.length < changes.total.value" :loading="changes.loading.value" @click="changes.more()">
-      {{ t('changes.more') }}
-    </NButton>
-  </div>
+    <template v-if="changes.items.value.length < changes.total.value" #footer>
+      <NButton :loading="changes.loading.value" data-testid="changes-more" @click="changes.more()">
+        {{ t('changes.more') }}
+      </NButton>
+    </template>
+  </FrozenPage>
 </template>
 
 <style scoped>
-.changes {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
+  margin-bottom: calc(8px * var(--oc-scale, 1));
+}
+.summary {
+  margin-bottom: calc(4px * var(--oc-scale, 1));
 }
 .row {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
+  grid-template-columns: calc(150px * var(--oc-scale, 1)) minmax(0, 1fr);
+  gap: calc(12px * var(--oc-scale, 1));
+  padding: calc(8px * var(--oc-scale, 1)) 0;
+  border-bottom: 1px solid var(--oc-line);
 }
 .when {
   display: flex;
   flex-direction: column;
-  font-size: 13px;
+  font-size: var(--oc-font-note);
 }
 .name {
-  margin-left: 8px;
+  margin-left: calc(8px * var(--oc-scale, 1));
 }
 .link {
-  margin-left: 8px;
-  font-size: 13px;
+  margin-left: calc(8px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
 }
 @media (max-width: 767px) {
   .row {
     grid-template-columns: 1fr;
-    gap: 2px;
+    gap: calc(2px * var(--oc-scale, 1));
   }
   .when {
     flex-direction: row;
-    gap: 8px;
+    gap: calc(8px * var(--oc-scale, 1));
   }
 }
 </style>

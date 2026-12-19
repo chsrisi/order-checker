@@ -40,14 +40,14 @@ async function onSubmit() {
     :show="device !== null"
     preset="card"
     :title="device ? t('device.rename.title', { name: deviceName(device) }) : ''"
-    style="width: min(400px, calc(100vw - 32px))"
+    style="width: min(400px, calc(100vw - calc(32px * var(--oc-scale, 1))))"
     @update:show="(open: boolean) => !open && emit('close')"
   >
     <NInput v-model:value="label" :placeholder="t('device.rename.placeholder')" :maxlength="40" show-count autofocus @keyup.enter="onSubmit" />
-    <NText depth="3" tag="p" style="margin: 8px 0 0">
+    <NText depth="3" tag="p" style="margin: calc(8px * var(--oc-scale, 1)) 0 0">
       {{ t('device.rename.note', { model: device?.model ?? '—', id: device?.id.slice(0, 8) ?? '' }) }}
     </NText>
-    <NAlert v-if="error" type="error" style="margin-top: 12px">{{ error }}</NAlert>
+    <NAlert v-if="error" type="error" style="margin-top: calc(12px * var(--oc-scale, 1))">{{ error }}</NAlert>
     <template #footer>
       <NSpace justify="end">
         <NButton @click="emit('close')">{{ t('common.cancel') }}</NButton>

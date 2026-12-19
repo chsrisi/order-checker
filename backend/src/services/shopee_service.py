@@ -120,6 +120,7 @@ async def refresh_shopee_token() -> tuple[str, str] | tuple[None, None]:
             if ret.access_token and ret.refresh_token:
                 await token_mgr.set_token("ACCESS_TOKEN", ret.access_token)
                 await token_mgr.set_token("REFRESH_TOKEN", ret.refresh_token)
+                await token_mgr.note_issued(ret.expire_in, time.time())
                 logger.info(
                     "[TOKEN SYSTEM SUCCESS] Shopee tokens successfully updated in Redis keystore."
                 )
@@ -142,7 +143,9 @@ async def shopee_request(
     method: str = "GET",
     retry_on_expiry: bool = True,
     max_429_retries: Optional[int] = None,
+    model: type[ShopeeResponse] = ShopeeResponse,
 ) -> Optional[ShopeeResponse]:
+    """``model``: a ShopeeResponse subclass for answers with top-level fields (GetShopInfo)."""
 
     # 1. Top-Level Circuit Breaker Check
     if cache_mgr.is_token_fatal():
@@ -233,7 +236,7 @@ async def shopee_request(
                         )
                         return None
 
-                ret = ShopeeResponse.model_validate(await resp.json())
+                ret = model.model_validate(await resp.json())
                 await shopee_ip.note_response(ret.error, ret.message)
 
                 if ret.error:
@@ -301,7 +304,7 @@ async def shopee_request(
                             f"[RETRYING REQUEST] Re-executing {path} with the active token configuration."
                         )
                         return await shopee_request(
-                            path, params, body, method, retry_on_expiry=False
+                            path, params, body, method, retry_on_expiry=False, model=model
                         )
 
                 logger.debug(f"[REQ SUCCESS] {path} | ReqID: {ret.request_id}")
@@ -404,7 +407,7 @@ async def fetch_chunk_details(
             path="/api/v2/order/get_order_detail",
             params={
                 "order_sn_list": sn_str,
-                "response_optional_fields": "recipient_address,note,item_list,split_up,shipping_carrier,package_list,",
+                "response_optional_fields": "recipient_address,note,item_list,split_up,shipping_carrier,package_list,pay_time",
             },
         )
 

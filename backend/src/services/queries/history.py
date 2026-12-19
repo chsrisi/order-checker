@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import List, Optional
 
-from sqlalchemy import func, literal, or_, select, union_all
+from sqlalchemy import case, func, literal, or_, select, union_all
 from sqlalchemy.orm import selectinload
 
 from ...models import (
@@ -20,6 +20,12 @@ from ...models import (
 )
 from ...timezone import BUSINESS_TZ, as_utc, business_time, day_start
 from .engine import get_db
+
+
+# Left the shop, as the marketplace reports it (V2_ORDERS_DELTA Q51): the auto-close.
+SHIPPED_ORDER_STATUSES = ("SHIPPED", "TO_CONFIRM_RECEIVE", "COMPLETED")
+# History holds every order that left, scanned or not; a return left too.
+LEFT_ORDER_STATUSES = (*SHIPPED_ORDER_STATUSES, "TO_RETURN")
 
 
 def _escape_like(value: str) -> str:
@@ -73,13 +79,30 @@ def outbound_conditions(f: HistoryFilter) -> list:
     return conditions
 
 
+def in_history():
+    """An order of History: one a close completed (``done``), whatever its status, or one that
+    left (``LEFT_ORDER_STATUSES``) even if its label was never scanned."""
+    return or_(
+        MarketplaceOrder.done == True,  # noqa: E712
+        MarketplaceOrder.status.in_(LEFT_ORDER_STATUSES),
+    )
+
+
 def order_conditions(f: HistoryFilter) -> list:
-    conditions = [MarketplaceOrder.done == True, *f.time_conditions(MarketplaceOrder.done_at)]  # noqa: E712
+    """History orders (``in_history``) narrowed by ``f``; days by ``_order_days``."""
+    conditions = [in_history(), *f.time_conditions(MarketplaceOrder.done_at)]
     if f.day_from is not None or f.day_to is not None:
-        days = _order_days()
-        conditions.append(
-            MarketplaceOrder.order_sn.in_(select(days.c.order_sn).where(*_in_days(days.c.day, f)))
-        )
+        conditions.append(_on_days(f))
+    return conditions + _order_match(f)
+
+
+def _on_days(f: HistoryFilter):
+    days = _order_days()
+    return MarketplaceOrder.order_sn.in_(select(days.c.order_sn).where(*_in_days(days.c.day, f)))
+
+
+def _order_match(f: HistoryFilter) -> list:
+    conditions = []
     if f.platform:
         conditions.append(MarketplaceOrder.platform == f.platform)
     if f.pattern:
@@ -109,8 +132,9 @@ def _scan_day(column):
 
 
 def _order_days():
-    """``(day, order_sn)`` of done orders: every day one of their closed scans was made, or the
-    day they were done when they have none (V2_ORDERS_DELTA R4.2)."""
+    """``(day, order_sn, scanned)`` of History orders: every day one of their closed scans was
+    made (``scanned`` 1), else (``scanned`` 0) the day they were done, else their ship-by day:
+    an order that left without a scan (V2_ORDERS_DELTA R4.2)."""
     labels = union_all(
         select(
             MarketplaceOrder.order_sn.label("order_sn"), MarketplaceOrder.order_sn.label("label")
@@ -124,16 +148,23 @@ def _order_days():
         )
         .join(labels, labels.c.label == OutboundItem.content)
         .join(MarketplaceOrder, MarketplaceOrder.order_sn == labels.c.order_sn)
-        .where(OutboundItem.closed == True, MarketplaceOrder.done == True)  # noqa: E712
+        .where(OutboundItem.closed == True, in_history())  # noqa: E712
         .distinct()
         .cte("scanned_orders")
     )
-    unscanned = select(_scan_day(MarketplaceOrder.done_at), MarketplaceOrder.order_sn).where(
-        MarketplaceOrder.done == True,  # noqa: E712
-        MarketplaceOrder.done_at.isnot(None),
-        MarketplaceOrder.order_sn.notin_(select(scanned.c.order_sn)),
+    unscanned_day = case(
+        (
+            (MarketplaceOrder.done == True) & MarketplaceOrder.done_at.isnot(None),  # noqa: E712
+            _scan_day(MarketplaceOrder.done_at),
+        ),
+        else_=_scan_day(MarketplaceOrder.ship_by),
     )
-    return union_all(select(scanned.c.day, scanned.c.order_sn), unscanned).cte("order_days")
+    unscanned = select(unscanned_day, MarketplaceOrder.order_sn, literal(0)).where(
+        in_history(), MarketplaceOrder.order_sn.notin_(select(scanned.c.order_sn))
+    )
+    return union_all(
+        select(scanned.c.day, scanned.c.order_sn, literal(1).label("scanned")), unscanned
+    ).cte("order_days")
 
 
 def _in_days(column, f: HistoryFilter) -> list:
@@ -149,21 +180,28 @@ def get_day_history(
     limit: Optional[int] = None, offset: int = 0, f: HistoryFilter = NO_FILTER
 ) -> tuple[List[dict], int]:
     """History by business day, newest first (V2_ORDERS_DELTA C2, Q53): closed scans by the day
-    they were made, done orders by ``_order_days``, and the scans' tags. With ``f.q``, only days
-    holding a matching scan or order are listed, still with their full counts."""
+    they were made, History orders by ``_order_days`` (how many of them have no scan), and the
+    scans' tags. With ``f.q``, only days holding a matching scan or order are listed, still with
+    their full counts."""
     scan_day = _scan_day(OutboundItem.created_at)
     order_days = _order_days()
     rows = union_all(
-        select(scan_day.label("day"), literal(1).label("outbound"), literal(0).label("orders_done"))
+        select(
+            scan_day.label("day"),
+            literal(1).label("outbound"),
+            literal(0).label("orders_done"),
+            literal(0).label("unscanned"),
+        )
         .select_from(OutboundItem)
         .where(OutboundItem.closed == True),  # noqa: E712
-        select(order_days.c.day, literal(0), literal(1)),
+        select(order_days.c.day, literal(0), literal(1), 1 - order_days.c.scanned),
     ).subquery()
     grouped = (
         select(
             rows.c.day,
             func.sum(rows.c.outbound).label("outbound"),
             func.sum(rows.c.orders_done).label("orders_done"),
+            func.sum(rows.c.unscanned).label("unscanned"),
         )
         .where(*_in_days(rows.c.day, f))
         .group_by(rows.c.day)
@@ -200,6 +238,7 @@ def get_day_history(
             "day": row.day,
             "outbound": int(row.outbound),
             "orders_done": int(row.orders_done),
+            "orders_unscanned": int(row.unscanned),
             "tags": tags[row.day],
         }
         for row in page
@@ -207,7 +246,7 @@ def get_day_history(
 
 
 def get_day(day: date) -> dict:
-    """Everything of one business day: its closed scans and done orders, unpaged (F12)."""
+    """Everything of one business day: its closed scans and History orders, unpaged (F12)."""
     f = HistoryFilter(day_from=day, day_to=day)
     with get_db() as db:
         scans = (
@@ -240,7 +279,8 @@ def get_day(day: date) -> dict:
 def lookup_label(label: str) -> dict:
     """Where an exact label is (V2_ORDERS_DELTA Q49): orders whose SN or a tracking number is
     ``label``, and scans of it, open or closed. Trimmed, then exact, like the close (Q57);
-    a few rows at most, newest first. ``day`` is the History day it left on, if it left."""
+    a few rows at most, newest first. ``day`` is the History day it left on, if it left
+    (closed or not)."""
     key = (label or "").strip()
     if not key:
         return {"orders": [], "scans": [], "day": None}
@@ -277,7 +317,7 @@ def lookup_label(label: str) -> dict:
             .all()
         )
         day = None
-        if orders and orders[0].done:
+        if orders and (orders[0].done or orders[0].status in LEFT_ORDER_STATUSES):
             order_days = _order_days()
             day = db.execute(
                 select(func.max(order_days.c.day)).where(

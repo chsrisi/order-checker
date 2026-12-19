@@ -125,3 +125,35 @@ filter. The dropdown shows the first location and *+N*.
 |---|---|---|
 | Q21 | The open desktop map strip is **30 vh** (head included); replaces round 4's 25 % (Q16) | ✅ |
 | Q22 | Clearing the selection (its filter's ×, the ✕, the same cluster again) keeps the map on the floor that was showing, not the first floor | ✅ |
+
+## Round 7 (2026-12-19): phone tray, after checking it at phone size
+
+Found on a phone: the bottom panel left the app bar, the toolbar, the search and half the map
+above it, and the map was cut by the panel.
+
+| # | Decision | Status |
+|---|---|---|
+| Q23 | Phone, no tray open: the map (head, and the drawing when open) is pinned with the toolbar under the app bar while the cards scroll | ✅ |
+| Q24 | Phone, a tray opened from a stock row: the map shows inside the tray, right under the item's location lines | ✅ |
+| Q25 | Rule for every mobile tray (docs/UX.md §1.1): it fills the whole view (no page, toolbar or search left above it), has a close button and no larger/smaller switch. Replaces round 1's phone panel (half height, *Perbesar* to 80 %, ✕) and its collapse of the map at 80 % | ✅ |
+| Q26 | The scanner app's Finder tray follows Q25, as a patch release (3.1.1) | ✅ |
+| Q27 | The console's default size on a phone is Medium (90 %); Small (80 %) stays the desktop default | ✅ |
+
+Consequences: the store's `collapseForPanel` (the 80 % panel hiding the map) is gone; a tray
+opened from a cluster lists the location's items with the map under them; the pinned open map
+keeps at most a third of the screen for its drawing so the cards still show. In the scanner app
+the tray is a popup that never takes focus, so the scan field keeps the scanner's keystrokes;
+Back closes the tray.
+
+## Round 8 (2026-12-19): one tray component, under the top bar
+
+| # | Decision | Status |
+|---|---|---|
+| Q28 | A mobile tray keeps the app's top bar visible and covers the view under it; replaces round 7's "fills the whole view" (Q25), the rest of Q25 stands (no page, toolbar or search showing, ✕, no size switch) | ✅ |
+| Q29 | One tray component draws every tray, the view inside it: console `components/TrayPanel.vue` (Stock & finder on every tab, History's order view; a right-hand drawer on a desktop), scanner app `ui/ops/TrayPanel.kt` (the Finder) | ✅ |
+| Q30 | The scanner app gets Compose UI tests (Robolectric and Compose ui-test, run with the unit tests; dependencies accepted) | ✅ |
+
+Consequences: the History and tray-fix branches are merged and released together (backend
+2.1.0, console 0.5.0, scanner app 3.1.1). The scanner app's tray is no longer a popup: it is
+drawn over the Finder's content, so the shell's top bar and footer stay; the scan field keeps
+the focus under it.

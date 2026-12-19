@@ -1,7 +1,7 @@
 # Order Checker Console (Vue admin, v2)
 
-The new admin app, served at **`/console/`** next to the Flutter admin at `/` until that one
-retires (V2_DELTA D1, IMPLEMENTATION_PLAN step 7). Screens are rebuilt one at a time for better
+The admin app, served at **`/`** (since backend 2.0.0, T21.2; at `/console/` before, beside the
+Flutter admin it replaced, V2_DELTA D1). Screens are rebuilt one at a time for better
 UX, not ported (V2_DELTA Delta 5). How the screens behave and the rules they follow: `docs/UX.md`
 (a new screen starts with a brief in its feature's spec; the history is `docs/archive/V2_UX.md`).
 
@@ -15,7 +15,7 @@ jsdom.
 
 ```bash
 npm ci
-npm run dev                    # http://localhost:5173/console/, API proxied to 127.0.0.1:8000
+npm run dev                    # http://localhost:5173/, API proxied to 127.0.0.1:8000
 OC_BACKEND=http://host:8000 npm run dev   # another backend
 npm run lint && npm run typecheck && npm test && npm run build
 ```
@@ -67,8 +67,8 @@ fails when the committed file is stale.
   colours that differ per theme come from Naive's `useThemeVars()`, not
   `prefers-color-scheme`, so they follow the toggle.
 - `src/nav.ts`: the one menu definition (Dashboard; Administration, Orders, Warehouse groups) for
-  the desktop sidebar and the mobile drawer (below 768 px); pages not rebuilt yet route to
-  `PlaceholderView` with a link to the classic admin.
+  the desktop sidebar and the mobile drawer (below 768 px); a page without a view routes to
+  `PlaceholderView`.
 - `src/components/AppShell.vue` (header, sidebar/drawer), `src/views/` (one per screen),
   `src/router/` (routes generated from `nav.ts`), `src/stores/devices.ts` (live from the admin
   frame `devices_update`, reloaded over HTTP on every socket reconnect, polled every 30 s as a
@@ -164,8 +164,9 @@ does `<html lang>`.
 ## Hosting
 
 Built in the admin image (`frontend/admin/Dockerfile`, `console` stage) from the named build
-context `admin-web`, and served by the same nginx (`nginx.conf.template`, `location ^~
-/console/`). See OPERATIONS "Frontend Admin Web Hosting & Deployment".
+context `admin-web`, and served at `/` by its nginx (`nginx.conf.template`). No page path may
+start with a proxied API prefix (`backend/tests/test_nginx_proxy.py`). See OPERATIONS "Console
+Web Hosting & Deployment".
 
 The favicon (`public/favicon.svg`) is the Android launcher icon (`client-android`
 `drawable/ic_launcher.xml`, same `#335C92` tile); change both together. The browser title gets

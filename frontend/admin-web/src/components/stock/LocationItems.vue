@@ -4,19 +4,20 @@ import type { LocationLine } from '../../lib/stock'
 import { t } from '../../i18n'
 
 /** What is stored at a location or in a cluster (T17.4, delta Q5): the sidebar for a map tap or a bin lookup. */
-defineProps<{ title: string; lines: LocationLine[] }>()
+/** `bare`: inside a tray, which draws the title and the ✕ itself. */
+defineProps<{ title: string; lines: LocationLine[]; bare?: boolean }>()
 const emit = defineEmits<{ close: []; open: [sku: string] }>()
 </script>
 
 <template>
   <div class="loc">
-    <div class="head">
+    <div v-if="!bare" class="head">
       <div>
         <div class="title">{{ t('finder.location.title', { title }) }}</div>
       </div>
       <NButton quaternary size="small" :aria-label="t('common.close')" @click="emit('close')">✕</NButton>
     </div>
-    <h4>{{ t('finder.location.items') }}</h4>
+    <h4 class="oc-h4">{{ t('finder.location.items') }}</h4>
     <NEmpty v-if="!lines.length" :description="t('finder.location.empty')" size="small" />
     <button v-for="l in lines" :key="l.sku" class="line" type="button" @click="emit('open', l.sku)">
       <span class="what"><strong>{{ l.sku }}</strong><NText depth="3">{{ l.name ?? t('order.unknownItem') }}</NText></span>
@@ -29,30 +30,28 @@ const emit = defineEmits<{ close: []; open: [sku: string] }>()
 .loc {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .head {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .title {
   font-weight: 600;
-  font-size: 16px;
+  font-size: var(--oc-title);
 }
 h4 {
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
 }
 .line {
   all: unset;
   box-sizing: border-box;
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
+  gap: calc(8px * var(--oc-scale, 1));
+  padding: calc(6px * var(--oc-scale, 1)) 0;
+  border-bottom: 1px solid var(--oc-line);
   cursor: pointer;
 }
 .line:focus-visible {

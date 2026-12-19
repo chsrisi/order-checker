@@ -13,7 +13,7 @@ const parts = computed(() => segments(props.text ?? '', props.q ?? ''))
 
 <style scoped>
 mark {
-  background: rgba(240, 160, 32, 0.35);
+  background: color-mix(in srgb, var(--oc-warning) 35%, transparent);
   color: inherit;
   border-radius: 2px;
 }

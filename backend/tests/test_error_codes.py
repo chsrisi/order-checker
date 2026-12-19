@@ -79,8 +79,8 @@ def test_openapi_documents_error_body_on_coded_paths_only():
     assert set(body["properties"]) == {"detail", "code", "params"}
     acquire = spec["paths"]["/v2/shopee/orders/acquire"]["post"]["responses"]
     assert acquire["409"]["content"]["application/json"]["schema"] == ref
-    v1 = spec["paths"]["/outbound"]["post"]["responses"]["409"]
-    assert "content" not in v1
+    root = spec["paths"]["/outbound/close"]["post"]["responses"]["403"]
+    assert "content" not in root
     assert add_error_body(spec) is spec  # idempotent
 
 
@@ -103,7 +103,7 @@ def client(monkeypatch):
     app.dependency_overrides.pop(auth_service.get_current_user, None)
 
 
-def test_a_coded_query_error_reaches_v2_with_code_and_v1_unchanged(client, monkeypatch):
+def test_a_coded_query_error_reaches_v2_with_code(client, monkeypatch):
     def unknown(*_args, sku_in, **_kwargs):
         raise with_code(
             LookupError(f"Item with SKU or barcode '{sku_in}' not found"),
@@ -116,14 +116,12 @@ def test_a_coded_query_error_reaches_v2_with_code_and_v1_unchanged(client, monke
     detail = "Item with SKU or barcode 'A01_404' not found"
 
     v2 = client().post("/v2/stocks/update", json=body, headers=HEADERS)
-    v1 = client().post("/stocks/update", json=body)
-    assert v2.status_code == v1.status_code == 404
+    assert v2.status_code == 404
     assert v2.json() == {"detail": detail, "code": "item_not_found", "params": {"sku": "A01_404"}}
-    assert v1.json() == {"detail": detail}
 
 
-def test_a_claim_conflict_names_the_holder_on_v2_only(client, monkeypatch):
-    """T12.3 / P-63: v2 says who holds the order; v1's body is unchanged."""
+def test_a_claim_conflict_names_the_holder(client, monkeypatch):
+    """T12.3 / P-63: v2 says who holds the order."""
 
     def held(*_args, **_kwargs):
         raise with_code(
@@ -134,15 +132,13 @@ def test_a_claim_conflict_names_the_holder_on_v2_only(client, monkeypatch):
 
     monkeypatch.setattr(queries, "acquire_order", held)
     detail = "Order is already assigned to another operator"
-    v2 = client().post("/v2/shopee/orders/acquire?order_sn=260101HELD", headers=HEADERS)
-    v1 = client().post("/shopee/orders/acquire?order_sn=260101HELD")
-    assert v2.status_code == v1.status_code == 409
+    v2 = client().post("/v2/orders/acquire?order_sn=260101HELD", headers=HEADERS)
+    assert v2.status_code == 409
     assert v2.json() == {
         "detail": detail,
         "code": "order_claimed_by_other",
         "params": {"owner": "bob"},
     }
-    assert v1.json() == {"detail": detail}
 
 
 def test_params_are_sent_as_text(client, monkeypatch):

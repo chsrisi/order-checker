@@ -83,8 +83,8 @@ def test_days_group_by_scan_time_in_the_business_zone(pg_session_factory):
     days, total = queries.get_day_history()
     assert total == 2
     assert days == [
-        {"day": TUE, "outbound": 1, "orders_done": 1, "tags": ["Evening"]},
-        {"day": MON, "outbound": 2, "orders_done": 1, "tags": ["Morning"]},
+        {"day": TUE, "outbound": 1, "orders_done": 1, "orders_unscanned": 0, "tags": ["Evening"]},
+        {"day": MON, "outbound": 2, "orders_done": 1, "orders_unscanned": 0, "tags": ["Morning"]},
     ]
     assert [d["day"] for d in queries.get_day_history(limit=1, offset=1)[0]] == [MON]
     detail = queries.get_day(MON)
@@ -211,7 +211,13 @@ def test_history_day_routes_over_http(pg_session_factory):
         days = client.get("/admin/history/days", params={"day_to": "2026-11-24"})
         assert days.headers["X-Total-Count"] == "1"
         assert days.json() == [
-            {"day": "2026-11-24", "outbound": 2, "orders_done": 1, "tags": ["Morning"]}
+            {
+                "day": "2026-11-24",
+                "outbound": 2,
+                "orders_done": 1,
+                "orders_unscanned": 0,
+                "tags": ["Morning"],
+            }
         ]
         day = client.get("/admin/history/days/2026-11-24").json()
         assert [o["order_sn"] for o in day["orders"]] == ["251101AAA"]
@@ -263,5 +269,112 @@ def test_order_history_filters_by_platform(pg_session_factory):
         assert sns(platform="shopee") == (["261201SHOPEE01"], "1")
         assert sns()[1] == "3"
         assert sns(platform="lazada") == ([], "0")
+    finally:
+        app.dependency_overrides.pop(require_admin)
+
+
+# History holds every order that left, scanned or not, not only the ones a close completed.
+
+
+def test_history_lists_every_order_that_left_and_closed_ones(pg_session_factory):
+    base = datetime(2026, 12, 10, 3, tzinfo=UTC)
+    with pg_session_factory() as db:
+        add_order(db, "CLOSED", done=True, done_at=base, status="PROCESSED")
+        add_order(db, "SHIPPED", status="SHIPPED", ship_by=base + timedelta(hours=2))
+        add_order(db, "TOCONFIRM", status="TO_CONFIRM_RECEIVE", ship_by=base - timedelta(days=1))
+        add_order(db, "COMPLETED", status="COMPLETED", ship_by=base - timedelta(days=2))
+        add_order(db, "RETURN", status="TO_RETURN", ship_by=base - timedelta(days=3))
+        for status in ("READY_TO_SHIP", "PROCESSED", "RETRY_SHIP", "CANCELLED", "IN_CANCEL"):
+            add_order(db, f"NOT-{status}", status=status)
+        db.commit()
+
+    orders, total = queries.get_shopee_orders_history()
+    # Newest first by close time, else by ship-by time.
+    assert [o.order_sn for o in orders] == ["SHIPPED", "CLOSED", "TOCONFIRM", "COMPLETED", "RETURN"]
+    assert total == 5
+    # No order here had a scan: each is on its close day, else its ship-by day, as unscanned.
+    days = {
+        d["day"]: (d["orders_done"], d["orders_unscanned"]) for d in queries.get_day_history()[0]
+    }
+    assert days == {
+        date(2026, 12, 10): (2, 2),
+        date(2026, 12, 9): (1, 1),
+        date(2026, 12, 8): (1, 1),
+        date(2026, 12, 7): (1, 1),
+    }
+    assert {o.order_sn for o in queries.get_day(date(2026, 12, 10))["orders"]} == {
+        "CLOSED",
+        "SHIPPED",
+    }
+
+
+def test_an_order_that_left_unscanned_falls_on_its_ship_by_day(pg_session_factory):
+    from .factories import add_user
+
+    with pg_session_factory() as db:
+        add_user(db, "op")
+        add_order(
+            db,
+            "LATE-NIGHT",
+            status="SHIPPED",
+            ship_by=datetime.fromisoformat("2026-11-24T23:30+07:00"),
+        )
+        add_order(db, "SCANNED", tracking="SPX-9")
+        db.commit()
+    _close(["SPX-9"])
+    _scanned_at(pg_session_factory, ["SPX-9"], "2026-11-24T10:00+07:00")
+
+    def sns(**days):
+        return [
+            o.order_sn
+            for o in queries.get_shopee_orders_history(f=queries.HistoryFilter(**days))[0]
+        ]
+
+    assert sorted(sns(day_from=MON, day_to=MON)) == ["LATE-NIGHT", "SCANNED"]  # 16:30 UTC: Monday
+    assert sns(day_from=TUE) == []
+    assert sns(q="late-n") == ["LATE-NIGHT"]
+    [monday] = queries.get_day_history()[0]
+    assert (
+        monday["day"],
+        monday["outbound"],
+        monday["orders_done"],
+        monday["orders_unscanned"],
+    ) == (MON, 1, 2, 1)
+    assert [
+        d["day"] for d in queries.get_day_history(f=queries.HistoryFilter(q="late-night"))[0]
+    ] == [MON]
+    # "Did it leave?" names its day although no close completed it.
+    assert queries.lookup_label("LATE-NIGHT")["day"] == MON
+
+
+def test_order_picks_route_returns_every_pick_of_an_order(pg_session_factory):
+    from fastapi.testclient import TestClient
+
+    from src.dependencies import require_admin
+    from src.main import app
+    from src.models import PickItemEntry, User
+
+    from .factories import add_item, add_user
+
+    with pg_session_factory() as db:
+        add_user(db, "op")
+        add_item(db, "SKU-B", name="Bolt")
+        add_item(db, "SKU-A", name="Anchor")
+        add_order(db, "PICKED", owner="op", status="SHIPPED")
+        add_order(db, "OTHER", owner="op")
+        db.add(PickItemEntry(sku="SKU-B", qty=3, order_sn="PICKED", owner_user="op"))
+        db.add(PickItemEntry(sku="SKU-A", qty=1, order_sn="PICKED", owner_user="op"))
+        db.add(PickItemEntry(sku="SKU-A", qty=9, order_sn="OTHER", owner_user="op"))
+        db.commit()
+    app.dependency_overrides[require_admin] = lambda: User(username="a", scope="admin")
+    try:
+        client = TestClient(app)
+        picks = client.get("/admin/orders/PICKED/picks").json()
+        assert [(p["sku"], p["qty"], p["item_name"], p["owner_user"]) for p in picks] == [
+            ("SKU-A", 1, "Anchor", "op"),
+            ("SKU-B", 3, "Bolt", "op"),
+        ]
+        assert client.get("/admin/orders/OTHER/picks").json()[0]["qty"] == 9
+        assert client.get("/admin/orders/PICKED-NOT-HERE/picks").status_code == 404
     finally:
         app.dependency_overrides.pop(require_admin)

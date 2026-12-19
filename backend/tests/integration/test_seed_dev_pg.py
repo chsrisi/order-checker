@@ -33,23 +33,10 @@ def test_picking_scenario_is_idempotent_scannable_and_removable(pg_session_facto
     picking = {sn for sn in mine if sn.startswith("991231")}
     # 01 is unclaimed, 07 cancelled and 08 done: not in the operator's list
     assert picking == {f"991231DEVPK0{n}" for n in (2, 3, 4, 5, 6)}
-    assert queries.count_unassigned_picks() == 1
     queries.unassign_from_order("991231DEVPK05", "Z90_003", 1, "dev_op1")  # its shortfall
     removed = remove_seed()
     assert removed["orders"] == 8 + len(PICKING)
     assert queries.get_pie_data() == []
-
-
-def test_release_script_counts_then_releases(pg_session_factory, capsys):
-    from scripts.release_unassigned_picks import main
-
-    seed()
-    seed_picking()
-    assert main([]) == 2
-    assert "1 unassigned" in capsys.readouterr().out
-    assert queries.count_unassigned_picks() == 1  # a dry run changes nothing
-    assert main(["--confirm"]) == 0
-    assert queries.count_unassigned_picks() == 0
 
 
 def test_seed_refuses_under_production_rules(monkeypatch):

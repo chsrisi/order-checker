@@ -43,7 +43,6 @@ Under production rules the server **refuses to start**, listing every problem at
 - `MOCK_ORDER_BYPASS` is on
 - `DATABASE_URL` is missing or SQLite (no silent SQLite fallback)
 - `REDIS_URL` has no password
-- `ALLOW_REGISTRATION` is on
 - `RECIPIENT_RETENTION_DAYS` is above 90 (Shopee DPP maximum)
 
 `STOCK_LOCATION_MODE` is deliberately **not** checked: both modes are valid in production.
@@ -209,7 +208,7 @@ line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false`
 
 | Name | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `API_VERSION` | string | `[project].version` in `backend/pyproject.toml` | No | The backend version (OpenAPI `info.version`, later `GET /meta`) is read from `pyproject.toml`. This variable overrides it **in development only**; it is ignored with a warning elsewhere. Legacy name: it sets the *server* version (`server_version` in `/meta`), not the API contract; renamed or dropped when v1 is sunset. |
+| `SERVER_VERSION` | string | `[project].version` in `backend/pyproject.toml` | No | The backend version (OpenAPI `info.version`, `server_version` in `GET /meta`) is read from `pyproject.toml`. This variable overrides it **in development only**; it is ignored with a warning elsewhere. Its old name `API_VERSION` is still read in 2.0.0, with a warning (T21.4). |
 | `JWT_VERSION` | string | — | No | **Deprecated and ignored** (logs a warning). Token identity now derives from `APP_ENV`. |
 | `KEYS_DIR` | string | `data/keys` | No | Directory where RSA key pairs (`.key` and `.pub`) are stored and rotated. Mounted as a persistent host volume in Docker. |
 | `KEY_CACHE_TTL_SECONDS` | int | `300` | No | In-memory cache duration for public JWKS keys before re-scanning disk (default: 5 minutes). |
@@ -270,6 +269,7 @@ If the server stops mid-rotation, it completes the half-written pair and removes
 | `SHOPEE_AUTO_SYNC_SECONDS` | int | `300` | No | Background Shopee sync interval (V2_ORDERS_DELTA Q48). The server syncs on its own every N seconds, as *Sync orders* does, and admins get the update live. `0` turns it off. It skips while a Shopee token error is unresolved (until *Reset sync state* or a token save), and does nothing extra when a sync just ran (cache). Runs in the one backend process (single worker). |
 | `SHOPEE_AUTO_SYNC_PAUSE` | `HH:MM-HH:MM` | `21:00-06:00` | No | Daily rest of the background sync, in business time (start included, end excluded, may pass midnight). Empty = no pause. *Sync orders* and operators' syncs still run. An invalid value logs a warning and uses the default. |
 | `BUSINESS_UTC_OFFSET` | `±HH:MM` | `+07:00` | No | Fixed offset of the business clock: History days, the sync pause, export times. No daylight saving. An invalid value logs a warning and uses the default. |
+| `ORDER_DAY_CUTOFF` | `HH:MM` | `17:00` | No | Business time from which a newly processable order is worked on the next day (T19.3): the console tags such orders *After 17:00*. Read at start-up; an invalid value logs a warning and uses the default. |
 
 ---
 
@@ -315,7 +315,7 @@ It creates:
 
 With `--scenario picking`: orders `991231DEVPK01`–`08` (scannable in the v2 app) for `dev_op1`:
 unclaimed, partly picked from two bins, picked, over-picked, with a shortfall, with an extra SKU,
-cancelled with picks, done with picks; plus one v1 pool row, which v2 hides.
+cancelled with picks, done with picks.
 
 The old untracked `temp/seed_mock_order.py` is superseded.
 
@@ -385,7 +385,7 @@ first Count or Receive creates a row again.
 ## Inventory
 
 ### Picks, allocations and restores
-- A pick (`POST /pick-items`) deducts stock bin by bin, in location order with unlocated
+- A pick (`POST /v2/orders/{order_sn}/picks`, or a task pick) deducts stock bin by bin, in location order with unlocated
   stock last. For each bin it records an **allocation** (`orders.pick_stock_allocations`).
   The schema has no per-item default bin, so location order is the whole rule.
 - If there is not enough stock, the pick still succeeds (HTTP 200). The unmet quantity is
@@ -422,8 +422,8 @@ ref_type, ref_id`. Rows from before v0.5 have only `message`. Reasons:
 |---|---|
 | `adjust_set`, `adjust_add` | `POST /stocks/update` without `move_to`; a task count (`adjust_set`, `ref_type=task`) |
 | `transfer_out`, `transfer_in` | `POST /stocks/update` with `move_to` |
-| `pick`, `pick_shortfall` | a pick, v1 or v2 (`ref_type=pick_entry`); a task pick (`ref_type=task`, `ref_id` = the task) |
-| `pick_restore` | v2 unassign, `DELETE /pick-items/{id}`, worker deletion, `scripts.release_unassigned_picks` (actor = the deleting user, admin included); task unassign and cancel with return (`ref_type=task`) |
+| `pick`, `pick_shortfall` | an order pick (`ref_type=pick_entry`; also v1 picks before 2.0.0); a task pick (`ref_type=task`, `ref_id` = the task) |
+| `pick_restore` | v2 unassign, worker deletion (before 2.0.0 also v1's `DELETE /pick-items/{id}` and `scripts.release_unassigned_picks`) (actor = the deleting user, admin included); task unassign and cancel with return (`ref_type=task`) |
 | `task_cancel_keep` | a task cancelled **keeping** its picked stock deducted: one row per picked SKU, `delta = 0` (`ref_type=task`) |
 | `mode_merge` | `single` mode merging bins, or `scripts.stock_merge_single` |
 | `cutover_clear` | `scripts.clear_open_pick_entries` (one row; `ref_id` = entries deleted) |
@@ -432,11 +432,6 @@ ref_type, ref_id`. Rows from before v0.5 have only `message`. Reasons:
 
 Each `(sku, location)` pair, including an unlocated one, has at most one stock row (unique
 index `uq_stocks_sku_location`). A row that reaches 0 is deleted, and a restore recreates it.
-
-### Releasing unassigned picks (when v1 retires)
-The v2 app has no picks without an order and does not show v1's. `python -m
-scripts.release_unassigned_picks` counts them; `--confirm` deletes them and returns their stock
-(`pick_restore`). Unlike the cutover script below, it leaves order picks alone.
 
 ### Reconciling stale packages (after the step 16 migration)
 A re-arranged Shopee shipment gets a new package number; before T16.3 the old row stayed.
@@ -454,6 +449,31 @@ does and prints Shopee's answer: the error envelope, and for each order only its
 status (no buyer data). Without an argument it asks for a made-up SN, which shows what Shopee
 answers for an unknown or mistyped order (SHOPEE_CLAIM_DELTA CQ8). It stores nothing; an expired
 access token is renewed as the server would.
+
+### Order timestamps (read-only, T19.2)
+Samples of the times each marketplace gives, for *Our order created* (the time an order became
+ready to ship; IMPLEMENTATION_PLAN T19.3). Both print status and times only: raw Unix seconds
+and the same on the business clock (`…_at`), never buyer data. Needs no deploy beyond the
+release that carries the scripts. From the server's `backend` directory:
+
+```bash
+# Shopee: one prepaid and one COD order, ideally both in READY_TO_SHIP
+docker compose -f compose.yaml -f compose.prod.yaml exec -T server \
+    python -m scripts.shopee_order_probe --times <PREPAID_SN> <COD_SN>
+# Tokopedia / TikTok Shop: by order id (18 digits, from Seller Center), or the latest
+# orders awaiting shipment
+docker compose -f compose.yaml -f compose.prod.yaml exec -T server \
+    python -m scripts.tiktok_order_probe <ORDER_ID> ...
+docker compose -f compose.yaml -f compose.prod.yaml exec -T server \
+    python -m scripts.tiktok_order_probe --awaiting 5
+```
+
+Shopee prints `create_time`, `update_time`, `pay_time`, `pickup_done_time`, `ship_by_date`,
+`days_to_ship`, `cod` and `payment_method`; TikTok prints `status`, `commerce_platform`,
+`is_cod`, `delivery_option_name`, `create_time`, `paid_time`, `update_time`, `rts_time`,
+`rts_sla_time`, `collection_time` and `cancel_time`. A field the marketplace leaves out is not
+printed. Paste the output into the maintainer thread; it holds no personal data. The TikTok
+probe needs the stored authorization (`tiktok_connect --status`) but not `TIKTOK_SYNC`.
 
 ### Shopee format report (read-only)
 What Shopee ids, tracking numbers and scanned labels look like, and how clean the item and BOM
@@ -601,7 +621,7 @@ grep -rn "HARDENING(" backend/
 
 | Tag | What it enforces | Where |
 |---|---|---|
-| `HARDENING(password-min-length)` | Minimum 8 characters for passwords set by an admin (create user, reset password). Login and the v1 client's register request are unaffected; existing passwords keep working. | `backend/src/models.py` (`AdminUserCreate`, `AdminPasswordReset`), test in `backend/tests/test_admin_users.py` |
+| `HARDENING(password-min-length)` | Minimum 8 characters for passwords set by an admin (create user, reset password). Login and the v1 client's register request are unaffected; existing passwords keep working. | `backend/src/models/api.py` (`AdminUserCreate`, `AdminPasswordReset`), test in `backend/tests/test_admin_users.py` |
 
 To enable a switch:
 
@@ -616,10 +636,12 @@ Shopee OpenAPI authentication uses dynamic OAuth access and refresh tokens:
 1. **In-Memory Dynamic Storage (Redis)**:
    - Live tokens are stored in Redis under `shopee:access_token` and `shopee:refresh_token`.
    - The backend automatically refreshes the `access_token` using the `refresh_token` when expired.
-   - The dev account views and updates tokens live at runtime in the console (Dev → Shopee, behind a password unlock; `/admin/shopee-config`) without restarting the service. Admins only see the server IP (Settings).
-   - **First tokens, or after the refresh token expired** (T11.4): in Dev → Shopee, unlock, then
-     "Authorize on Shopee". The shop owner logs in and approves; Shopee comes back to that page
-     with a one-time code already filled in; press Exchange. From the server shell instead:
+   - The dev account views and updates tokens live at runtime in the console (Dev → Marketplaces, behind a password unlock; `/admin/shopee-config`) without restarting the service. Admins only see the server IP (Settings).
+   - **First tokens, or after the refresh token expired** (T11.4): in Dev → Marketplaces, unlock,
+     then "Authorize on Shopee". The shop owner logs in and approves; Shopee comes back to that
+     page with a one-time code already filled in (or paste the whole address it sent you to,
+     which brings the shop ID with it); press Connect. The tokens themselves are under
+     *Tokens by hand* in the same card. From the server shell instead:
      `python -m scripts.shopee_get_token <code> [--shop-id N]` (prints only "saved"; if the sync
      had stopped after a token error, restart the server afterwards or save once from the
      console). This replaces the old `shopee_get_token.py` helper
@@ -656,6 +678,17 @@ Center: `TIKTOK_APP_KEY`, `TIKTOK_SERVICE_ID` in `.env`; the app secret in
 
 **Connecting, or renewing before the authorization ends** (every ~90 days; the server warns
 from 14 days before):
+
+In the console (dev account): **Dev → Marketplaces → TikTok Shop / Tokopedia**. Unlock with
+your password, press *Authorize on TikTok*, approve in Seller Center. If the app's **Redirect
+URL** in Partner Center is the console page (`https://<console host>/dev/marketplaces`; it was
+`…/console/dev/marketplaces` before 2.0.0, which redirects there for one release),
+TikTok sends you back there with the code filled in (unlock again if the window ended); otherwise
+paste the whole address TikTok sent you to. Press Connect. The page shows the shop and the days
+left, never a token, and it is audited like the script (`tiktok.connect`). A Development Shop:
+paste the address from its console and tick *Development Shop*.
+
+From the server shell instead:
 
 ```bash
 docker compose -f compose.yaml -f compose.prod.yaml exec server python -m scripts.tiktok_connect
@@ -932,59 +965,51 @@ Optional, as a second layer: a Cloudflare rate-limiting rule on `api.<domain>/au
    change, live updates; Wi-Fi on with the uplink unplugged: the **LAN** chip), then the
    others.
 
-## Frontend Admin Web Hosting & Deployment
+## Console Web Hosting & Deployment
 
-The Frontend Admin application (`frontend/admin`) can be hosted as a containerized web application using Nginx on Alpine Linux.
+The admin web image (`frontend/admin`: `Dockerfile` and `nginx.conf.template`) serves the Vue
+console (`frontend/admin-web`) at `/` with nginx on Alpine, and proxies the API to the backend
+on the same origin. (Until 2.0.0 it also served the Flutter admin at `/` and the console at
+`/console/`; T21.2.)
 
-### Configuration & Security Policy
-
-Configuration is managed via `.env` in `frontend/admin/.env`, modeled after `frontend/admin/.env.example`.
-
-> [!CAUTION]
-> **Active `.env` Inspection & Secret Isolation**:
-> Active `.env` files in `backend/` and `frontend/admin/` contain live secrets, sensitive hosts, and production configurations.
-> Automated agents, scripts, and code analysis tools **must only inspect `.env.example`** templates. Never commit active `.env` files.
+The image has no runtime configuration file. Its environment:
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `BASE` | Empty in Docker | Optional hostname or IP for direct backend access. |
-| `BASE_URL` | `/` in Docker | Full HTTP/HTTPS base URL for backend REST API calls. |
-| `WS_URL` | `/` in Docker | Full WS/WSS base URL for backend WebSocket real-time updates. |
-| `WEB_PORT` | `80` (container) / `3000` (host) | Nginx listening port. |
-| `WEB_HOST` | `0.0.0.0` | Interface binding address for the web server. |
-| `WEB_BASE_HREF` | `/` | Base href prefix if hosted behind a reverse proxy subpath. |
+| `WEB_PORT` | `80` (container) / `3000` (host, compose) | nginx listening port. |
+| `BACKEND_HOST`, `BACKEND_PORT` | `server`, `8000` | Where nginx proxies the API and `/ws`. |
 
-### Dynamic Runtime Environment Injection
+nginx proxies only the root paths the console calls (`/auth`, `/admin`, `/outbound`, `/items`,
+`/shopee`, `/meta`, `/v2`, `/ws`; IMPLEMENTATION_PLAN P-299). A console page path must never start
+with one of them (`backend/tests/test_nginx_proxy.py`).
 
-Flutter Web loads environment variables via an HTTP request to `/assets/.env`. When the Docker container starts, an entrypoint script (`/docker-entrypoint.d/40-generate-env.sh`) writes `/usr/share/nginx/html/assets/.env` using the runtime environment variables passed to the container (`BASE_URL`, `WS_URL`, etc.). By default, both URLs are `/`, so Nginx proxies API and WebSocket requests on the same origin used to open the web page. A mounted `/app/.env` overrides the generated file.
+### Deploying the console with Docker Compose
 
-### Deploying Frontend Admin with Docker Compose
-
-To run the admin web portal alongside the backend API, database, and Redis:
 ```bash
 cd backend
 docker compose --env-file .env up -d --build admin-web
 ```
-By default, the web interface is exposed on `http://localhost:${WEB_PORT:-3000}`.
 
-### Vue console at `/console/` (v2 admin, in progress)
+By default, the console is on `http://localhost:${WEB_PORT:-3000}`. The Dockerfile builds it in
+a Node stage from the named build context `admin-web`, which `compose.yaml` passes as
+`additional_contexts` (Docker Compose 2.17 or newer).
 
-The same image also serves the new Vue admin (`frontend/admin-web`) at `/console/`. The Dockerfile
-builds it in a Node stage from the named build context `admin-web`, which `compose.yaml` passes as
-`additional_contexts` (Docker Compose 2.17 or newer). A plain build needs
-`docker build --build-context admin-web=../admin-web .` from `frontend/admin`.
+### Vue console at `/`
 
-nginx serves `/console/assets/*` (content-hashed by Vite) as `immutable` for a year, and
-`/console/index.html` with `no-cache`, so a redeploy shows up on the next page load without a
-hard reload. Other `/console/...` paths fall back to the console's `index.html`. The console
-uses the same proxied API paths and `/ws` as the Flutter admin. The rebuild steps below rebuild
-both apps.
+nginx serves `/assets/*` (content-hashed by Vite) as `immutable` for a year, and every other
+path with `no-cache` (falling back to `index.html`), so a redeploy shows up on the next page load
+without a hard reload.
 
-### Rebuilding the Admin Web After a Code Change
+**The old address `/console/...`** (2.0.0, for one release; P-300): `/console` and
+`/console/<page>?<query>` answer 301 to `/<page>?<query>`, so bookmarks and a marketplace's
+registered Redirect URL keep working. `/flutter_service_worker.js` answers a service worker that
+unregisters itself and reloads its tabs, in case the Flutter admin left one in a browser. Both
+go in a later release.
 
-The admin bundle is compiled **inside the image** (`frontend/admin/Dockerfile`, builder stage).
-A running container never picks up new Dart code by itself, so every admin change needs a new
-image. In production:
+### Rebuilding the console after a code change
+
+The console is compiled **inside the image**. A running container never picks up new code by
+itself, so every console change needs a new image. In production:
 
 ```bash
 cd backend
@@ -994,32 +1019,14 @@ docker compose -f compose.yaml -f compose.prod.yaml images admin-web   # the ima
 ```
 
 `up -d` without `--build` (or a prior `build`) reuses the existing image, which is the usual
-reason a redeploy still shows the old admin. A local `frontend/admin/build/` is not used:
-`.dockerignore` excludes it, and so are `frontend/admin/.env*` (the container writes
-`assets/.env` at start).
-
-Browsers revalidate every static file (`Cache-Control: no-cache` in `nginx.conf.template`),
-because Flutter web output such as `main.dart.js` keeps the same name in every build.
-**Releases up to v0.4.0 served `.js` files as `immutable` for one year**, so a browser that
-opened such a build keeps its old copy. After the first deploy of v0.5.0, do one hard reload
-(Ctrl+Shift+R) or clear the site data on every admin browser. Later deploys need only a normal
-reload. To check what a browser runs, compare `/version.json` and the `Last-Modified` header
-of `/main.dart.js` with the image build time.
-
-The builder image is pinned to `ghcr.io/cirruslabs/flutter:3.44.0`. That project stopped
-publishing images after 3.44.0, while CI analyzes and tests the admin app with Flutter 3.47.5.
-Raise the pin when a newer image exists, or switch the builder to another Flutter source.
-
-No CORS setting is needed for the default same-origin proxy. If `BASE_URL` and `WS_URL` point directly at another origin, allow the web origin with `CORS_ORIGINS`.
+reason a redeploy still shows the old console.
 
 ### Standalone Docker Deployment
 
 ```bash
 cd frontend/admin
-# Build container image
-docker build -t order-checker-admin-web .
+docker build --build-context admin-web=../admin-web -t order-checker-admin-web .
 
-# Run standalone container
 docker run -d \
   --name admin-web \
   -p 3000:80 \

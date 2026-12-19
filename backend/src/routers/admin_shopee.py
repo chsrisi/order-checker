@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import secrets
+import time
 from fastapi import APIRouter, Depends, Header, HTTPException
 
 from ..models import (
@@ -9,6 +10,7 @@ from ..models import (
     ShopeeConfigUnlockRequest,
     ShopeeConfigUpdateRequest,
     ShopeeCodeExchange,
+    ShopeeConnectionStatus,
     ShopeeIpStatus,
     TemporaryTokenResponse,
     User,
@@ -17,10 +19,10 @@ from ..permissions import Perm
 from ..services.auth_service import require
 from ..services.managers import redis_mgr, token_mgr, cache_mgr
 from ..exceptions import DomainException
-from ..services import queries, shopee_auth, shopee_ip
+from ..services import queries, shopee_auth, shopee_ip, shopee_shop
 from ..services.shopee_service import shopee_client_session
 from ..services.auth_service import verify_password
-from ..config import get_config_int
+from ..config import get_config_int, get_config_value
 
 logger = logging.getLogger("backend.routers.admin_shopee")
 
@@ -159,6 +161,8 @@ async def save_shopee_config(
 
     await token_mgr.set_token("ACCESS_TOKEN", body.access_token)
     await token_mgr.set_token("REFRESH_TOKEN", body.refresh_token)
+    await token_mgr.forget_issued()
+    await token_mgr.drop_shop_info()
 
     cache_mgr.set_token_fatal(False)
     cache_mgr.invalidate()
@@ -204,3 +208,58 @@ async def exchange_shopee_code(
         queries.record_audit, current_user.username, "shopee.code_exchange", inputs=inputs
     )
     return {"message": "Shopee tokens saved"}
+
+
+# Dev → Marketplaces, Shopee: the status beside TikTok's (`/admin/tiktok-connection`), same shape.
+shopee_connection_router = APIRouter(prefix="/shopee-connection", tags=["shopee configuration"])
+
+DAY = 86400
+REFRESH_TOKEN_DAYS = 30
+
+
+def _days(seconds: float) -> float:
+    return round(max(0.0, seconds) / DAY, 2)
+
+
+@shopee_connection_router.get(
+    "",
+    response_model=ShopeeConnectionStatus,
+    summary="Shopee connection",
+    description=(
+        "The authorized shop (GetShopInfo, cached for a few hours) and how long the "
+        "authorization and the tokens last. No unlock: no secret. A status read never refreshes "
+        "a token; what Shopee cannot answer is null."
+    ),
+)
+async def shopee_connection(_: User = Depends(_credentials)) -> ShopeeConnectionStatus:
+    try:
+        shopee_auth._config()
+        configured = True
+    except DomainException:
+        configured = False
+    access = await token_mgr.get_token("ACCESS_TOKEN")
+    refresh = await token_mgr.get_token("REFRESH_TOKEN")
+    connected = bool(access and refresh)
+    reauth = cache_mgr.is_token_fatal()
+    info = await shopee_shop.shop_info() if configured and connected and not reauth else None
+    access_expires_at, refresh_issued_at = await token_mgr.issued()
+    now = time.time()
+    return ShopeeConnectionStatus(
+        configured=configured,
+        connected=connected,
+        reauth_required=reauth,
+        shop_id=get_config_value("SHOP_ID") or None,
+        shop_name=(info.shop_name or None) if info else None,
+        shop_region=(info.region or None) if info else None,
+        authorization_days_left=_days(info.expire_time - now)
+        if info and info.expire_time
+        else None,
+        refresh_days_left=(
+            _days(refresh_issued_at + REFRESH_TOKEN_DAYS * DAY - now)
+            if connected and refresh_issued_at
+            else None
+        ),
+        access_days_left=_days(access_expires_at - now)
+        if connected and access_expires_at
+        else None,
+    )

@@ -1,7 +1,11 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 
-/** The shell's content padding below the page (AppShell, desktop). */
-const BOTTOM_GAP = 20
+/** The shell's content padding below the page (AppShell, desktop): the `--oc-pad` token (T19.4),
+ * 20 px when it isn't set (tests). */
+function bottomGap(): number {
+  const value = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--oc-pad'))
+  return Number.isFinite(value) ? value : 20
+}
 /** Never squeeze the page below this; the content area then scrolls as before. */
 const MIN_HEIGHT = 320
 
@@ -22,7 +26,7 @@ export function useFillHeight(el: Ref<HTMLElement | null>, active: Ref<boolean>)
       return
     }
     const top = node.getBoundingClientRect().top
-    height.value = Math.max(MIN_HEIGHT, Math.floor(window.innerHeight - top - BOTTOM_GAP))
+    height.value = Math.max(MIN_HEIGHT, Math.floor(window.innerHeight - top - bottomGap()))
   }
 
   /** Scrolled content from another tab would shift the top: start from the top of the page. */

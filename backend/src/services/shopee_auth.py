@@ -111,6 +111,8 @@ async def exchange_code(code: str, shop_id: int | None = None, session=None) -> 
         )
     await token_mgr.set_token("ACCESS_TOKEN", ret.access_token)
     await token_mgr.set_token("REFRESH_TOKEN", ret.refresh_token)
+    await token_mgr.note_issued(ret.expire_in, time.time())
+    await token_mgr.drop_shop_info()
     cache_mgr.set_token_fatal(False)
     cache_mgr.invalidate()
     logger.warning("shopee_tokens_from_code", extra={"event": "shopee.code.exchanged"})

@@ -25,7 +25,8 @@ from ...models import (
     MarketplaceRecipient,
 )
 from ...timezone import as_utc
-from ..tiktok.mapping import NEEDS_ATTENTION, NOT_FOUND, NUMBER_CONFLICT, Issue, MappedOrder
+from ...domain import order_times
+from ...domain.tiktok_mapping import NEEDS_ATTENTION, NOT_FOUND, NUMBER_CONFLICT, Issue, MappedOrder
 from .engine import get_db
 from .orders import ACTIVE_ORDER_STATUSES, _lock_sync_upsert, _past_retention
 
@@ -148,6 +149,7 @@ def store_tiktok_orders(orders: list[MappedOrder], now: Optional[datetime] = Non
             result.issues_opened += _set_issues(db, m.order_id, m.issues, known, stamp)
 
             keep_buyer_data = True
+            inserted = db_order is None
             if db_order is None:
                 if m.ship_by is None:  # unreachable: unstorable above; keeps the type exact
                     continue
@@ -189,6 +191,16 @@ def store_tiktok_orders(orders: list[MappedOrder], now: Optional[datetime] = Non
             db_order.split_up = False  # one order is one parcel (P-280)
             db_order.shipping_carrier = m.carrier
             db_order.delivery_option = m.delivery_option
+            order_times.apply_times(
+                db_order,
+                created=m.created_at,
+                paid=m.paid_at,
+                ready=order_times.tiktok_ready(
+                    m.marketplace_status, m.created_at, m.paid_at, m.updated_at
+                ),
+                now=stamp,
+                inserted=inserted,
+            )
             db.add_all(
                 MarketplaceOrderLine(
                     order_sn=m.order_id,
