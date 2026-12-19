@@ -12,15 +12,16 @@ from ..models import (
     User,
 )
 from ..dependencies import get_current_user, require_admin
-from ..permissions import Perm, has
-from ..services import outbound_service, queries
+from ..services import outbound_service
 
 logger = logging.getLogger("backend.routers.outbound")
 
 router = APIRouter(prefix="/outbound", tags=["outbound"])
+# Served only under /v2 (routers/v2, P-299).
+v2_source = APIRouter(prefix="/outbound", tags=["outbound"])
 
 
-@router.post(
+@v2_source.post(
     "",
     response_model=OutboundResponse,
     summary="Record an outbound scan",
@@ -65,23 +66,6 @@ async def create_outbound(
         closed=db_item.closed,
         closed_at=db_item.closed_at,
     )
-
-
-@router.get(
-    "",
-    response_model=List[OutboundResponse],
-    summary="List open outbound scans",
-    description="Operators see their own scans; administrators see all open scans.",
-    responses={401: {"description": "Invalid bearer token"}},
-)
-def read_outbounds(current_user: User = Depends(get_current_user)):
-    logger.info(f"User {current_user.username} fetching outbound history")
-    if has(current_user, Perm.CONSOLE):
-        items = queries.get_all_outbound_data()
-    else:
-        items = queries.get_outbounds_data(current_user.username)
-    logger.debug(f"Fetched {len(items)} items for user {current_user.username}")
-    return items
 
 
 @router.post(

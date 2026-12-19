@@ -2,8 +2,7 @@
 
 Kotlin + Jetpack Compose app for the warehouse scanners (Newland MT67, Android 11). It speaks
 operator-client **contract v2** (`/v2`, see `docs/API.md`) and updates itself over the air
-from the backend. The v1 Flutter app (`frontend/client`) stays in the field until v2 replaces
-it.
+from the backend. (The v1 Flutter app it replaced was removed in backend 2.0.0.)
 
 ## Build
 
@@ -57,10 +56,12 @@ Then publish it with the backend script (`docs/OPERATIONS.md` "Publishing a clie
 ## Server profile and hidden settings
 
 The app talks to the backend through a **server profile**: `primary`, optional `fallback`,
-optional Cloudflare Access service token (`docs/SYSTEM_REFERENCE.md` §12.4). The build default
-is the LAN server `http://192.168.1.50:8000`; override it per build with
-`-Poc.defaultServer=...` (for example `http://10.0.2.2:8000` for the emulator and a local
-backend). A connection failure (DNS, TCP, TLS, timeout, Cloudflare 52x, Access block page)
+optional Cloudflare Access service token (`docs/SYSTEM_REFERENCE.md` §12.4). A release
+build defaults to the production LAN server `http://192.168.1.50:8000`. Debug and rehearsal
+builds default to `http://10.0.2.2:8000` (a local backend on the emulator's host) and must never
+point at production; override either with `-Poc.defaultServer=...` (for example
+`http://10.0.2.2:8010` for a mock on another port). `DevelopmentServerTest` checks the debug
+default. A connection failure (DNS, TCP, TLS, timeout, Cloudflare 52x, Access block page)
 moves to the other address; any HTTP answer, even 4xx, does not. On the fallback, a "LAN" chip
 shows and the primary is probed every 3 minutes.
 
@@ -221,7 +222,8 @@ deletes the key: the device then registers as a new `pending` device.
   Device info with Log out) and the scaffold screens copied from v1.
 - Finder (T13.4, V2_UX §3.2): `ops/FinderLogic.kt` (pure: an item's locations and quantities
   from the stock snapshot, the parts of an assembled item, bin lookup) and
-  `ui/ops/FinderScreen.kt` (results, the tray panel, *Catat lokasi* as a `GuidedStockFlow`
+  `ui/ops/FinderScreen.kt` (results, the tray drawn on `ui/ops/TrayPanel.kt` over the screen
+  under the shell's top bar, never taking the scan field's focus; Back closes it), *Catat lokasi* as a `GuidedStockFlow`
   Count with `StockLock(task = false)`). The tray state lives in `OpsController.tray`; an
   assembled item's parts come from `OpsRepository.itemParts` (`GET /v2/items/{sku}/parts`).
 - Warehouse map and labels (T13.8): `ops/WarehouseLayout.kt` (the `/v2/layout` model,

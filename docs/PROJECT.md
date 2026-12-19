@@ -4,8 +4,9 @@ This directory is the maintained technical reference for the project.
 
 | Guide | Audience | Contents |
 | --- | --- | --- |
-| [System reference](SYSTEM_REFERENCE.md) | Engineers / agents | Current behaviour in detail: data model, rules per flow, WS audiences, client contract v1, frontends, open gaps |
+| [System reference](SYSTEM_REFERENCE.md) | Engineers / agents | Current behaviour in detail: data model, rules per flow, WS audiences, root routes and contract v2, frontends, open gaps |
 | [Architecture](ARCHITECTURE.md) | Engineers | Components, boundaries, data model, and runtime flows |
+| [Code rules](CODE_RULES.md) | Contributors | Where code goes (backend layers, shared frontend components), style, recommended architecture changes |
 | [API](API.md) | API/UI developers | Authentication, endpoints, WebSocket protocol, and errors |
 | [Operations](OPERATIONS.md) | Operators | Configuration, deployment, logging, backups, and troubleshooting |
 | [Testing](TESTING.md) | Contributors | Test layers, commands, fixtures, and coverage policy |

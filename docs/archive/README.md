@@ -128,3 +128,19 @@ The plan now keeps only open tasks; done ones move to dated archives (IMPLEMENTA
 | File | What it was |
 |---|---|
 | [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md) | The whole plan as it stood: planning decisions P-1–P-286, steps 0–18, finding coverage, the full tracker. Rows open that day are marked *continued* and carried in the plan |
+
+## Archived 2026-12-13: compact console and overview pages (steps 19 and 20)
+
+Built and accepted on `feat/console-compact` (IMPLEMENTATION_PLAN archive 2026-12-13). What's
+built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) §12.3 and [UX.md](../UX.md) §1.3, §3.
+The shell sandbox (`docs/mockups/console-shell.html`) and the maintainer's title-bar prototype
+(`docs/prototypes/title-bar/`) stay beside the docs.
+
+| File | What it was |
+|---|---|
+| [CONSOLE_COMPACT_SPEC.md](CONSOLE_COMPACT_SPEC.md) | Compact console at 1600×900, sidebar scroll, TikTok mark, Tokopedia texts, *Sync orders* scope, the "our order created" time: findings, options, questions |
+| [CONSOLE_COMPACT_DELTA.md](CONSOLE_COMPACT_DELTA.md) | Decisions, rounds 1–6: 80 % scale on both widths, the size switch, the 17:00 cut-off, the ready-time rule from samples, acceptance |
+| [CONSOLE_ONBOARDING_SPEC.md](CONSOLE_ONBOARDING_SPEC.md) | One overview page per app and a cross-app Dashboard: what existed, the proposal, Q1–Q10 |
+| [CONSOLE_ONBOARDING_DELTA.md](CONSOLE_ONBOARDING_DELTA.md) | Decisions, rounds 1–2: *Overview* at `/overview/<app>`, CRM's overview alone, two numbers to the backlog, acceptance |
+| [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md) | Steps 19 (T19.3, T19.5–T19.7) and 20 (T20.1–T20.4) with P-287–P-297 and their tracker rows |
+

@@ -158,7 +158,6 @@ APP_ENV: str = resolve_app_env(get_config_value("APP_ENV"))
 # Staging is production-like: same startup rules, but sandbox Shopee only.
 PRODUCTION_RULES: bool = APP_ENV != "development"
 
-ALLOW_REGISTRATION: bool = get_config_bool("ALLOW_REGISTRATION", not PRODUCTION_RULES)
 EXPOSE_API_DOCS: bool = get_config_bool("EXPOSE_API_DOCS", not PRODUCTION_RULES)
 RECIPIENT_RETENTION_DAYS: int = get_config_int("RECIPIENT_RETENTION_DAYS", 30)
 RECIPIENT_RETENTION_MAX_DAYS: int = 90  # Shopee DPP maximum
@@ -207,10 +206,10 @@ def stock_location_mode() -> str:
 # ------------------------------------------------------------------------------
 # One SemVer for the backend: [project].version in backend/pyproject.toml.
 # CLIENT_CONTRACT is the newest operator-client API major the backend serves (KNOWN_LIMITATIONS
-# #8); it changes only with a client major and side-by-side routes. Since v0.6.0 the root routes
-# are contract v1 (frozen) and /v2 is contract v2 (IMPLEMENTATION_PLAN T6.3).
+# #8); it changes only with a client major and side-by-side routes. /v2 is contract v2
+# (IMPLEMENTATION_PLAN T6.3); contract v1 (the root operator routes) was removed in 2.0.0 (T21.1).
 CLIENT_CONTRACT = 2
-CLIENT_CONTRACT_MIN = 1
+CLIENT_CONTRACT_MIN = 2
 CLIENT_CONTRACT_MAX = 2
 
 # Directory holding the published operator-client APKs and latest.json (T6.5, V2_DELTA Q5).
@@ -251,15 +250,29 @@ def read_project_version(pyproject: Path | None = None) -> str:
 
 
 PROJECT_VERSION: str = read_project_version()
-_api_version_override = get_config_value("API_VERSION")
-if _api_version_override and APP_ENV != "development":
-    logger.warning("API_VERSION is ignored outside development; the version comes from pyproject")
-    _api_version_override = None
+
+
+def server_version_override(app_env: str, get=get_config_value) -> str | None:
+    """``SERVER_VERSION`` from the environment, honoured in development only. Its old name
+    ``API_VERSION`` is still read for one release, with a warning (IMPLEMENTATION_PLAN P-303)."""
+    value = get("SERVER_VERSION")
+    if not value:
+        value = get("API_VERSION")
+        if value:
+            logger.warning(
+                "API_VERSION is now SERVER_VERSION; the old name goes in a later release"
+            )
+    if value and app_env != "development":
+        logger.warning(
+            "SERVER_VERSION is ignored outside development; the version comes from pyproject"
+        )
+        return None
+    return value or None
+
+
 # The backend (server) version, SemVer per release. It is not the operator API contract version,
-# which is the integer range in GET /meta ``client_contract`` (v1, v2). The env name
-# ``API_VERSION`` and the constant alias below are legacy; both go when v1 is sunset.
-SERVER_VERSION: str = _api_version_override or PROJECT_VERSION
-API_VERSION: str = SERVER_VERSION  # legacy alias, removed when v1 is sunset
+# which is the integer range in GET /meta ``client_contract``.
+SERVER_VERSION: str = server_version_override(APP_ENV) or PROJECT_VERSION
 
 # Token identity is per environment, not per release: a dev token is never accepted by
 # production, and upgrading the backend no longer logs everyone out. Explicit

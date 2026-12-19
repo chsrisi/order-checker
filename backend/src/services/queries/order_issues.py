@@ -4,8 +4,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from ...models import MarketplaceOrder, MarketplaceOrderIssue
-from ..order_payload import UnmappedLine, unmapped_lines
-from ..tiktok.mapping import NEEDS_ATTENTION, UNKNOWN_PLATFORM
+from .catalog import UnmappedLine, unmapped_lines
+from ...domain.tiktok_mapping import NEEDS_ATTENTION, UNKNOWN_PLATFORM
 from .engine import get_db
 from .orders import ACTIVE_ORDER_STATUSES
 

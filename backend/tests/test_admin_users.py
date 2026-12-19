@@ -22,15 +22,6 @@ def no_ws(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_register_is_refused_when_disabled(monkeypatch):
-    monkeypatch.setattr(config, "ALLOW_REGISTRATION", False)
-    with pytest.raises(DomainException) as exc:
-        await auth_service.register_client("new_op", "pw")
-    assert exc.value.status_code == 403
-    assert exc.value.detail == "Registration is disabled"
-
-
-@pytest.mark.asyncio
 async def test_admin_create_user_is_client_scope(monkeypatch, no_ws):
     created = {}
     monkeypatch.setattr(auth_service.queries, "get_user_data", lambda _u: None)

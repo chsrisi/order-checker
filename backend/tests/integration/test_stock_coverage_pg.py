@@ -15,7 +15,8 @@ from src.models import (
     MarketplaceOrderLine,
 )
 from src.services import queries
-from src.services.order_payload import _Catalog, _components, listing_key
+from src.services.order_payload import components
+from src.services.queries.catalog import Catalog, listing_key
 
 from .factories import add_item, add_order, add_stock
 
@@ -108,7 +109,7 @@ def test_same_parts_as_the_order_payload_on_the_dev_seed(pg_session_factory):
     seed()
     with pg_session_factory() as db:
         orders = db.execute(select(MarketplaceOrder)).scalars().all()
-        catalog = _Catalog(db)
+        catalog = Catalog(db)
         lines = [line for o in orders for line in o.item_list or []]
         catalog.load_marketplace(
             listing_key(o.source, r) for o in orders for r in o.item_list or []
@@ -123,7 +124,7 @@ def test_same_parts_as_the_order_payload_on_the_dev_seed(pg_session_factory):
             c.component_sku
             for o in orders
             if o.ship_by > cutoff
-            for c in _components(o, catalog)
+            for c in components(o, catalog)
             if c.component_sku and not c.component_sku.startswith("MP:")
         }
     assert expected  # the seed has orders in the window

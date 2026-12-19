@@ -1,8 +1,8 @@
 # Order Checker
 
 Internal order-fulfillment and warehouse tooling for Bakingholic. The repository
-contains a FastAPI backend, the Kotlin operator app for the Android scanners, the Vue admin
-console, and the v1 Flutter apps that retire with v3.
+contains a FastAPI backend, the Kotlin operator app for the Android scanners and the Vue admin
+console. (The v1 Flutter apps were removed in backend 2.0.0.)
 
 ## What it does
 
@@ -16,16 +16,16 @@ console, and the v1 Flutter apps that retire with v3.
 
 ```text
 backend/          FastAPI API, SQLAlchemy models, Alembic migrations, Docker stack
-frontend/client/  Flutter operator app v1 (Android only), contract v1, frozen; retires with v3
 frontend/client-android/  Kotlin + Compose operator app v2 (Android 11+), contract v2, OTA updates
-frontend/admin/   Flutter administration app (web, served by nginx); retires with v1
-frontend/admin-web/  Vue admin console, served at /console/ by the same nginx (the main admin)
+frontend/admin/   the admin web image: nginx serving the console and proxying the API
+frontend/admin-web/  Vue admin console, served at / by that image
 docs/             Architecture, API, operations, testing, and review guides
 ```
 
 ## Quick start
 
-Requirements: Docker with Compose, Flutter 3.x/Dart 3.9+ for the UIs.
+Requirements: Docker with Compose; Node 24 for the console; JDK 17+ and the Android SDK for the
+operator app.
 
 1. Create `backend/.secrets/postgres_password` and
    `backend/.secrets/app_password`. Use the app password in `DATABASE_URL`.
@@ -56,23 +56,15 @@ Requirements: Docker with Compose, Flutter 3.x/Dart 3.9+ for the UIs.
    `http://localhost:8000/docs` (development only, or with `EXPOSE_API_DOCS=1`). Alembic
    migrations run on container startup.
 
-4. Add this untracked `.env` to each Flutter app:
-
-   ```dotenv
-   BASE_URL=http://localhost:8000
-   WS_URL=ws://localhost:8000
-   ```
-
-5. Run either UI:
+4. The console is at `http://localhost:${WEB_PORT:-3000}` (the `admin-web` service). For
+   development with hot reload:
 
    ```bash
-   cd frontend/admin && flutter pub get && flutter run -d chrome      # admin (web)
-   cd frontend/client && flutter pub get && flutter run                # operator, on an Android device or emulator
+   cd frontend/admin-web && npm ci && npm run dev      # http://localhost:5173, API proxied to :8000
    ```
 
-Shopee access and refresh tokens can be entered from the admin app's protected
-configuration screen. Flutter `.env` files and generated backend key files are
-ignored by Git; keep `backend/.secrets/` private as well.
+Shopee credentials are entered in the console (Dev → Marketplaces). Generated backend key files
+are ignored by Git; keep `backend/.secrets/` private as well.
 
 ## Development checks
 
@@ -80,8 +72,6 @@ ignored by Git; keep `backend/.secrets/` private as well.
 docker compose -f backend/compose.yaml config --quiet
 cd backend && docker compose -f compose.yaml -f compose.test.yaml run --build --rm tests
 cd backend && uv run python -m pytest
-cd frontend/client && flutter analyze && flutter test
-cd frontend/admin && flutter analyze && flutter test
 cd frontend/client-android && ./gradlew lint testDebugUnitTest assembleDebug
 cd frontend/admin-web && npm ci && npm run check:api && npm run typecheck && npm test && npm run build
 ```

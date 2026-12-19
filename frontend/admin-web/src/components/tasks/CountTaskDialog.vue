@@ -59,9 +59,9 @@ async function onSubmit() {
 </script>
 
 <template>
-  <NModal :show="show" preset="card" :title="t('countTask.title')" style="width: min(480px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
+  <NModal :show="show" preset="card" :title="t('countTask.title')" style="width: min(480px, calc(100vw - calc(32px * var(--oc-scale, 1))))" @update:show="emit('update:show', $event)">
     <NForm @submit.prevent="onSubmit">
-      <NText depth="3" tag="p" style="margin: 0 0 12px">
+      <NText depth="3" tag="p" style="margin: 0 0 calc(12px * var(--oc-scale, 1))">
         {{ t('countTask.intro') }}
       </NText>
       <NFormItem :label="t('countTask.item')">
@@ -86,8 +86,8 @@ async function onSubmit() {
       <NFormItem :label="t('countTask.note')">
         <NInput v-model:value="form.note" maxlength="500" :placeholder="t('countTask.notePlaceholder')" />
       </NFormItem>
-      <NAlert v-if="touched && problem" type="warning" :show-icon="false" style="margin-bottom: 12px">{{ problem }}</NAlert>
-      <NAlert v-if="error" type="error" style="margin-bottom: 12px">{{ error }}</NAlert>
+      <NAlert v-if="touched && problem" type="warning" :show-icon="false" style="margin-bottom: calc(12px * var(--oc-scale, 1))">{{ problem }}</NAlert>
+      <NAlert v-if="error" type="error" style="margin-bottom: calc(12px * var(--oc-scale, 1))">{{ error }}</NAlert>
       <NSpace justify="end">
         <NButton @click="emit('update:show', false)">{{ t('common.cancel') }}</NButton>
         <NButton type="primary" attr-type="submit" :loading="busy">{{ t('countTask.create') }}</NButton>

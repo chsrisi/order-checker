@@ -31,6 +31,7 @@ const order = (sn: string, extra: Partial<Order> = {}): Order => ({
   ship_by: '2026-11-25T00:00:00Z',
   status: 'READY_TO_SHIP',
   done: false,
+  after_cutoff: false,
   ...extra,
 })
 

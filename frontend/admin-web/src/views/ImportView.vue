@@ -62,7 +62,7 @@ const applyReady = computed(
           <NButton>{{ t('devImport.choose') }}</NButton>
         </NUpload>
         <NSpace align="center" wrap>
-          <NSelect v-model:value="target" :options="targets" style="width: 200px" />
+          <NSelect v-model:value="target" :options="targets" style="width: calc(200px * var(--oc-scale, 1))" />
           <NRadioGroup v-model:value="mode">
             <NRadioButton value="update">{{ t('devImport.mode.update') }}</NRadioButton>
             <NRadioButton value="seed">{{ t('devImport.mode.seed') }}</NRadioButton>
@@ -84,14 +84,14 @@ const applyReady = computed(
         <NDataTable v-if="rows.length" :columns="columns" :data="rows" :bordered="false" size="small" :scroll-x="600" />
         <NAlert v-for="(issue, n) in issues" :key="n" :type="issue.kind" :show-icon="false">
           {{ issueText(issue.code, issue.count, issue.part) }}
-          <NSpace v-if="issue.values.length" :size="4" style="margin-top: 6px">
+          <NSpace v-if="issue.values.length" :size="4" style="margin-top: calc(6px * var(--oc-scale, 1))">
             <NTag v-for="value in issue.values" :key="value" size="small">{{ value }}</NTag>
             <NText v-if="issue.count > issue.values.length" depth="3">{{ t('devImport.more', { count: issue.count - issue.values.length }) }}</NText>
           </NSpace>
         </NAlert>
         <NAlert v-if="store.report.errors.length" type="error">{{ t('devImport.blocked') }}</NAlert>
         <NSpace v-if="canApply(store.report)" align="center">
-          <NInput v-if="needsConfirm" v-model:value="confirm" :placeholder="t('devImport.confirm', { target: store.report.target })" style="width: 260px" />
+          <NInput v-if="needsConfirm" v-model:value="confirm" :placeholder="t('devImport.confirm', { target: store.report.target })" style="width: calc(260px * var(--oc-scale, 1))" />
           <NButton :type="store.report.mode === 'seed' ? 'error' : 'warning'" :disabled="!applyReady" :loading="store.busy" @click="store.apply(needsConfirm ? confirm.trim() : undefined)">
             {{ t('devImport.apply') }}
           </NButton>

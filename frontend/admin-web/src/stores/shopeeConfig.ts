@@ -96,7 +96,9 @@ export const useShopeeConfig = defineStore('shopeeConfig', () => {
     expired.value = true
   }
 
-  return { token, expiresAt, values, expired, unlocked, unlock, load, save, exchange, lock, expire }
+  /** For other calls under the same unlock (TikTok): a 401 ends the window the same way. */
+  const rejected = onError
+  return { token, expiresAt, values, expired, unlocked, unlock, load, save, exchange, lock, expire, rejected }
 })
 
 /** The signed Shopee shop-authorization link; Shopee comes back to [redirect] with `code`. */

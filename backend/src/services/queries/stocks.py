@@ -382,32 +382,6 @@ def deduct_for_pick(db: Session, entry: PickItemEntry, qty: int, actor: str) -> 
     return qty - remaining
 
 
-def move_pick_quantity(db: Session, src: PickItemEntry, dst: PickItemEntry, qty: int) -> None:
-    """Move ``qty`` from ``src`` to ``dst`` (assign/unassign split, Q1). Deducted quantity
-    moves first, FIFO by allocation id; shortfall stays with the remainder. No stock change."""
-    remaining = qty
-    for alloc in list(src.allocations):
-        if remaining <= 0:
-            break
-        if alloc.qty <= remaining:
-            remaining -= alloc.qty
-            alloc.entry = dst
-        else:
-            alloc.qty -= remaining
-            dst.allocations.append(
-                PickStockAllocation(
-                    sku=alloc.sku,
-                    location=alloc.location,
-                    qty=remaining,
-                    created_at=alloc.created_at,
-                )
-            )
-            remaining = 0
-    src.qty -= qty
-    dst.qty = (dst.qty or 0) + qty
-    db.flush()
-
-
 def restore_for_pick(db: Session, entry: PickItemEntry, actor: str) -> int:
     """Return every allocation of ``entry`` to stock (delete path). Returns the quantity."""
     allocations = (

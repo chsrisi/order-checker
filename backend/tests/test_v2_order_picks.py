@@ -108,15 +108,6 @@ def test_admins_cannot_work_on_orders_in_v2(client, path, kwargs):
     }
 
 
-def test_v1_order_work_stays_open_to_admins(client, monkeypatch):
-    """Q74: the root routes are untouched until v1 retires."""
-    from src.routers import orders
-
-    monkeypatch.setattr(orders.shopee_service, "acquire_order", AsyncMock())
-    response = client("admin").post("/shopee/orders/acquire", params={"order_sn": "260101ORDER1"})
-    assert response.status_code == 200
-
-
 @pytest.mark.parametrize(
     "method, path",
     [

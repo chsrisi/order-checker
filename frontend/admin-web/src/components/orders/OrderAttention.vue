@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { NAlert, NButton, NCollapseTransition, NTag, NText } from 'naive-ui'
-import { useOrderAttention, platformName, type MarketplaceWarning } from '../../stores/orderAttention'
+import { useOrderAttention, platformName, warningText } from '../../stores/orderAttention'
 import { formatShort } from '../../lib/time'
 import { t } from '../../i18n'
 
@@ -12,29 +12,24 @@ import { t } from '../../i18n'
 const attention = useOrderAttention()
 attention.start()
 
-function warningText(w: MarketplaceWarning): string {
-  return t(`attention.warning.${w.code}` as never, {
-    days: w.days ?? '',
-    count: w.days ?? 0,
-    since: w.since ? formatShort(w.since) : '–',
-  })
-}
 </script>
 
 <template>
   <div class="attention" data-test="order-attention">
-    <NAlert v-for="w in attention.warnings" :key="w.code" type="error" class="warning" :data-test="`attention-warning-${w.code}`">
+    <NAlert v-for="w in attention.warnings" :key="w.code" type="error" class="warning oc-strip" :data-test="`attention-warning-${w.code}`">
       {{ warningText(w) }}
     </NAlert>
 
-    <NAlert v-if="attention.any" type="warning" :title="t('attention.title')" data-test="attention-banner">
+    <!-- one line (T19.4): the title leads the summary instead of a row of its own -->
+    <NAlert v-if="attention.any" type="warning" class="oc-strip" data-test="attention-banner">
       <div class="summary">
         <span>
+          <strong>{{ t('attention.title') }}:</strong>
           {{ t('attention.summary', { count: attention.orderCount }) }}
           <template v-if="attention.issues.length"> · {{ t('attention.issueCount', { count: attention.issues.length }) }}</template>
           <template v-if="attention.unmapped.length"> · {{ t('attention.unmappedCount', { count: attention.unmapped.length }) }}</template>
         </span>
-        <NButton size="small" secondary data-test="attention-toggle" @click="attention.open = !attention.open">
+        <NButton size="tiny" secondary data-test="attention-toggle" @click="attention.open = !attention.open">
           {{ attention.open ? t('attention.hide') : t('attention.show') }}
         </NButton>
       </div>
@@ -42,7 +37,7 @@ function warningText(w: MarketplaceWarning): string {
 
     <NCollapseTransition :show="attention.open && attention.any">
       <section v-if="attention.issues.length" class="group">
-        <h3>{{ t('attention.issues') }}</h3>
+        <h4 class="oc-h4">{{ t('attention.issues') }}</h4>
         <p class="hint">{{ t('attention.issuesHint') }}</p>
         <div class="cards">
           <article v-for="i in attention.issues" :key="`${i.source}:${i.order_sn}:${i.reason}`" class="card" data-test="attention-issue">
@@ -57,7 +52,7 @@ function warningText(w: MarketplaceWarning): string {
         </div>
       </section>
       <section v-if="attention.unmapped.length" class="group">
-        <h3>{{ t('attention.unmapped') }}</h3>
+        <h4 class="oc-h4">{{ t('attention.unmapped') }}</h4>
         <p class="hint">{{ t('attention.unmappedHint') }}</p>
         <div class="cards">
           <article v-for="(u, n) in attention.unmapped" :key="`${u.order_sn}:${n}`" class="card" data-test="attention-unmapped">
@@ -80,8 +75,8 @@ function warningText(w: MarketplaceWarning): string {
 .attention {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: calc(6px * var(--oc-scale, 1));
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .attention:empty {
   display: none;
@@ -90,45 +85,44 @@ function warningText(w: MarketplaceWarning): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   flex-wrap: wrap;
 }
-.group h3 {
-  margin: 8px 0 2px;
-  font-size: 15px;
+.group h4 {
+  margin: calc(8px * var(--oc-scale, 1)) 0 calc(2px * var(--oc-scale, 1));
 }
 .hint {
-  margin: 0 0 8px;
+  margin: 0 0 calc(8px * var(--oc-scale, 1));
   opacity: 0.75;
-  font-size: 13px;
+  font-size: var(--oc-font-note);
 }
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .card {
-  border: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.3));
+  border: 1px solid var(--oc-line);
   border-radius: 6px;
-  padding: 8px 10px;
+  padding: calc(8px * var(--oc-scale, 1)) calc(10px * var(--oc-scale, 1));
   min-width: 0;
 }
 .head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: calc(6px * var(--oc-scale, 1));
   flex-wrap: wrap;
 }
 .sn {
   overflow-wrap: anywhere;
 }
 .reason {
-  margin-top: 4px;
+  margin-top: calc(4px * var(--oc-scale, 1));
   overflow-wrap: anywhere;
 }
 .muted {
-  font-size: 12px;
+  font-size: var(--oc-font-note);
   opacity: 0.7;
   overflow-wrap: anywhere;
 }

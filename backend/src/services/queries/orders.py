@@ -18,6 +18,7 @@ from ...models import (
 from ... import config
 from ...permissions import Perm, has
 from ...timezone import as_utc
+from ...domain import order_times
 from .engine import get_db
 from .history import NO_FILTER, HistoryFilter, order_conditions
 from .bom import get_marketplace_bom_node, get_standard_bom_node_internal
@@ -87,7 +88,9 @@ def get_all_shopee_order_data() -> List[MarketplaceOrder]:
 def get_shopee_orders_history(
     limit: Optional[int] = None, offset: int = 0, f: HistoryFilter = NO_FILTER
 ) -> tuple[List[MarketplaceOrder], int]:
-    """Completed orders, most recently completed first, one page at a time (T5.2).
+    """History orders, one page at a time (T5.2): orders that left, and orders a close
+    completed (``history.in_history``). Newest first by close time, else
+    (shipped, never closed) by ship-by time.
 
     ``f`` narrows by completion (close) time and search on the server (Delta 9, Q40).
     """
@@ -100,8 +103,7 @@ def get_shopee_orders_history(
             select(MarketplaceOrder)
             .filter(*conditions)
             .order_by(
-                MarketplaceOrder.done_at.desc().nulls_last(),
-                MarketplaceOrder.ship_by.desc(),
+                func.coalesce(MarketplaceOrder.done_at, MarketplaceOrder.ship_by).desc(),
                 MarketplaceOrder.order_sn,
             )
             .offset(offset)
@@ -310,6 +312,7 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
                     else None
                 )
                 keep_buyer_data = True
+                inserted = not db_order
 
                 if not db_order:
                     db_order = MarketplaceOrder(
@@ -349,6 +352,16 @@ def sync_shopee_orders_to_db(chunk_results, now: Optional[datetime] = None) -> l
                 db_order.status = order_detail.order_status
                 db_order.ship_by = order_detail.ship_by_date
                 db_order.shipping_carrier = carrier
+                created = order_times.from_seconds(order_detail.create_time)
+                paid = order_times.from_seconds(order_detail.pay_time)
+                order_times.apply_times(
+                    db_order,
+                    created=created,
+                    paid=paid,
+                    ready=order_times.shopee_ready(order_detail.order_status, created, paid),
+                    now=stamp,
+                    inserted=inserted,
+                )
                 db.add_all(_item_rows(order_detail))
                 note = order_detail.note if keep_buyer_data else None
 

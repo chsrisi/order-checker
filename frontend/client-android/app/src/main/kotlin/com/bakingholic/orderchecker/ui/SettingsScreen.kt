@@ -61,7 +61,7 @@ fun SettingsScreen(
         modifier = Modifier.fillMaxWidth().padding(24.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.settings_title), style = AppText.screenTitle)
         if (!unlocked) {
             var pin by remember { mutableStateOf("") }
             var wrong by remember { mutableStateOf(false) }
@@ -123,7 +123,7 @@ fun SettingsScreen(
         // T13.8 (P-91): this device's side of the warehouse map; the server's flag decides too.
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.settings_map), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_map), style = AppText.sectionTitle)
                 Text(stringResource(R.string.settings_map_hint), style = MaterialTheme.typography.bodySmall)
             }
             Switch(checked = mapOnDevice, onCheckedChange = onMapOnDeviceChange, modifier = Modifier.testTag("settings_map"))

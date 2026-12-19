@@ -42,7 +42,6 @@ from .routers import (
     stocks,
     orders,
     shopee,
-    pick_items,
     websocket,
     meta,
     client_release,
@@ -249,16 +248,12 @@ app.add_exception_handler(CodedHTTPException, coded_http_exception_handler)
 app.add_exception_handler(ClientUpgradeRequired, client_upgrade_required_handler)
 
 # Include separated sub-routers
+# At the root: only what the console calls (P-299); the operator API is under /v2.
 app.include_router(auth.router)
-app.include_router(auth.public_router)
 app.include_router(admin.router)
 app.include_router(outbound.router)
 app.include_router(items.router)
-app.include_router(stocks.router)
 app.include_router(shopee.router)
-app.include_router(orders.router)
-app.include_router(orders.old_router)
-app.include_router(pick_items.router)
 app.include_router(websocket.router)
 app.include_router(websocket.v2_router)
 app.include_router(client_release.router)
@@ -273,16 +268,17 @@ app.include_router(v2_layout.router)
 app.include_router(login_requests.router)
 app.include_router(v2_tasks.router)
 app.include_router(v2_me.router)
-# Contract v2 mirrors the client operations registered above (T6.3).
+# Contract v2 reuses these handlers (T6.3); the ``v2_source`` routers are served only there.
 include_v2(
     app,
     [
         auth.router,
-        outbound.router,
-        orders.router,
+        auth.v2_source,
+        outbound.v2_source,
+        orders.v2_source,
         orders.old_router,
         items.router,
-        stocks.router,
+        stocks.v2_source,
         meta.router,
     ],
 )

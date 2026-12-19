@@ -1,35 +1,33 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { NAlert, NButton, NDatePicker, NEmpty, NInput, NRadioButton, NRadioGroup, NSelect, NSpin, NTag, NText } from 'naive-ui'
+import { NAlert, NButton, NDatePicker, NEmpty, NInput, NRadioButton, NRadioGroup, NSpin, NText } from 'naive-ui'
+import FrozenPage from '../FrozenPage.vue'
 import DayGroup from './DayGroup.vue'
-import HighlightText from './HighlightText.vue'
-import MarketplaceMark from './MarketplaceMark.vue'
+import HistoryOrderDrawer from './HistoryOrderDrawer.vue'
 import { api, type Schemas } from '../../api'
 import { withQuery } from '../../api/http'
 import { usePaged } from '../../lib/usePaged'
 import { dayOf, formatDay, formatShort } from '../../lib/time'
-import { MARKETPLACE_NAMES, packState, pickupCode, statusLabel, type Order, type Outbound } from '../../lib/orders'
+import { LEFT_STATUSES, packState, statusLabel, type Order } from '../../lib/orders'
 import { useOrders } from '../../stores/orders'
 import { t } from '../../i18n'
 
 /**
- * History (Delta 9; V2_ORDERS_SPEC §13.3–13.4): by day, completed orders, or closed scans.
- * One search for all three views runs on the server (Q49) within a range of business days; a scan
- * belongs to the day it was made (V2_ORDERS_DELTA Q53).
+ * History (Delta 9; V2_ORDERS_SPEC §13.3–13.4), by business day: the closed scans made that day
+ * (V2_ORDERS_DELTA Q53) and every order that left, scanned or not (an order with no scan is
+ * flagged: operations scan every order). An order row opens its drawer (items against what was
+ * picked). The search runs on the server (Q49) within a range of business days.
  * An exact SN, tracking number or label also gets a direct "did it leave?" answer.
  */
-type View = 'days' | 'orders' | 'scans'
 const MIN_SEARCH = 2
 /** A search to run on open, e.g. an order linked from Stock & finder. */
 const props = defineProps<{ find?: string | null }>()
 
 const live = useOrders()
-const view = ref<View>('days')
+// One view left; the chip stays as the page's label.
+const view = ref('days')
 const range = ref<[number, number] | null>(null)
 const query = ref('')
-// Orders view only (T18.9): scans and days have no marketplace.
-const platform = ref<string | null>(null)
-const platformOptions = Object.entries(MARKETPLACE_NAMES).map(([value, label]) => ({ value, label }))
 const applied = ref('')
 const input = ref<InstanceType<typeof NInput> | null>(null)
 
@@ -42,27 +40,18 @@ const params = (offset: number, limit: number, ranged = true) => ({
   limit,
   offset,
 })
-const paths = {
-  days: '/admin/history/days',
-  orders: '/admin/history/orders',
-  scans: '/admin/history/outbound',
-}
-
-const days = usePaged<Schemas['AdminDayResponse']>((o) => withQuery(paths.days, params(o, q.value ? 20 : 50)))
-const orderParams = (offset: number, limit: number, ranged = true) => ({ ...params(offset, limit, ranged), platform: platform.value })
-const orders = usePaged<Order>((o) => withQuery(paths.orders, orderParams(o, 100)))
-const scans = usePaged<Outbound>((o) => withQuery(paths.scans, params(o, 100)))
-const current = computed(() => ({ days, orders, scans })[view.value])
+const DAYS = '/admin/history/days'
+const days = usePaged<Schemas['AdminDayResponse']>((o) => withQuery(DAYS, params(o, q.value ? 20 : 50)))
+const opened = ref<Order | null>(null)
 
 // How many matches the date range hides (only while searching inside a range).
 const outside = ref(0)
 async function countOutside() {
   outside.value = 0
   if (!q.value || !range.value) return
-  const v = view.value
   try {
-    const all = await api().page(withQuery(paths[v], v === 'orders' ? orderParams(0, 1, false) : params(0, 1, false)))
-    if (v === view.value) outside.value = Math.max(0, all.total - current.value.total.value)
+    const all = await api().page(withQuery(DAYS, params(0, 1, false)))
+    outside.value = Math.max(0, all.total - days.total.value)
   } catch {
     // the count line just leaves it out
   }
@@ -91,9 +80,9 @@ watch(
   { immediate: true },
 )
 watch(
-  [view, range, q, platform],
+  [range, q],
   async () => {
-    await current.value.reload()
+    await days.reload()
     await countOutside()
   },
   { immediate: true },
@@ -102,16 +91,21 @@ watch(
 // ---- exact-match answer ----
 type Lookup = Schemas['AdminLookupResponse']
 const lookup = ref<Lookup | null>(null)
-watch(applied, async (label) => {
-  lookup.value = null
-  if (!label) return
-  try {
-    const found = await api().get<Lookup>(withQuery('/admin/lookup', { label }))
-    if (label === applied.value) lookup.value = found
-  } catch {
-    // no answer line
-  }
-})
+// Immediate: a search from a link (`find`) is applied before this watcher exists.
+watch(
+  applied,
+  async (label) => {
+    lookup.value = null
+    if (!label) return
+    try {
+      const found = await api().get<Lookup>(withQuery('/admin/lookup', { label }))
+      if (label === applied.value) lookup.value = found
+    } catch {
+      // no answer line
+    }
+  },
+  { immediate: true },
+)
 
 interface Answer {
   done: boolean
@@ -135,6 +129,12 @@ const answer = computed<Answer | null>(() => {
           courier,
           who: order.owner_user ?? t('history.nobody'),
         }),
+      }
+    if (LEFT_STATUSES.includes(order.status))
+      return {
+        done: true,
+        day: found.day,
+        text: t('history.orderShipped', { sn: order.order_sn, status: statusLabel(order.status), courier, who: order.owner_user ?? t('history.nobody') }),
       }
     const ongoing = live.orders.find((o) => o.order_sn === order.order_sn)
     if (!ongoing) return { done: false, text: t('history.notLeftHere', { sn: order.order_sn, status: statusLabel(order.status) }) }
@@ -160,9 +160,8 @@ const answer = computed<Answer | null>(() => {
     }),
   }
 })
-const showDayButton = computed(() => !!answer.value?.day && (view.value !== 'days' || !!range.value))
+const showDayButton = computed(() => !!answer.value?.day && !!range.value)
 function showThisDay() {
-  view.value = 'days'
   range.value = null
 }
 
@@ -183,142 +182,92 @@ function lastSevenDays() {
 }
 
 const countText = computed(() => {
-  const n = current.value.total.value
-  return t(`history.noun.${view.value}`, { n, count: n })
+  const n = days.total.value
+  return t('history.noun.days', { n, count: n })
 })
 </script>
 
 <template>
-  <div>
-    <NInput
-      ref="input"
-      v-model:value="query"
-      clearable
-      class="search"
-      :placeholder="t('history.search')"
-      :aria-label="t('history.searchLabel')"
-      :input-props="{ spellcheck: false, autocomplete: 'off' }"
-      @keydown.enter="applyNow"
-      @keydown.esc="clearSearch"
-      @clear="clearSearch"
-    />
-    <div class="filters">
-      <NRadioGroup v-model:value="view" size="small">
-        <NRadioButton value="days">{{ t('history.view.days') }}</NRadioButton>
-        <NRadioButton value="orders">{{ t('history.view.orders') }}</NRadioButton>
-        <NRadioButton value="scans">{{ t('history.view.scans') }}</NRadioButton>
-      </NRadioGroup>
-      <NDatePicker v-model:value="range" type="daterange" size="small" clearable :start-placeholder="t('history.from')" :end-placeholder="t('history.to')" style="max-width: 280px" />
-      <NButton size="small" text type="primary" @click="lastSevenDays">{{ t('history.last7') }}</NButton>
-      <NButton v-if="range" size="small" text type="primary" @click="range = null">{{ t('history.allDates') }}</NButton>
-      <NSelect
-        v-if="view === 'orders'"
-        v-model:value="platform"
-        size="small"
-        :options="platformOptions"
-        :placeholder="t('orders.filter.allMarketplaces')"
+  <FrozenPage nested data-testid="history-page">
+    <template #header>
+      <NInput
+        ref="input"
+        v-model:value="query"
         clearable
-        style="width: 180px"
-        data-test="history-marketplace"
+        class="search"
+        :placeholder="t('history.search')"
+        :aria-label="t('history.searchLabel')"
+        :input-props="{ spellcheck: false, autocomplete: 'off' }"
+        @keydown.enter="applyNow"
+        @keydown.esc="clearSearch"
+        @clear="clearSearch"
       />
-    </div>
-
-    <NAlert v-if="answer" :type="answer.done ? 'success' : 'info'" :show-icon="false" class="answer">
-      <div class="answer-row">
-        <span>{{ answer.text }}</span>
-        <NButton v-if="showDayButton" size="small" @click="showThisDay">{{ t('history.showDay') }}</NButton>
+      <div class="filters">
+        <NRadioGroup v-model:value="view" size="small">
+          <NRadioButton value="days">{{ t('history.view.days') }}</NRadioButton>
+        </NRadioGroup>
+        <NDatePicker v-model:value="range" type="daterange" size="small" clearable :start-placeholder="t('history.from')" :end-placeholder="t('history.to')" style="max-width: calc(280px * var(--oc-scale, 1))" />
+        <NButton size="small" text type="primary" @click="lastSevenDays">{{ t('history.last7') }}</NButton>
+        <NButton v-if="range" size="small" text type="primary" @click="range = null">{{ t('history.allDates') }}</NButton>
       </div>
-    </NAlert>
 
-    <NText depth="3" class="count">
-      {{ countText }}<template v-if="q">{{ t('history.withMatch') }}</template><template v-if="range">{{ t('history.inRange') }}</template>
-      <template v-if="outside">
-        {{ t('history.outside', { n: outside }) }}<NButton size="tiny" text type="primary" @click="range = null">{{ t('history.searchAll') }}</NButton>
-      </template>
-      <template v-if="applied && !q">{{ t('history.minChars', { n: MIN_SEARCH }) }}</template>
-      <template v-if="q">{{ t('history.buyerNote') }}</template>
-    </NText>
-
-    <NAlert v-if="current.error.value" type="error">{{ current.error.value }}</NAlert>
-    <NSpin v-else-if="current.loading.value && !current.items.value.length" style="display: block; margin: 32px auto" />
-    <NEmpty v-else-if="!current.items.value.length" :description="q ? t('history.noMatch', { q: applied }) : t('history.nothingClosed')" style="margin: 24px 0" />
-
-    <template v-else-if="view === 'days'">
-      <DayGroup v-for="d in days.items.value" :key="d.day" :day="d" :q="q" />
-    </template>
-    <template v-else-if="view === 'orders'">
-      <div v-for="o in orders.items.value" :key="o.order_sn" class="row">
-        <div>
-          <span class="mono"><HighlightText :text="o.order_sn" :q="q" /></span>
-          <NText v-if="pickupCode(o)" type="error"> · <HighlightText :text="pickupCode(o)" :q="q" /></NText>
-          <MarketplaceMark :platform="o.platform" class="row-mark" />
-          <NText depth="3" class="meta" tag="div">
-            <HighlightText :text="o.shipping_carrier ?? '—'" :q="q" /> · <HighlightText :text="o.owner_user ?? t('history.unclaimed')" :q="q" /> ·
-            <HighlightText :text="o.recipient_address?.name ?? '—'" :q="q" />
-          </NText>
+      <NAlert v-if="answer" :type="answer.done ? 'success' : 'info'" :show-icon="false" class="answer">
+        <div class="answer-row">
+          <span>{{ answer.text }}</span>
+          <NButton v-if="showDayButton" size="small" @click="showThisDay">{{ t('history.showDay') }}</NButton>
         </div>
-        <NText depth="3">{{ t('history.closedAt', { at: formatShort(o.done_at) }) }}</NText>
-      </div>
+      </NAlert>
+
+      <NText depth="3" class="count">
+        {{ countText }}<template v-if="q">{{ t('history.withMatch') }}</template><template v-if="range">{{ t('history.inRange') }}</template>
+        <template v-if="outside">
+          {{ t('history.outside', { n: outside }) }}<NButton size="tiny" text type="primary" @click="range = null">{{ t('history.searchAll') }}</NButton>
+        </template>
+        <template v-if="applied && !q">{{ t('history.minChars', { n: MIN_SEARCH }) }}</template>
+        <template v-if="q">{{ t('history.buyerNote') }}</template>
+      </NText>
     </template>
+
+    <NAlert v-if="days.error.value" type="error">{{ days.error.value }}</NAlert>
+    <NSpin v-else-if="days.loading.value && !days.items.value.length" class="oc-loading" />
+    <NEmpty v-else-if="!days.items.value.length" class="oc-empty" :description="q ? t('history.noMatch', { q: applied }) : t('history.nothingClosed')" />
     <template v-else>
-      <div v-for="s in scans.items.value" :key="s.id" class="row">
-        <div>
-          <span class="mono"><HighlightText :text="s.content" :q="q" /></span>
-          <NTag v-for="tag in s.tags" :key="tag" size="small" round style="margin-left: 6px"><HighlightText :text="tag" :q="q" /></NTag>
-        </div>
-        <NText depth="3"><HighlightText :text="s.owner_user ?? '—'" :q="q" />{{ t('history.scannedClosed', { scanned: formatShort(s.created_at), closed: formatShort(s.closed_at) }) }}</NText>
-      </div>
+      <DayGroup v-for="d in days.items.value" :key="d.day" :day="d" :q="q" @open="(o) => (opened = o)" />
     </template>
 
-    <div v-if="current.items.value.length < current.total.value" style="text-align: center; margin: 12px 0">
-      <NButton :loading="current.loading.value" @click="current.more()">{{ t('history.more', { n: current.total.value - current.items.value.length }) }}</NButton>
-    </div>
-  </div>
+    <template v-if="days.items.value.length < days.total.value" #footer>
+      <div style="text-align: center">
+        <NButton :loading="days.loading.value" data-testid="history-more" @click="days.more()">{{ t('history.more', { n: days.total.value - days.items.value.length }) }}</NButton>
+      </div>
+    </template>
+  </FrozenPage>
+  <HistoryOrderDrawer :order="opened" @close="opened = null" />
 </template>
 
 <style scoped>
-.row-mark {
-  margin-left: 6px;
-}
 .search {
-  margin-bottom: 10px;
+  margin-bottom: calc(10px * var(--oc-scale, 1));
 }
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .answer {
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .answer-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   flex-wrap: wrap;
 }
 .count {
   display: block;
-  font-size: 13px;
-  margin-bottom: 8px;
-}
-.row {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  padding: 8px 4px;
-  border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
-  font-size: 14px;
-}
-.meta {
-  font-size: 12px;
-}
-.mono {
-  font-family: ui-monospace, monospace;
-  word-break: break-all;
+  font-size: var(--oc-font-note);
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 </style>

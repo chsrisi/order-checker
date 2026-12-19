@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -51,6 +50,8 @@ import com.bakingholic.orderchecker.scan.ScanFeedback
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.ui.scan.ScanField
 import com.bakingholic.orderchecker.ui.scan.rememberScanFieldState
+import com.bakingholic.orderchecker.ui.AppColors
+import com.bakingholic.orderchecker.ui.AppText
 
 /**
  * Stockkeeping as guided actions (T6.15e, V2_UX §2.10): Receive, Count or Move, each one step per
@@ -151,7 +152,7 @@ fun GuidedStockFlow(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(flow.action.title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("stock_title"))
         StepBar(flow, show)
-        result?.let { Text("✓ ${it.asString()}", color = Color(0xFF2E7D32), modifier = Modifier.testTag("stock_result")) }
+        result?.let { Text("✓ ${it.asString()}", color = AppColors.ok, modifier = Modifier.testTag("stock_result")) }
         key(flow.step, flow.action) {
             when (flow.step) {
                 StockStep.LOCATION -> ScanStep(
@@ -232,7 +233,7 @@ private fun ItemStep(
     val mismatch = flow.mismatch
     if (mismatch != null && flow.item != null) {
         val item = flow.item
-        Text("${item.sku} · ${item.name ?: stringResource(R.string.unknown_item)}", fontWeight = FontWeight.SemiBold)
+        Text("${item.sku} · ${item.name ?: stringResource(R.string.unknown_item)}", style = AppText.label)
         Text(stringResource(R.string.item_mismatch, item.sku, show(mismatch), flow.location?.let(show).toString()), modifier = Modifier.testTag("stock_mismatch"))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { onFlow(flow.useRecorded(stocks)) }, modifier = Modifier.testTag("stock_use_recorded")) { Text(stringResource(R.string.use_recorded, show(mismatch))) }
