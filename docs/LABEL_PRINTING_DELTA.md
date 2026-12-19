@@ -212,3 +212,17 @@ The maintainer's review of the 50 x 20 mm layouts and the carton label.
 
 None.
 
+---
+
+## Round 7 (2026-12-19)
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D30 | `item_small` (name first) | The **SKU smaller** (3 mm, not bold, bottom right); the quantity **bare** (`25 Pcs`, no `QTY`), **larger** (4 mm, bold) and right **under the name** with `below`. | The quantity moves up when the name takes one line. `item_small_sku` keeps `QTY {qty} {uom}` as it was. |
+
+### Open questions
+
+None.
+

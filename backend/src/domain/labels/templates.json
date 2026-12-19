@@ -54,11 +54,14 @@
           "kind": "text",
           "id": "qty",
           "x": 1.5,
-          "y": 10.6,
+          "y": 10.9,
           "w": 33,
-          "size": 3,
-          "format": "QTY {qty} {uom}",
-          "min_size": 2.4
+          "size": 4,
+          "format": "{qty} {uom}",
+          "min_size": 2.8,
+          "bold": true,
+          "below": "desc",
+          "gap": 0.6
         },
         {
           "kind": "text",
@@ -74,7 +77,7 @@
           "kind": "text",
           "id": "note",
           "x": 1.5,
-          "y": 15.4,
+          "y": 15.6,
           "w": 18,
           "size": 3.4,
           "format": "{note}",
@@ -101,12 +104,12 @@
           "kind": "text",
           "id": "sku",
           "x": 19.5,
-          "y": 15,
+          "y": 16.1,
           "w": 29,
-          "size": 4,
+          "size": 3,
           "format": "{sku}",
-          "min_size": 3,
-          "bold": true,
+          "min_size": 2.4,
+          "bold": false,
           "align": "right"
         }
       ]

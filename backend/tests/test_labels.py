@@ -485,3 +485,16 @@ def test_middle_dot_has_a_width_and_renders_everywhere():
     assert "· 203" in svg.render_row(rows[0], stock)
     assert "· 203".encode() in zpl.render(rows, stock)
     assert b"\xb7 203" in pdf.render(rows, stock)
+
+
+def test_item_qty_follows_the_name():
+    """Round 7: bare `25 Pcs` right under the name; it moves up when the name takes one line."""
+    cfg = config.load()
+    lay, kind = cfg.layout("item_small"), cfg.type("item")
+    short = layout.build(lay, kind, data.item_fields(ITEM, "item", {}))
+    long = layout.build(lay, kind, data.item_fields(LONG, "item", {}))
+    ops = [{op.id: op for op in b.ops if isinstance(op, layout.TextOp)} for b in (short, long)]
+    assert ops[0]["qty"].lines[0].text == "25 Pcs"
+    assert len(ops[0]["desc"].lines) == 1 and len(ops[1]["desc"].lines) == 2
+    assert ops[0]["qty"].y < ops[1]["qty"].y
+    assert ops[0]["qty"].size > ops[0]["sku"].size and not ops[0]["sku"].bold

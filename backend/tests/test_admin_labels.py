@@ -107,7 +107,7 @@ def test_preview_item_two_across(env):
 def test_preview_values_override_the_item(env):
     job = _item_job(items=[{"sku": "A01_009", "values": {"desc": "CH41 tutup", "qty": "30"}}])
     row = env.login().post("/admin/labels/preview", json=job).json()["rows"][0]
-    assert "CH41 tutup" in row and "QTY 30 Pcs" in row
+    assert "CH41 tutup" in row and ">30 Pcs<" in row and "QTY" not in row
 
 
 def test_preview_unknown_sku_and_bad_code_are_entry_errors(env):

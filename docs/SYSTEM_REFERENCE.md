@@ -991,7 +991,7 @@ millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
   and `item_small_sku` (small), `carton_big` (big), `location_small` (small: the cluster
   name large on up to 2 lines, the code smaller right under it, or the code large when the map
   has no name; QR on the right). The item name leads, bold; the SKU is smaller; the note is
-  bold (delta D28). Captions are Indonesian (D27). `labels/config.py` checks both together
+  bold (delta D28); on `item_small` the bare quantity (`25 Pcs`) follows the name, larger than the SKU (D30). Captions are Indonesian (D27). `labels/config.py` checks both together
   (`model.py`): elements inside the label, only the type's fields (`model.FIELDS`), plain
   `{field}` placeholders, `below` naming an earlier text element. An element is hidden when
   disabled, when a field it names (or lists in `requires`) is empty, or when a field in
