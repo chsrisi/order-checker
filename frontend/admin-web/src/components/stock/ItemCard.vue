@@ -15,7 +15,8 @@ import { t } from '../../i18n'
  * One item (V2_UX §2.11): locations with quantities, the ongoing orders that need it, and its
  * last changes. The same content as the scanner's Finder card (T6.15d).
  */
-const props = defineProps<{ item: ItemStock; barcode?: string | null }>()
+/** `bare`: inside a tray, which draws the title (SKU, name, barcode) and the ✕ itself. */
+const props = defineProps<{ item: ItemStock; barcode?: string | null; bare?: boolean }>()
 const emit = defineEmits<{ close: []; allChanges: [sku: string] }>()
 const orders = useOrders()
 const layout = useLayout()
@@ -29,7 +30,7 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
 
 <template>
   <div class="card">
-    <div class="head">
+    <div v-if="!bare" class="head">
       <div>
         <div class="sku">{{ item.sku }}</div>
         <NText>{{ item.name ?? t('order.unknownItem') }}</NText>

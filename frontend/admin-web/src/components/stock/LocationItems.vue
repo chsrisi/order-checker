@@ -4,13 +4,14 @@ import type { LocationLine } from '../../lib/stock'
 import { t } from '../../i18n'
 
 /** What is stored at a location or in a cluster (T17.4, delta Q5): the sidebar for a map tap or a bin lookup. */
-defineProps<{ title: string; lines: LocationLine[] }>()
+/** `bare`: inside a tray, which draws the title and the ✕ itself. */
+defineProps<{ title: string; lines: LocationLine[]; bare?: boolean }>()
 const emit = defineEmits<{ close: []; open: [sku: string] }>()
 </script>
 
 <template>
   <div class="loc">
-    <div class="head">
+    <div v-if="!bare" class="head">
       <div>
         <div class="title">{{ t('finder.location.title', { title }) }}</div>
       </div>

@@ -106,7 +106,8 @@ describe('history by day', () => {
     await settle()
     expect(asked).toContain(`/admin/orders/${shipped.order_sn}/picks`)
     const drawer = document.querySelector('[data-test="history-order-drawer"]') as HTMLElement
-    expect(drawer.textContent).toContain(shipped.order_sn)
+    // the order number is the tray's title (components/TrayPanel.vue)
+    expect(document.querySelector('[data-test="tray"]')?.textContent).toContain(shipped.order_sn)
     expect(drawer.textContent).toContain('not closed')
     expect(drawer.textContent).toContain('TRK-1')
     const lines = [...drawer.querySelectorAll('[data-test="drawer-line"]')].map((l) => [

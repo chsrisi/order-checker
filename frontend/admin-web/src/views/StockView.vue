@@ -4,8 +4,6 @@ import { computed, h, ref, watch } from 'vue'
 import {
   NButton,
   NDataTable,
-  NDrawer,
-  NDrawerContent,
   NEmpty,
   NInput,
   NSelect,
@@ -19,6 +17,7 @@ import {
   type DataTableColumns,
 } from 'naive-ui'
 import FinderMap from '../components/stock/FinderMap.vue'
+import TrayPanel from '../components/TrayPanel.vue'
 import ItemCard from '../components/stock/ItemCard.vue'
 import LocationItems from '../components/stock/LocationItems.vue'
 import StockChanges from '../components/stock/StockChanges.vue'
@@ -200,11 +199,10 @@ const pageStyle = computed(() => ({
   ...(fill.value && fillHeight.value ? { height: `${fillHeight.value}px` } : {}),
 }))
 
-// Phone, Stock tab: the tray fills the whole screen (docs/UX.md §1.3, mobile trays): the card
-// with its ✕, then the map under the location lines. With no tray open the map is pinned under
-// the toolbar. The other tabs keep the full-width drawer.
-const panelMode = computed(() => mobile.value && tab.value === 'stock')
-const trayOpen = computed(() => panelMode.value && !!selection.value)
+// Phone: a selection opens the tray (components/TrayPanel.vue; docs/UX.md §1.1) under the app bar,
+// on every tab: the item with the map right under its location lines, or a location's items
+// with the map under them. With no tray open the map is pinned under the toolbar.
+const trayOpen = computed(() => mobile.value && !!selection.value)
 
 async function exportCsv() {
   try {
@@ -333,22 +331,25 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
       <ItemCard v-if="selected" :item="selected" :barcode="barcode" @close="close" @all-changes="allChanges" />
       <LocationItems v-else-if="selection.kind === 'location'" :title="selection.title" :lines="locationLines" @close="close" @open="(s) => open(s)" />
     </aside>
-    <div v-if="trayOpen && selection" class="tray-full" data-testid="tray-panel" role="region">
-      <ItemCard v-if="selected" :item="selected" :barcode="barcode" @close="close" @all-changes="(s) => { close(); allChanges(s) }">
+    <TrayPanel v-if="mobile" :show="trayOpen" @close="close">
+      <template #title>
+        <template v-if="selected">
+          <div class="tray-sku">{{ selected.sku }}</div>
+          <NText>{{ selected.name ?? t('order.unknownItem') }}</NText>
+          <div v-if="barcode"><NText depth="3">{{ t('item.barcode', { code: barcode }) }}</NText></div>
+        </template>
+        <div v-else-if="selection?.kind === 'location'" class="tray-sku">{{ t('finder.location.title', { title: selection.title }) }}</div>
+      </template>
+      <ItemCard v-if="selected" bare :item="selected" :barcode="barcode" @close="close" @all-changes="(s) => { close(); allChanges(s) }">
         <template #after-locations>
           <FinderMap v-if="mapOn && layout.layout" :layout="layout.layout" :open="tray.open" :locations="planLocations" :mobile="true" @toggle="tray.toggle()" @cluster="selectCluster" />
         </template>
       </ItemCard>
-      <template v-else-if="selection.kind === 'location'">
-        <LocationItems :title="selection.title" :lines="locationLines" @close="close" @open="(s) => open(s)" />
+      <template v-else-if="selection?.kind === 'location'">
+        <LocationItems bare :title="selection.title" :lines="locationLines" @close="close" @open="(s) => open(s)" />
         <FinderMap v-if="mapOn && layout.layout" class="tray-map" :layout="layout.layout" :open="tray.open" :locations="planLocations" :mobile="true" @toggle="tray.toggle()" @cluster="selectCluster" />
       </template>
-    </div>
-    <NDrawer v-if="mobile && !panelMode" :show="!!selected" width="100%" placement="right" @update:show="(v: boolean) => !v && close()">
-      <NDrawerContent v-if="selected" body-content-style="padding: 16px">
-        <ItemCard :item="selected" :barcode="barcode" @close="close" @all-changes="(s) => { close(); allChanges(s) }" />
-      </NDrawerContent>
-    </NDrawer>
+    </TrayPanel>
   </div>
 </template>
 
@@ -425,17 +426,9 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
 .pin :deep(.finder-map.mobile .body svg) {
   max-height: 32vh;
 }
-/* Phone tray: the whole screen, app bar included; the card's ✕ closes it. */
-.tray-full {
-  position: fixed;
-  inset: 0;
-  z-index: 1500;
-  overflow: auto;
-  overscroll-behavior: contain;
-  box-sizing: border-box;
-  padding: calc(12px * var(--oc-scale, 1)) calc(16px * var(--oc-scale, 1)) calc(16px * var(--oc-scale, 1));
-  padding-bottom: max(calc(16px * var(--oc-scale, 1)), env(safe-area-inset-bottom));
-  background: var(--oc-page-bg);
+.tray-sku {
+  font-weight: 600;
+  font-size: calc(16px * var(--oc-scale, 1));
 }
 .tray-map {
   margin-top: calc(12px * var(--oc-scale, 1));

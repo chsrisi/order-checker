@@ -271,12 +271,12 @@ describe('Stock & finder page layout', () => {
     expect(q('[data-testid="stock-page"]')!.className).not.toContain('fill')
     expect(q('[data-testid="stock-toolbar"]')).not.toBeNull()
     expect(q('[data-testid="finder-map"]')!.className).not.toContain('fill')
-    // the bottom panel's own class must not also land on the page (it made the page a fixed box)
+    // the tray's own class must not also land on the page (a panel class once made the page a fixed box)
     const { useFinderTray } = await import('../stores/finderTray')
     useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
     await settle()
     const page = q('[data-testid="stock-page"]')!.classList
-    for (const cls of q('[data-testid="tray-panel"]')!.classList) expect(page.contains(cls)).toBe(false)
+    for (const cls of q('[data-test="tray"]')!.classList) expect(page.contains(cls)).toBe(false)
   })
 })
 
@@ -396,30 +396,43 @@ describe('Stock & finder tray, phone', () => {
     expect(q('[data-testid="tray-side"]')).toBeNull()
   })
 
-  it('an item opens a full-screen tray: the card with its ✕, then the map under the locations', async () => {
+  it('an item opens the tray under the app bar: its title and ✕, then the map under the locations', async () => {
     await mount()
     const { useFinderTray } = await import('../stores/finderTray')
     useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
     await settle()
-    const panel = q('[data-testid="tray-panel"]')!
-    expect(panel.className).toContain('tray-full')
+    const tray = q('[data-test="tray"]')!
     expect(q('[data-testid="tray-side"]')).toBeNull()
+    // the tray draws the title; the card inside it has no head of its own (one ✕)
+    expect(tray.querySelector('.oc-tray-head')!.textContent).toContain('A1')
+    expect(tray.querySelectorAll('button[aria-label]').length).toBeGreaterThan(0)
+    expect([...tray.querySelectorAll('button')].filter((b) => b.textContent?.trim() === '✕')).toHaveLength(1)
     // one map, inside the tray, right under the location lines (before *Needed by*)
     expect(host.querySelectorAll('[data-testid="finder-map"]')).toHaveLength(1)
-    const card = panel.firstElementChild!
-    const map = panel.querySelector('[data-testid="finder-map"]')!
+    const card = tray.querySelector('.oc-tray-body')!.firstElementChild!
+    const map = tray.querySelector('[data-testid="finder-map"]')!
     const sections = [...card.querySelectorAll(':scope > section:not([data-testid="finder-map"])')]
     const after = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
     expect(after(sections[0]!, map)).toBe(true) // the locations
     expect(after(map, sections[1]!)).toBe(true) // needed by
-    expect(panel.querySelector('[data-testid="floor-map"]')).not.toBeNull()
-    // no size switch: the tray is always the whole screen
-    expect(q('[data-testid="panel-size"]')).toBeNull()
-    expect(panel.textContent).not.toMatch(/Larger|Perbesar/)
+    expect(tray.querySelector('[data-testid="floor-map"]')).not.toBeNull()
+    // no size switch
+    expect(tray.textContent).not.toMatch(/Larger|Perbesar/)
     // its ✕ closes it and the pinned map comes back
-    ;(card.querySelector('button[aria-label]') as HTMLElement).click()
+    ;(tray.querySelector('[data-test="tray-close"]') as HTMLElement).click()
     await settle()
-    expect(q('[data-testid="tray-panel"]')).toBeNull()
+    expect(q('[data-test="tray"]')).toBeNull()
     expect(q('[data-testid="stock-pin"] [data-testid="map-head"]')).not.toBeNull()
+  })
+
+  it('an item opened from another tab uses the same tray', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    ;[...host.querySelectorAll<HTMLElement>('.n-tabs-tab')].find((e) => /Changes|Perubahan/.test(e.textContent ?? ''))!.click()
+    await settle()
+    useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
+    await settle()
+    expect(q('[data-test="tray"]')).not.toBeNull()
+    expect(document.querySelector('.n-drawer')).toBeNull()
   })
 })

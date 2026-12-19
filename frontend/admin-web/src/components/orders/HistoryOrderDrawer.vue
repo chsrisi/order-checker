@@ -1,26 +1,26 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { NAlert, NDrawer, NDrawerContent, NSpin, NTag, NText } from 'naive-ui'
+import { NAlert, NSpin, NTag, NText } from 'naive-ui'
 import MarketplaceMark from './MarketplaceMark.vue'
+import TrayPanel from '../TrayPanel.vue'
 import WorkerDot from '../WorkerDot.vue'
 import { api } from '../../api'
 import { errorText } from '../../lib/errors'
 import { formatShort } from '../../lib/time'
 import { orderStateLabel, pickupCode, progress, skuLabel, statusLabel, type Order, type PickEntry } from '../../lib/orders'
 import { displayLocations } from '../../lib/locations'
-import { useIsMobile } from '../../lib/useIsMobile'
 import { useLayout } from '../../stores/layout'
 import { t } from '../../i18n'
 
 /**
  * One order of History, opened from its row in a day: what it held, item by item, against what
  * was picked (scanned) for it (`GET /admin/orders/{sn}/picks`), its packages and its times.
- * A side drawer on desktop, full width on a phone.
+ * Drawn on the console's tray (components/TrayPanel.vue): a side drawer on desktop, everything under
+ * the app bar on a phone.
  */
 const props = defineProps<{ order: Order | null }>()
 const emit = defineEmits<{ close: [] }>()
 
-const mobile = useIsMobile()
 const layout = useLayout()
 void layout.ensure()
 
@@ -58,12 +58,14 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
 </script>
 
 <template>
-  <NDrawer :show="!!order" :width="mobile ? '100%' : 520" placement="right" @update:show="(v: boolean) => !v && emit('close')">
-    <NDrawerContent v-if="order" closable body-content-style="padding: 12px 16px" data-test="history-order-drawer">
-      <template #header>
-        <span class="mono">{{ order.order_sn }}</span>
+  <TrayPanel :show="!!order" @close="emit('close')">
+    <template #title>
+      <template v-if="order">
+        <span class="mono sn">{{ order.order_sn }}</span>
         <NText v-if="code" type="error" strong class="code">{{ code }}</NText>
       </template>
+    </template>
+    <div v-if="order" data-test="history-order-drawer">
 
       <div class="tags">
         <MarketplaceMark :platform="order.platform" />
@@ -107,11 +109,14 @@ const lineType = { none: 'default', partial: 'warning', done: 'success', over: '
         </div>
       </template>
       <NText v-if="notes.length" depth="3" class="block">{{ t('order.note', { notes: notes.join(' · ') }) }}</NText>
-    </NDrawerContent>
-  </NDrawer>
+    </div>
+  </TrayPanel>
 </template>
 
 <style scoped>
+.sn {
+  font-weight: 600;
+}
 .code {
   margin-left: 10px;
 }
