@@ -241,7 +241,7 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
         <NTabPane name="stock" :tab="t('stock.tab.stock')">
           <div class="pin" data-testid="stock-pin">
             <div class="toolbar" data-testid="stock-toolbar">
-              <NInput v-model:value="query" clearable :placeholder="t('stock.search')" :style="{ width: mobile ? '100%' : '300px' }" />
+              <NInput v-model:value="query" clearable :placeholder="t('stock.search')" :style="{ width: mobile ? '100%' : 'calc(300px * var(--oc-scale, 1))' }" />
               <NButton size="small" :type="zero ? 'primary' : 'default'" :secondary="zero" @click="zero = !zero">
                 {{ zero ? '✓ ' : '' }}{{ t('stock.zero') }}
               </NButton>
@@ -335,7 +335,7 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
     <TrayPanel v-if="mobile" :show="trayOpen" @close="close">
       <template #title>
         <ItemTitle v-if="selected" :sku="selected.sku" :name="selected.name" :barcode="barcode" />
-        <div v-else-if="selection?.kind === 'location'" class="tray-sku">{{ t('finder.location.title', { title: selection.title }) }}</div>
+        <div v-else-if="selection?.kind === 'location'">{{ t('finder.location.title', { title: selection.title }) }}</div>
       </template>
       <ItemCard v-if="selected" bare :item="selected" :barcode="barcode" @close="close" @all-changes="(s) => { close(); allChanges(s) }">
         <template #after-locations>
@@ -423,15 +423,11 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
 .pin :deep(.finder-map.mobile .body svg) {
   max-height: 32vh;
 }
-.tray-sku {
-  font-weight: 600;
-  font-size: calc(16px * var(--oc-scale, 1));
-}
 .tray-map {
   margin-top: calc(12px * var(--oc-scale, 1));
 }
 :deep(.row-selected td) {
-  background: var(--n-merged-td-color-hover, rgba(128, 128, 128, 0.15)) !important;
+  background: var(--oc-line-soft) !important;
 }
 .page.split {
   display: grid;
@@ -454,15 +450,15 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
   align-self: start;
   max-height: 100vh;
   overflow: auto;
-  border-left: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
+  border-left: 1px solid var(--oc-line);
   padding-left: calc(16px * var(--oc-scale, 1));
 }
 .mcard {
   padding: calc(10px * var(--oc-scale, 1)) 0;
-  border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
+  border-bottom: 1px solid var(--oc-line);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(2px * var(--oc-scale, 1));
   cursor: pointer;
 }
 .mrow {

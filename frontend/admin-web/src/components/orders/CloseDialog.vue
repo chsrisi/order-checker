@@ -67,20 +67,20 @@ async function confirm() {
     :show="show"
     preset="card"
     :title="t('close.title')"
-    style="width: min(480px, calc(100vw - 32px))"
+    style="width: min(480px, calc(100vw - calc(32px * var(--oc-scale, 1))))"
     @update:show="emit('update:show', $event)"
     @after-leave="error = null"
   >
     <!-- Our own text with <strong>; the scope (a tag) is escaped (escapeHtml). -->
     <!-- nosemgrep: javascript.vue.security.audit.xss.templates.avoid-v-html.avoid-v-html -->
     <NText tag="p" style="margin-top: 0"><span v-html="summary" /></NText><!-- eslint-disable-line vue/no-v-html -- escaped, see above -->
-    <NAlert v-for="p in partial" :key="p.sn" type="warning" :show-icon="false" style="margin-bottom: 8px">
+    <NAlert v-for="p in partial" :key="p.sn" type="warning" :show-icon="false" style="margin-bottom: calc(8px * var(--oc-scale, 1))">
       <span class="oc-mono">{{ p.sn }}</span>{{ t('close.partial', { scanned: p.c.scanned, total: p.c.total }) }}
     </NAlert>
-    <NAlert v-if="strays" type="warning" :show-icon="false" style="margin-bottom: 8px">
+    <NAlert v-if="strays" type="warning" :show-icon="false" style="margin-bottom: calc(8px * var(--oc-scale, 1))">
       {{ t('close.strays', { n: strays, count: strays }) }}
     </NAlert>
-    <NAlert v-if="hidden" type="warning" :show-icon="false" style="margin-bottom: 8px">
+    <NAlert v-if="hidden" type="warning" :show-icon="false" style="margin-bottom: calc(8px * var(--oc-scale, 1))">
       {{ t('close.hidden', { n: hidden, count: hidden }) }}
     </NAlert>
     <NTable size="small" :bordered="false" :single-line="false">
@@ -95,7 +95,7 @@ async function confirm() {
       </tbody>
     </NTable>
     <NText depth="3" tag="p">{{ t('close.note') }}</NText>
-    <NAlert v-if="error" type="error" style="margin-bottom: 12px">{{ error }}</NAlert>
+    <NAlert v-if="error" type="error" style="margin-bottom: calc(12px * var(--oc-scale, 1))">{{ error }}</NAlert>
     <NSpace justify="end">
       <NButton @click="emit('update:show', false)">{{ t('common.cancel') }}</NButton>
       <NButton type="error" :loading="busy" :disabled="scans.length === 0" @click="confirm">{{ t('close.confirm', { n: scans.length, count: scans.length }) }}</NButton>

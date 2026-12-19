@@ -206,7 +206,7 @@ const countText = computed(() => {
         <NRadioGroup v-model:value="view" size="small">
           <NRadioButton value="days">{{ t('history.view.days') }}</NRadioButton>
         </NRadioGroup>
-        <NDatePicker v-model:value="range" type="daterange" size="small" clearable :start-placeholder="t('history.from')" :end-placeholder="t('history.to')" style="max-width: 280px" />
+        <NDatePicker v-model:value="range" type="daterange" size="small" clearable :start-placeholder="t('history.from')" :end-placeholder="t('history.to')" style="max-width: calc(280px * var(--oc-scale, 1))" />
         <NButton size="small" text type="primary" @click="lastSevenDays">{{ t('history.last7') }}</NButton>
         <NButton v-if="range" size="small" text type="primary" @click="range = null">{{ t('history.allDates') }}</NButton>
       </div>
@@ -229,8 +229,8 @@ const countText = computed(() => {
     </template>
 
     <NAlert v-if="days.error.value" type="error">{{ days.error.value }}</NAlert>
-    <NSpin v-else-if="days.loading.value && !days.items.value.length" style="display: block; margin: 32px auto" />
-    <NEmpty v-else-if="!days.items.value.length" :description="q ? t('history.noMatch', { q: applied }) : t('history.nothingClosed')" style="margin: 24px 0" />
+    <NSpin v-else-if="days.loading.value && !days.items.value.length" class="oc-loading" />
+    <NEmpty v-else-if="!days.items.value.length" class="oc-empty" :description="q ? t('history.noMatch', { q: applied }) : t('history.nothingClosed')" />
     <template v-else>
       <DayGroup v-for="d in days.items.value" :key="d.day" :day="d" :q="q" @open="(o) => (opened = o)" />
     </template>
@@ -246,28 +246,28 @@ const countText = computed(() => {
 
 <style scoped>
 .search {
-  margin-bottom: 10px;
+  margin-bottom: calc(10px * var(--oc-scale, 1));
 }
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .answer {
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .answer-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   flex-wrap: wrap;
 }
 .count {
   display: block;
-  font-size: calc(13px * var(--oc-scale, 1));
-  margin-bottom: 8px;
+  font-size: var(--oc-font-note);
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 </style>

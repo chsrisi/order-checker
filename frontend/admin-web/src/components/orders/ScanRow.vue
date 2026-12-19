@@ -49,16 +49,16 @@ const tags = computed(() => board.tagsOf(props.scan))
 <style scoped>
 .scan {
   display: flex;
-  gap: 10px;
+  gap: calc(10px * var(--oc-scale, 1));
   align-items: flex-start;
-  padding: 8px 10px;
-  border: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
+  padding: calc(8px * var(--oc-scale, 1)) calc(10px * var(--oc-scale, 1));
+  border: 1px solid var(--oc-line);
   border-radius: 6px;
-  margin-bottom: 6px;
+  margin-bottom: calc(6px * var(--oc-scale, 1));
   cursor: pointer;
 }
 .scan.on {
-  border-color: #d03050;
+  border-color: var(--oc-error);
 }
 .body {
   flex: 1;
@@ -67,15 +67,15 @@ const tags = computed(() => board.tagsOf(props.scan))
 .line1 {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   flex-wrap: wrap;
 }
 .scan-tags {
   display: inline-flex;
-  gap: 4px;
+  gap: calc(4px * var(--oc-scale, 1));
   flex-wrap: wrap;
 }
 .meta {
-  font-size: calc(13px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
 }
 </style>

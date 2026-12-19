@@ -28,14 +28,14 @@ void layout.ensure()
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  padding: 4px 0;
+  gap: calc(8px * var(--oc-scale, 1));
+  padding: calc(4px * var(--oc-scale, 1)) 0;
 }
 .sku-text {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .small {
-  font-size: calc(12px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
 }
 </style>

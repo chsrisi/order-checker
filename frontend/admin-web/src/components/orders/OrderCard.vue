@@ -117,12 +117,12 @@ const notes = computed(() => (props.order.info ?? []).map((i) => i.note).filter(
 
 <style scoped>
 .card {
-  border: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
+  border: 1px solid var(--oc-line);
   border-radius: 6px;
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .card.unclaimed {
-  background: rgba(128, 128, 128, 0.08);
+  background: var(--oc-fill);
 }
 .card.done .sn {
   text-decoration: line-through;
@@ -130,12 +130,12 @@ const notes = computed(() => (props.order.info ?? []).map((i) => i.note).filter(
 .head {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: calc(10px * var(--oc-scale, 1));
+  padding: calc(10px * var(--oc-scale, 1)) calc(12px * var(--oc-scale, 1));
   cursor: pointer;
 }
 .tick {
-  padding-top: 2px;
+  padding-top: calc(2px * var(--oc-scale, 1));
 }
 .main {
   flex: 1;
@@ -144,7 +144,7 @@ const notes = computed(() => (props.order.info ?? []).map((i) => i.note).filter(
 .line1 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   flex-wrap: wrap;
 }
 .line1 .code {
@@ -154,7 +154,7 @@ const notes = computed(() => (props.order.info ?? []).map((i) => i.note).filter(
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 6px;
+  gap: 0 calc(6px * var(--oc-scale, 1));
 }
 /* phone: number and pickup code on top, the times on their own row (no dangling "·") */
 @media (max-width: 767px) {
@@ -169,16 +169,16 @@ const notes = computed(() => (props.order.info ?? []).map((i) => i.note).filter(
 
 .line2 {
   display: flex;
-  gap: 6px;
+  gap: calc(6px * var(--oc-scale, 1));
   flex-wrap: wrap;
   align-items: center;
-  margin-top: 4px;
-  font-size: calc(13px * var(--oc-scale, 1));
+  margin-top: calc(4px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
 }
 .recipient {
   display: block;
-  font-size: calc(13px * var(--oc-scale, 1));
-  margin-top: 2px;
+  font-size: var(--oc-font-note);
+  margin-top: calc(2px * var(--oc-scale, 1));
 }
 .chevron {
   font-size: calc(20px * var(--oc-scale, 1));
@@ -190,12 +190,12 @@ const notes = computed(() => (props.order.info ?? []).map((i) => i.note).filter(
   transform: rotate(90deg);
 }
 .lines {
-  border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
-  padding: 8px 12px 10px 44px;
+  border-top: 1px solid var(--oc-line);
+  padding: calc(8px * var(--oc-scale, 1)) calc(12px * var(--oc-scale, 1)) calc(10px * var(--oc-scale, 1)) calc(44px * var(--oc-scale, 1));
 }
 .block {
   display: block;
-  font-size: calc(13px * var(--oc-scale, 1));
-  margin-top: 4px;
+  font-size: var(--oc-font-note);
+  margin-top: calc(4px * var(--oc-scale, 1));
 }
 </style>

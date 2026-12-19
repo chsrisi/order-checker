@@ -240,7 +240,7 @@ async function onAccount(key: string) {
   display: flex;
   align-items: center;
   font-family: 'Lora', Georgia, serif;
-  font-size: calc(16px * var(--oc-scale, 1));
+  font-size: var(--oc-title);
   font-weight: 600;
   letter-spacing: 0.005em;
   color: var(--app-text-3);
@@ -308,14 +308,14 @@ a.app:hover .app-icon {
 .phone-title {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   white-space: nowrap;
   min-width: 0;
 }
 .crumb {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: calc(5px * var(--oc-scale, 1));
   font-family: 'Lora', Georgia, serif;
   font-weight: 600;
   color: var(--app-text-3);
@@ -332,7 +332,7 @@ a.app:hover .app-icon {
 .header-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .body {
   height: calc(100% - var(--oc-bar-h));

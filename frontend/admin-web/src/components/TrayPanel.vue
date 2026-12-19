@@ -28,8 +28,8 @@ const theme = useThemeVars()
     <div class="oc-tray-body"><slot /></div>
   </div>
   <NDrawer v-else-if="!mobile" :show="show" :width="width" placement="right" @update:show="(v: boolean) => !v && emit('close')">
-    <NDrawerContent closable body-content-style="padding: 12px 16px" data-test="tray">
-      <template #header><slot name="title" /></template>
+    <NDrawerContent closable body-content-style="padding: calc(12px * var(--oc-scale, 1)) calc(16px * var(--oc-scale, 1))" data-test="tray">
+      <template #header><div class="oc-tray-title"><slot name="title" /></div></template>
       <slot />
     </NDrawerContent>
   </NDrawer>
@@ -53,11 +53,14 @@ const theme = useThemeVars()
   justify-content: space-between;
   gap: calc(8px * var(--oc-scale, 1));
   padding: calc(10px * var(--oc-scale, 1)) calc(12px * var(--oc-scale, 1)) calc(8px * var(--oc-scale, 1)) calc(16px * var(--oc-scale, 1));
-  border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
+  border-bottom: 1px solid var(--oc-line);
 }
+/* One title style for every tray, phone and desktop (CODE_RULES §2.4). */
 .oc-tray-title {
   min-width: 0;
   overflow-wrap: anywhere;
+  font-size: var(--oc-title);
+  font-weight: 600;
 }
 .oc-tray-body {
   flex: 1;

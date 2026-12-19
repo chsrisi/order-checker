@@ -140,7 +140,7 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
     </NText>
 
     <template v-if="defaultView">
-      <NEmpty v-if="tasks.loaded && !groups.length && !closed.length" :description="t('tasks.nobody')" style="margin: calc(24px * var(--oc-scale, 1)) 0">
+      <NEmpty v-if="tasks.loaded && !groups.length && !closed.length" class="oc-empty" :description="t('tasks.nobody')">
         <template #extra>
           <NButton @click="creating = 'count'">{{ t('tasks.createCount') }}</NButton>
         </template>
@@ -179,7 +179,7 @@ const orderColumns = computed<DataTableColumns<OrderTask>>(() => [
       </NCollapse>
     </template>
     <template v-else>
-      <NEmpty v-if="!tasks.list.length" :description="t('tasks.noMatch')" style="margin: calc(24px * var(--oc-scale, 1)) 0" />
+      <NEmpty v-if="!tasks.list.length" class="oc-empty" :description="t('tasks.noMatch')" />
       <!-- Phone: cards, as in the grouped view (a sideways-scrolling table can't keep its header row). -->
       <template v-else-if="mobile">
         <NCard v-for="task in tasks.list" :key="task.id" size="small" class="card" hoverable data-testid="task-card" @click="open(task)">

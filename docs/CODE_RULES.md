@@ -126,6 +126,66 @@ Kotlin and Vue can't share code, so they share three things instead:
 3. **The names.** The same thing has the same name in both apps, the API and the docs (tray,
    picks, History order).
 
+### 2.4 Visual style: sizes, type, colour and text
+
+The same role looks the same on every page, tab, tray and screen. A screen picks a **role**;
+the size or colour comes from the role's token. Enforced by tests: the console's
+`lib/cssRules.test.ts` and the app's `ui/StyleRulesTest.kt`.
+
+**Console** (tokens: `lib/tokens.ts` for sizes, `App.vue` for colours and the shared classes):
+
+| Role | Token or class |
+| --- | --- |
+| Body text (rows, card lines, item names) | Naive's default (`--oc-font`, 14 px at 100 %) |
+| Secondary line (meta, SKU under a name, hints, notes) | `font-size: var(--oc-font-note)` (13) |
+| Caption (figure labels, dividers, version, log level) | `var(--oc-font-small)` (12) |
+| Heading inside a page | `class="oc-h3"` (`--oc-title`, weight 500) |
+| Heading inside a card or tray | `class="oc-h4"` (`--oc-font-note`, weight 600) |
+| Tray title | `TrayPanel` draws it (`.oc-tray-title`: `--oc-title`, 600), phone and desktop |
+| Dashboard number | `var(--oc-figure)` (22) |
+| A code to read off the screen | `var(--oc-display)` (28), `oc-mono` |
+| SN, tracking number, label | `class="oc-mono"` |
+| Any other length (margin, padding, gap, width) | `calc(Npx * var(--oc-scale, 1))` or a token; below 2 px (hairlines) and `@media` breakpoints stay plain px |
+| Borders and fills | `var(--oc-line)` (card and section borders), `--oc-line-soft` (row dividers), `--oc-line-strong` (dashed), `--oc-fill` (hover, neutral) |
+| Status colours | `var(--oc-primary)`, `--oc-success`, `--oc-warning`, `--oc-error` (Naive's, following the theme); tints by `color-mix(in srgb, var(--oc-warning) 10%, transparent)` |
+| Loading and empty list | `class="oc-loading"` on `NSpin`, `class="oc-empty"` on `NEmpty` |
+| Weights | 600 for emphasis and sub-headings, 500 for page headings, nothing heavier |
+
+A literal colour needs `oc-allow-colour: <reason>` on its line (one today: the QR code's white
+background). Brand colours (marketplace marks) live in TypeScript beside the component.
+
+**Scanner app** (`ui/AppStyle.kt`):
+
+| Role | Use |
+| --- | --- |
+| Screen heading | `AppText.screenTitle` |
+| Section of a screen | `AppText.sectionTitle` |
+| Card or tray head (order code, task, tray title) | `AppText.cardTitle` |
+| SKU, sub-heading, total | `AppText.label` |
+| Secondary line | `AppText.note` |
+| Home menu button | `AppText.homeButton` |
+| Done / partly / over or extra / not started | `orderStateColor`, `lineStateColor` (green, amber, error, neutral) |
+| Submit and queued scans; neutral lines; the connection banner | `AppColors.accent`, `AppColors.muted`, `AppColors.banner*` |
+| Spacing | screen and card padding 12 dp; list rows 6–8 dp vertical (the rows of one list alike); gaps 8 or 12 dp; 48 dp minimum touch target (UX.md §1.2) |
+
+Only `AppStyle.kt` and the warehouse map drawing (`FloorMap.kt`) hold literal colours or text
+sizes.
+
+**Across both apps**, the same state has the same colour meaning. The console's
+`ORDER_STATE_TAG` / `LINE_STATE_TAG` and the app's `orderStateColor` / `lineStateColor` map
+done → success (green), partly → warning, over or extra → error, none → neutral.
+
+**Text** (both apps, both languages):
+
+- **Every string is in the language files.** Console: `i18n/en.ts` and `id.ts` with the same keys.
+  App: `values/strings.xml` (Indonesian, the default) and `values-en/`.
+- **Sentence case** for buttons, titles and menu items (*Load more*, *Sync orders*).
+- **Punctuation:** `…` (one character) for an ellipsis, a straight apostrophe (`'`), `·` between
+  parts of a line, `✕` for a close button.
+- **"Close" stays English** in both languages (V2_LOCALIZATION_DELTA glossary).
+- **One term per concept** in both apps and the docs: the glossary in V2_LOCALIZATION_DELTA rounds
+  1–2, plus tray, picks and History order (§2.3).
+
 ## 3. Recommended architecture changes (not done)
 
 The current shape (routers → services → queries/managers, views → components → lib/stores) is
@@ -163,3 +223,28 @@ for effort.
   - The tag colour maps live in `lib/orders.ts`.
   - Five copied `.mono` rules became `oc-mono`.
 - **Scanner app:** no changes beyond formatting. Its screens already share their composables.
+
+## 5. Review of 2026-12-19, second pass: style
+
+- **Console:**
+  - Text sizes use the tokens; `--oc-figure` and `--oc-display` are new. The dashboard figures
+    were 20 and 22 px on two pages; they are one size now.
+  - Every length scales with the size factor. About a hundred fixed pixel values, mostly in the
+    order and stock components, did not scale before.
+  - Seven greys at different alphas became four line and fill tokens.
+  - The hard-coded `#d03050` / `#f0a020` became the theme's status colours.
+  - Headings use `oc-h3` / `oc-h4`. The History order tray drew its sub-headings at 14 px bold,
+    the item card at 13 px semi-bold.
+  - Tray titles look the same on phone and desktop, on every tab. The Tasks tray title was
+    plain text.
+  - Secondary lines are 13 px everywhere (DayGroup's were 12).
+  - Inline spinner and empty-state margins became `oc-loading` / `oc-empty`.
+  - The two Orders boards share `GroupToggle` and `PackedDivider`.
+- **Scanner app:**
+  - `ui/AppStyle.kt` holds the colours (five screens repeated their own green, amber and
+    orange) and the text roles.
+  - The order and line state colours are one function each. Tasks drew a picked order in grey,
+    Picking in green.
+  - Order card titles are semi-bold on both screens (Picking's were bold).
+  - The Finder's location row has the same 8 dp padding as the result rows under it (was 10).
+

@@ -30,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bakingholic.orderchecker.R
@@ -51,6 +50,7 @@ import com.bakingholic.orderchecker.ops.partsStock
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.ui.scan.ScanField
 import com.bakingholic.orderchecker.ui.scan.rememberScanFieldState
+import com.bakingholic.orderchecker.ui.AppText
 
 /**
  * Item finder (T13.4, FINDER_MAP_SPEC §4): scan or type a SKU or name; tapping a result (or a
@@ -115,7 +115,7 @@ private fun FinderSearch(ops: OpsController, suffix: ScanSuffix, onRecord: (Stri
                                 ops.event("bin_lookup")
                                 ops.openTray(Tray.Location(bin))
                             }
-                                .padding(vertical = 10.dp).testTag("finder_bin_row"),
+                                .padding(vertical = 8.dp).testTag("finder_bin_row"),
                         )
                         HorizontalDivider()
                     }
@@ -125,7 +125,7 @@ private fun FinderSearch(ops: OpsController, suffix: ScanSuffix, onRecord: (Stri
                         Modifier.fillMaxWidth().noKeyFocus().clickable { ops.openTray(Tray.Item(item.sku, item.itemName)) }
                             .padding(vertical = 8.dp).testTag("finder_result"),
                     ) {
-                        Text(item.sku, fontWeight = FontWeight.SemiBold)
+                        Text(item.sku, style = AppText.label)
                         Text(item.itemName ?: stringResource(R.string.unknown_item))
                         Text("📍 ${item.location?.let(index::displayLocations) ?: stringResource(R.string.no_location)}", style = MaterialTheme.typography.titleMedium)
                     }
@@ -190,10 +190,10 @@ private fun ItemTray(stock: ItemStock, stocks: List<StockRow>, ops: OpsControlle
             is PartsLookup.Parts -> {
                 val parts = partsStock(stocks, lookup.parts)
                 MapSection(parts.flatMap { it.stock.locations }, ops)
-                Text(stringResource(R.string.tray_parts_title), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.tray_parts_title), style = AppText.label)
                 parts.forEach { part ->
                     HorizontalDivider()
-                    Text("${part.stock.sku} · ${part.stock.name ?: stringResource(R.string.unknown_item)}", fontWeight = FontWeight.SemiBold)
+                    Text("${part.stock.sku} · ${part.stock.name ?: stringResource(R.string.unknown_item)}", style = AppText.label)
                     Text(stringResource(R.string.tray_part_qty, part.perItem), style = MaterialTheme.typography.bodySmall)
                     if (part.stock.unrecorded) Unrecorded(part.stock.sku, onRecord, compact = true) else StockLines(part.stock, index, mapOn)
                 }
@@ -225,7 +225,7 @@ private fun StockLines(stock: ItemStock, index: LocationIndex, mapOn: Boolean) {
         }
     }
     if (stock.locations.size + (if (stock.unlocated != 0) 1 else 0) > 1) {
-        Text(stringResource(R.string.tray_total, stock.total), fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.tray_total, stock.total), style = AppText.label)
     }
 }
 
@@ -253,7 +253,7 @@ private fun LocationTray(items: List<ItemStock>, ops: OpsController) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(item.sku, fontWeight = FontWeight.SemiBold)
+                Text(item.sku, style = AppText.label)
                 Text(item.name ?: stringResource(R.string.unknown_item), style = MaterialTheme.typography.bodySmall)
             }
             Text("${item.total}", style = MaterialTheme.typography.titleMedium)

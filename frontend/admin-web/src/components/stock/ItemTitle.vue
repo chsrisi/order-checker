@@ -9,14 +9,19 @@ defineProps<{ sku: string; name?: string | null; barcode?: string | null }>()
 <template>
   <div>
     <div class="sku">{{ sku }}</div>
-    <NText>{{ name ?? t('order.unknownItem') }}</NText>
-    <div v-if="barcode"><NText depth="3">{{ t('item.barcode', { code: barcode }) }}</NText></div>
+    <NText class="name">{{ name ?? t('order.unknownItem') }}</NText>
+    <div v-if="barcode"><NText depth="3" class="name">{{ t('item.barcode', { code: barcode }) }}</NText></div>
   </div>
 </template>
 
 <style scoped>
 .sku {
   font-weight: 600;
-  font-size: calc(16px * var(--oc-scale, 1));
+  font-size: var(--oc-title);
+}
+/* The name and barcode under the SKU, also inside a tray's title row. */
+.name {
+  font-size: var(--oc-font);
+  font-weight: normal;
 }
 </style>

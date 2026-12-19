@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,9 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bakingholic.orderchecker.R
+import com.bakingholic.orderchecker.ui.AppText
 
 /**
  * The scanner app's tray (docs/UX.md §1.1, mobile trays): one item or location opened from a
@@ -43,8 +42,7 @@ fun TrayPanel(title: String, onClose: () -> Unit, modifier: Modifier = Modifier,
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppText.cardTitle,
                     modifier = Modifier.weight(1f).testTag("tray_title"),
                 )
                 IconButton(onClick = onClose, modifier = Modifier.noKeyFocus().testTag("tray_close")) {

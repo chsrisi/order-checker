@@ -39,10 +39,10 @@ const online = computed(() => shown.value.filter((d) => d.online).length)
       <LoginRequests />
     </template>
     <section class="block" data-test="device-grid">
-      <h3>{{ t('nav.devices') }}</h3>
+      <h3 class="oc-h3">{{ t('nav.devices') }}</h3>
       <NText depth="3">{{ t('dashboard.online', { online, total: shown.length }) }}</NText>
       <NAlert v-if="devices.error" type="error" style="margin-top: calc(12px * var(--oc-scale, 1))">{{ devices.error }}</NAlert>
-      <NEmpty v-else-if="devices.loadedAt && shown.length === 0" :description="t('dashboard.noDevices')" style="margin: calc(24px * var(--oc-scale, 1)) 0" />
+      <NEmpty v-else-if="devices.loadedAt && shown.length === 0" class="oc-empty" :description="t('dashboard.noDevices')" />
       <NGrid v-else cols="1 s:2 m:3 l:4" responsive="screen" :x-gap="12" :y-gap="12" style="margin-top: calc(12px * var(--oc-scale, 1))">
         <NGridItem v-for="device in shown" :key="device.id">
           <DeviceCard :device="device" :now="now" :me="session.username" @action="(key) => act(key, device)" />
@@ -60,8 +60,6 @@ const online = computed(() => shown.value.filter((d) => d.online).length)
   margin-bottom: calc(20px * var(--oc-scale, 1));
 }
 .block h3 {
-  margin: 0 0 calc(4px * var(--oc-scale, 1));
-  font-size: var(--oc-title, 16px);
-  font-weight: 500;
+  margin-bottom: calc(4px * var(--oc-scale, 1));
 }
 </style>

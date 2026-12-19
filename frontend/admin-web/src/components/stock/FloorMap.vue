@@ -315,10 +315,10 @@ svg {
 }
 .zoom {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: calc(6px * var(--oc-scale, 1));
+  right: calc(6px * var(--oc-scale, 1));
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: calc(4px * var(--oc-scale, 1));
 }
 </style>

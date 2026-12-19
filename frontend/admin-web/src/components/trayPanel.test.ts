@@ -66,4 +66,14 @@ describe('tray', () => {
     expect(drawer.textContent).toContain('Title X')
     expect(drawer.textContent).toContain('The view')
   })
+
+  it('one title style on both: the title sits in .oc-tray-title (CODE_RULES §2.4)', async () => {
+    for (const mobile of [true, false]) {
+      width(mobile)
+      await mountTray()
+      expect(document.querySelector('.oc-tray-title')?.textContent, mobile ? 'phone' : 'desktop').toBe('Title X')
+      app?.unmount()
+      host?.remove()
+    }
+  })
 })

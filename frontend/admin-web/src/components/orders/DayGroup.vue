@@ -107,7 +107,7 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
           <div>
             <div v-for="s in r.scans" :key="s.id" class="scan">
               <span class="oc-mono"><HighlightText :text="s.content" :q="q" /></span>
-              <NTag v-for="tag in s.tags" :key="tag" size="small" round style="margin-left: 6px"><HighlightText :text="tag" :q="q" /></NTag>
+              <NTag v-for="tag in s.tags" :key="tag" size="small" round style="margin-left: calc(6px * var(--oc-scale, 1))"><HighlightText :text="tag" :q="q" /></NTag>
               <NText depth="3" class="meta" tag="div"><WorkerDot :name="s.owner_user" /><HighlightText :text="s.owner_user ?? '—'" :q="q" />{{ t('history.scannedClosed', { scanned: formatShort(s.created_at), closed: formatShort(s.closed_at) }) }}</NText>
             </div>
             <template v-if="!r.scans.length">
@@ -124,13 +124,13 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
             <NText depth="3">{{ t('day.noOrder') }}</NText>
             <div class="scan">
               <span class="oc-mono"><HighlightText :text="s.content" :q="q" /></span>
-              <NTag v-for="tag in s.tags" :key="tag" size="small" round style="margin-left: 6px"><HighlightText :text="tag" :q="q" /></NTag>
+              <NTag v-for="tag in s.tags" :key="tag" size="small" round style="margin-left: calc(6px * var(--oc-scale, 1))"><HighlightText :text="tag" :q="q" /></NTag>
               <NText depth="3" class="meta" tag="div"><WorkerDot :name="s.owner_user" /><HighlightText :text="s.owner_user ?? '—'" :q="q" />{{ t('history.scannedClosed', { scanned: formatShort(s.created_at), closed: formatShort(s.closed_at) }) }}</NText>
             </div>
           </div>
         </template>
         <NText v-if="!shown.rows.length && !shown.strays.length" depth="3">{{ t('day.none') }}</NText>
-        <NButton v-if="q && (more > 0 || showAll)" size="small" text type="primary" style="margin-top: 6px" @click="showAll = !showAll">
+        <NButton v-if="q && (more > 0 || showAll)" size="small" text type="primary" style="margin-top: calc(6px * var(--oc-scale, 1))" @click="showAll = !showAll">
           {{ showAll ? t('day.onlyMatching') : t('day.showAll', { n: more }) }}
         </NButton>
       </template>
@@ -140,12 +140,12 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
 
 <style scoped>
 .row-mark {
-  margin-left: 6px;
+  margin-left: calc(6px * var(--oc-scale, 1));
 }
 .day {
-  border: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
+  border: 1px solid var(--oc-line);
   border-radius: 6px;
-  margin-bottom: 8px;
+  margin-bottom: calc(8px * var(--oc-scale, 1));
 }
 .head {
   all: unset;
@@ -153,55 +153,55 @@ const more = computed(() => all.value.rows.length + all.value.strays.length - ma
   width: 100%;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
+  gap: calc(6px * var(--oc-scale, 1)) calc(14px * var(--oc-scale, 1));
   align-items: center;
-  padding: 10px 12px;
+  padding: calc(10px * var(--oc-scale, 1)) calc(12px * var(--oc-scale, 1));
   cursor: pointer;
 }
 .when {
   font-weight: 600;
-  min-width: 140px;
+  min-width: calc(140px * var(--oc-scale, 1));
 }
 .counts {
   display: inline-flex;
-  gap: 6px;
+  gap: calc(6px * var(--oc-scale, 1));
 }
 .tags {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: calc(4px * var(--oc-scale, 1));
 }
 .body {
-  border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
-  padding: 10px 12px;
+  border-top: 1px solid var(--oc-line);
+  padding: calc(10px * var(--oc-scale, 1)) calc(12px * var(--oc-scale, 1));
 }
 .pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 4px 16px;
-  padding: 6px 0;
-  border-bottom: 1px solid rgba(128, 128, 128, 0.15);
-  font-size: calc(13px * var(--oc-scale, 1));
+  gap: calc(4px * var(--oc-scale, 1)) calc(16px * var(--oc-scale, 1));
+  padding: calc(6px * var(--oc-scale, 1)) 0;
+  border-bottom: 1px solid var(--oc-line-soft);
+  font-size: var(--oc-font-note);
 }
 .order {
   cursor: pointer;
 }
 .order:hover,
 .order:focus-visible {
-  background: rgba(128, 128, 128, 0.08);
+  background: var(--oc-fill);
 }
 .head-row {
   font-weight: 600;
   opacity: 0.7;
 }
 .scan + .scan {
-  margin-top: 4px;
+  margin-top: calc(4px * var(--oc-scale, 1));
 }
 .sub {
-  margin: 10px 0 4px;
+  margin: calc(10px * var(--oc-scale, 1)) 0 calc(4px * var(--oc-scale, 1));
 }
 .meta {
-  font-size: calc(12px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
 }
 @media (max-width: 599px) {
   .pair {

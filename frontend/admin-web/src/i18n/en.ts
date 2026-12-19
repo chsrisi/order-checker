@@ -67,7 +67,7 @@ export const en: Dict = {
   'day.leftUnscanned': "Left without a scan: {status} · ship by {date}",
   'day.matches': { one: "{n} match", other: "{n} matches" },
   'day.noOrder': "No order",
-  'day.noScan': "No closed scan with this order’s labels; done {at}",
+  'day.noScan': "No closed scan with this order's labels; done {at}",
   'day.notScanned': "Not scanned",
   'day.none': "None",
   'day.onlyMatching': "Show only the matching rows",

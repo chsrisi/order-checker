@@ -48,7 +48,7 @@ function release() {
 
 <template>
   <NSpace :size="8" align="center" class="claim" @click.stop>
-    <WorkerSelect v-model:value="to" :placeholder="t('order.claim.giveTo')" style="width: 180px" />
+    <WorkerSelect v-model:value="to" :placeholder="t('order.claim.giveTo')" style="width: calc(180px * var(--oc-scale, 1))" />
     <NButton size="small" :disabled="!to || to === order.owner_user" @click="reassign">{{ t('order.claim.reassign') }}</NButton>
     <NButton size="small" :disabled="hasPicks" :title="hasPicks ? t('order.claim.releaseHasPicks') : undefined" @click="release">
       {{ t('order.claim.release') }}
@@ -58,6 +58,6 @@ function release() {
 
 <style scoped>
 .claim {
-  padding-top: 8px;
+  padding-top: calc(8px * var(--oc-scale, 1));
 }
 </style>

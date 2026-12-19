@@ -55,7 +55,7 @@ const notes = computed(() => (props.order?.info ?? []).map((i) => i.note).filter
   <TrayPanel :show="!!order" @close="emit('close')">
     <template #title>
       <template v-if="order">
-        <span class="oc-mono sn">{{ order.order_sn }}</span>
+        <span class="oc-mono">{{ order.order_sn }}</span>
         <NText v-if="code" type="error" strong class="code">{{ code }}</NText>
       </template>
     </template>
@@ -75,7 +75,7 @@ const notes = computed(() => (props.order?.info ?? []).map((i) => i.note).filter
         {{ order.done ? t('history.closedAt', { at: formatShort(order.done_at) }) : t('history.order.notClosed') }}
       </NText>
 
-      <h4 class="section">
+      <h4 class="oc-h4 section">
         {{ t('history.order.items') }}<NText depth="3" class="hint">{{ t('history.order.pickedOfRequired') }}</NText>
       </h4>
       <NAlert v-if="error" type="error" :show-icon="false">{{ error }}</NAlert>
@@ -87,7 +87,7 @@ const notes = computed(() => (props.order?.info ?? []).map((i) => i.note).filter
       </template>
 
       <template v-if="order.info?.length">
-        <h4 class="section">{{ t('history.order.packages') }}</h4>
+        <h4 class="oc-h4 section">{{ t('history.order.packages') }}</h4>
         <div v-for="pkg in order.info" :key="pkg.id" class="pkg" :class="{ gone: pkg.live === false }">
           <span class="oc-mono">{{ pkg.tracking_number ?? '—' }}</span>
           <NText depth="3" class="small">
@@ -101,47 +101,42 @@ const notes = computed(() => (props.order?.info ?? []).map((i) => i.note).filter
 </template>
 
 <style scoped>
-.sn {
-  font-weight: 600;
-}
 .code {
-  margin-left: 10px;
+  margin-left: calc(10px * var(--oc-scale, 1));
 }
 .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: calc(6px * var(--oc-scale, 1));
   align-items: center;
 }
 .meta {
-  margin-top: 6px;
-  font-size: calc(13px * var(--oc-scale, 1));
+  margin-top: calc(6px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
 }
 .block {
   display: block;
-  font-size: calc(13px * var(--oc-scale, 1));
-  margin-top: 4px;
+  font-size: var(--oc-font-note);
+  margin-top: calc(4px * var(--oc-scale, 1));
 }
 .section {
-  margin: 16px 0 4px;
-  font-size: calc(14px * var(--oc-scale, 1));
+  margin: calc(16px * var(--oc-scale, 1)) 0 calc(4px * var(--oc-scale, 1));
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .hint {
   font-weight: normal;
-  font-size: calc(12px * var(--oc-scale, 1));
 }
 .small {
-  font-size: calc(12px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
 }
 .pkg {
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 2px 8px;
-  padding: 4px 0;
+  gap: calc(2px * var(--oc-scale, 1)) calc(8px * var(--oc-scale, 1));
+  padding: calc(4px * var(--oc-scale, 1)) 0;
 }
 .pkg.gone .oc-mono {
   text-decoration: line-through;

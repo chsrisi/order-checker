@@ -40,7 +40,7 @@ async function onSubmit() {
     :show="device !== null"
     preset="card"
     :title="device ? t('device.rename.title', { name: deviceName(device) }) : ''"
-    style="width: min(400px, calc(100vw - 32px))"
+    style="width: min(400px, calc(100vw - calc(32px * var(--oc-scale, 1))))"
     @update:show="(open: boolean) => !open && emit('close')"
   >
     <NInput v-model:value="label" :placeholder="t('device.rename.placeholder')" :maxlength="40" show-count autofocus @keyup.enter="onSubmit" />

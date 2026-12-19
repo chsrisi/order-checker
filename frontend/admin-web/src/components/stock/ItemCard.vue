@@ -37,7 +37,7 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
     </div>
 
     <section>
-      <h4>{{ t('item.locations') }}</h4>
+      <h4 class="oc-h4">{{ t('item.locations') }}</h4>
       <div v-for="l in item.locations" :key="l.location ?? ''" class="row">
         <span>{{ l.location ? show(l.location) : t('stock.noLocationLabel') }}</span><strong>{{ l.qty }}</strong>
       </div>
@@ -47,14 +47,14 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
     <slot name="after-locations" />
 
     <section>
-      <h4>{{ t('item.neededBy', { n: needs.length, count: needs.length }) }}</h4>
+      <h4 class="oc-h4">{{ t('item.neededBy', { n: needs.length, count: needs.length }) }}</h4>
       <div v-for="n in needs" :key="n.order_sn" class="row">
         <RouterLink :to="{ name: 'orders', query: { find: n.order_sn } }">{{ n.order_sn }}</RouterLink><span>{{ n.qty }}</span>
       </div>
     </section>
 
     <section>
-      <h4>{{ t('item.lastChanges') }}</h4>
+      <h4 class="oc-h4">{{ t('item.lastChanges') }}</h4>
       <NSpin :show="changes.loading.value">
         <NEmpty v-if="!changes.items.value.length && !changes.loading.value" :description="t('item.noChanges')" size="small" />
         <div v-for="c in changes.items.value" :key="c.id" class="change">
@@ -82,23 +82,18 @@ watch(() => props.item.sku, () => changes.reload(), { immediate: true })
   justify-content: space-between;
   gap: calc(8px * var(--oc-scale, 1));
 }
-h4 {
-  margin: 0 0 calc(6px * var(--oc-scale, 1));
-  font-size: calc(13px * var(--oc-scale, 1));
-  font-weight: 600;
-}
 .row {
   display: flex;
   justify-content: space-between;
-  padding: 2px 0;
+  padding: calc(2px * var(--oc-scale, 1)) 0;
 }
 .total {
-  border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
+  border-top: 1px solid var(--oc-line);
   margin-top: calc(4px * var(--oc-scale, 1));
   padding-top: calc(4px * var(--oc-scale, 1));
 }
 .change {
   padding: calc(4px * var(--oc-scale, 1)) 0;
-  font-size: calc(13px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
 }
 </style>

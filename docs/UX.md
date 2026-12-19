@@ -37,6 +37,10 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   (approve a device, log one out).
 - **One way to refresh: live data.** Lists follow the WebSocket events; no refresh buttons except
   where the server work is explicit (Sync orders).
+- **One look per role** (2026-12-19): the same role (a heading, a secondary line, a tray
+  title, a done or partly picked state) has the same size, weight and colour on every page,
+  tab, tray and screen, in both apps. The roles and their tokens are in
+  [CODE_RULES.md](CODE_RULES.md) §2.4; tests in each app fail on a literal size or colour.
 - **Mobile trays** (2026-12-19): on a phone (console below 768 px, the scanner app always) a
   tray (an item, a location, an order or a task opened from a list) covers the view **under the app's
   top bar**, which stays visible: no strip of the page, its toolbar or its search shows. Its
@@ -77,7 +81,8 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   768 px when the console loads) or **Large** (100 %, the console's size before). A size chosen
   in the menu is kept per browser and wins over either default.
   Built from `lib/tokens.ts`: Naive UI's sizes scaled through `themeOverrides`, ours as CSS
-  variables (`--oc-bar-h`, `--oc-pad`, `--oc-font`, `--oc-font-note`, …). A page sets no fixed
+  variables (`--oc-bar-h`, `--oc-pad`, `--oc-font`, `--oc-font-note`, `--oc-figure`, `--oc-display`, …; the
+  roles that use them: CODE_RULES.md §2.4). A page sets no fixed
   pixel sizes of its own: it uses the variables, or `calc(13px * var(--oc-scale, 1))`; media
   query breakpoints stay plain px (no `var()` there: the build rejects it; `cssRules.test.ts`). A list
   page's tab bar (`frozen-tabs`) is slim: 6 px around the tab text, and below it on the desktop.
