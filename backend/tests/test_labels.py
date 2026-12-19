@@ -29,6 +29,7 @@ ITEM = {
     "qty_per_box": "1000",
     "category": "OPP",
     "location": "203",
+    "location_names": {"203": "L2 Cluster 1"},
 }
 LONG = {
     "sku": "G07_023",
@@ -40,7 +41,6 @@ LONG = {
 }
 CARTON_EXTRAS = {
     "date": "13 Des 2026",
-    "location_name": "L2 Cluster 1",
     "carton_no": "3",
     "carton_total": "12",
     "note": "+tutup",
@@ -471,11 +471,12 @@ def test_below_must_name_an_earlier_text_element():
 
 
 def test_location_label_name_dot_code():
-    with_name = data.item_fields({**ITEM, "location_name": "L2 Cluster 1"}, "carton", {})
-    assert with_name["location_label"] == "L2 Cluster 1 · 203"
-    assert data.item_fields(ITEM, "carton", {})["location_label"] == "203"
-    typed = data.item_fields({**ITEM, "location_name": "X"}, "carton", {"location": ""})
-    assert typed["location_label"] == "X"
+    assert data.item_fields(ITEM, "carton", {})["location_label"] == "L2 Cluster 1 · 203"
+    plain = {k: v for k, v in ITEM.items() if k != "location_names"}
+    assert data.item_fields(plain, "carton", {})["location_label"] == "203"
+    several = {**ITEM, "location": "101, 203", "location_names": {"203": "L2 Cluster 1"}}
+    assert data.item_fields(several, "carton", {})["location_label"] == "101, L2 Cluster 1 · 203"
+    assert data.item_fields(ITEM, "carton", {"location": ""})["location_label"] == ""
 
 
 def test_middle_dot_has_a_width_and_renders_everywhere():

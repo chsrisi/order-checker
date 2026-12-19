@@ -1002,8 +1002,9 @@ millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
   characters). Item and carton labels: `desc` = `desc_label`, else `item_name`; `qty` =
   `qty_per_pack` on an item label, `qty_per_box` (text as stored) on a carton label;
   `packs_per_carton` only when `qty_per_box` is a plain number that `qty_per_pack` divides.
-  Values typed on the page override them. `location_label` = `name · code` when the item's
-  location (or the one typed) has a name on the warehouse map, else the code; `date` = the
+  Values typed on the page override them. `location_label` = `name · code` for each of the item's
+  locations (or the one typed) that has a name on the warehouse map, else the code, several
+  joined with `, ` (the carton's line takes two lines and the note follows it, `below`); `date` = the
   print date in business time, `19 Des 2026`. Location labels: `location` as stored, `cluster`
   from the warehouse layout.
 - **Code payload**: default `{sku}` (locations `{location}`); preset `access` =

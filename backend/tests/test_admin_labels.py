@@ -259,6 +259,10 @@ def test_carton_shows_location_name_and_print_date(env, monkeypatch):
     job["items"][0]["values"] = {"location": "101"}
     row = env.login().post("/admin/labels/preview", json=job).json()["rows"][0]
     assert "Lokasi: 101" in row and "·" not in row
+    # An item stocked in several places names each one.
+    job["items"][0]["values"] = {"location": "101, 203"}
+    row = env.login().post("/admin/labels/preview", json=job).json()["rows"][0]
+    assert "Lokasi: 101, L2 Cluster 1 · 203" in row
 
 
 def test_printed_date_months_are_indonesian():

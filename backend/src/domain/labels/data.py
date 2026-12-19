@@ -67,13 +67,22 @@ def item_fields(item: Mapping[str, Any], kind: str, overrides: Mapping[str, Any]
         "whole_uom": clean(item.get("whole_uom")),
         "whole_deno": number(item.get("whole_deno")),
         "location": clean(item.get("location")),
-        "location_name": clean(item.get("location_name")),
     }
     for key, value in overrides.items():
         out[key] = clean(value)
-    # "name · code" when the location has a name on the warehouse map, else the code alone.
-    out["location_label"] = " · ".join(v for v in (out["location_name"], out["location"]) if v)
+    # Each location as "name · code" when the warehouse map names it, else the code alone; an
+    # item stocked in several places lists them all (``location`` joins them with ", ").
+    names: Mapping[str, str | None] = item.get("location_names") or {}
+    codes = location_codes(out["location"])
+    named = [(c, clean(names.get(c))) for c in codes]
+    out["location_name"] = ", ".join(n for _, n in named if n)
+    out["location_label"] = ", ".join(f"{n} · {c}" if n else c for c, n in named)
     return out
+
+
+def location_codes(location: str) -> list[str]:
+    """The codes in an item's ``location`` (several are joined with ", ")."""
+    return [c.strip() for c in location.split(",") if c.strip()]
 
 
 def payload(fmt: str, fields: Mapping[str, str]) -> tuple[str, str | None]:

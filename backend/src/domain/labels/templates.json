@@ -389,19 +389,22 @@
           "w": 90,
           "size": 4.5,
           "format": "Lokasi: {location_label}",
-          "min_size": 3.5
+          "min_size": 3.5,
+          "max_lines": 2
         },
         {
           "kind": "text",
           "id": "note",
           "x": 5,
-          "y": 116,
+          "y": 120,
           "w": 90,
           "size": 4.5,
           "format": "Catatan: {note}",
           "min_size": 3.5,
           "max_lines": 3,
-          "bold": true
+          "bold": true,
+          "below": "location",
+          "gap": 1.5
         },
         {
           "kind": "text",

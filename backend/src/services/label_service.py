@@ -127,9 +127,10 @@ def build(job: LabelJob) -> BuiltJob:
             if item is None:
                 results.append(LabelResult(subject=entry.sku, warnings=[], errors=["unknown SKU"]))
                 continue
-            # The location's name on the warehouse map, for the location typed on the page if any.
-            location = values.get("location") or item.get("location")
-            item = {**item, "location_name": label_of(location) if location else None}
+            # Names on the warehouse map for the item's locations (or the one typed on the page).
+            location = values.get("location") or item.get("location") or ""
+            codes = label_data.location_codes(location)
+            item = {**item, "location_names": {c: label_of(c) for c in codes}}
             fields = label_data.item_fields(item, job.kind, {"date": printed, **values})
             label = label_layout.build(layout, label_type, fields, payload)
             labels += [label] * entry.count
