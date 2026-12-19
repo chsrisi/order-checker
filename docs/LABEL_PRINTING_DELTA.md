@@ -175,3 +175,23 @@ The maintainer's review of the built layouts in the mock console.
 |---|---|---|---|---|
 | Q1 | Item label size | ❓ | 48 x 25 mm, 2 across, 4 mm gap | Device day 3 |
 | Q24 | Caption wording on the carton label (English `UoM`, `Qty per carton`, `Carton n / m`; the Access label said `QTY per DUS`, `CATATAN`) | ❓ | English as built | Before T22.7 closes |
+
+---
+
+## Round 5 (2026-12-19)
+
+The maintainer measured a real item label and chose the caption language. `feat/labels` is
+rebased onto `dev` after #87 (the label package now lives in `src/domain/labels/`, its schemas in
+`models/api.py`).
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D26 | Q1: item label size | **50 x 20 mm**, 2 across, **3 mm gap** between the columns (measured on the real roll). | `stocks.json` `small`: 50 x 20, gap 3, row 103 mm (`^PW824`, `^LL160`; the ZD230 prints up to 104 mm). `item_small`, `item_small_sku` and `location_small` redrawn for 20 mm: QR 12 mm on the right, text 33 mm wide. The `~JC` calibration and test prints stay in T22.7. |
+| D27 | Q24: caption language | **Indonesian by default.** | Carton captions: `Satuan`, `Isi per dus`, `Isi per pack`, `Pack per dus`, `Kemasan utuh`, `Lokasi`, `Catatan:`, `Diterima`, `Batch`, `Dus n / m`. `QTY` on the item label stays (as on the Access label). Captions remain editable per layout. |
+
+### Open questions
+
+None. T22.7 (real prints on both Zebras, scans on the floor) waits for device day 3.
+

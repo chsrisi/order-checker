@@ -42,11 +42,11 @@
           "kind": "text",
           "id": "desc",
           "x": 1.5,
-          "y": 1.5,
-          "w": 31,
-          "size": 4.5,
+          "y": 1.2,
+          "w": 33,
+          "size": 4,
           "format": "{desc}",
-          "min_size": 2.8,
+          "min_size": 2.6,
           "max_lines": 2,
           "bold": true
         },
@@ -54,19 +54,19 @@
           "kind": "text",
           "id": "qty",
           "x": 1.5,
-          "y": 12.5,
-          "w": 31,
-          "size": 3.2,
+          "y": 10.6,
+          "w": 33,
+          "size": 3,
           "format": "QTY {qty} {uom}",
-          "min_size": 2.5
+          "min_size": 2.4
         },
         {
           "kind": "text",
           "id": "category",
           "x": 1.5,
-          "y": 19.5,
-          "w": 18,
-          "size": 2.6,
+          "y": 15.6,
+          "w": 17.5,
+          "size": 2.4,
           "format": "{category}",
           "enabled": false
         },
@@ -74,24 +74,24 @@
           "kind": "text",
           "id": "note",
           "x": 1.5,
-          "y": 16.3,
-          "w": 31,
-          "size": 2.6,
+          "y": 15.6,
+          "w": 17.5,
+          "size": 2.4,
           "format": "{note}",
-          "min_size": 2.2
+          "min_size": 2
         },
         {
           "kind": "qr",
           "id": "qr",
-          "x": 33.5,
-          "y": 1.5,
-          "size": 13
+          "x": 36.5,
+          "y": 1.2,
+          "size": 12
         },
         {
           "kind": "code128",
           "id": "code128",
           "x": 1.5,
-          "y": 19.5,
+          "y": 15,
           "w": 30,
           "h": 4,
           "enabled": false
@@ -99,10 +99,10 @@
         {
           "kind": "text",
           "id": "sku",
-          "x": 18,
-          "y": 19,
-          "w": 28.5,
-          "size": 4.5,
+          "x": 19.5,
+          "y": 15,
+          "w": 29,
+          "size": 4,
           "format": "{sku}",
           "min_size": 3,
           "bold": true,
@@ -120,57 +120,57 @@
           "kind": "text",
           "id": "sku",
           "x": 1.5,
-          "y": 1.5,
-          "w": 31,
-          "size": 6,
+          "y": 1.2,
+          "w": 33,
+          "size": 5,
           "format": "{sku}",
-          "min_size": 4,
+          "min_size": 3.5,
           "bold": true
         },
         {
           "kind": "text",
           "id": "desc",
           "x": 1.5,
-          "y": 9,
-          "w": 31,
-          "size": 3.4,
+          "y": 7.2,
+          "w": 33,
+          "size": 3.2,
           "format": "{desc}",
-          "min_size": 2.5,
+          "min_size": 2.4,
           "max_lines": 2
         },
         {
           "kind": "text",
           "id": "qty",
           "x": 1.5,
-          "y": 17,
-          "w": 31,
-          "size": 3.2,
+          "y": 15.2,
+          "w": 17,
+          "size": 3,
           "format": "QTY {qty} {uom}",
-          "min_size": 2.5,
+          "min_size": 2.2,
           "bold": true
         },
         {
           "kind": "text",
           "id": "note",
-          "x": 1.5,
-          "y": 21,
-          "w": 31,
-          "size": 2.6,
+          "x": 19,
+          "y": 15.6,
+          "w": 29.5,
+          "size": 2.4,
           "format": "{note}",
-          "min_size": 2.2
+          "min_size": 2
         },
         {
           "kind": "qr",
           "id": "qr",
-          "x": 33.5,
-          "y": 1.5,
-          "size": 13
+          "x": 36.5,
+          "y": 1.2,
+          "size": 12
         },
         {
           "kind": "code128",
           "id": "code128",
           "x": 1.5,
-          "y": 19.5,
+          "y": 15,
           "w": 30,
           "h": 4,
           "enabled": false
@@ -228,7 +228,7 @@
           "y": 38,
           "w": 27,
           "size": 4,
-          "format": "UoM",
+          "format": "Satuan",
           "requires": [
             "uom"
           ],
@@ -251,7 +251,7 @@
           "y": 45,
           "w": 27,
           "size": 4,
-          "format": "Qty per carton",
+          "format": "Isi per dus",
           "requires": [
             "qty_per_box"
           ],
@@ -275,7 +275,7 @@
           "y": 52,
           "w": 27,
           "size": 4,
-          "format": "Qty per pack",
+          "format": "Isi per pack",
           "requires": [
             "qty_per_pack"
           ],
@@ -298,7 +298,7 @@
           "y": 59,
           "w": 27,
           "size": 4,
-          "format": "Packs/carton",
+          "format": "Pack per dus",
           "requires": [
             "packs_per_carton"
           ],
@@ -321,7 +321,7 @@
           "y": 66,
           "w": 27,
           "size": 4,
-          "format": "Whole pack",
+          "format": "Kemasan utuh",
           "enabled": false,
           "requires": [
             "whole_deno"
@@ -386,7 +386,7 @@
           "y": 109,
           "w": 90,
           "size": 4.5,
-          "format": "Location {location}",
+          "format": "Lokasi {location}",
           "min_size": 3.5
         },
         {
@@ -396,7 +396,7 @@
           "y": 116,
           "w": 90,
           "size": 4.5,
-          "format": "Note: {note}",
+          "format": "Catatan: {note}",
           "min_size": 3.5,
           "max_lines": 3
         },
@@ -407,7 +407,7 @@
           "y": 136,
           "w": 45,
           "size": 4,
-          "format": "Received {date}",
+          "format": "Diterima {date}",
           "min_size": 3
         },
         {
@@ -427,7 +427,7 @@
           "y": 137,
           "w": 40,
           "size": 5,
-          "format": "Carton {carton_no} / {carton_total}",
+          "format": "Dus {carton_no} / {carton_total}",
           "min_size": 3.5,
           "bold": true,
           "align": "right"
@@ -444,39 +444,39 @@
           "kind": "text",
           "id": "location",
           "x": 1.5,
-          "y": 1.2,
-          "w": 31,
-          "size": 7.5,
+          "y": 1,
+          "w": 33,
+          "size": 6,
           "format": "{location}",
-          "min_size": 4,
+          "min_size": 3.5,
           "bold": true
         },
         {
           "kind": "text",
           "id": "cluster",
           "x": 1.5,
-          "y": 9.6,
-          "w": 31,
-          "size": 6.5,
+          "y": 8,
+          "w": 33,
+          "size": 5,
           "format": "{cluster}",
-          "min_size": 3.5,
+          "min_size": 3,
           "max_lines": 2,
           "bold": true
         },
         {
           "kind": "qr",
           "id": "qr",
-          "x": 33.5,
-          "y": 1.5,
-          "size": 13
+          "x": 36.5,
+          "y": 1.2,
+          "size": 12
         },
         {
           "kind": "code128",
           "id": "code128",
           "x": 1.5,
-          "y": 16,
-          "w": 45,
-          "h": 7.5,
+          "y": 13,
+          "w": 47,
+          "h": 6,
           "enabled": false
         }
       ]

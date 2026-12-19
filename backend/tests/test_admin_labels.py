@@ -98,7 +98,7 @@ def test_locations_with_cluster_labels(env):
 def test_preview_item_two_across(env):
     body = env.login().post("/admin/labels/preview", json=_item_job()).json()
     assert body["ok"] and body["labels"] == 3 and len(body["rows"]) == 2
-    assert body["row_w"] == 100 and body["columns"] == 2
+    assert body["row_w"] == 103 and body["columns"] == 2
     assert body["payload"] == "{sku}"
     assert body["rows"][0].startswith("<svg") and "CH41+TUTUP" in body["rows"][0]
     assert body["results"] == [{"subject": "A01_009", "warnings": [], "errors": []}]

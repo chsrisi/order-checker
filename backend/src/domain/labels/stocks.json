@@ -3,11 +3,11 @@
   "stocks": [
     {
       "id": "small",
-      "name": "Item roll, 2 across (thermal transfer)",
-      "label_w": 48,
-      "label_h": 25,
+      "name": "Item roll 50 x 20 mm, 2 across (thermal transfer)",
+      "label_w": 50,
+      "label_h": 20,
       "columns": 2,
-      "column_gap": 4,
+      "column_gap": 3,
       "left_offset": 0,
       "media": "thermal_transfer",
       "darkness": null,

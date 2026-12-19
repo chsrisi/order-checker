@@ -88,7 +88,7 @@ def test_shipped_configuration_loads():
     assert set(cfg.types) == {"item", "carton", "location"}
     assert {lay.kind for lay in cfg.layouts.values()} == {"item", "carton", "location"}
     assert {"small", "big"} <= set(cfg.stocks)
-    assert cfg.stock("small").row_w == 100  # two 48 mm labels and a 4 mm gap
+    assert cfg.stock("small").row_w == 103  # two 50 mm labels and a 3 mm gap (measured, D26)
     # Round 4 (D24): one stock per kind: item and location small, carton big.
     assert {(lay.kind, lay.stock) for lay in cfg.layouts.values()} == {
         ("item", "small"),
@@ -111,7 +111,7 @@ def test_element_outside_the_label_is_refused():
     templates, stocks = _raw()
     templates = copy.deepcopy(templates)
     templates["layouts"][0]["elements"][0]["x"] = (
-        40  # a 31 mm wide text from 40 mm on a 48 mm label
+        40  # a 33 mm wide text from 40 mm on a 50 mm label
     )
     with pytest.raises(ValueError, match="outside"):
         config.check(LabelTemplates.model_validate(templates), LabelStocks.model_validate(stocks))
@@ -344,9 +344,9 @@ def test_rows_two_across_blank_or_copy():
 def test_zpl_header_and_two_across():
     _, rows, stock = _job("item_small")
     out = zpl.render(rows, stock).decode()
-    assert out.startswith("^XA\n^CI28\n^MTT\n^MNY\n^PW800\n^LL200\n")
-    # The right-hand label is shifted by 48 + 4 mm = 416 dots.
-    assert "^FO12,12^A0N" in out and "^FO428,12^A0N" in out
+    assert out.startswith("^XA\n^CI28\n^MTT\n^MNY\n^PW824\n^LL160\n")
+    # The right-hand label is shifted by 50 + 3 mm = 424 dots.
+    assert "^FO12,10^A0N" in out and "^FO436,10^A0N" in out
     assert out.count("^XA") == 1 and out.rstrip().endswith("^PQ1\n^XZ")
 
 
@@ -386,7 +386,7 @@ def test_pdf_one_page_per_row():
     _, rows, stock = _job("item_small")
     out = pdf.render(rows, stock)
     assert out.startswith(b"%PDF-1.4") and out.rstrip().endswith(b"%%EOF")
-    assert b"/Count 1" in out and b"/MediaBox [0 0 283.46 70.87]" in out
+    assert b"/Count 1" in out and b"/MediaBox [0 0 291.97 56.69]" in out
     _, rows, stock = _job("carton_big")
     assert b"/Count 2" in pdf.render(rows, stock)  # one carton per page
 
@@ -398,7 +398,7 @@ def test_svg_is_true_size_and_escaped():
         lay, kind, data.item_fields({**ITEM, "desc_label": "Cup <12oz> & lid"}, "item", {})
     )
     out = svg.render_row((label, None), stock)
-    assert 'width="100mm" height="25mm"' in out
+    assert 'width="103mm" height="20mm"' in out
     assert "Cup &lt;12oz&gt; &amp; lid" in out
     assert out.count('class="oc-label-outline"') == 2
 

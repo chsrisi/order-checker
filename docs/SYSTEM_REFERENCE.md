@@ -984,12 +984,12 @@ millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
 
 - **Configuration**, versioned beside the code and read-only on the server: `stocks.json` (per
   roll: label size, labels across, gap, left offset, `thermal_transfer` / `direct_thermal`,
-  optional darkness and speed, the CUPS queue; `small` = 48 x 25 mm 2 across until device day 3
-  measures it, `big` = 100 x 150 mm) and `templates.json` (per label type the code payload, its
+  optional darkness and speed, the CUPS queue; `small` = 50 x 20 mm 2 across with a 3 mm gap
+  (measured, delta D26), `big` = 100 x 150 mm) and `templates.json` (per label type the code payload, its
   presets and how a short last row is filled; layouts per type and stock: `text`, `qr`,
   `code128` and `rule` elements). Shipped layouts (delta D24, one stock per type): `item_small`
   and `item_small_sku` (small), `carton_big` (big), `location_small` (small: code and cluster
-  name large, the name on up to 2 lines, QR on the right, D25). `labels/config.py` checks both together (`model.py`):
+  name large, the name on up to 2 lines, QR on the right, D25). Captions are Indonesian (D27). `labels/config.py` checks both together (`model.py`):
   elements inside the label, only the type's fields (`model.FIELDS`), plain `{field}`
   placeholders. An element is hidden when disabled or when a field it names (or lists in
   `requires`) is empty.

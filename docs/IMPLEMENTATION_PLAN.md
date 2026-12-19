@@ -105,7 +105,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
 | T22.5 | built, acceptance open | `views/LabelsView.vue` at `/warehouse/labels` (Warehouse group, `labels.print`), `stores/labels.ts`, `lib/labels.ts`, `components/labels/` (entries, settings); EN and ID; console 0.5.0; both widths checked against a local backend (2026-12-13); UX.md §3.7. | The maintainer's UX acceptance at both widths. |
 | T22.6 | built, acceptance open | `components/labels/ItemEditDialog.vue` (from the Labels page and Stock's item card, `warehouse.import`; the eight fields, *console's* marks, hand back), `lib/itemEdit.ts`. | The maintainer's UX acceptance. |
-| T22.7 | todo | — | Printer and floor acceptance (Q1 on device day 3); close-out. |
+| T22.7 | todo | — | Printer and floor acceptance on device day 3 (item stock measured, D26); close-out. |
 
 ---
 
@@ -135,7 +135,7 @@ Planning defaults:
   `routers/admin_labels.py` serves it. Config is read-only on the server; the console edits a
   copy for the current preview and offers it as a JSON download to commit (spec R9). No table.
 - **P-306** Stocks (D6, D8, D15): `small` (item stock, 2 across, thermal transfer `^MTT`, size
-  from Q1, default 48 x 25 mm with a 4 mm gap) and `big` (100 x 150 mm, direct thermal `^MTD`).
+  from Q1, default 48 x 25 mm with a 4 mm gap; *measured 50 x 20 mm, 3 mm gap, delta D26*) and `big` (100 x 150 mm, direct thermal `^MTD`).
   Item and location labels default to `small`, carton labels to `big`; any type may use either.
   *Delta round 4 (D24):* one stock per type, the other layouts are removed.
 - **P-307** Code payload (D2, D22): a template per label type, default `{sku}` (location labels:
@@ -254,7 +254,7 @@ Planning defaults:
 **T22.7 Printer and floor acceptance; close-out**
 - Goal: real labels on both Zebras, scanned on the floor; the step closed.
 - Refs: delta Q1, D5, D15; starter spec §10.
-- Change: `stocks.json` takes the measured item stock (Q1, device day 3); layout fixes the prints
+- Change: `~JC` calibration of the item roll (size measured, delta D26); layout fixes the prints
   show; the spec, delta and `label-printing/` moved to `docs/archive/` with banners and README
   rows (planning flow step 6); TODO.md items closed.
 - Tests: whatever the fixes need.
@@ -263,7 +263,7 @@ Planning defaults:
   for one location and for a list; long names fit the same in preview and print.
 
 Dependencies: T22.1 → T22.2, T22.1 → T22.3 → T22.5; T22.4 → T22.6 (after T22.5); T22.7 last
-(item stock size waits for Q1, device day 3).
+(on device day 3).
 
 ### Step 21: v1 clean-up
 
