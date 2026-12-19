@@ -247,4 +247,3 @@ for effort.
     Picking in green.
   - Order card titles are semi-bold on both screens (Picking's were bold).
   - The Finder's location row has the same 8 dp padding as the result rows under it (was 10).
-
