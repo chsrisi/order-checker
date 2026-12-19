@@ -226,3 +226,18 @@ None.
 
 None.
 
+---
+
+## Round 8 (2026-12-19)
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D31 | `item_small` quantity | **Not bold** (4 mm, bare `25 Pcs`, below the name). | Supersedes the "bold" in D30. |
+| D32 | Layouts | **The latest layouts are accepted** (`item_small`, `item_small_sku`, `carton_big`, `location_small` as in rounds 4–8). | T22.1 accepted and archived (IMPLEMENTATION_PLAN archive 2026-12-19); real prints and scans stay in T22.7. |
+
+### Open questions
+
+None.
+

@@ -164,12 +164,11 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   pydantic model. Orders frozen at `SHIPPED` stop refreshing: KNOWN_LIMITATIONS #19, countermeasure
   open (#18).
 - **Item, carton and location labels** (review `docs/LABEL_PRINTING_SPEC.md`, delta
-  `docs/LABEL_PRINTING_DELTA.md`; branch `feat/labels`): rounds 1–3 decided 2026-12-13,
-  item editing (edit only) joins the step; round 4 (2026-12-19) drops three layouts and redraws
-  the location label; round 5 (2026-12-19): item roll 50 x 20 mm, Indonesian captions. **Step 22** (T22.1–T22.7, P-304–P-313): T22.1–T22.6
-  built on `feat/labels` (2026-12-13, local commits, rebased on dev 2026-12-19), acceptance open: the golden label SVGs, the
-  printer setup notes, the Labels page at both widths. T22.7 (real prints and scans) waits
-  for device day 3. Not in the next release; backend 2.1.0, console 0.5.0.
+  `docs/LABEL_PRINTING_DELTA.md`, rounds 1–8; branch `feat/labels`, PR to `dev`). **Step 22**
+  (T22.1–T22.7, P-304–P-313): T22.1 accepted 2026-12-19 (layouts) and archived. T22.2–T22.6
+  built, acceptance open: the printer setup notes, the Labels page and the item edit dialog at
+  both widths. T22.7 (real prints and scans) waits for device day 3. Not in the next release
+  unless decided; backend 2.1.0, console 0.5.0.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).

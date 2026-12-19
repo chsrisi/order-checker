@@ -59,7 +59,7 @@
           "size": 4,
           "format": "{qty} {uom}",
           "min_size": 2.8,
-          "bold": true,
+          "bold": false,
           "below": "desc",
           "gap": 0.6
         },

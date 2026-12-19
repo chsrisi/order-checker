@@ -99,7 +99,6 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
-| T22.1 | built, acceptance open | `backend/src/domain/labels/` (model, config, fitting, payloads, SVG / PDF / ZPL), shipped templates and stocks, `segno`, golden tests; backend 2.1.0; SYSTEM_REFERENCE §7.12. | The maintainer's look at the golden SVGs (`backend/tests/labels_golden/`). |
 | T22.2 | built, acceptance open | `services/label_print.py` (`LABEL_PRINT` off / dry_run / cups, `lp` and `lpstat` on the host's CUPS, job id, `labels.print` log line), `cups-client` in the image, compose `extra_hosts`, `.env.example`; OPERATIONS "Label printers", DEPLOY_RUNBOOK draft, TESTING. | The maintainer's read of the setup notes; the host setup itself with T22.7. |
 | T22.3 | built, acceptance open | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
 | T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
@@ -167,24 +166,6 @@ Planning defaults:
 - **P-313** Print log (D14): `labels.print` log line per job (actor, type, stock, target, SKUs or
   locations, label count, CUPS job id or the dry-run file); no table. Text from the item master
   is sanitised once (`^`, `~`, control characters, length caps; LP6) before any renderer.
-
-**T22.1 Label core**
-- Goal: the three label types render to SVG, PDF and ZPL from one layout.
-- Refs: spec §2.1, R3, R6–R8; delta D2–D6, D9, D18, D22; P-305–P-308, P-313; starter spec §3–§5;
-  PoC `labels.py`.
-- Change: `backend/src/domain/labels/` (model, fitting, renderers, `templates.json`, `stocks.json`), QR
-  through `segno` (`uv add segno`, D11), Code 128 from the PoC; item label fields (Desc =
-  `desc_label`, else `item_name`; Qty prefilled from `qty_per_pack`; `uom`; SKU; optional
-  `category` and note), carton fields (all of D4, each switchable; packs per carton only when
-  `qty_per_box` is a plain number and `qty_per_pack` is set, D9), location fields (value as
-  stored, cluster label as caption). Two across: one ZPL block per row, the right label shifted
-  by width + gap; an odd count leaves the last blank or copies it (template setting). Backend
-  version per P-304.
-- Tests: golden SVG / ZPL for each type on both stocks; text fitting (short, long, very long,
-  non-ASCII names); payload presets; a `*` in a value refused; sanitising; packs per carton with
-  `20x50`, `1`, `1000`, empty.
-- Docs: SYSTEM_REFERENCE (new "Labels" section).
-- Accept: definition of done; the maintainer looks at the golden SVGs.
 
 **T22.2 Print path**
 - Goal: a rendered job reaches the right Zebra, or a file in dry run, with a job id.
@@ -368,3 +349,4 @@ Their full task text is in the 2026-12-12 archive; what is left is in §2.
 |---|---|
 | [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md) | The whole plan as it stood on 2026-12-12: working agreement of the time, planning decisions P-1–P-286, steps 0–18, finding and v2 decision coverage, the full tracker. Rows still open that day are marked *continued* and carried here. |
 | [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md) | Steps 19 (compact console and order fixes: T19.3, T19.5–T19.7) and 20 (overview pages and a new Dashboard: T20.1–T20.4), accepted 2026-12-13, with P-287–P-297 and their tracker rows. T19.1, T19.2, T19.4 are in the 2026-12-12 archive. |
+| [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | Step 22 tasks as they are accepted: T22.1 (label core). |
