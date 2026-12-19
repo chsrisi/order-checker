@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- OTA updates through PackageInstaller (T6.12); the user grants "install unknown apps". -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Camera scanning (step 23, P-323): asked when a camera view first opens. Not required, so
+         a device without a camera still installs the app. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:name=".OrderCheckerApp"

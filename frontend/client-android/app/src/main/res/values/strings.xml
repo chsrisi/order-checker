@@ -246,6 +246,7 @@
     <string name="ending_enter">tombol Enter</string>
     <string name="ending_tab">tombol Tab</string>
     <string name="ending_ime">Selesai di keyboard</string>
+    <string name="ending_camera">kamera</string>
     <string name="ending_newline">baris baru di teks</string>
     <string name="ending_inline_tab">tab di teks</string>
 

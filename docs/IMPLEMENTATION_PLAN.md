@@ -101,7 +101,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
 | T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
 | T23.1 | built, acceptance open | `scan_input` accepts `camera` (backend 2.1.0); console radio *Camera* with a 3.2.0 note, a scan-input tag on the Devices table and cards (console 0.5.0) (2026-12-19). | The console checked at both widths (not done in a browser yet); ships with the next server release (P-329). |
-| T23.2 | todo | — | App: camera input core (dependencies, decoder, aiming line, repeat rule). |
+| T23.2 | built, acceptance open | CameraX 1.7.0 + zxing-cpp 3.2.2 (QR, Code 128), ARM ABIs (+x86_64 debug/rehearsal), `ScanInputKind.CAMERA`, `ScanEnding.CAMERA`, `chooseAimed`, `CameraRepeatRule`, `CAMERA` permission; app 3.2.0 / 15; instrumented `DecoderImagesTest` on synthetic labels; release APK 3.89 → 5.45 MB (2026-12-19). | The maintainer's look at the report; masked real label photos for the image set. |
 | T23.3 | todo | — | App: the strip, the sheet and `ScanField`; after T23.2 and Robolectric on `dev`. |
 | T23.4 | todo | — | App: screens, hidden settings, phone layout, the phone AVD. |
 | T23.5 | todo | — | App: enrollment by camera. |
@@ -202,7 +202,7 @@ Planning defaults:
 - Docs: SYSTEM_REFERENCE (device settings), API.md, UX.md (console Devices).
 - Accept: definition of done; console checked at both widths.
 
-**T23.2 App: camera input core (no screens)** (todo)
+**T23.2 App: camera input core (no screens)** (built, acceptance open)
 - Goal: the app knows the camera input and can turn a camera frame into one chosen code.
 - Refs: spec F1, F2, F4, F7; delta Q2, Q8, Q11; P-314–P-318, P-323, P-328.
 - Change: the CameraX and `zxing-cpp` dependencies and ABI filters; `ScanInputKind.CAMERA`

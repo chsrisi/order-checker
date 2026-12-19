@@ -172,8 +172,16 @@ class DeviceConfigSyncTest {
     }
 
     @Test
+    fun cameraInputIsApplied() = runBlocking {
+        server.enqueue(config(""""server_profile":null,"scan_input":"camera","scan_suffix":null"""))
+        assertEquals(ConfigOutcome.Applied, sync().sync())
+        assertEquals(ScanInputKind.CAMERA, target.input)
+    }
+
+    @Test
     fun anUnknownValueFromANewerServerReadsAsNotPushed() = runBlocking {
-        server.enqueue(config(""""server_profile":null,"scan_input":"camera","scan_suffix":"tab""""))
+        // How 3.1.x reads `camera` (coerceInputValues), and how this app reads a later value.
+        server.enqueue(config(""""server_profile":null,"scan_input":"bluetooth","scan_suffix":"tab""""))
         assertEquals(ConfigOutcome.Applied, sync().sync())
         assertNull(target.input)
         assertEquals(ScanSuffix.TAB, target.suffix)

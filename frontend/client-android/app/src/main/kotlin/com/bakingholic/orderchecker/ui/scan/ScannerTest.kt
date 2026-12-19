@@ -45,7 +45,7 @@ fun ScannerTest(suffix: ScanSuffix, onSuffixChange: (ScanSuffix) -> Unit) {
             val matches = when (scan.ending) {
                 ScanEnding.ENTER, ScanEnding.INLINE_NEWLINE -> suffix == ScanSuffix.ENTER
                 ScanEnding.TAB, ScanEnding.INLINE_TAB -> suffix == ScanSuffix.TAB
-                ScanEnding.IME -> true
+                ScanEnding.IME, ScanEnding.CAMERA -> true
             }
             log.add(0, UiText.res(R.string.scan_log, scan.value, scan.value.length, UiText.res(scan.ending.label)))
             if (log.size > 5) log.removeAt(log.lastIndex)

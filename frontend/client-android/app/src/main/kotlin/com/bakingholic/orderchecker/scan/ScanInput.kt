@@ -5,9 +5,13 @@ import androidx.annotation.StringRes
 import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.core.UiText
 
-/** Where scans come from (T8.5, V2_DEVICE_CONTROL_DELTA DC8/DC12). The camera comes later. */
+/**
+ * Where scans come from (T8.5, V2_DEVICE_CONTROL_DELTA DC8/DC12): a keyboard-wedge scanner, or
+ * the phone's camera (step 23). A wedge still works on a camera device (a Bluetooth scanner).
+ */
 enum class ScanInputKind {
     WEDGE,
+    CAMERA,
     ;
 
     companion object {
@@ -33,6 +37,7 @@ enum class ScanEnding(@param:StringRes val label: Int) {
     IME(R.string.ending_ime),
     INLINE_NEWLINE(R.string.ending_newline),
     INLINE_TAB(R.string.ending_inline_tab),
+    CAMERA(R.string.ending_camera),
 }
 
 data class Scan(val value: String, val ending: ScanEnding)

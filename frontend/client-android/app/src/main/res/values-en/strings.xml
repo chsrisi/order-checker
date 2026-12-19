@@ -242,6 +242,7 @@
     <string name="ending_enter">Enter key</string>
     <string name="ending_tab">Tab key</string>
     <string name="ending_ime">keyboard Done</string>
+    <string name="ending_camera">camera</string>
     <string name="ending_newline">newline in text</string>
     <string name="ending_inline_tab">tab in text</string>
 

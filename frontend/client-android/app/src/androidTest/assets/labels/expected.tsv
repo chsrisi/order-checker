@@ -1,0 +1,11 @@
+# file	format	text: every code the decoder reads (synthetic labels, made-up values; real photos join this set).
+# Without tryHarder zxing-cpp scans 1D codes only on rows near the middle, so a Code 128 far from
+# the centre line isn't read (shopee_regular's tracking Code 128 at the top): the aiming line only
+# wants codes crossing the middle anyway. QR is found anywhere.
+shopee_regular	CODE_128	251219ABCDEF12
+shopee_regular	QR	SPXID0123456789
+tiktok_regular	QR	JX1234567890
+tiktok_regular	CODE_128	JX1234567890
+item_label	QR	BH-CHOC-250*12*PCS***
+item_label	CODE_128	BH-CHOC-250
+enroll_qr	QR	oc-enroll:1:https://api.example.com:ABCD-1234
