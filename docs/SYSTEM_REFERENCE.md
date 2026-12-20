@@ -259,7 +259,12 @@ per SKU after BOM expansion, stored at creation.
 
 **`warehouse.items`**: `sku` PK plus ~60 descriptive columns imported from the ERP (names,
 prices, dimensions, packing, flags). Columns the code reads: `sku`, `item_name`,
-`supplier_barcode` (barcode pipeline), `note` (BOM headers). `location` is **not** a column:
+`supplier_barcode` (barcode pipeline), `note` (BOM headers), the label fields (§7.12:
+`desc_label`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`) and
+`console_fields` (T22.4: which of those eight, with `item_name`, the console owns; the import's
+upsert keeps an owned column, `CASE WHEN '<col>' = ANY(console_fields)`, and reports
+`console_owned_kept`; `services/item_edit_service.py`, `PATCH /admin/items/{sku}`, audited
+`item.edit` and `item.console_field.release`). `location` is **not** a column:
 it is a Python property joining the item's distinct non-null bin names with `", "`.
 
 **`warehouse.stocks`**: `id` PK; `sku` FK → items; `stock` int; `location` nullable. Unique
@@ -324,6 +329,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `ae3f7b5c9d24` | `marketplace.order_issues` (T18.5) |
 | `bf4a8c6d0e35` | `marketplace.orders`: `marketplace_created_at`, `paid_at`, `first_seen_at`, `ready_at`, all nullable (T19.3); existing rows stay empty until the next sync fills what it can; downgrade drops them |
 | `c4a7e2f9d1b6` | `orders.pick_item_entries`: CHECK `ck_pick_item_entries_target` (an order or a task line, not both) and unique `(order_sn, sku)` where `order_sn` is set (T21.3). The upgrade stops, changing nothing, on a v1 pool pick, a pick with both, or an order line picked twice by different owners; same-owner duplicates merge into the oldest (quantities added, allocations moved). Downgrade drops both; merged rows stay merged |
+| `d5e8a1c3f7b2` | `warehouse.items.console_fields` `text[] NOT NULL DEFAULT '{}'`: the label fields edited in the console, kept by the import (T22.4, P-312). Downgrade drops it; the edited values stay |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -385,7 +391,7 @@ session applies to the very next HTTP request (401). Endpoints that need the ses
 **Roles and permissions** (T11.2, DEV_SCOPE_DELTA DQ1, P-47). `auth.users.scope` is the
 account's role; `src/permissions.py` maps each role to fixed permissions (`ROLE_PERMISSIONS`,
 code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`,
-`warehouse.import` (DQ19); `dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
+`warehouse.import` (DQ19), `labels.print` (T22.3, LABEL_PRINTING_DELTA D12); `dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
 `admins.manage`, `audit.read` (T11.3), `logs.read` (T11.5: `services/log_service.py` reads
 `$LOG_DIR/backend.log*` backwards, masked), `marketplace.alerts` (T18.8: the marketplace
 connections' technical warnings). Imports (T11.6, `warehouse.import`, admins and devs):
@@ -970,6 +976,63 @@ One TikTok Shop Partner API connection serves Tokopedia and TikTok Shop. Only th
   (`tiktok:sync:last_tokopedia`) or, if none yet, the first good run (`tiktok:sync:since`).
   The console shows them above Orders (`OrderAttention.vue`, reloaded after `orders_update`
   frames at most every 10 s and on reconnect).
+
+### 7.12 Labels (`backend/src/domain/labels/`, step 22)
+
+*Added 2026-12-13 (T22.1).* Item, carton and location labels drawn from one layout in
+millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
+
+- **Configuration**, versioned beside the code and read-only on the server: `stocks.json` (per
+  roll: label size, labels across, gap, left offset, `thermal_transfer` / `direct_thermal`,
+  optional darkness and speed, the CUPS queue; `small` = 50 x 20 mm 2 across with a 3 mm gap
+  (measured, delta D26), `big` = 100 x 150 mm) and `templates.json` (per label type the code payload, its
+  presets and how a short last row is filled; layouts per type and stock: `text`, `qr`,
+  `code128` and `rule` elements). Shipped layouts (delta D24, one stock per type): `item_small`
+  and `item_small_sku` (small), `carton_big` (big), `location_small` (small: the cluster
+  name large on up to 2 lines, the code smaller right under it, or the code large when the map
+  has no name; QR on the right). The item name leads, bold; the SKU is smaller; the note is
+  bold (delta D28); on `item_small` the bare quantity (`25 Pcs`) follows the name, larger than the SKU (D30). Captions are Indonesian (D27). `labels/config.py` checks both together
+  (`model.py`): elements inside the label, only the type's fields (`model.FIELDS`), plain
+  `{field}` placeholders, `below` naming an earlier text element. An element is hidden when
+  disabled, when a field it names (or lists in `requires`) is empty, or when a field in
+  `unless` has a value. A text element with `below` moves up to `gap` mm under that element's
+  last line when it takes fewer lines or is hidden; its `y` is the lowest place, so the bounds
+  check uses it.
+- **Values** (`data.py`): every value is cleaned once (control characters, `^`, `~`, at most 120
+  characters). Item and carton labels: `desc` = `desc_label`, else `item_name`; `qty` =
+  `qty_per_pack` on an item label, `qty_per_box` (text as stored) on a carton label;
+  `packs_per_carton` only when `qty_per_box` is a plain number that `qty_per_pack` divides.
+  Values typed on the page override them. `location_label` = `name · code` for each of the item's
+  locations (or the one typed) that has a name on the warehouse map, else the code, several
+  joined with `, ` (the carton's line takes two lines and the note follows it, `below`); `date` = the
+  print date in business time, `19 Des 2026`. Location labels: `location` as stored, `cluster`
+  from the warehouse layout.
+- **Code payload**: default `{sku}` (locations `{location}`); preset `access` =
+  `{sku}*{qty}*{uom}***`, the old MS Access format. A value with anything but
+  `A-Z a-z 0-9 space _ - . / : # + , ( ) &`, or an empty one, is an error and the label isn't
+  drawn. §7.4's resolver reads both formats. QR at error level M, the largest module that fits
+  (2–10 dots); Code 128 subset B, the widest module from the element's `max_module` down to 2
+  dots that fits, else an error.
+- **Text fitting** (`fit.py`, Helvetica widths from `metrics.py`): one line at the largest size
+  from `size` down to `min_size` (0.25 mm steps), else wrapped into `max_lines`, else cut at
+  `min_size` with "…" and a warning. Line pitch 1.15 x size.
+- **Renderers** draw what the layout step decided: `svg.py` (one SVG per row, true size, outline
+  rectangles with `stroke="none"` and classes `oc-label-outline` / `oc-element-outline`),
+  `pdf.py` (one page per row, Helvetica, vector shapes, standard library only), `zpl.py` (one
+  `^XA` block per row at 8 dots/mm: `^CI28`, `^MTT`/`^MTD`, `^MNY`, `^PW` = row width, `^LL` =
+  label height; each text line placed with `^A0`, `^FB` only to centre or right-align a single
+  line; consecutive identical rows folded with `^PQ`).
+- **Printing** (`services/label_print.py`, T22.2): `LABEL_PRINT` `off` (default) / `dry_run` /
+  `cups`; ZPL to the stock's raw queue on `LABEL_CUPS_SERVER` with `lp -o raw`, CUPS's job id
+  answered; one `labels.print` log line per job, no table. OPERATIONS "Label printers".
+- **API** (`routers/admin_labels.py`, `services/label_service.py`, T22.3; API.md): `/admin/labels`
+  config, locations, preview, render, print and queues, all behind `labels.print`. A job names a
+  layout, a payload (default, preset or format) and items (by SKU, exact, case ignored;
+  `queries.label_items`) or locations (`queries.stock_locations`, cluster labels from
+  `layout_service.label_lookup`), each with a count and typed values. An edited copy of the
+  layout or the stock (same id) applies to that request only, and printing always uses the
+  configured queue. At most 1000 labels per job. Render and print refuse a job with an entry
+  error (422 `labels_invalid`).
 
 ---
 

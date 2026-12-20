@@ -144,3 +144,11 @@ The shell sandbox (`docs/mockups/console-shell.html`) and the maintainer's title
 | [CONSOLE_ONBOARDING_DELTA.md](CONSOLE_ONBOARDING_DELTA.md) | Decisions, rounds 1–2: *Overview* at `/overview/<app>`, CRM's overview alone, two numbers to the backlog, acceptance |
 | [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md) | Steps 19 (T19.3, T19.5–T19.7) and 20 (T20.1–T20.4) with P-287–P-297 and their tracker rows |
 
+## Archived 2026-12-19: step 22 tasks (labels)
+
+Accepted tasks of step 22 on `feat/labels`; the step stays open in the plan until T22.7.
+
+| File | What it was |
+|---|---|
+| [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | T22.1 (label core), T22.5 (Labels page) and T22.6 (item editing) with their tracker rows |
+
