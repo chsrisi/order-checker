@@ -198,8 +198,14 @@ can't test reading:** its virtual camera stamps every frame with the same timest
 keep-only-latest analysis drops a frame that isn't newer, so the decoder gets only the first
 frame (`dumpsys media.camera` shows frames produced, all with one timestamp). The strip, the
 sheet, the permission flow, the idle pause and the keyboard fold can be checked there; reading
-codes is checked on the phone. To switch the debug app to the camera before the hidden setting
-exists (T23.4), write `scan_input` = `CAMERA` into its DataStore with `run-as`.
+codes is checked on the phone. Switch the debug app to the camera in its hidden settings,
+*Scanner* → *Input: Kamera*, or from the console's device settings. The API 30 image resizes
+the window for the keyboard; Android 15's edge-to-edge window doesn't, and
+`CameraScreensTest` covers that with an IME inset (the app frame keeps a bottom button above it).
+For the scanning screens, run a local backend on a throwaway seeded database (`seed_dev`, plus
+`--scenario picking`; tasks from `POST /admin/tasks/pick` and `/count`) and build the debug app
+with `-Poc.defaultServer=http://10.0.2.2:8000`. Check every camera screen on both AVDs, the MT67
+one on the scanner input.
 
 ## Test conventions
 

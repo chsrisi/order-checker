@@ -95,7 +95,8 @@ T21.5 (the old "shopee" order names) is left, pinned at the top of TODO.md. New 
   backend on a throwaway seeded database, `scripts.seed_dev`, with the console's Vite dev server
   in front of it) and give its URL and login. Stop it only when they are done with it.
 - Every Android screen is checked at the MT67's size (480×800 at 240 dpi, an AVD with
-  `hw.mainKeys=no`; `docs/TESTING.md`) before it is done.
+  `hw.mainKeys=no`; `docs/TESTING.md`) before it is done; a camera screen also on the phone's
+  (`oc_phone`, 720×1612 at 320 dpi).
 - Every fix comes with a test that fails without it. Stock logic is tested in both
   `STOCK_LOCATION_MODE`s.
 - Definition of done: Ruff clean (lint and format), `ty check` clean, full pytest including PostgreSQL integration tests, the

@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -20,9 +19,6 @@ import com.bakingholic.orderchecker.scan.ScanFeedback
 import com.bakingholic.orderchecker.scan.ScanGate
 import com.bakingholic.orderchecker.scan.ScanInputKind
 import com.bakingholic.orderchecker.scan.ScanSuffix
-import com.bakingholic.orderchecker.scan.camera.CodeBox
-import com.bakingholic.orderchecker.scan.camera.CodeFormat
-import com.bakingholic.orderchecker.scan.camera.SeenCode
 import com.bakingholic.orderchecker.ui.ops.TrayPanel
 import com.bakingholic.orderchecker.ui.scan.ScanField
 import com.bakingholic.orderchecker.ui.scan.ScanFieldState
@@ -45,34 +41,6 @@ import org.robolectric.annotation.Config
 class CameraViewsTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
-
-    /** Stands in for CameraX and Android's permission. */
-    private class FakeCamera {
-        var access by mutableStateOf(CameraAccess.GRANTED)
-        var asked = 0
-        var run: CameraRun? = null
-
-        val permission = object : CameraPermission {
-            override val access: CameraAccess get() = this@FakeCamera.access
-            override fun ask() {
-                asked++
-            }
-            override fun openSettings() {}
-        }
-
-        val host = CameraHost(
-            surface = { run, modifier ->
-                this.run = run
-                Box(modifier.testTag(if (run.running) "fake_camera_running" else "fake_camera_stopped"))
-            },
-            permission = { permission },
-        )
-
-        /** A code under the aiming line, as the decoder reports it. */
-        fun sees(text: String) {
-            run!!.onCodes(listOf(SeenCode(text, CodeFormat.CODE_128, CodeBox(0.2f, 0.45f, 0.8f, 0.55f))))
-        }
-    }
 
     private val camera = FakeCamera()
     private val scans = mutableListOf<Scan>()

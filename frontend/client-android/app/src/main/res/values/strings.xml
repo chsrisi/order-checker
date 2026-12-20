@@ -75,6 +75,10 @@
     <string name="scanner_title">Scanner</string>
     <string name="scanner_suffix">Akhiran:</string>
     <string name="scanner_test_field">Scan barcode uji</string>
+    <string name="scanner_input">Input:</string>
+    <string name="scanner_input_wedge">Scanner</string>
+    <string name="scanner_input_camera">Kamera</string>
+    <string name="scanner_camera_beep">Bunyi saat kamera membaca</string>
     <string name="workers_title">Pekerja di daftar login</string>
     <string name="workers_empty">Belum ada pekerja yang masuk di perangkat ini.</string>
     <string name="workers_hint">Nama yang dihapus muncul lagi saat pekerja itu masuk lagi.</string>

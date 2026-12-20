@@ -8,6 +8,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -119,7 +120,7 @@ private fun AppScreens(vm: AppViewModel, language: Language) {
     val homeNotice by vm.homeNotice.collectAsStateWithLifecycle()
     val languageChoice by vm.languageChoice.collectAsStateWithLifecycle()
     val graph = vm.graph
-    Surface(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+    Surface(modifier = Modifier.fillMaxSize().appFrame()) {
         Column {
             if (!update.blocking() && !settingsOpen) UpdateBanner(update, vm::installUpdate, vm::postponeUpdate)
             if (!settingsOpen) ConnectionBanner(connectionBanner)
@@ -135,6 +136,10 @@ private fun AppScreens(vm: AppViewModel, language: Language) {
                         onClose = vm::closeSettings,
                         scanSuffix = scanSuffix,
                         onScanSuffixChange = vm::setScanSuffix,
+                        scanInput = LocalScanInput.current,
+                        onScanInputChange = vm::setScanInput,
+                        cameraBeep = LocalCameraBeep.current,
+                        onCameraBeepChange = vm::setCameraBeep,
                         knownWorkers = knownWorkers,
                         onForgetWorker = vm::forgetWorker,
                         onForgetAllWorkers = vm::forgetAllWorkers,
@@ -218,3 +223,11 @@ private fun deviceStatusName(status: String): String = when (status) {
     "revoked" -> stringResource(R.string.device_status_revoked)
     else -> status
 }
+
+/**
+ * The app's frame: clear of the system bars and of the soft keyboard. On Android 15+ the window is
+ * edge-to-edge (targetSdk 35+) and no longer shrinks for the keyboard, so without the IME padding a
+ * phone's keyboard would cover a screen's primary action (Submit, Confirm, *Count N*; step 23,
+ * T23.4). On the MT67 (Android 11) the window still resizes and the IME inset stays zero.
+ */
+internal fun Modifier.appFrame(): Modifier = systemBarsPadding().imePadding()

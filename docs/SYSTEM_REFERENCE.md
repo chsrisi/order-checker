@@ -1393,6 +1393,19 @@ unchanged: its six-digit rule lets TikTok ids through, and the server decides by
   `DeviceConfigSync`) and `camera_beep` (on by default) reach every `ScanField` through
   `LocalScanInput` / `LocalCameraBeep`, provided in `MainActivity`. On `CAMERA` a field takes a
   `camera: CameraPresentation` (`STRIP` by default, or `SHEET`). On `WEDGE` it is unchanged.
+  `SHEET`: Picking (order scan, SKU, list search) and the Finder; the other scanning screens use
+  the strip (P-319). The Tasks pick screen calls `ScanField(stripHere = false)` and places
+  `ScanFieldStrip` above its SKU and quantity row; the strip submits through the field
+  (`ScanFieldState.cameraRead`). The hidden settings' scanner test sets the input and the beep
+  (`AppViewModel.setScanInput` / `setCameraBeep`); a console push replaces the input later.
+- **Keyboard:** `MainActivity` frames the app with `appFrame()` = `systemBarsPadding().imePadding()`.
+  On Android 15+ (targetSdk 35+, edge-to-edge) the window no longer shrinks for the soft
+  keyboard, so the IME padding keeps a screen's primary action above it. On API 30 (the MT67)
+  the window resizes and the IME inset stays zero.
+- **Enrollment by camera** (T23.5, `ui/EnrollSection.kt`): on a device with any camera
+  (`FEATURE_CAMERA_ANY`), whatever its scan input, the field has a camera button that opens
+  `CameraSheet` with `check = isEnrollQr` (only `oc-enroll:1:<address>:<code>`); anything else
+  keeps the sheet open with *Ini bukan kode pendaftaran*, the QR fills the field and enrolls.
 - **Decoding** (`scan/camera/`): CameraX `Preview` and `ImageAnalysis` (about 1280×720,
   keep-only-latest, one background thread) in a `UseCaseGroup` whose `ViewPort` has the view's
   shape, so the analysed crop is what the screen shows. `ZxingDecoder` (zxing-cpp, QR and

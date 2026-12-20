@@ -1153,6 +1153,23 @@ thermal transfer) and `labels_big` (100 x 150 mm, direct thermal).
 If CUPS ever drops raw queues, ZPL can go to the printer device directly (LP10); that needs a
 code change.
 
+## Enrolling a device
+
+A new scanner or phone joins with a one-time code from the console (T8.3; needs
+`DEVICE_ENROLL_ADDRESS`, Configuration above):
+
+1. Console: *Devices* → *Enroll a device*. It shows a QR and the code in large type.
+2. On the device: install the app, open the hidden settings (hold the version label 5 s, PIN),
+   section *Daftar dengan QR*. A **scanner** reads the QR into the field (the wedge types it and
+   Enter). A **phone** taps the camera button in the field and points it at the QR: only the
+   console's QR is taken (`oc-enroll:1:…`), anything else keeps the camera open with *Ini bukan
+   kode pendaftaran* (T23.5). Typing the code works on both.
+3. The device is enrolled and approved; a worker logs in as usual.
+
+A phone scans with its camera once its scan input is *Camera*: set it in the console's device
+settings, or on the phone in the hidden settings, *Scanner* → *Input: Kamera* (step 23, P-324).
+The camera needs app 3.2.0 or later.
+
 ## Publishing a client release
 
 The v2 operator app updates itself from the backend (V2_DELTA Q5, IMPLEMENTATION_PLAN T6.5).

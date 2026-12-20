@@ -65,6 +65,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.delay
 import android.view.ViewTreeObserver
@@ -93,6 +94,9 @@ class ScanFieldState(val gate: ScanGate = ScanGate()) {
 
     /** The full-screen camera is open ([CameraPresentation.SHEET]). */
     internal var sheetOpen by mutableStateOf(false)
+
+    /** The field's submit for a camera read; a strip placed by the screen ([ScanFieldStrip]) uses it. */
+    internal var cameraRead: (String) -> Unit = {}
 
     internal fun flash(kind: CameraFlash) {
         cameraFlash = kind
@@ -130,7 +134,8 @@ fun rememberScanFieldState(): ScanFieldState = remember { ScanFieldState() }
  * [camera] asks: a viewfinder strip above it, or a camera button that opens the full-screen
  * sheet. A camera read goes through the same [submit] path (gate, busy refusal, feedback,
  * [keepText], refocus) as a wedge scan, with [ScanEnding.CAMERA]. The wedge and Type keep
- * working there (a Bluetooth scanner).
+ * working there (a Bluetooth scanner). [stripHere] false leaves the strip to the screen
+ * ([ScanFieldStrip]), for a field that shares its row with another one.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -146,6 +151,7 @@ fun ScanField(
     refocusAfterScan: () -> Boolean = { true },
     input: ScanInputKind = LocalScanInput.current,
     camera: CameraPresentation = CameraPresentation.STRIP,
+    stripHere: Boolean = true,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val haptics = LocalHapticFeedback.current
@@ -177,6 +183,7 @@ fun ScanField(
         if (accepted == null || refocusAfterScan()) state.refocus()
     }
 
+    SideEffect { state.cameraRead = { submit(it, ScanEnding.CAMERA) } }
     LaunchedEffect(state.focusTick) { runCatching { state.focus.requestFocus() } }
     LifecycleResumeEffect(Unit) {
         state.refocus()
@@ -234,13 +241,8 @@ fun ScanField(
     }
 
     Column(modifier = modifier) {
-        if (onCamera && camera == CameraPresentation.STRIP) {
-            CameraStrip(
-                onRead = { submit(it, ScanEnding.CAMERA) },
-                flash = state.cameraFlash,
-                // The soft keyboard is open (or about to be): the strip folds and its camera stops.
-                folded = state.typing || imeVisible,
-            )
+        if (onCamera && camera == CameraPresentation.STRIP && stripHere) {
+            FieldStrip(state, imeVisible)
         }
         OutlinedTextField(
             value = state.text,
@@ -286,6 +288,27 @@ fun ScanField(
         )
         FeedbackLine(state.feedback)
     }
+}
+
+/**
+ * The camera strip of a [ScanField] called with `stripHere = false`, placed by the screen (above
+ * a row that holds the field). Nothing on a wedge device. Reads go through the field's submit.
+ */
+@Composable
+fun ScanFieldStrip(state: ScanFieldState, modifier: Modifier = Modifier, input: ScanInputKind = LocalScanInput.current) {
+    if (input != ScanInputKind.CAMERA) return
+    FieldStrip(state, keyboardOpen(), modifier)
+}
+
+@Composable
+private fun FieldStrip(state: ScanFieldState, imeVisible: Boolean, modifier: Modifier = Modifier) {
+    CameraStrip(
+        onRead = { state.cameraRead(it) },
+        flash = state.cameraFlash,
+        // The soft keyboard is open (or about to be): the strip folds and its camera stops.
+        folded = state.typing || imeVisible,
+        modifier = modifier,
+    )
 }
 
 /**

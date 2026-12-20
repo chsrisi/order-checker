@@ -329,6 +329,16 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
         viewModelScope.launch { graph.scanPrefs.setSuffix(suffix) }
     }
 
+    /** Hidden settings → Scan input (step 23, P-324); a console push replaces it later. */
+    fun setScanInput(input: ScanInputKind) {
+        viewModelScope.launch { graph.scanPrefs.setInput(input) }
+    }
+
+    /** Hidden settings → Camera beep (P-322). */
+    fun setCameraBeep(on: Boolean) {
+        viewModelScope.launch { graph.scanPrefs.setCameraBeep(on) }
+    }
+
     /** Hidden settings → Enroll by QR (T8.3). */
     fun enroll(raw: String, onResult: (EnrollResult) -> Unit) {
         viewModelScope.launch {

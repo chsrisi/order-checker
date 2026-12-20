@@ -54,6 +54,14 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 - **Target device: the Newland MT67**, 480×800 at 240 dpi (320×533 dp). Every screen is checked
   at that size before it is done (an AVD with `hw.mainKeys=no`; [TESTING.md](TESTING.md)).
   Small_Phone and taller AVDs hide cut-offs.
+- **Second target: the operations phone** (itel A6611L, 720×1612 at 320 dpi, 360×806 dp; the
+  `oc_phone` AVD). It scans with the camera and types on the soft keyboard. The screens are the
+  same; what changes follows the device's scan input, not the screen size (CAMERA_SCAN_SPEC F5):
+  scanning screens start with the camera strip or a camera button (below), quantity fields use
+  the number keyboard, the strip folds while the keyboard is open, and the primary action
+  (Submit, Confirm, *Count N*) stays above the keyboard (the app frame pads for it). Home is
+  unchanged: the buttons stay centred and stop at 72 dp. A camera screen is checked on both
+  AVDs, the MT67 one on the scanner input (no visible change there).
 - **Scanning** goes through `ui/scan/ScanField`: read-only while scanning (no soft keyboard;
   characters come from the key events, so the scanner must be in keystroke mode), submits on
   the device's suffix (Enter by default, Tab per device), clears and takes the focus back after
@@ -68,8 +76,10 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   ends typing on a camera device). It stops under a tray, a dialog, or when the
   app leaves the screen. A **sheet** is a camera button in the field. It opens the camera full
   screen; the first code under the line closes it and is submitted, and ✕ or Back closes it
-  without a read. A read flashes the frame green, gives a haptic tick and a short beep (hidden
-  setting *Camera beep*). A read the screen refuses flashes it orange, with the usual line
+  without a read. Per screen: the **strip** on Outbound, Stockkeeping (every step), Tasks (count
+  and pick; on the pick task it spans the SKU and quantity row) and the scanner test; the
+  **sheet** on Picking (order scan, SKU, list search) and the Finder. A read flashes the frame green, gives a haptic tick and a short beep (hidden
+  setting *Bunyi saat kamera membaca*). A read the screen refuses flashes it orange, with the usual line
   under the field. The camera permission is asked when a camera view first opens. If it is
   refused, the view says *Camera not allowed* with a button to Android's settings. Type and a
   Bluetooth scanner keep working either way.
@@ -148,8 +158,10 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   account; the screen switches once the server took it) and **Log out** (asks first when scans
   are still queued).
 - **Hidden settings** (hold the version label 5 s, PIN): server profile (addresses and Access
-  token), check for an update, enroll by QR, scanner test and suffix, *Peta gudang* switch, known
-  workers.
+  token), check for an update, enroll by QR (with a camera button on a device that has a camera,
+  T23.5: only the console's QR is taken), scanner test with the suffix, the scan input
+  (*Scanner* / *Kamera*) and, on the camera, *Bunyi saat kamera membaca*, *Peta gudang* switch,
+  known workers.
 - **Updates:** a banner for an optional update, a blocking screen for a required one; the
   console's *Update now* shows Android's install prompt once no scan is queued.
 

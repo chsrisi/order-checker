@@ -149,4 +149,13 @@ class DeviceEnrollerTest {
         val result = enroller(Targets(ServerProfile(dead))).enroll("ABCD1234")
         assertEquals(EnrollResult.Failed(UiText.res(R.string.enroll_unreachable, dead)), result)
     }
+
+    @Test
+    fun theCameraTakesOnlyTheConsolesQr() {
+        // T23.5, P-325: a shipping label or a bare code read by the camera is refused.
+        assertTrue(isEnrollQr("oc-enroll:1:https://api.example.com:ABCD1234"))
+        assertTrue(!isEnrollQr("ABCD1234"))
+        assertTrue(!isEnrollQr("SPXID0123456789"))
+        assertTrue(!isEnrollQr("oc-enroll:1:ftp://x:ABCD1234"))
+    }
 }
