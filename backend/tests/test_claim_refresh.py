@@ -174,6 +174,7 @@ def db(monkeypatch, cache, frames):
     fake.claims = []
     monkeypatch.setattr(shopee_service.queries, "acquire_order", fake.acquire)
     monkeypatch.setattr(shopee_service.queries, "sync_shopee_orders_to_db", fake.store)
+    monkeypatch.setattr(shopee_service.queries, "order_for_tracking", lambda code: None)
     return fake
 
 

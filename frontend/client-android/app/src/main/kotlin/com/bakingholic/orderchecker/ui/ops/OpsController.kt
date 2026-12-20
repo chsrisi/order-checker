@@ -4,7 +4,6 @@ import com.bakingholic.orderchecker.api.model.ShopeeOrderResponse
 import com.bakingholic.orderchecker.api.model.StockUpdateResponse
 import com.bakingholic.orderchecker.api.model.WarehouseItemResponse
 import com.bakingholic.orderchecker.ops.ActionResult
-import com.bakingholic.orderchecker.ops.ORDER_SN_PATTERN
 import androidx.annotation.StringRes
 import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.core.UiText
@@ -20,6 +19,7 @@ import com.bakingholic.orderchecker.ops.matchLocation
 import com.bakingholic.orderchecker.api.model.TaskPickResponse
 import com.bakingholic.orderchecker.ops.taskPickWarning
 import com.bakingholic.orderchecker.ops.displayCode
+import com.bakingholic.orderchecker.ops.claimedOrder
 import com.bakingholic.orderchecker.ops.pickWarning
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -212,7 +212,10 @@ class OpsController(
         repo.clear()
     }
 
-    /** Order mode: queue the scanned order number for a claim (T12.2). */
+    /** A held order found by a label's tracking number: the scanned value → the order to take over. */
+    private val claimTargets = mutableMapOf<String, String>()
+
+    /** Order mode: queue the scanned label (order number or tracking number) for a claim (T12.2). */
     fun acquire(orderSn: String) {
         orderQueue.offer(orderSn.trim())
     }
@@ -230,7 +233,8 @@ class OpsController(
      * Item mode only when no other order scan is waiting, so the next one stays visible.
      */
     private suspend fun claim(orderSn: String, note: (UiText) -> Unit): QueueOutcome {
-        if (!ORDER_SN_PATTERN.matches(orderSn)) return QueueOutcome.Failed(UiText.res(R.string.msg_invalid_sn))
+        // Any scan goes to the server: a TikTok Shop or Tokopedia regular label holds only the
+        // courier's tracking number, which the server resolves to its order (2026-12-19).
         var result = repo.acquire(orderSn)
         if (result is ActionResult.Failed && result.code == 404) {
             note(UiText.res(R.string.msg_order_refresh))
@@ -242,12 +246,13 @@ class OpsController(
         }
         return when (result) {
             is ActionResult.Ok -> {
-                selectOrder(orderSn, itemMode = orderQueue.waiting <= 1) // this line still counts
+                selectOrder(result.value ?: orderSn, itemMode = orderQueue.waiting <= 1) // this line still counts
                 QueueOutcome.Done
             }
             is ActionResult.Failed -> {
                 if (result.code == 409) repo.requestSnapshots()
                 val holder = result.params["owner"].takeIf { result.errorCode == "order_claimed_by_other" }
+                result.params["order_sn"]?.takeIf { holder != null && it != orderSn }?.let { claimTargets[orderSn] = it }
                 QueueOutcome.Failed(queueFailure(result), heldBy = holder)
             }
         }
@@ -257,10 +262,12 @@ class OpsController(
      * Takes an order another worker holds, with its picks, after the worker confirmed (T12.4).
      * Its red line goes and the order is selected; a refusal is an alert.
      */
-    fun takeOver(orderSn: String) = launchSaving {
+    fun takeOver(scanned: String) = launchSaving {
+        val orderSn = claimTargets[scanned] ?: scanned
         when (val r = repo.takeOver(orderSn)) {
             is ActionResult.Ok -> {
-                orderQueue.resolve(orderSn)
+                claimTargets.remove(scanned)
+                orderQueue.resolve(scanned)
                 selectOrder(orderSn)
                 say(R.string.msg_taken_over, orderSn)
             }

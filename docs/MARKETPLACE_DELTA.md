@@ -284,3 +284,32 @@ can keep claiming as its own task. MQ1–MQ4, SQ1–SQ5 and "still v3?" keep the
 - Because v1 goes after v3, the old API names keep working in v3 beside the new ones, and no app
   has to be updated at the moment of release. The clean-up removes them.
 - CATALOG_DATA_DISCUSSION revision 2 still stands; its key becomes `(source, listing_id)`, text.
+
+## Round 11 (2026-12-19): what the shipping labels carry (MQ8, partly)
+
+### Facts received (maintainer)
+
+Shipping labels use only **QR and Code 128**:
+
+| Label | Codes | What they hold |
+|---|---|---|
+| Shopee instant / same day | QR + Code 128 | both the order SN |
+| Shopee regular | QR + two Code 128 | one Code 128 the SN; the other Code 128 and the QR the courier's tracking number |
+| TikTok Shop / Tokopedia regular | QR + Code 128 | both the **courier's tracking number**; no order id at all |
+| TikTok Shop / Tokopedia instant / same day | unknown | |
+
+### Decisions
+
+| Ref | Decision | Status |
+|---|---|---|
+| MQ8 | Regular labels: answered above. Instant / same-day TikTok Shop and Tokopedia labels stay open (device day 3) | ⚠️ |
+| T18.11 | Built now ("fixed in this session"): a claim also accepts a stored package's tracking number and answers the order it claimed; the app drops its YYMMDD check | ✅ |
+
+### Consequences
+
+- A TikTok Shop / Tokopedia regular label could not be claimed by a scan before this: the app
+  sent only values starting with six digits, the server claimed by order number only.
+- Any code on any known label now claims its order, once the sync has stored the tracking
+  number (a fresh label may need the app's one sync-and-retry).
+- The barcode rules as configuration stay in the backlog: no label needs a rule so far.
+

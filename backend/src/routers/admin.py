@@ -9,7 +9,7 @@ from .bom import bom_router
 from .admin_shopee import shopee_config_router, shopee_connection_router
 from .admin_tiktok import tiktok_connection_router
 from .admin_tasks import tasks_router
-from .admin_orders import new_router as new_orders_router, old_orders_router, orders_router
+from .admin_orders import new_router as new_orders_router, orders_router
 from .admin_dev import dev_router
 from .admin_imports import imports_router
 from .admin_labels import labels_router
@@ -68,7 +68,6 @@ router.include_router(admin_items_router)
 router.include_router(order_issues_router)
 router.include_router(tasks_router)
 router.include_router(orders_router)
-router.include_router(old_orders_router)
 router.include_router(new_orders_router)
 
 
@@ -633,14 +632,6 @@ def get_unrecorded_parts(
     )
 
 
-@router.get(
-    "/history/shopee/orders",
-    response_model=List[ShopeeOrderResponse],
-    summary="Get completed order history",
-    description="Old name of `/admin/history/orders` (T18.3).",
-    responses={403: {"description": "Admin scope required"}},
-    deprecated=True,
-)
 @router.get(
     "/history/orders",
     response_model=List[ShopeeOrderResponse],

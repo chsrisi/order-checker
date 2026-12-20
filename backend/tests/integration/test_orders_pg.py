@@ -53,7 +53,10 @@ def test_claim_owned_or_done_order_is_rejected(pg_session_factory):
         db.commit()
     with pytest.raises(ValueError, match="another operator") as held:
         queries.acquire_order("260101OWNED", "alice")
-    assert (held.value.code, held.value.params) == ("order_claimed_by_other", {"owner": "bob"})
+    assert (held.value.code, held.value.params) == (
+        "order_claimed_by_other",
+        {"owner": "bob", "order_sn": "260101OWNED"},
+    )
     with pytest.raises(ValueError, match="already completed"):
         queries.acquire_order("260101DONE", "alice")
     assert _owner(pg_session_factory, "260101OWNED") == "bob"
@@ -109,3 +112,46 @@ async def test_http_orders_are_scoped_to_the_operator(pg_session_factory, monkey
     admin = await shopee_service.sync_shopee_orders(False, "boss", "admin")
     assert [o.order_sn for o in alice] == ["260101ALICE"]
     assert {o.order_sn for o in admin} == {"260101ALICE", "260101BOB", "260101FREE"}
+
+
+def test_a_tracking_number_names_its_order(pg_session_factory):
+    """2026-12-19: a TikTok Shop / Tokopedia regular label holds only the courier's tracking
+    number. An open order wins over a done one; the same number on two open orders names none."""
+    with pg_session_factory() as db:
+        add_order(db, "579000000000000001", tracking="JX111")
+        add_order(db, "579000000000000002", tracking="JX222", done=True)
+        add_order(db, "579000000000000003", tracking="JX222")
+        add_order(db, "579000000000000004", tracking="JX333")
+        add_order(db, "579000000000000005", tracking="JX333")
+        add_order(db, "579000000000000006", tracking="JX444", done=True)
+        db.commit()
+    assert queries.order_for_tracking("JX111") == "579000000000000001"
+    assert queries.order_for_tracking("JX222") == "579000000000000003"
+    assert queries.order_for_tracking("JX333") is None
+    assert queries.order_for_tracking("JX444") == "579000000000000006"  # its claim says "completed"
+    assert queries.order_for_tracking("JX999") is None
+    assert queries.order_for_tracking("jx111") is None  # exact, as scanned
+
+
+async def test_a_claim_by_tracking_number_claims_the_order_and_names_it(pg_session_factory):
+    from unittest.mock import AsyncMock
+
+    import pytest
+
+    from src.exceptions import DomainException
+    from src.services import shopee_service
+
+    with pg_session_factory() as db:
+        add_user(db, "alice")
+        add_user(db, "bob")
+        add_order(db, "579000000000000001", tracking="JX111")
+        add_order(db, "579000000000000002", tracking="JX222", owner="bob")
+        db.commit()
+    shopee_service.conn_mgr.send_to_user = AsyncMock()
+    shopee_service.conn_mgr.broadcast = AsyncMock()
+    assert await shopee_service.acquire_order("JX111", "alice") == "579000000000000001"
+    assert _owner(pg_session_factory, "579000000000000001") == "alice"
+    with pytest.raises(DomainException) as held:
+        await shopee_service.acquire_order("JX222", "alice")
+    assert held.value.code == "order_claimed_by_other"
+    assert held.value.params == {"owner": "bob", "order_sn": "579000000000000002"}
