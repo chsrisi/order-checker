@@ -108,7 +108,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T23.3 | built, acceptance open | `CameraStrip` / `CameraSheet` over a swappable `CameraHost` (CameraX surface, permission); `ScanField` takes `input` (`LocalScanInput`) and `camera: CameraPresentation`, camera reads go through its gate as `ScanEnding.CAMERA`; 20 s idle pause, keyboard fold, stops under a tray, a dialog or when not resumed; flash, haptic, beep (`camera_beep`); permission ask and denied state; 12 Robolectric tests (2026-12-19). Release APK 6.29 MB. On `oc_phone`: permission ask, live strip, 20 s pause, fold with the keyboard and back after Back checked (2026-12-19). | Reading codes on the phone: the AVD's virtual camera repeats one frame timestamp, so CameraX analyses only its first frame (TESTING.md). The sheet seen on `oc_phone` (Picking, Finder) with T23.4 (2026-12-20). The phone install for reading: 2026-12-20, on the maintainer's check. |
 | T23.4 | built, acceptance open | `SHEET` on Picking (3 fields) and the Finder, the strip elsewhere; Tasks pick places `ScanFieldStrip` above its SKU and quantity row (`stripHere = false`); hidden settings *Input: Scanner / Kamera* and *Bunyi saat kamera membaca* in the scanner test; the app frame pads for the keyboard (`appFrame()`, edge-to-edge Android 15); `ScanPrefsTest`, `CameraScreensTest` (keyboard inset, placed strip, settings); docs (UX §1.2, TESTING, CLAUDE.md, SYSTEM_REFERENCE §12.6) (2026-12-20). Checked on `oc_phone` (every scanning screen, the sheet, the fold with *Simpan scan* above the keyboard, the settings) and on the MT67 AVD on the scanner input (unchanged). | The keyboard rule on Android 15 itself (the AVDs are API 30): on the phone, T23.6. |
 | T23.5 | built, acceptance open | A camera button in the enrollment field on a device with a camera (`FEATURE_CAMERA_ANY`), the sheet with `check = isEnrollQr`; unit and Compose UI tests; OPERATIONS "Enrolling a device", UX §2.2 (2026-12-20). The sheet opens and closes on `oc_phone`. | Enrolling from the console's QR: the AVD can't decode (TESTING.md), so on the phone (T23.6). |
-| T23.6 | todo | — | Device day on the itel A6611L, after T23.3–T23.5 (its screen is 720×1612 at 320 dpi, delta round 4). |
+| T23.6 | todo | First findings (2026-12-20, the maintainer on the itel): QR reads; Code 128 didn't; too close the camera can't focus. P-317 revised (1920×1080, 2× zoom, focus on the aiming line, the scanner test's frame report); `DecoderImagesTest` frames a label at 1080 and 720 px. | Device day on the itel A6611L, after T23.3–T23.5 (its screen is 720×1612 at 320 dpi, delta round 4). |
 
 ---
 
@@ -138,9 +138,14 @@ Planning defaults:
   to change later.
 - **P-316** ABIs: the release APK carries `arm64-v8a` and `armeabi-v7a` (`abiFilters`); the
   debug build adds `x86_64` for the AVDs. T23.2's report gives the APK size before and after.
-- **P-317** Analysis: CameraX `ImageAnalysis` at about 1280×720, `STRATEGY_KEEP_ONLY_LATEST`,
-  the Y plane passed as luminance, decoding on one background executor (low-end chip, delta
-  round 1). The **aiming line** (delta Q8) is the horizontal centre line of what the preview
+- **P-317** Analysis: CameraX `ImageAnalysis` at about 1920×1080 (was 1280×720 until the
+  2026-12-20 finding below), `STRATEGY_KEEP_ONLY_LATEST`, the Y plane passed as luminance,
+  decoding on one background executor (low-end chip, delta round 1). The camera zooms 2× and
+  focuses on the aiming line when it starts and on a tap. *Finding on the itel (2026-12-20):*
+  QR read, Code 128 didn't, and the camera can't focus with the label too close. At 720 px across
+  a tracking Code 128 (about 2 px per bar needed) had to fill most of the frame, closer than the
+  camera focuses; 1080 px and the 2× zoom let it be held about 3× farther. The hidden scanner test
+  shows each frame's report and offers 1×/1.5×/2×/3× to tune this on the device. The **aiming line** (delta Q8) is the horizontal centre line of what the preview
   shows: a code counts only if its box crosses it; of several, the one whose centre is nearest
   the preview's centre.
 - **P-318** Camera repeat rule (spec F2): a value isn't read again while it stays in view, nor

@@ -1406,9 +1406,17 @@ unchanged: its six-digit rule lets TikTok ids through, and the server decides by
   (`FEATURE_CAMERA_ANY`), whatever its scan input, the field has a camera button that opens
   `CameraSheet` with `check = isEnrollQr` (only `oc-enroll:1:<address>:<code>`); anything else
   keeps the sheet open with *Ini bukan kode pendaftaran*, the QR fills the field and enrolls.
-- **Decoding** (`scan/camera/`): CameraX `Preview` and `ImageAnalysis` (about 1280×720,
-  keep-only-latest, one background thread) in a `UseCaseGroup` whose `ViewPort` has the view's
-  shape, so the analysed crop is what the screen shows. `ZxingDecoder` (zxing-cpp, QR and
+- **Decoding** (`scan/camera/`): CameraX `Preview` and `ImageAnalysis` (about 1920×1080,
+  `ANALYSIS_LONG`/`ANALYSIS_SHORT`, keep-only-latest, one background thread) in a
+  `UseCaseGroup` whose `ViewPort` has the view's shape, so the analysed crop is what the screen
+  shows. The camera zooms to `CAMERA_ZOOM` (2×, within what it can do) and focuses and meters on
+  the aiming line for 3 s when it starts and on a tap of the picture, then goes back to its own
+  continuous focus. **Quirk:** reading depends on the camera's focus, so a label held too close
+  doesn't read; and a Code 128 needs about 2 px per bar, which at the old 720 px across meant
+  holding it closer than the camera focuses (QR read, Code 128 didn't). The zoom and 1080 px let
+  the label be held about 3× farther. The hidden scanner test, on the camera, offers a zoom
+  (1×/1.5×/2×/3×, through `LocalCameraDebug`) and shows each frame's `frameReport`: upright
+  size, decode time, zoom, every code found and whether it crosses the aiming line. `ZxingDecoder` (zxing-cpp, QR and
   Code 128) gives boxes as fractions of the upright crop. `chooseAimed` keeps the code crossing
   the middle line nearest the centre. `CameraRepeatRule` drops a value seen within 2 s, so a
   label held in view is read once.

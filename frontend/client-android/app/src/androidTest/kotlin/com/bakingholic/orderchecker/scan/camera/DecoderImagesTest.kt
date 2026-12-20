@@ -1,5 +1,6 @@
 package com.bakingholic.orderchecker.scan.camera
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,5 +41,22 @@ class DecoderImagesTest {
     fun theAimingLineTakesTheMiddleCodeOfAShopeeRegularLabel() {
         // The SN's Code 128 is in the middle; the tracking Code 128 and QR are above and below.
         assertEquals("251219ABCDEF12", chooseAimed(read("shopee_regular"))?.text)
+    }
+
+    /** [name] as the camera frames it: the label [fraction] of a frame [frameWidth] px across. */
+    private fun framed(name: String, frameWidth: Int, fraction: Float): Set<String> {
+        val label = assets.open("labels/$name.png").use { BitmapFactory.decodeStream(it) }
+        val w = (frameWidth * fraction).toInt()
+        val scaled = Bitmap.createScaledBitmap(label, w, label.height * w / label.width, true)
+        return decoder.decode(scaled).filter { it.format == CodeFormat.CODE_128 }.map { it.text }.toSet()
+    }
+
+    @Test
+    fun aWholeLabelInTheAnalysedFrameReadsItsCode128s() {
+        // P-317 (2026-12-20): the label held at 70 % of the frame, where the camera focuses.
+        // (Its top tracking Code 128 doesn't read even whole, see expected.tsv.)
+        assertTrue("251219ABCDEF12" in framed("shopee_regular", ANALYSIS_SHORT, 0.7f))
+        // At the old 720 px across the denser SN code doesn't read: the device-day finding.
+        assertTrue("251219ABCDEF12" !in framed("shopee_regular", 720, 0.7f))
     }
 }

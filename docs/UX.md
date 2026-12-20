@@ -71,6 +71,8 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   reads from the back camera, in one of two ways chosen per screen. A **strip** sits above the
   field, 30 % of the screen high (at least 160 dp), with a red aiming line, a torch and a pause
   button. Only a code under the line counts, and a label is read once while it stays in view.
+  The camera zooms 2×, so a label is held a little away, not up close: too close it can't focus
+  (the distance is checked on the phone, T23.6). A tap on the picture focuses on the line again.
   After 20 s without a read the camera stops and the strip shows its last frame with *Tap to
   scan*. It folds away while the keyboard is open and comes back when it closes (closing the keyboard
   ends typing on a camera device). It stops under a tray, a dialog, or when the
@@ -160,7 +162,8 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 - **Hidden settings** (hold the version label 5 s, PIN): server profile (addresses and Access
   token), check for an update, enroll by QR (with a camera button on a device that has a camera,
   T23.5: only the console's QR is taken), scanner test with the suffix, the scan input
-  (*Scanner* / *Kamera*) and, on the camera, *Bunyi saat kamera membaca*, *Peta gudang* switch,
+  (*Scanner* / *Kamera*) and, on the camera, *Bunyi saat kamera membaca*, a *Zoom* choice and a
+  line about each analysed frame (device tuning), *Peta gudang* switch,
   known workers.
 - **Updates:** a banner for an optional update, a blocking screen for a required one; the
   console's *Update now* shows Android's install prompt once no scan is queued.

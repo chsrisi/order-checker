@@ -99,4 +99,27 @@ class CameraCodesTest {
         assertEquals(ScanInputKind.CAMERA, ScanInputKind.parse("CAMERA"))
         assertEquals(ScanInputKind.WEDGE, ScanInputKind.parse("bluetooth"))
     }
+
+    @Test
+    fun theZoomStaysWithinWhatTheCameraCanDo() {
+        assertEquals(2f, cameraZoom(CAMERA_ZOOM, 1f, 8f))
+        assertEquals(1.6f, cameraZoom(CAMERA_ZOOM, 1f, 1.6f)) // a camera that zooms less
+        assertEquals(1f, cameraZoom(CAMERA_ZOOM, null, null)) // no zoom state yet
+    }
+
+    @Test
+    fun theAnalysedFrameIs1080AcrossUpright() {
+        // P-317 (2026-12-20): at 720 across a tracking Code 128 needed the phone closer than it focuses.
+        assertEquals(1080 to 1920, upright(ANALYSIS_LONG, ANALYSIS_SHORT, 90))
+    }
+
+    @Test
+    fun theFrameReportListsEveryCodeAndWhetherItIsOnTheLine() {
+        val report = frameReport(1080, 324, 41, 2f, listOf(code("TRACK", 0.1f, 0.3f), code("SN", 0.45f, 0.55f)))
+        assertEquals(
+            "1080×324 · 41 ms · 2.0×\nCODE_128 TRACK · 0.10–0.30 · off the line\nCODE_128 SN · 0.45–0.55 · on the line",
+            report,
+        )
+        assertEquals("720×200 · 5 ms · 1.0×\n—", frameReport(720, 200, 5, 1f, emptyList()))
+    }
 }

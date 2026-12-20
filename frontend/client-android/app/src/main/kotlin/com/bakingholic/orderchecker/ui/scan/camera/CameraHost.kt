@@ -5,11 +5,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.bakingholic.orderchecker.scan.ScanInputKind
+import com.bakingholic.orderchecker.scan.camera.CAMERA_ZOOM
 import com.bakingholic.orderchecker.scan.camera.SeenCode
 
 /**
@@ -66,6 +69,18 @@ class CameraHost(
 }
 
 val LocalCameraHost = staticCompositionLocalOf { CameraHost.Real }
+
+/**
+ * The hidden scanner test's camera readout (P-317): while provided, the camera uses [zoom] and
+ * writes [report] (`frameReport`) for each analysed frame. Elsewhere it is null.
+ */
+@Stable
+class CameraDebug {
+    var zoom by mutableFloatStateOf(CAMERA_ZOOM)
+    var report by mutableStateOf<String?>(null)
+}
+
+val LocalCameraDebug = staticCompositionLocalOf<CameraDebug?> { null }
 
 /** This device's scan input (hidden settings or pushed from the console, P-324). */
 val LocalScanInput = compositionLocalOf { ScanInputKind.WEDGE }

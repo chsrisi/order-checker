@@ -79,6 +79,7 @@
     <string name="scanner_input_wedge">Scanner</string>
     <string name="scanner_input_camera">Kamera</string>
     <string name="scanner_camera_beep">Bunyi saat kamera membaca</string>
+    <string name="scanner_camera_zoom">Zoom:</string>
     <string name="workers_title">Pekerja di daftar login</string>
     <string name="workers_empty">Belum ada pekerja yang masuk di perangkat ini.</string>
     <string name="workers_hint">Nama yang dihapus muncul lagi saat pekerja itu masuk lagi.</string>

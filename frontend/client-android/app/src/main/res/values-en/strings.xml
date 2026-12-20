@@ -75,6 +75,7 @@
     <string name="scanner_input_wedge">Scanner</string>
     <string name="scanner_input_camera">Camera</string>
     <string name="scanner_camera_beep">Beep on a camera read</string>
+    <string name="scanner_camera_zoom">Zoom:</string>
     <string name="workers_title">Login picker workers</string>
     <string name="workers_empty">No workers have logged in on this device yet.</string>
     <string name="workers_hint">Removed names come back when that worker logs in again.</string>

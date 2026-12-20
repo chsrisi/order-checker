@@ -15,6 +15,9 @@ internal class FakeCamera {
     var asked = 0
     var run: CameraRun? = null
 
+    /** The scanner test's readout as the surface sees it (null on every other screen). */
+    var debug: CameraDebug? = null
+
     val permission = object : CameraPermission {
         override val access: CameraAccess get() = this@FakeCamera.access
         override fun ask() {
@@ -26,6 +29,7 @@ internal class FakeCamera {
     val host = CameraHost(
         surface = { run, modifier ->
             this.run = run
+            debug = LocalCameraDebug.current
             Box(modifier.testTag(if (run.running) "fake_camera_running" else "fake_camera_stopped"))
         },
         permission = { permission },

@@ -54,3 +54,40 @@ class CameraRepeatRule(
     /** Forgets every value, so the next frame reads again (a sheet opened anew, a resume). */
     fun reset() = lastSeen.clear()
 }
+
+/**
+ * The analysed frame's size (P-317, raised from 1280×720 on 2026-12-20): upright on a phone the
+ * frame is [ANALYSIS_SHORT] px across. A tracking number's Code 128 needs about 2 px per bar, so
+ * at 720 px across it had to fill most of the frame, closer than the itel's camera focuses; QR
+ * read and Code 128 didn't.
+ */
+const val ANALYSIS_LONG = 1920
+const val ANALYSIS_SHORT = 1080
+
+/**
+ * The camera's zoom (P-317): the ISP crops the sensor, so 2× doubles the pixels on each bar and
+ * the label can be held twice as far, where the camera focuses. The hidden scanner test can try
+ * other values on the device.
+ */
+const val CAMERA_ZOOM = 2f
+
+/** [target] within what the camera can do; 1× when it reports nothing. */
+fun cameraZoom(target: Float, min: Float?, max: Float?): Float =
+    if (min == null || max == null || max < min) 1f else target.coerceIn(min, max)
+
+/**
+ * The hidden scanner test's line about one analysed frame: its upright size, the decode time,
+ * the zoom, then every code found, its vertical span and whether it crosses the aiming line (a
+ * code found but not under the line isn't read).
+ */
+fun frameReport(width: Int, height: Int, decodeMs: Long, zoom: Float, codes: List<SeenCode>, lineY: Float = 0.5f): String =
+    buildString {
+        append("${width}×$height · $decodeMs ms · ${"%.1f".format(java.util.Locale.ROOT, zoom)}×")
+        if (codes.isEmpty()) append("\n—")
+        codes.forEach {
+            val onLine = it.box.top <= lineY && lineY <= it.box.bottom
+            append("\n${it.format.name} ${it.text} · ")
+            append("%.2f–%.2f".format(java.util.Locale.ROOT, it.box.top, it.box.bottom))
+            append(if (onLine) " · on the line" else " · off the line")
+        }
+    }

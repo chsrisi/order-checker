@@ -38,6 +38,9 @@ import com.bakingholic.orderchecker.ui.scan.ScanField
 import com.bakingholic.orderchecker.ui.scan.ScanFieldState
 import com.bakingholic.orderchecker.ui.scan.ScanFieldStrip
 import com.bakingholic.orderchecker.ui.scan.ScannerTest
+import androidx.compose.ui.test.assertTextEquals
+import com.bakingholic.orderchecker.scan.camera.CAMERA_ZOOM
+import com.bakingholic.orderchecker.ui.scan.rememberScanFieldState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -81,6 +84,35 @@ class CameraScreensTest {
         compose.runOnIdle { assertEquals(false, beep) }
         compose.onNodeWithTag("scan_input_WEDGE").performClick()
         assertTrue(!exists("camera_beep") && !exists("camera_strip"))
+    }
+
+    @Test
+    fun `the scanner test gives the camera its zoom and shows each frame's report`() {
+        var input by mutableStateOf(ScanInputKind.CAMERA)
+        compose.setContent {
+            CompositionLocalProvider(LocalCameraHost provides camera.host) {
+                ScannerTest(ScanSuffix.ENTER, {}, input, { input = it })
+            }
+        }
+        compose.runOnIdle { assertEquals(CAMERA_ZOOM, camera.debug!!.zoom) }
+        compose.onNodeWithTag("camera_zoom_1.5").performClick()
+        compose.runOnIdle {
+            assertEquals(1.5f, camera.debug!!.zoom)
+            camera.debug!!.report = "1080×324 · 40 ms · 1.5×"
+        }
+        compose.onNodeWithTag("camera_report").assertTextEquals("1080×324 · 40 ms · 1.5×")
+        input = ScanInputKind.WEDGE
+        compose.runOnIdle { assertTrue(!exists("camera_zoom_2.0") && !exists("camera_report")) }
+    }
+
+    @Test
+    fun `a strip on a working screen has no readout`() {
+        compose.setContent {
+            CompositionLocalProvider(LocalCameraHost provides camera.host) {
+                ScanField(rememberScanFieldState(), ScanSuffix.ENTER, label = "SKU", input = ScanInputKind.CAMERA, onScan = {})
+            }
+        }
+        compose.runOnIdle { assertEquals(null, camera.debug) }
     }
 
     // T23.4: Tasks places the strip above its SKU and quantity row (P-320)
