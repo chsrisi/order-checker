@@ -33,7 +33,7 @@ async function copyIp() {
           {{ t('settings.ipRefused', { since: formatShort(ip.status?.undeclared_since) }) }}
         </NTag>
         <NTag v-else-if="ip.status?.ip" type="success" size="small" round>{{ t('settings.ipAccepted') }}</NTag>
-        <NText depth="3" style="font-size: calc(12px * var(--oc-scale, 1))">
+        <NText depth="3" style="font-size: var(--oc-font-small)">
           {{ t('settings.ipNote') }}
         </NText>
       </div>

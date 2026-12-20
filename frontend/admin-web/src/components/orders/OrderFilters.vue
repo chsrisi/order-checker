@@ -77,13 +77,13 @@ const board = useOrdersBoard()
 }
 .switch {
   display: inline-flex;
-  gap: 6px;
+  gap: calc(6px * var(--oc-scale, 1));
   align-items: center;
-  font-size: var(--oc-font-note, 13px);
+  font-size: var(--oc-font-note);
   cursor: pointer;
 }
 .count {
   margin-left: auto;
-  font-size: var(--oc-font-note, 13px);
+  font-size: var(--oc-font-note);
 }
 </style>

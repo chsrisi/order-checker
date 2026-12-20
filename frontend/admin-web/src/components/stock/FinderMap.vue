@@ -92,36 +92,36 @@ const summary = computed(() => {
 
 <style scoped>
 .finder-map {
-  border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
-  margin-top: 8px;
+  border-top: 1px solid var(--oc-line);
+  margin-top: calc(8px * var(--oc-scale, 1));
 }
 .head {
   all: unset;
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   width: 100%;
-  min-height: 36px;
-  padding: 0 4px;
+  min-height: calc(36px * var(--oc-scale, 1));
+  padding: 0 calc(4px * var(--oc-scale, 1));
   cursor: pointer;
 }
 .head:focus-visible {
   outline: 2px solid currentColor;
 }
 .caret {
-  width: 12px;
+  width: calc(12px * var(--oc-scale, 1));
 }
 .body {
-  padding-bottom: 8px;
+  padding-bottom: calc(8px * var(--oc-scale, 1));
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: calc(6px * var(--oc-scale, 1));
 }
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: calc(6px * var(--oc-scale, 1));
   align-items: center;
 }
 .mobile .body :deep(svg) {
@@ -140,7 +140,7 @@ const summary = computed(() => {
 .fill .body {
   flex: 1;
   min-height: 0;
-  padding-bottom: 4px;
+  padding-bottom: calc(4px * var(--oc-scale, 1));
 }
 .fill .body .floor {
   flex: 1;

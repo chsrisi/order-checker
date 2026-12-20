@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from src import layout_data
-from src.layout_data import LayoutError
+from src.domain import layout_data
+from src.domain.layout_data import LayoutError
 
 TOOLS = Path(__file__).resolve().parents[2] / "tools" / "warehouse-layout"
 

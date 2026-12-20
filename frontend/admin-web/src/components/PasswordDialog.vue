@@ -55,7 +55,7 @@ async function onSubmit() {
 </script>
 
 <template>
-  <NModal :show="show" preset="card" :title="title" style="width: min(420px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
+  <NModal :show="show" preset="card" :title="title" style="width: min(420px, calc(100vw - calc(32px * var(--oc-scale, 1))))" @update:show="emit('update:show', $event)">
     <NForm @submit.prevent="onSubmit">
       <NText v-if="note" depth="3" tag="p" style="margin: 0 0 calc(12px * var(--oc-scale, 1))">{{ note }}</NText>
       <NFormItem v-if="askUsername" :label="t('worker.username')" :validation-status="touched && nameError ? 'error' : undefined" :feedback="touched ? (nameError ?? '') : ''">

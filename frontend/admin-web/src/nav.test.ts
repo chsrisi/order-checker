@@ -6,7 +6,7 @@ describe('navigation', () => {
     expect(groups.map((g) => [g.label, g.pages.map((p) => p.label)])).toEqual([
       ['Administration', ['Overview', 'Workers', 'Devices', 'Settings']],
       ['Operations', ['Overview', 'Orders', 'Tasks']],
-      ['Warehouse', ['Overview', 'Stock & finder', 'Import']],
+      ['Warehouse', ['Overview', 'Stock & finder', 'Import', 'Labels']],
       ['CRM', ['Overview']],
       ['Dev', ['Accounts', 'Marketplaces', 'Logs', 'Audit log']],
     ])
@@ -50,7 +50,8 @@ describe('navigation', () => {
     const all = () => true
     expect(overviewPages('oc', all).map((p) => p.name)).toEqual(['orders', 'tasks'])
     expect(overviewPages('admin', all).map((p) => p.name)).toEqual(['workers', 'devices', 'settings'])
-    expect(overviewPages('wms', (p) => p !== 'warehouse.import').map((p) => p.name)).toEqual(['stock'])
+    expect(overviewPages('wms', (p) => p !== 'warehouse.import').map((p) => p.name)).toEqual(['stock', 'labels'])
+    expect(overviewPages('wms', (p) => p !== 'labels.print').map((p) => p.name)).toEqual(['stock', 'import'])
     expect(overviewPages('crm', all)).toEqual([])
   })
 })

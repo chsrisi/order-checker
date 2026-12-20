@@ -1,236 +1,39 @@
+"""The API and WebSocket schemas (Pydantic). A change here changes `openapi/*.json`;
+operator-facing ones are contract v2 (`tests/contracts/client_v2.json`): additive only."""
+
 from __future__ import annotations
+
 import re
-from enum import Enum as PyEnum
-from datetime import date, datetime, UTC
-from typing import List, Optional, Union, Annotated, Any, Literal
+from datetime import date, datetime
+from typing import List, Optional, Annotated, Any, Literal
 
-from sqlalchemy import (
-    JSON,
-    CheckConstraint,
-    Integer,
-    String,
-    DateTime,
-    ForeignKey,
-    ForeignKeyConstraint,
-    Boolean,
-    BigInteger,
-    Float,
-    Index,
-    UniqueConstraint,
-    text,
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator, Field
+
+from .common import (
+    ADDRESS_PATTERN,
+    CONFIG_VERSION_DESCRIPTION,
+    DEFAULT_LANGUAGE,
+    DEVICE_NONCE_PATTERN,
+    DEVICE_TOKEN_DESCRIPTION,
+    DeviceCommandKind,
+    LOCATION_MAX_LENGTH,
+    Language,
+    NONCE_PATTERN,
+    ORDER_SN_MAX_LENGTH,
+    SCAN_MAX_LENGTH,
+    SKU_MAX_LENGTH,
+    TAGS_MAX_ITEMS,
+    TAG_MAX_LENGTH,
+    TASK_LINES_MAX_ITEMS,
+    TASK_NOTE_MAX_LENGTH,
+    TASK_REASON_MAX_LENGTH,
+    TASK_REFERENCE_MAX_LENGTH,
+    TaskStatus,
+    TaskType,
+    UTCDateTime,
+    Username,
+    resolved_language,
 )
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import relationship, Mapped, mapped_column, DeclarativeBase
-from sqlalchemy.ext.associationproxy import association_proxy, AssociationProxy
-from pydantic import (
-    AfterValidator,
-    PlainSerializer,
-    WithJsonSchema,
-    BaseModel,
-    ConfigDict,
-    Discriminator,
-    Tag,
-    field_validator,
-    model_validator,
-    Field,
-)
-
-from .timezone import as_utc
-
-
-def _iso_utc_z(value: datetime) -> str:
-    return as_utc(value).isoformat().replace("+00:00", "Z")
-
-
-# F-M6 / T4.6: every API and WS datetime is UTC with a ``Z`` suffix, e.g.
-# ``2026-11-20T21:05:00.123456Z``, which Dart's DateTime.parse reads as UTC.
-UTCDateTime = Annotated[
-    datetime,
-    AfterValidator(as_utc),
-    PlainSerializer(_iso_utc_z, return_type=str, when_used="json"),
-    # keep the documented contract shape (string, date-time) for the serialized form
-    WithJsonSchema({"type": "string", "format": "date-time"}, mode="serialization"),
-]
-
-
-class Base(DeclarativeBase):
-    pass
-
-
-# Enums ----
-class WSMessageType(str, PyEnum):
-    OUTBOUNDS = "outbound_update"
-    USERS = "users_update"
-    ORDERS = "orders_update"  # also sent under its old name: conn_mgr.OLD_FRAME_NAMES
-    PICK_ITEM_ENTRIES = "pick_item_entries_update"
-    STOCKS = "stocks_update"
-    LOGIN_REQUESTS = "login_requests_update"
-    DEVICES = "devices_update"  # admins only (T8.4a)
-    TASKS = "tasks_update"  # v2 operator sockets and admins only, never v1 operators (T9.2)
-    SHOPEE_IP = "shopee_ip_update"  # admins only, on a change (T11.1)
-    DEVICE_COMMAND = "device_command"  # the device's own v2 sockets only (T8.4b)
-    ERROR = "error"
-
-
-class ShopeeOrderStatus(str, PyEnum):
-    UNPAID = "UNPAID"
-    READY_TO_SHIP = "READY_TO_SHIP"
-    PROCESSED = "PROCESSED"
-    SHIPPED = "SHIPPED"
-    TO_CONFIRM_RECEIVE = "TO_CONFIRM_RECEIVE"
-    COMPLETED = "COMPLETED"
-    RETRY_SHIP = "RETRY_SHIP"
-    IN_CANCEL = "IN_CANCEL"
-    CANCELLED = "CANCELLED"
-    TO_RETURN = "TO_RETURN"
-
-
-class ShopeeLogisticsStatus(str, PyEnum):
-    """Package `logistics_status` values of Shopee's `get_order_detail`.
-
-    Not used to validate: the column and `ODPackageList` stay plain strings, so a value
-    Shopee adds later is stored as it came. Spelling follows Shopee (`REQUEST_CANCELED`, one L).
-    """
-
-    NOT_START = "LOGISTICS_NOT_START"
-    PENDING_ARRANGE = "LOGISTICS_PENDING_ARRANGE"
-    READY = "LOGISTICS_READY"
-    REQUEST_CREATED = "LOGISTICS_REQUEST_CREATED"
-    PICKUP_DONE = "LOGISTICS_PICKUP_DONE"
-    DELIVERY_DONE = "LOGISTICS_DELIVERY_DONE"
-    INVALID = "LOGISTICS_INVALID"
-    REQUEST_CANCELED = "LOGISTICS_REQUEST_CANCELED"
-    PICKUP_FAILED = "LOGISTICS_PICKUP_FAILED"
-    PICKUP_RETRY = "LOGISTICS_PICKUP_RETRY"
-    DELIVERY_FAILED = "LOGISTICS_DELIVERY_FAILED"
-    LOST = "LOGISTICS_LOST"
-    COD_REJECTED = "LOGISTICS_COD_REJECTED"
-
-
-# A package in one of these states was replaced (a re-arranged shipment gets a new
-# `package_number`) or never will ship: it is not a parcel on the shelf (T16.1, P-259).
-DEAD_LOGISTICS_STATUSES = frozenset(
-    {
-        ShopeeLogisticsStatus.INVALID.value,
-        ShopeeLogisticsStatus.REQUEST_CANCELED.value,
-        "CANCELLED",  # a TikTok Shop package (findings F26)
-    }
-)
-
-
-# SQLAlchemy Models ----
-# auth
-# The worker's language (V2_LOCALIZATION_DELTA rounds 4-5). NULL in the column means the default.
-LANGUAGES = ("id", "en")
-DEFAULT_LANGUAGE = "id"
-Language = Literal["id", "en"]
-
-
-def resolved_language(value: Optional[str]) -> str:
-    """The language an account uses: its own, or the default when unset or unknown."""
-    return value if value in LANGUAGES else DEFAULT_LANGUAGE
-
-
-class User(Base):
-    __tablename__ = "users"
-    __table_args__ = (
-        CheckConstraint("language IS NULL OR language IN ('id', 'en')", name="ck_users_language"),
-        CheckConstraint("scope IN ('client', 'admin', 'dev')", name="ck_users_scope"),
-        {"schema": "auth"},
-    )
-    username: Mapped[str] = mapped_column(String, primary_key=True, index=True)
-    password_hash: Mapped[str] = mapped_column(String)
-    scope: Mapped[str] = mapped_column(String)  # the role; permissions in src/permissions.py
-    language: Mapped[Optional[str]] = mapped_column(String, nullable=True)
-
-    orders: Mapped[List["MarketplaceOrder"]] = relationship(
-        "MarketplaceOrder", back_populates="owner"
-    )
-    pies: Mapped[List["PickItemEntry"]] = relationship("PickItemEntry", back_populates="owner")
-    outbounds: Mapped[List["OutboundItem"]] = relationship("OutboundItem", back_populates="owner")
-
-
-class AuditLog(Base):
-    """Maintenance actions (T11.3, DEV_SCOPE_DELTA DQ13, P-51): who did what, with which inputs
-    (never a password, token or code), and how it ended. Written by the service functions, so
-    the console and the scripts (actor ``cli``) leave the same rows. Kept indefinitely."""
-
-    __tablename__ = "audit_log"
-    __table_args__ = {"schema": "auth"}
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC), index=True
-    )
-    actor: Mapped[str] = mapped_column(String)
-    action: Mapped[str] = mapped_column(String)
-    target: Mapped[Optional[str]] = mapped_column(String, nullable=True)
-    # JSONB on PostgreSQL (the migration); plain JSON where unit tests build the schema on SQLite.
-    inputs: Mapped[Optional[dict]] = mapped_column(
-        JSON().with_variant(JSONB, "postgresql"), nullable=True
-    )
-    ok: Mapped[bool] = mapped_column(Boolean)
-    result: Mapped[Optional[str]] = mapped_column(String, nullable=True)
-
-
-class AuthSession(Base):
-    """One login (V2_DELTA D3.2, IMPLEMENTATION_PLAN T6.2). Its id is the ``sid`` claim of every
-    access and refresh token issued for that login; rotation keeps it. A session is live while
-    ``revoked_at`` is NULL. Revoking (logout, password reset, admin "log out everywhere")
-    sets ``revoked_at`` and deletes its refresh tokens, so the next request with any of its
-    tokens gets 401. Rows are removed by the refresh-cleanup task once ``expires_at`` passed."""
-
-    __tablename__ = "sessions"
-    __table_args__ = {"schema": "auth"}
-    id: Mapped[str] = mapped_column(String, primary_key=True)
-    username: Mapped[str] = mapped_column(ForeignKey("auth.users.username"), index=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC)
-    )
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    ip_address: Mapped[Optional[str]] = mapped_column(String)
-    agent: Mapped[Optional[str]] = mapped_column(String)
-    # The v2 device this session registered from (T6.6); NULL for v1 apps and the admin.
-    device_id: Mapped[Optional[str]] = mapped_column(
-        ForeignKey("auth.devices.id", ondelete="SET NULL"), index=True
-    )
-
-
-DEVICE_STATUSES = ("pending", "active", "revoked")
-
-
-class Device(Base):
-    """A v2 operator device, identified by its Android Keystore public key (V2_SPEC §4A,
-    IMPLEMENTATION_PLAN T6.6). Registered as ``pending`` at the first login; approval,
-    revocation and the device credential (``token_hash``) come in step 8."""
-
-    __tablename__ = "devices"
-    __table_args__ = (
-        CheckConstraint("status IN ('pending', 'active', 'revoked')", name="ck_devices_status"),
-        {"schema": "auth"},
-    )
-    id: Mapped[str] = mapped_column(String, primary_key=True)
-    label: Mapped[Optional[str]] = mapped_column(String)
-    model: Mapped[Optional[str]] = mapped_column(String)
-    android_version: Mapped[Optional[str]] = mapped_column(String)
-    app_version_code: Mapped[Optional[int]] = mapped_column(Integer)
-    # Base64 DER SubjectPublicKeyInfo of the device's P-256 key.
-    public_key: Mapped[str] = mapped_column(String, unique=True)
-    status: Mapped[str] = mapped_column(String, default="pending")
-    token_hash: Mapped[Optional[str]] = mapped_column(String)
-    # Settings pushed to the app (T8.5, P-73): only the keys set for this device.
-    config: Mapped[Optional[dict]] = mapped_column(
-        JSON().with_variant(JSONB, "postgresql"), nullable=True
-    )
-    # The operator who last registered or used it. ("current_user" is reserved in SQL.)
-    current_username: Mapped[Optional[str]] = mapped_column(
-        ForeignKey("auth.users.username", ondelete="SET NULL")
-    )
-    enrolled_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC)
-    )
-    last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 class DeviceRegisterRequest(BaseModel):
@@ -270,24 +73,9 @@ class DeviceResponse(BaseModel):
     last_seen_at: Optional[UTCDateTime] = None
 
 
-DEVICE_TOKEN_DESCRIPTION = (
-    "Update token for `X-Device-Token` on `/v2/client/*` (T8.2). Only when the request said "
-    "`needs_token` and the device is `active`; shown once, the server keeps only its hash."
-)
-
-
-CONFIG_VERSION_DESCRIPTION = (
-    "Version of this device's config (T8.5, P-75). When it differs from the one the app "
-    "applied, fetch `GET /v2/device/config`."
-)
-
-
 class DeviceRegisterResponse(DeviceResponse):
     device_token: Optional[str] = Field(None, description=DEVICE_TOKEN_DESCRIPTION)
     config_version: Optional[str] = Field(None, description=CONFIG_VERSION_DESCRIPTION)
-
-
-ADDRESS_PATTERN = r"^https?://[^\s/?#]+(:[0-9]+)?/?$"
 
 
 class DeviceServerAddresses(BaseModel):
@@ -343,9 +131,6 @@ class DeviceConfigResponse(BaseModel):
     warehouse_map: Optional[bool] = None
 
 
-DEVICE_ASSIGN_MODES = ("direct", "preselect")
-
-
 class AdminDeviceAssignment(BaseModel):
     """A worker switch waiting for the device (T8.4a)."""
 
@@ -398,9 +183,6 @@ class AdminDeviceResponse(DeviceResponse):
         default_factory=list, description="Commands waiting for the device (T8.4b)."
     )
     last_command: Optional[AdminDeviceLastCommand] = None
-
-
-DeviceCommandKind = Literal["update_now", "refresh_config"]
 
 
 class DeviceCommand(BaseModel):
@@ -461,514 +243,6 @@ class AdminDeviceAssign(BaseModel):
     )
 
 
-class RefreshToken(Base):
-    __tablename__ = "refresh_tokens"
-    __table_args__ = {"schema": "auth"}
-    jti: Mapped[str] = mapped_column(String, primary_key=True, index=True)
-    username: Mapped[str] = mapped_column(ForeignKey("auth.users.username"))
-    session_id: Mapped[str] = mapped_column(
-        ForeignKey("auth.sessions.id", ondelete="CASCADE"), index=True
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC)
-    )
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    ip_address: Mapped[Optional[str]] = mapped_column(String)
-    agent: Mapped[Optional[str]] = mapped_column(String)
-
-
-# The marketplace connection an order or a listing comes from (P-286). A sync only ever touches
-# its own source's orders.
-SOURCE_SHOPEE = "shopee"
-# One TikTok Shop connection brings Tokopedia and TikTok Shop orders (IMPLEMENTATION_PLAN step 18).
-SOURCE_TIKTOK = "tiktok"
-
-
-# marketplace
-class MarketplaceOrder(Base):
-    __tablename__ = "orders"
-    __table_args__ = {"schema": "marketplace"}
-    # One number, one order, whatever the marketplace: a scan holds nothing else (P-286).
-    order_sn: Mapped[str] = mapped_column(String, index=True, primary_key=True)
-    source: Mapped[str] = mapped_column(String, default=SOURCE_SHOPEE)
-    # Where the buyer ordered, for people: shopee, tokopedia, tiktok_shop, ...
-    platform: Mapped[str] = mapped_column(String, default="shopee")
-    # The marketplace's own status, where ``status`` holds its Shopee equivalent.
-    marketplace_status: Mapped[Optional[str]] = mapped_column(String)
-    delivery_option: Mapped[Optional[str]] = mapped_column(String)
-    split_up: Mapped[bool] = mapped_column(Boolean)
-    ship_by: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    owner_user: Mapped[Optional[str]] = mapped_column(ForeignKey("auth.users.username"))
-    status: Mapped[str] = mapped_column(String)
-    shipping_carrier: Mapped[Optional[str]] = mapped_column(String, nullable=True)
-    done: Mapped[bool] = mapped_column(Boolean, default=False)
-    done_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    # Order times (T19.3, P-290; src/services/order_times.py): the marketplace's, our first
-    # sight, and when the order became processable (set once).
-    marketplace_created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    paid_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    first_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    ready_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-
-    owner: Mapped[Optional["User"]] = relationship("User", back_populates="orders")
-    # Sorted, so "the first line" is the same on every read (BOM_RESOLUTION_TEST_REVIEW Q7).
-    item_list: Mapped[List["MarketplaceOrderLine"]] = relationship(
-        "MarketplaceOrderLine", back_populates="order", order_by="MarketplaceOrderLine.id"
-    )
-    recipient_address: Mapped["MarketplaceRecipient"] = relationship(
-        "MarketplaceRecipient", back_populates="order"
-    )
-    # One row per package; split orders have several (T4.5).
-    info: Mapped[List["MarketplacePackage"]] = relationship(
-        "MarketplacePackage", back_populates="order", order_by="MarketplacePackage.id"
-    )
-    pies: Mapped[List["PickItemEntry"]] = relationship("PickItemEntry", back_populates="order")
-
-
-class MarketplacePackage(Base):
-    __tablename__ = "packages"
-    __table_args__ = (
-        UniqueConstraint("order_sn", "package_number", name="uq_packages_order_sn_package_number"),
-        {"schema": "marketplace"},
-    )
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    order_sn: Mapped[str] = mapped_column(ForeignKey("marketplace.orders.order_sn"))
-    package_number: Mapped[Optional[str]] = mapped_column(String)
-    logistics_status: Mapped[Optional[str]] = mapped_column(String)
-    tracking_number: Mapped[Optional[str]] = mapped_column(String, index=True)
-    pickup_code: Mapped[Optional[str]] = mapped_column(String)
-    note: Mapped[Optional[str]] = mapped_column(String)
-    # Set when Shopee stops returning this package (a re-arranged shipment gets a new number);
-    # the row is kept as history (T16.2, P-257). Cleared if the package returns.
-    superseded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-
-    order: Mapped["MarketplaceOrder"] = relationship("MarketplaceOrder", back_populates="info")
-
-    @property
-    def live(self) -> bool:
-        """A parcel to pack: Shopee still returns it and it is not replaced or cancelled
-        (T16.4, P-259). A real split is two or more live packages; `split_up` says nothing."""
-        return self.superseded_at is None and self.logistics_status not in DEAD_LOGISTICS_STATUSES
-
-
-class MarketplaceRecipient(Base):
-    __tablename__ = "recipients"
-    __table_args__ = {"schema": "marketplace"}
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    order_sn: Mapped[str] = mapped_column(ForeignKey("marketplace.orders.order_sn"))
-    name: Mapped[Optional[str]] = mapped_column(String)
-    city: Mapped[Optional[str]] = mapped_column(String)
-
-    order: Mapped["MarketplaceOrder"] = relationship(
-        "MarketplaceOrder", back_populates="recipient_address"
-    )
-
-
-class MarketplaceOrderLine(Base):
-    __tablename__ = "order_lines"
-    __table_args__ = {"schema": "marketplace"}
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    order_sn: Mapped[str] = mapped_column(ForeignKey("marketplace.orders.order_sn"))
-    # Ids the marketplace issued are text (P-285). No variant: model_id is NULL.
-    item_id: Mapped[Optional[str]] = mapped_column(String)
-    item_name: Mapped[Optional[str]] = mapped_column(String)
-    item_sku: Mapped[Optional[str]] = mapped_column(String)
-    model_id: Mapped[Optional[str]] = mapped_column(String)
-    model_name: Mapped[Optional[str]] = mapped_column(String)
-    model_sku: Mapped[Optional[str]] = mapped_column(String)
-    model_quantity_purchased: Mapped[Optional[int]] = mapped_column(Integer)
-    image_url: Mapped[Optional[str]] = mapped_column(String)
-
-    order: Mapped["MarketplaceOrder"] = relationship("MarketplaceOrder", back_populates="item_list")
-
-
-class MarketplaceOrderIssue(Base):
-    """Something a sync could not handle for one order (IMPLEMENTATION_PLAN T18.5, P-279).
-
-    One row per order and reason; seen again, it is reopened rather than duplicated. Never
-    buyer data: ``detail`` holds a status, a field name or the like."""
-
-    __tablename__ = "order_issues"
-    __table_args__ = (
-        UniqueConstraint("source", "order_id", "reason", name="uq_order_issues_order_reason"),
-        {"schema": "marketplace"},
-    )
-    id: Mapped[int] = mapped_column(primary_key=True)
-    source: Mapped[str] = mapped_column(String)
-    # Not a foreign key: the order may never have been stored (no deadline, say).
-    order_id: Mapped[str] = mapped_column(String)
-    reason: Mapped[str] = mapped_column(String)
-    detail: Mapped[Optional[str]] = mapped_column(String)
-    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), index=True)
-
-
-# orders
-class OutboundItem(Base):
-    __tablename__ = "outbound_items"
-    __table_args__ = {"schema": "orders"}
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    content: Mapped[str] = mapped_column(String, index=True)  # The scanned text
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC)
-    )
-    owner_user: Mapped[str] = mapped_column(ForeignKey("auth.users.username"))
-    closed: Mapped[bool] = mapped_column(Boolean, default=False)
-    closed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-
-    owner: Mapped["User"] = relationship("User", back_populates="outbounds")
-    tags_rel: Mapped[List["OutboundTag"]] = relationship(
-        "OutboundTag",
-        back_populates="outbound",
-        cascade="all, delete-orphan",
-        lazy="joined",
-    )
-    tags: AssociationProxy[List[str]] = association_proxy(
-        "tags_rel", "content", creator=lambda c: OutboundTag(content=c)
-    )
-
-
-class OutboundTag(Base):
-    __tablename__ = "tags"
-    __table_args__ = {"schema": "orders"}
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    outbound_id: Mapped[int] = mapped_column(
-        ForeignKey("orders.outbound_items.id", ondelete="CASCADE"), index=True
-    )
-    content: Mapped[str] = mapped_column(String, index=True)
-
-    outbound: Mapped["OutboundItem"] = relationship("OutboundItem", back_populates="tags_rel")
-
-
-class PickItemEntry(Base):
-    """A picked quantity of one SKU: of an order (``order_sn``, one line per order and SKU) or of
-    a task line (``task_line_id``, V2_TASKS_DELTA T2; never in an order payload), never both or
-    neither (T21.3: v1's pool of unassigned picks is gone). Only a task pick can lose its owner
-    (a deleted worker, P-32): the task owns its picks (T12)."""
-
-    __tablename__ = "pick_item_entries"
-    __table_args__ = (
-        CheckConstraint(
-            "owner_user IS NOT NULL OR task_line_id IS NOT NULL",
-            name="ck_pick_item_entries_owner",
-        ),
-        CheckConstraint(
-            "(order_sn IS NULL) <> (task_line_id IS NULL)",
-            name="ck_pick_item_entries_target",
-        ),
-        Index(
-            "uq_pick_item_entries_order_sku",
-            "order_sn",
-            "sku",
-            unique=True,
-            postgresql_where=text("order_sn IS NOT NULL"),
-            sqlite_where=text("order_sn IS NOT NULL"),
-        ),
-        {"schema": "orders"},
-    )
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    sku: Mapped[str] = mapped_column(String, index=True)
-    qty: Mapped[int] = mapped_column(Integer)
-    order_sn: Mapped[Optional[str]] = mapped_column(
-        ForeignKey("marketplace.orders.order_sn"), nullable=True
-    )
-    timestamp: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC)
-    )
-    # NULL only on a task pick whose worker was deleted (ck_pick_item_entries_owner).
-    owner_user: Mapped[Optional[str]] = mapped_column(
-        ForeignKey("auth.users.username"), nullable=True
-    )
-    task_line_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("orders.task_lines.id"), nullable=True, index=True
-    )
-
-    owner: Mapped[Optional["User"]] = relationship("User", back_populates="pies")
-    order: Mapped[Optional["MarketplaceOrder"]] = relationship(
-        "MarketplaceOrder", back_populates="pies"
-    )
-    allocations: Mapped[List["PickStockAllocation"]] = relationship(
-        "PickStockAllocation",
-        back_populates="entry",
-        cascade="all, delete-orphan",
-        order_by="PickStockAllocation.id",
-    )
-
-
-class PickStockAllocation(Base):
-    """Where a pick entry's deducted stock came from (delta D4.3 rule 1): the restore source.
-
-    ``sum(qty)`` can be lower than the entry's ``qty`` when the pick found too little stock
-    (shortfall); only allocated quantity is ever restored."""
-
-    __tablename__ = "pick_stock_allocations"
-    __table_args__ = {"schema": "orders"}
-    id: Mapped[int] = mapped_column(primary_key=True)
-    pick_entry_id: Mapped[int] = mapped_column(
-        ForeignKey("orders.pick_item_entries.id", ondelete="CASCADE"), index=True
-    )
-    sku: Mapped[str] = mapped_column(String)
-    location: Mapped[Optional[str]] = mapped_column(String)
-    qty: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC)
-    )
-
-    entry: Mapped["PickItemEntry"] = relationship("PickItemEntry", back_populates="allocations")
-
-
-TASK_TYPES = ("count", "pick")
-TASK_STATUSES = ("open", "blocked", "done", "cancelled")
-TASK_LINE_KINDS = ("count", "entered", "leaf")
-
-
-class Task(Base):
-    """Work an admin hands to a worker (V2_TASKS_SPEC, IMPLEMENTATION_PLAN T9.1). It completes
-    implicitly: a count on its count, a pick task when every leaf is picked exactly.
-
-    ``assigned_to`` is set to NULL when the worker is deleted (P-32), so an open task shows as
-    unassigned; ``assigned_name`` keeps the name as text for history. ``in progress`` is
-    derived from the picks, never stored (P-31)."""
-
-    __tablename__ = "tasks"
-    __table_args__ = (
-        CheckConstraint("type IN ('count', 'pick')", name="ck_tasks_type"),
-        CheckConstraint(
-            "status IN ('open', 'blocked', 'done', 'cancelled')", name="ck_tasks_status"
-        ),
-        {"schema": "orders"},
-    )
-    id: Mapped[int] = mapped_column(primary_key=True)
-    type: Mapped[str] = mapped_column(String)
-    status: Mapped[str] = mapped_column(String, default="open", index=True)
-    assigned_to: Mapped[Optional[str]] = mapped_column(
-        ForeignKey("auth.users.username", ondelete="SET NULL"), nullable=True, index=True
-    )
-    assigned_name: Mapped[Optional[str]] = mapped_column(String)
-    created_by: Mapped[str] = mapped_column(String)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC)
-    )
-    note: Mapped[Optional[str]] = mapped_column(String)
-    reference: Mapped[Optional[str]] = mapped_column(String)
-    blocked_reason: Mapped[Optional[str]] = mapped_column(String)
-    closed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    closed_by: Mapped[Optional[str]] = mapped_column(String)
-
-    lines: Mapped[List["TaskLine"]] = relationship(
-        "TaskLine",
-        back_populates="task",
-        cascade="all, delete-orphan",
-        order_by="TaskLine.id",
-        lazy="selectin",
-    )
-
-
-class TaskLine(Base):
-    """One line of a task. ``count``: the SKU to count, and its bin in ``multi`` mode (P-29).
-    ``entered``: a pick line as the admin typed it (a bundle stays a bundle), for display.
-    ``leaf``: a SKU to pick after BOM expansion, one per SKU and task, snapshotted at creation
-    (P-28); task picks link to these."""
-
-    __tablename__ = "task_lines"
-    __table_args__ = (
-        CheckConstraint("kind IN ('count', 'entered', 'leaf')", name="ck_task_lines_kind"),
-        {"schema": "orders"},
-    )
-    id: Mapped[int] = mapped_column(primary_key=True)
-    task_id: Mapped[int] = mapped_column(
-        ForeignKey("orders.tasks.id", ondelete="CASCADE"), index=True
-    )
-    kind: Mapped[str] = mapped_column(String)
-    sku: Mapped[str] = mapped_column(String)
-    qty: Mapped[Optional[int]] = mapped_column(Integer)  # NULL on a count line
-    location: Mapped[Optional[str]] = mapped_column(String)
-    counted_qty: Mapped[Optional[int]] = mapped_column(Integer)
-
-    task: Mapped["Task"] = relationship("Task", back_populates="lines")
-
-
-# warehouse
-class WarehouseItem(Base):
-    __tablename__ = "items"
-    __table_args__ = {"schema": "warehouse"}
-    sku: Mapped[str] = mapped_column(String, primary_key=True, index=True)
-    item_name: Mapped[Optional[str]] = mapped_column(String, index=True)
-    uom: Mapped[Optional[str]] = mapped_column(String)
-    manufacturer: Mapped[Optional[str]] = mapped_column(String)
-    item_name_manufacturer: Mapped[Optional[str]] = mapped_column(String)
-    dimension_notes: Mapped[Optional[str]] = mapped_column(String)
-    sell_price: Mapped[Optional[float]] = mapped_column(Float)
-    manufacturer_price: Mapped[Optional[float]] = mapped_column(Float)
-    price_before_discount_tax: Mapped[Optional[float]] = mapped_column(Float)
-    jar_length: Mapped[Optional[float]] = mapped_column(Float)  # dim 1
-    jar_width: Mapped[Optional[float]] = mapped_column(Float)  # dim 1
-    jar_height: Mapped[Optional[float]] = mapped_column(Float)  # dim 1
-    box_length: Mapped[Optional[float]] = mapped_column(Float)
-    box_width: Mapped[Optional[float]] = mapped_column(Float)
-    box_height: Mapped[Optional[float]] = mapped_column(Float)
-    qty_per_box: Mapped[Optional[str]] = mapped_column(String)
-    qty_per_pack: Mapped[Optional[float]] = mapped_column(Float)
-    boxes_per_bundle: Mapped[Optional[float]] = mapped_column(Float)
-    whole_uom: Mapped[Optional[str]] = mapped_column(String)
-    whole_deno: Mapped[Optional[float]] = mapped_column(Float)
-    jar_group: Mapped[Optional[str]] = mapped_column(String)
-    moq: Mapped[Optional[float]] = mapped_column(Float)
-    price_list_name: Mapped[Optional[str]] = mapped_column(String)
-    item_group: Mapped[Optional[str]] = mapped_column(String)
-    sell_price_bh: Mapped[Optional[float]] = mapped_column(Float)
-    weight_per_pcs: Mapped[Optional[float]] = mapped_column(Float)
-    hide_in_price_list: Mapped[Optional[bool]] = mapped_column(Boolean)
-    sku_factory: Mapped[Optional[str]] = mapped_column(String)
-    is_parent: Mapped[Optional[bool]] = mapped_column(Boolean)
-    is_child: Mapped[Optional[bool]] = mapped_column(Boolean)
-    sell_price_tokped: Mapped[Optional[float]] = mapped_column(Float)
-    jar_type: Mapped[Optional[str]] = mapped_column(String)
-    jar_capacity_gr: Mapped[Optional[float]] = mapped_column(Float)
-    top_length: Mapped[Optional[float]] = mapped_column(Float)  # dim 2
-    top_width: Mapped[Optional[float]] = mapped_column(Float)  # dim 2
-    bottom_length: Mapped[Optional[float]] = mapped_column(Float)  # dim 2
-    bottom_width: Mapped[Optional[float]] = mapped_column(Float)  # dim 2
-    height: Mapped[Optional[float]] = mapped_column(Float)  # dim 2
-    sales_commission_percent: Mapped[Optional[float]] = mapped_column(Float)
-    salesman_base_kelp_order: Mapped[Optional[float]] = mapped_column(Float)
-    salesman_base_uom_order: Mapped[Optional[str]] = mapped_column(String)
-    salesman_base_price_list_intv: Mapped[Optional[float]] = mapped_column(Float)
-    salesman_whole_uom_order: Mapped[Optional[str]] = mapped_column(String)
-    salesman_group_barang: Mapped[Optional[str]] = mapped_column(String)
-    exclude_stock_control: Mapped[Optional[bool]] = mapped_column(Boolean)
-    note: Mapped[Optional[str]] = mapped_column(String)
-    update_date: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    created_date: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    volume_m3: Mapped[Optional[float]] = mapped_column(Float)
-    picture: Mapped[Optional[str]] = mapped_column(String)
-    lid_type: Mapped[Optional[str]] = mapped_column(String)
-    category: Mapped[Optional[str]] = mapped_column(String)
-    desc_label: Mapped[Optional[str]] = mapped_column(String)
-    supplier_barcode: Mapped[Optional[str]] = mapped_column(String)
-    item_value_intv: Mapped[Optional[float]] = mapped_column(Float)
-    item_value_target: Mapped[Optional[float]] = mapped_column(Float)
-    photo: Mapped[Optional[str]] = mapped_column(String)
-    weight_kg: Mapped[Optional[float]] = mapped_column(Float)
-
-    stocks: Mapped[List["Stock"]] = relationship("Stock", back_populates="item", lazy="selectin")
-
-    @property
-    def location(self) -> Optional[str]:
-        if self.stocks:
-            unique_locs = sorted(list({s.location for s in self.stocks if s.location}))
-            if unique_locs:
-                return ", ".join(unique_locs)
-        return None
-
-
-class Stock(Base):
-    # one (WarehouseItem) to many (Stock); at most one row per (sku, location), NULL included
-    __tablename__ = "stocks"
-    __table_args__ = (
-        Index(
-            "uq_stocks_sku_location",
-            "sku",
-            text("coalesce(location, '')"),
-            unique=True,
-        ),
-        {"schema": "warehouse"},
-    )
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    sku: Mapped[str] = mapped_column(ForeignKey("warehouse.items.sku"))
-    stock: Mapped[int] = mapped_column(Integer)
-    location: Mapped[Optional[str]] = mapped_column(String)
-
-    item: Mapped["WarehouseItem"] = relationship("WarehouseItem", back_populates="stocks")
-
-
-class StocksLog(Base):
-    """Stock audit trail. ``message`` is the legacy free-text form; rows written since T4.3
-    also carry the structured fields (``reason`` values: see queries/stocks.py REASONS)."""
-
-    __tablename__ = "stocks_log"
-    __table_args__ = {"schema": "warehouse"}
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    message: Mapped[str] = mapped_column(String)
-    timestamp: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC)
-    )
-    sku: Mapped[Optional[str]] = mapped_column(String, index=True)
-    location: Mapped[Optional[str]] = mapped_column(String)
-    delta: Mapped[Optional[int]] = mapped_column(Integer)
-    before: Mapped[Optional[int]] = mapped_column(Integer)
-    after: Mapped[Optional[int]] = mapped_column(Integer)
-    reason: Mapped[Optional[str]] = mapped_column(String)
-    actor: Mapped[Optional[str]] = mapped_column(String)
-    ref_type: Mapped[Optional[str]] = mapped_column(String)
-    ref_id: Mapped[Optional[str]] = mapped_column(String)
-
-
-class BOMHeader(Base):
-    __tablename__ = "bom_headers"
-    __table_args__ = {"schema": "warehouse"}
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    sku: Mapped[str] = mapped_column(String, ForeignKey("warehouse.items.sku"), unique=True)
-    quantity_standard: Mapped[Optional[int]] = mapped_column(Integer)
-    factor_f5: Mapped[Optional[float]] = mapped_column(Float)
-
-
-class BOMDetail(Base):
-    __tablename__ = "bom_details"
-    __table_args__ = {"schema": "warehouse"}
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    bom_header_id: Mapped[int] = mapped_column(Integer, ForeignKey("warehouse.bom_headers.id"))
-    component_sku: Mapped[str] = mapped_column(String, ForeignKey("warehouse.items.sku"))
-    quantity_standard: Mapped[int] = mapped_column(Integer)
-    is_not_primary_child: Mapped[Optional[bool]] = mapped_column(Boolean)
-
-
-class ListingBOM(Base):
-    """What one listing (a variant, or a listing without variants) sold on a marketplace is
-    made of. ``listing_id`` is the marketplace's own id, as text (P-285)."""
-
-    __tablename__ = "listing_boms"
-    __table_args__ = {"schema": "warehouse"}
-    source: Mapped[str] = mapped_column(String, primary_key=True, default=SOURCE_SHOPEE)
-    listing_id: Mapped[str] = mapped_column(String, primary_key=True)
-    item_name: Mapped[Optional[str]] = mapped_column(String)
-    model_name: Mapped[Optional[str]] = mapped_column(String)
-    quantity_standard: Mapped[Optional[int]] = mapped_column(Integer)
-    created_date: Mapped[Optional[datetime]] = mapped_column(DateTime)
-
-
-class ListingBOMPart(Base):
-    __tablename__ = "listing_bom_parts"
-    __table_args__ = (
-        ForeignKeyConstraint(
-            ["source", "listing_id"],
-            ["warehouse.listing_boms.source", "warehouse.listing_boms.listing_id"],
-            name="fk_listing_bom_parts_listing",
-        ),
-        {"schema": "warehouse"},
-    )
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    source: Mapped[str] = mapped_column(String, default=SOURCE_SHOPEE)
-    listing_id: Mapped[str] = mapped_column(String)
-    component_sku: Mapped[str] = mapped_column(String, ForeignKey("warehouse.items.sku"))
-    quantity_standard: Mapped[Optional[int]] = mapped_column(Integer)
-    is_not_primary_child: Mapped[Optional[bool]] = mapped_column(Boolean)
-    created_date: Mapped[Optional[datetime]] = mapped_column(DateTime)
-
-
-# Pydantic Models ----
-# Request size limits (IMPLEMENTATION_PLAN T2.14). They bound abusive input; real scanner
-# payloads (including multi-line QR content) stay far below them.
-SCAN_MAX_LENGTH = 1024
-ORDER_SN_MAX_LENGTH = 64
-LOCATION_MAX_LENGTH = 128
-TAG_MAX_LENGTH = 64
-TAGS_MAX_ITEMS = 16
-CLOSE_MAX_ITEMS = 10_000
-
-
 class OutboundCreate(BaseModel):
     content: str = Field(
         min_length=1,
@@ -1019,13 +293,6 @@ class UserAuth(BaseModel):
         if not re.match(r"^[a-zA-Z0-9_]+$", v):
             raise ValueError("Username can only contain alphanumeric characters, and underscores.")
         return v
-
-
-NONCE_PATTERN = r"^[A-Za-z0-9_-]{16,64}$"
-
-
-# Device state polls (T8.4a, P-25): the device's Unix time, a dash, then random characters.
-DEVICE_NONCE_PATTERN = r"^[0-9]{10}-[A-Za-z0-9_]{8,48}$"
 
 
 class DeviceStateRequest(BaseModel):
@@ -1503,7 +770,9 @@ class ImportIssue(BaseModel):
             "`unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, "
             "`bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs "
             "involved). Warnings: `duplicate_rows`, "
-            "`skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`."
+            "`skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`, "
+            "`console_owned_kept` (`SKU field: kept X, workbook Y` for fields edited in the "
+            "console, T22.4)."
         )
     )
     part: Optional[str] = Field(
@@ -1629,18 +898,6 @@ class PickItemEntryUnassign(BaseModel):
     order_sn: str = Field(min_length=1, max_length=ORDER_SN_MAX_LENGTH)
     sku: str = Field(min_length=1, max_length=SCAN_MAX_LENGTH)
     qty: int = Field(gt=0)
-
-
-# Tasks (IMPLEMENTATION_PLAN T9.2) ----
-TASK_NOTE_MAX_LENGTH = 500
-TASK_REFERENCE_MAX_LENGTH = 200
-TASK_REASON_MAX_LENGTH = 200
-TASK_LINES_MAX_ITEMS = 200
-SKU_MAX_LENGTH = 200
-
-Username = Annotated[str, Field(min_length=1, max_length=64)]
-TaskType = Literal["count", "pick"]
-TaskStatus = Literal["open", "blocked", "done", "cancelled"]
 
 
 class TaskCountCreate(BaseModel):
@@ -1836,7 +1093,18 @@ class AdminDayResponse(BaseModel):
 
     day: date
     outbound: int = Field(ge=0, description="Scans closed.")
-    orders_done: int = Field(ge=0, description="Completed orders with a scan of that day.")
+    orders_done: int = Field(
+        ge=0,
+        description="History orders of that day: completed by a close, or left (shipped, to "
+        "confirm, completed, to return) without one. The name is kept from when only completed "
+        "orders counted.",
+    )
+    orders_unscanned: int = Field(
+        0,
+        ge=0,
+        description="Of those, orders with no closed scan: on the day they were done, else on "
+        "their ship-by day.",
+    )
     tags: List[str] = Field(description="Distinct tags of the closed scans.")
 
 
@@ -2025,135 +1293,157 @@ class OrderReassignRequest(BaseModel):
     username: Username
 
 
-# Shopee Response Models ----
-class ILImageInfo(BaseModel):
-    image_url: str
+# ------------------------------------------------------------------------------
+# Labels (IMPLEMENTATION_PLAN T22.3; LABEL_PRINTING_DELTA)
+# ------------------------------------------------------------------------------
+from ..domain.labels.model import FIELDS as LABEL_FIELDS  # noqa: E402
+from ..domain.labels.model import LabelKind, LabelLayout, LabelStock, LabelType  # noqa: E402
 
-
-class ODItemList(BaseModel):
-    item_id: int
-    item_name: str
-    item_sku: str
-    model_id: Optional[int] = None
-    model_name: Optional[str] = None
-    model_sku: Optional[str] = None
-    model_quantity_purchased: int
-    image_info: ILImageInfo
-
-
-class ODRecipientAddress(BaseModel):
-    name: str
-    city: str
-
-
-class ODPackageList(BaseModel):
-    package_number: str
-    logistics_status: str
-    shipping_carrier: str
-
-
-class ShpOrderDetails(BaseModel):
-    order_sn: str
-    order_status: str
-    ship_by_date: datetime
-    note: Optional[str] = None
-    item_list: List[ODItemList]
-    package_list: List[ODPackageList]
-    split_up: bool
-    recipient_address: ODRecipientAddress
-    # Unix seconds (T19.3): create_time comes by default, pay_time when asked for; 0 or absent
-    # when there is none (COD has no pay_time).
-    create_time: Optional[int] = None
-    pay_time: Optional[int] = None
-
-
-class ShpOrderListItem(BaseModel):
-    order_sn: str
-    order_status: Optional[str] = None
-
-
-class ShpOrderList(BaseModel):
-    more: bool
-    next_cursor: Optional[str] = None
-    order_list: List[ShpOrderListItem]
-
-
-class MTNFailList(BaseModel):
-    package_number: str
-    fail_reason: str
-
-
-class MTNSuccessList(BaseModel):
-    package_number: str
-    tracking_number: str
-    pickup_code: Optional[str] = None
-
-
-class ShpMassTrackingNumber(BaseModel):
-    success_list: List[MTNSuccessList]
-    fail_list: List[MTNFailList]
-
-
-class OrderListT(BaseModel):
-    order_list: List[ShpOrderDetails]
-
-
-class ShopeeTokenResponse(BaseModel):
-    """Response model for /api/v2/auth/access_token/get"""
-
-    error: Optional[str] = None
-    message: Optional[str] = None
-    request_id: Optional[str] = None
-    access_token: Optional[str] = None
-    refresh_token: Optional[str] = None
-    expire_in: Optional[int] = None
-
-
-def get_payload(v: Any) -> str:
-    if isinstance(v, ShpOrderList):
-        return "ol"
-    if isinstance(v, ShpMassTrackingNumber):
-        return "mtn"
-    if isinstance(v, OrderListT):
-        return "olT"
-
-    if isinstance(v, BaseModel):
-        return v.__class__.__name__
-
-    if isinstance(v, dict):
-        if "order_list" in v and "more" in v:
-            return "ol"
-        if "success_list" in v and "fail_list" in v:
-            return "mtn"
-        if "order_list" in v:
-            return "olT"
-
-    raise TypeError(f"Unexpected payload type: {type(v)}")
-
-
-PayloadType = Annotated[
-    Union[
-        Annotated[ShpOrderList, Tag("ol")],
-        Annotated[ShpMassTrackingNumber, Tag("mtn")],
-        Annotated[OrderListT, Tag("olT")],
-    ],
-    Discriminator(get_payload),
+LabelValues = Annotated[
+    dict[str, Optional[str]],
+    Field(
+        default_factory=dict,
+        max_length=20,
+        description="Values typed on the page; they win over the item's (an empty one clears it).",
+    ),
 ]
 
 
-class ShopeeResponse(BaseModel):
-    error: Optional[str] = None
-    message: Optional[str] = None
-    request_id: str
-    response: Optional[PayloadType] = None
-    warning: Optional[str] = None
+class LabelItemEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sku: str = Field(min_length=1, max_length=64)
+    count: int = Field(1, ge=1, le=500, description="Labels of this item.")
+    values: LabelValues
 
 
-class ShopeeShopInfo(ShopeeResponse):
-    """GetShopInfo (`/api/v2/shop/get_shop_info`): its fields are top-level, not in `response`.
-    Only what Dev → Marketplaces shows is kept."""
+class LabelLocationEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    location: str = Field(min_length=1, max_length=80)
+    count: int = Field(1, ge=1, le=500)
+    values: LabelValues
 
-    shop_name: Optional[str] = None
-    region: Optional[str] = None
-    auth_time: Optional[int] = None
-    expire_time: Optional[int] = Field(None, description="When the authorization ends (epoch s).")
+
+class LabelJob(BaseModel):
+    """What to draw: the layout, the code's payload and the items or locations (T22.3)."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: LabelKind
+    layout: str = Field(min_length=1, max_length=40, description="A layout id of this kind.")
+    payload: Optional[str] = Field(
+        None,
+        max_length=80,
+        description="A preset name of the label type, or a payload format such as `{sku}`. "
+        "Default: the type's payload.",
+    )
+    items: List[LabelItemEntry] = Field(default_factory=list, max_length=200)
+    locations: List[LabelLocationEntry] = Field(default_factory=list, max_length=500)
+    layout_override: Optional[LabelLayout] = Field(
+        None, description="An edited copy of the layout, for this preview only (P-305)."
+    )
+    stock_override: Optional[LabelStock] = Field(
+        None,
+        description="An edited copy of the layout's stock (same id), for this job only; its "
+        "queue is ignored, printing always uses the configured one.",
+    )
+
+
+class LabelRenderRequest(LabelJob):
+    format: Literal["pdf", "zpl"]
+
+
+class LabelPrintRequest(LabelJob):
+    copies: int = Field(1, ge=1, le=50, description="Repeats the whole job.")
+
+
+class LabelResult(BaseModel):
+    subject: str = Field(description="The entry's SKU or location.")
+    warnings: List[str]
+    errors: List[str]
+
+
+class LabelPreviewResponse(BaseModel):
+    rows: List[str] = Field(description="One SVG per row of labels, true size in mm.")
+    row_w: float
+    label_w: float
+    label_h: float
+    columns: int
+    column_gap: float
+    left_offset: float
+    labels: int = Field(description="Labels in the job (rows x columns, blanks not counted).")
+    results: List[LabelResult] = Field(description="Per entry, in request order.")
+    payload: str = Field(description="The payload format used.")
+    ok: bool = Field(description="No entry has an error; only then can the job print.")
+
+
+class LabelPrintResponse(BaseModel):
+    mode: Literal["dry_run", "cups"]
+    job_id: str
+    labels: int
+
+
+class LabelConfigResponse(BaseModel):
+    types: List[LabelType]
+    layouts: List[LabelLayout]
+    stocks: List[LabelStock]
+    fields: dict[str, List[str]] = Field(description="The fields each label kind can show.")
+    printing: Literal["off", "dry_run", "cups"]
+
+
+class LabelLocation(BaseModel):
+    location: str
+    cluster: Optional[str] = None
+    skus: int = Field(description="SKUs stored there.")
+
+
+class LabelQueue(BaseModel):
+    stock: str
+    queue: str
+    state: Literal["idle", "printing", "disabled", "unknown"]
+    detail: str
+
+
+_ = LABEL_FIELDS  # re-exported for the router
+
+
+# ------------------------------------------------------------------------------
+# Item editing (IMPLEMENTATION_PLAN T22.4, P-312; LABEL_PRINTING_DELTA D20)
+# ------------------------------------------------------------------------------
+_ItemText = Annotated[Optional[str], Field(None, max_length=200)]
+
+
+class ItemEdit(BaseModel):
+    """Only the fields sent are saved (and become owned by the console); null clears one."""
+
+    model_config = ConfigDict(extra="forbid")
+    desc_label: _ItemText
+    item_name: _ItemText
+    uom: Annotated[Optional[str], Field(None, max_length=40)]
+    category: Annotated[Optional[str], Field(None, max_length=80)]
+    qty_per_pack: Optional[float] = Field(None, ge=0, le=1_000_000)
+    qty_per_box: Annotated[Optional[str], Field(None, max_length=40)]
+    whole_uom: Annotated[Optional[str], Field(None, max_length=40)]
+    whole_deno: Optional[float] = Field(None, ge=0, le=1_000_000)
+
+    @field_validator("desc_label", "item_name", "uom", "category", "qty_per_box", "whole_uom")
+    @classmethod
+    def _trimmed(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        v = " ".join(v.split())
+        return v or None
+
+
+class ItemDetail(BaseModel):
+    sku: str
+    desc_label: Optional[str] = None
+    item_name: Optional[str] = None
+    uom: Optional[str] = None
+    category: Optional[str] = None
+    qty_per_pack: Optional[float] = None
+    qty_per_box: Optional[str] = None
+    whole_uom: Optional[str] = None
+    whole_deno: Optional[float] = None
+    location: Optional[str] = None
+    console_fields: List[str] = Field(
+        description="Fields edited in the console; the workbook import keeps their values."
+    )

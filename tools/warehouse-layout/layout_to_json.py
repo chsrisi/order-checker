@@ -7,7 +7,7 @@ Usage (from this directory; openpyxl is a backend dependency):
     uv run --project ../../backend python layout_to_json.py Layout.xlsx warehouse-layout.json \
         --clusters cluster-locations.json [--plot plots/]
 
-Schema and rules: backend/src/layout_data.py (IMPLEMENTATION_PLAN T13.5, P-85, P-86;
+Schema and rules: backend/src/domain/layout_data.py (IMPLEMENTATION_PLAN T13.5, P-85, P-86;
 FINDER_MAP_SPEC §3). The bounded regions are clusters (racks and shelves); there are no rooms
 or walls. On each floor the largest unnamed region is the walkable floor.
 """
@@ -24,7 +24,7 @@ from pathlib import Path
 
 import openpyxl
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend" / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend" / "src" / "domain"))
 import layout_data  # noqa: E402
 
 EMU = 9525

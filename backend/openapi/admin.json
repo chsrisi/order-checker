@@ -110,9 +110,16 @@
             "type": "string"
           },
           "orders_done": {
-            "description": "Completed orders with a scan of that day.",
+            "description": "History orders of that day: completed by a close, or left (shipped, to confirm, completed, to return) without one. The name is kept from when only completed orders counted.",
             "minimum": 0.0,
             "title": "Orders Done",
+            "type": "integer"
+          },
+          "orders_unscanned": {
+            "default": 0,
+            "description": "Of those, orders with no closed scan: on the day they were done, else on their ship-by day.",
+            "minimum": 0.0,
+            "title": "Orders Unscanned",
             "type": "integer"
           },
           "outbound": {
@@ -1133,6 +1140,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           },
@@ -1162,6 +1170,93 @@
           "target"
         ],
         "title": "Body_upload_import_admin_imports_post",
+        "type": "object"
+      },
+      "Code128Element": {
+        "additionalProperties": false,
+        "properties": {
+          "align": {
+            "default": "left",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "title": "Align",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "h": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 150.0,
+            "title": "H",
+            "type": "number"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "code128",
+            "default": "code128",
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_module": {
+            "default": 3,
+            "maximum": 6.0,
+            "minimum": 2.0,
+            "title": "Max Module",
+            "type": "integer"
+          },
+          "requires": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Requires",
+            "type": "array"
+          },
+          "unless": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unless",
+            "type": "array"
+          },
+          "w": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "W",
+            "type": "number"
+          },
+          "x": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "Code128Element",
         "type": "object"
       },
       "ContractRange": {
@@ -1408,7 +1503,7 @@
       "ImportIssue": {
         "properties": {
           "code": {
-            "description": "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`, `id_stored_as_number`, `unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, `bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs involved). Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`.",
+            "description": "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`, `id_stored_as_number`, `unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, `bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs involved). Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`, `console_owned_kept` (`SKU field: kept X, workbook Y` for fields edited in the console, T22.4).",
             "title": "Code",
             "type": "string"
           },
@@ -1518,6 +1613,1028 @@
           "warnings"
         ],
         "title": "ImportReport",
+        "type": "object"
+      },
+      "ItemDetail": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "console_fields": {
+            "description": "Fields edited in the console; the workbook import keeps their values.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Console Fields",
+            "type": "array"
+          },
+          "desc_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desc Label"
+          },
+          "item_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Name"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "qty_per_box": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Per Box"
+          },
+          "qty_per_pack": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Per Pack"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "uom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uom"
+          },
+          "whole_deno": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Deno"
+          },
+          "whole_uom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Uom"
+          }
+        },
+        "required": [
+          "sku",
+          "console_fields"
+        ],
+        "title": "ItemDetail",
+        "type": "object"
+      },
+      "ItemEdit": {
+        "additionalProperties": false,
+        "description": "Only the fields sent are saved (and become owned by the console); null clears one.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "desc_label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desc Label"
+          },
+          "item_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Name"
+          },
+          "qty_per_box": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Per Box"
+          },
+          "qty_per_pack": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Per Pack"
+          },
+          "uom": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uom"
+          },
+          "whole_deno": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Deno"
+          },
+          "whole_uom": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Uom"
+          }
+        },
+        "title": "ItemEdit",
+        "type": "object"
+      },
+      "LabelConfigResponse": {
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "The fields each label kind can show.",
+            "title": "Fields",
+            "type": "object"
+          },
+          "layouts": {
+            "items": {
+              "$ref": "#/components/schemas/LabelLayout"
+            },
+            "title": "Layouts",
+            "type": "array"
+          },
+          "printing": {
+            "enum": [
+              "off",
+              "dry_run",
+              "cups"
+            ],
+            "title": "Printing",
+            "type": "string"
+          },
+          "stocks": {
+            "items": {
+              "$ref": "#/components/schemas/LabelStock"
+            },
+            "title": "Stocks",
+            "type": "array"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/LabelType"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "types",
+          "layouts",
+          "stocks",
+          "fields",
+          "printing"
+        ],
+        "title": "LabelConfigResponse",
+        "type": "object"
+      },
+      "LabelItemEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "default": 1,
+            "description": "Labels of this item.",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "sku": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Sku",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Values typed on the page; they win over the item's (an empty one clears it).",
+            "maxProperties": 20,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "sku"
+        ],
+        "title": "LabelItemEntry",
+        "type": "object"
+      },
+      "LabelJob": {
+        "additionalProperties": false,
+        "description": "What to draw: the layout, the code's payload and the items or locations (T22.3).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LabelItemEntry"
+            },
+            "maxItems": 200,
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "item",
+              "carton",
+              "location"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "layout": {
+            "description": "A layout id of this kind.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Layout",
+            "type": "string"
+          },
+          "layout_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelLayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An edited copy of the layout, for this preview only (P-305)."
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/LabelLocationEntry"
+            },
+            "maxItems": 500,
+            "title": "Locations",
+            "type": "array"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A preset name of the label type, or a payload format such as `{sku}`. Default: the type's payload.",
+            "title": "Payload"
+          },
+          "stock_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelStock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An edited copy of the layout's stock (same id), for this job only; its queue is ignored, printing always uses the configured one."
+          }
+        },
+        "required": [
+          "kind",
+          "layout"
+        ],
+        "title": "LabelJob",
+        "type": "object"
+      },
+      "LabelLayout": {
+        "additionalProperties": false,
+        "description": "Where each element goes on one label of one stock (P-305).",
+        "properties": {
+          "elements": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "code128": "#/components/schemas/Code128Element",
+                  "qr": "#/components/schemas/QrElement",
+                  "rule": "#/components/schemas/RuleElement",
+                  "text": "#/components/schemas/TextElement"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TextElement"
+                },
+                {
+                  "$ref": "#/components/schemas/QrElement"
+                },
+                {
+                  "$ref": "#/components/schemas/Code128Element"
+                },
+                {
+                  "$ref": "#/components/schemas/RuleElement"
+                }
+              ]
+            },
+            "maxItems": 40,
+            "title": "Elements",
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "item",
+              "carton",
+              "location"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "title": "Name",
+            "type": "string"
+          },
+          "stock": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Stock",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "stock",
+          "elements"
+        ],
+        "title": "LabelLayout",
+        "type": "object"
+      },
+      "LabelLocation": {
+        "properties": {
+          "cluster": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cluster"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "skus": {
+            "description": "SKUs stored there.",
+            "title": "Skus",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "location",
+          "skus"
+        ],
+        "title": "LabelLocation",
+        "type": "object"
+      },
+      "LabelLocationEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "default": 1,
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "location": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Location",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Values typed on the page; they win over the item's (an empty one clears it).",
+            "maxProperties": 20,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "location"
+        ],
+        "title": "LabelLocationEntry",
+        "type": "object"
+      },
+      "LabelPreviewResponse": {
+        "properties": {
+          "column_gap": {
+            "title": "Column Gap",
+            "type": "number"
+          },
+          "columns": {
+            "title": "Columns",
+            "type": "integer"
+          },
+          "label_h": {
+            "title": "Label H",
+            "type": "number"
+          },
+          "label_w": {
+            "title": "Label W",
+            "type": "number"
+          },
+          "labels": {
+            "description": "Labels in the job (rows x columns, blanks not counted).",
+            "title": "Labels",
+            "type": "integer"
+          },
+          "left_offset": {
+            "title": "Left Offset",
+            "type": "number"
+          },
+          "ok": {
+            "description": "No entry has an error; only then can the job print.",
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "payload": {
+            "description": "The payload format used.",
+            "title": "Payload",
+            "type": "string"
+          },
+          "results": {
+            "description": "Per entry, in request order.",
+            "items": {
+              "$ref": "#/components/schemas/LabelResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "row_w": {
+            "title": "Row W",
+            "type": "number"
+          },
+          "rows": {
+            "description": "One SVG per row of labels, true size in mm.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "row_w",
+          "label_w",
+          "label_h",
+          "columns",
+          "column_gap",
+          "left_offset",
+          "labels",
+          "results",
+          "payload",
+          "ok"
+        ],
+        "title": "LabelPreviewResponse",
+        "type": "object"
+      },
+      "LabelPrintRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "copies": {
+            "default": 1,
+            "description": "Repeats the whole job.",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Copies",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LabelItemEntry"
+            },
+            "maxItems": 200,
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "item",
+              "carton",
+              "location"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "layout": {
+            "description": "A layout id of this kind.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Layout",
+            "type": "string"
+          },
+          "layout_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelLayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An edited copy of the layout, for this preview only (P-305)."
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/LabelLocationEntry"
+            },
+            "maxItems": 500,
+            "title": "Locations",
+            "type": "array"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A preset name of the label type, or a payload format such as `{sku}`. Default: the type's payload.",
+            "title": "Payload"
+          },
+          "stock_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelStock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An edited copy of the layout's stock (same id), for this job only; its queue is ignored, printing always uses the configured one."
+          }
+        },
+        "required": [
+          "kind",
+          "layout"
+        ],
+        "title": "LabelPrintRequest",
+        "type": "object"
+      },
+      "LabelPrintResponse": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "labels": {
+            "title": "Labels",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "dry_run",
+              "cups"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "job_id",
+          "labels"
+        ],
+        "title": "LabelPrintResponse",
+        "type": "object"
+      },
+      "LabelQueue": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "queue": {
+            "title": "Queue",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "idle",
+              "printing",
+              "disabled",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "stock": {
+            "title": "Stock",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stock",
+          "queue",
+          "state",
+          "detail"
+        ],
+        "title": "LabelQueue",
+        "type": "object"
+      },
+      "LabelRenderRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "pdf",
+              "zpl"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LabelItemEntry"
+            },
+            "maxItems": 200,
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "item",
+              "carton",
+              "location"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "layout": {
+            "description": "A layout id of this kind.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Layout",
+            "type": "string"
+          },
+          "layout_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelLayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An edited copy of the layout, for this preview only (P-305)."
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/LabelLocationEntry"
+            },
+            "maxItems": 500,
+            "title": "Locations",
+            "type": "array"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A preset name of the label type, or a payload format such as `{sku}`. Default: the type's payload.",
+            "title": "Payload"
+          },
+          "stock_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelStock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An edited copy of the layout's stock (same id), for this job only; its queue is ignored, printing always uses the configured one."
+          }
+        },
+        "required": [
+          "kind",
+          "layout",
+          "format"
+        ],
+        "title": "LabelRenderRequest",
+        "type": "object"
+      },
+      "LabelResult": {
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "subject": {
+            "description": "The entry's SKU or location.",
+            "title": "Subject",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "subject",
+          "warnings",
+          "errors"
+        ],
+        "title": "LabelResult",
+        "type": "object"
+      },
+      "LabelStock": {
+        "additionalProperties": false,
+        "description": "A label roll on one printer (P-306).",
+        "properties": {
+          "column_gap": {
+            "default": 0,
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Column Gap",
+            "type": "number"
+          },
+          "columns": {
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Columns",
+            "type": "integer"
+          },
+          "darkness": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Darkness"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "label_h": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 300.0,
+            "title": "Label H",
+            "type": "number"
+          },
+          "label_w": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "Label W",
+            "type": "number"
+          },
+          "left_offset": {
+            "default": 0,
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Left Offset",
+            "type": "number"
+          },
+          "media": {
+            "enum": [
+              "thermal_transfer",
+              "direct_thermal"
+            ],
+            "title": "Media",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "title": "Name",
+            "type": "string"
+          },
+          "queue": {
+            "pattern": "^[A-Za-z0-9_-]{1,40}$",
+            "title": "Queue",
+            "type": "string"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "label_w",
+          "label_h",
+          "media",
+          "queue"
+        ],
+        "title": "LabelStock",
+        "type": "object"
+      },
+      "LabelType": {
+        "additionalProperties": false,
+        "description": "A label type: its code payload (P-307) and how a row is filled.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "item",
+              "carton",
+              "location"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "title": "Name",
+            "type": "string"
+          },
+          "odd": {
+            "default": "blank",
+            "enum": [
+              "blank",
+              "copy"
+            ],
+            "title": "Odd",
+            "type": "string"
+          },
+          "payload": {
+            "maxLength": 80,
+            "title": "Payload",
+            "type": "string"
+          },
+          "presets": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Presets",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "payload"
+        ],
+        "title": "LabelType",
         "type": "object"
       },
       "LanguageUpdate": {
@@ -2042,6 +3159,125 @@
         "title": "OutboundResponse",
         "type": "object"
       },
+      "PickItemEntryResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Name"
+          },
+          "order_sn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Sn"
+          },
+          "owner_user": {
+            "title": "Owner User",
+            "type": "string"
+          },
+          "qty": {
+            "title": "Qty",
+            "type": "integer"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "qty",
+          "timestamp",
+          "owner_user"
+        ],
+        "title": "PickItemEntryResponse",
+        "type": "object"
+      },
+      "QrElement": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "qr",
+            "default": "qr",
+            "title": "Kind",
+            "type": "string"
+          },
+          "requires": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Requires",
+            "type": "array"
+          },
+          "size": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "Size",
+            "type": "number"
+          },
+          "unless": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unless",
+            "type": "array"
+          },
+          "x": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "y",
+          "size"
+        ],
+        "title": "QrElement",
+        "type": "object"
+      },
       "RefreshTokenRequest": {
         "properties": {
           "refresh_token": {
@@ -2055,6 +3291,76 @@
           "refresh_token"
         ],
         "title": "RefreshTokenRequest",
+        "type": "object"
+      },
+      "RuleElement": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "h": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 300.0,
+            "title": "H",
+            "type": "number"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "rule",
+            "default": "rule",
+            "title": "Kind",
+            "type": "string"
+          },
+          "requires": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Requires",
+            "type": "array"
+          },
+          "unless": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unless",
+            "type": "array"
+          },
+          "w": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "W",
+            "type": "number"
+          },
+          "x": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "RuleElement",
         "type": "object"
       },
       "ShopeeAuthLink": {
@@ -3287,6 +4593,136 @@
           "expires_in"
         ],
         "title": "TemporaryTokenResponse",
+        "type": "object"
+      },
+      "TextElement": {
+        "additionalProperties": false,
+        "properties": {
+          "align": {
+            "default": "left",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "title": "Align",
+            "type": "string"
+          },
+          "below": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Below"
+          },
+          "bold": {
+            "default": false,
+            "title": "Bold",
+            "type": "boolean"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "format": {
+            "maxLength": 120,
+            "title": "Format",
+            "type": "string"
+          },
+          "gap": {
+            "default": 0.5,
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Gap",
+            "type": "number"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "text",
+            "default": "text",
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_lines": {
+            "default": 1,
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Max Lines",
+            "type": "integer"
+          },
+          "min_size": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Size"
+          },
+          "requires": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Requires",
+            "type": "array"
+          },
+          "size": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Size",
+            "type": "number"
+          },
+          "unless": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unless",
+            "type": "array"
+          },
+          "w": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "W",
+            "type": "number"
+          },
+          "x": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "y",
+          "w",
+          "size",
+          "format"
+        ],
+        "title": "TextElement",
         "type": "object"
       },
       "TikTokAuthLink": {
@@ -5334,7 +6770,7 @@
     },
     "/admin/history/days": {
       "get": {
-        "description": "One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made that day, the completed orders they belong to, and the scans' tags. Optional day range, and `q`: only days holding a scan or an order that matches (same fields as the two history lists).",
+        "description": "One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made that day, the History orders of that day (`orders_done`: those of its scans, and those with no scan on the day they were done, else their ship-by day; `orders_unscanned` of them had no scan), and the scans' tags. Optional day range, and `q`: only days holding a scan or an order that matches (same fields as the two history lists).",
         "operationId": "get_day_history_admin_history_days_get",
         "parameters": [
           {
@@ -5471,7 +6907,7 @@
     },
     "/admin/history/days/{day}": {
       "get": {
-        "description": "All closed scans made on one business day and the completed orders of that day.",
+        "description": "All closed scans made on one business day and the History orders of that day.",
         "operationId": "get_day_admin_history_days__day__get",
         "parameters": [
           {
@@ -5530,7 +6966,7 @@
     },
     "/admin/history/orders": {
       "get": {
-        "description": "Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).",
+        "description": "History orders: orders that left (`SHIPPED`, `TO_CONFIRM_RECEIVE`, `COMPLETED`, `TO_RETURN`) and orders a close completed, newest first by close time, else by ship-by time. One that left without a close has `done: false`. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).",
         "operationId": "get_orders_history_admin_history_orders_get",
         "parameters": [
           {
@@ -5716,7 +7152,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Get completed order history",
+        "summary": "Get shipped and completed order history",
         "tags": [
           "admin"
         ]
@@ -6197,6 +7633,422 @@
         "tags": [
           "admin",
           "imports"
+        ]
+      }
+    },
+    "/admin/items/{sku}": {
+      "get": {
+        "description": "Exact SKU, case ignored. 404 `item_not_found`.",
+        "operationId": "get_item_admin_items__sku__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Sku",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "An item's label fields",
+        "tags": [
+          "admin",
+          "items"
+        ]
+      },
+      "patch": {
+        "description": "Saves the fields sent (null clears one) and makes them owned by the console: the workbook import keeps them and reports `console_owned_kept`. Audited `item.edit` with before and after. 404 `item_not_found`.",
+        "operationId": "edit_item_admin_items__sku__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Sku",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit an item's label fields",
+        "tags": [
+          "admin",
+          "items"
+        ]
+      }
+    },
+    "/admin/items/{sku}/console-fields/{field}": {
+      "delete": {
+        "description": "The next import overwrites it again; the value stays until then. Idempotent. Audited `item.console_field.release`. 404 `item_not_found`.",
+        "operationId": "release_item_field_admin_items__sku__console_fields__field__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "field",
+            "required": true,
+            "schema": {
+              "enum": [
+                "desc_label",
+                "item_name",
+                "uom",
+                "category",
+                "qty_per_pack",
+                "qty_per_box",
+                "whole_uom",
+                "whole_deno"
+              ],
+              "title": "Field",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Sku",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Hand a field back to the import",
+        "tags": [
+          "admin",
+          "items"
+        ]
+      }
+    },
+    "/admin/labels/config": {
+      "get": {
+        "description": "The shipped configuration (`backend/src/domain/labels/*.json`) and whether printing is `off`, `dry_run` or `cups` (`LABEL_PRINT`).",
+        "operationId": "label_config_admin_labels_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelConfigResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Label types, layouts and stocks",
+        "tags": [
+          "admin",
+          "labels"
+        ]
+      }
+    },
+    "/admin/labels/locations": {
+      "get": {
+        "description": "Every distinct `warehouse.stocks.location`, with the cluster label from the warehouse layout when it maps one (LABEL_PRINTING_DELTA D13).",
+        "operationId": "label_locations_admin_labels_locations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LabelLocation"
+                  },
+                  "title": "Response Label Locations Admin Labels Locations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stored locations for location labels",
+        "tags": [
+          "admin",
+          "labels"
+        ]
+      }
+    },
+    "/admin/labels/preview": {
+      "post": {
+        "description": "One SVG per row of labels, true size, and per entry its warnings (text cut) and errors (unknown SKU, a value a code can't carry, a code that doesn't fit). An edited layout or stock applies to this preview only. 400 `labels_bad_request` (unknown layout, field or payload; nothing to draw; too many).",
+        "operationId": "label_preview_admin_labels_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelJob"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview a label job",
+        "tags": [
+          "admin",
+          "labels"
+        ]
+      }
+    },
+    "/admin/labels/print": {
+      "post": {
+        "description": "ZPL to the layout's stock queue on the host's CUPS, or a file in dry run (`LABEL_PRINT`); answers the CUPS job id. Logged as `labels.print` (D14). 409 `printing_off`; 422 `labels_invalid`; 502 `print_failed` (CUPS refused or can't be reached). 400 `labels_bad_request` (unknown layout, field or payload; nothing to draw; too many).",
+        "operationId": "label_print_admin_labels_print_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelPrintRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelPrintResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Print a label job",
+        "tags": [
+          "admin",
+          "labels"
+        ]
+      }
+    },
+    "/admin/labels/queues": {
+      "get": {
+        "description": "What CUPS says about each stock's queue (`lpstat`); `unknown` while printing isn't `cups` or CUPS can't be reached.",
+        "operationId": "label_queues_admin_labels_queues_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LabelQueue"
+                  },
+                  "title": "Response Label Queues Admin Labels Queues Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Label printer queues",
+        "tags": [
+          "admin",
+          "labels"
+        ]
+      }
+    },
+    "/admin/labels/render": {
+      "post": {
+        "description": "PDF: one page per row of labels. ZPL: as it would print. 422 `labels_invalid` when an entry has an error. 400 `labels_bad_request` (unknown layout, field or payload; nothing to draw; too many).",
+        "operationId": "label_render_admin_labels_render_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelRenderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {},
+              "text/plain": {}
+            },
+            "description": "The file, as an attachment."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Download a label job as PDF or ZPL",
+        "tags": [
+          "admin",
+          "labels"
         ]
       }
     },
@@ -6726,6 +8578,81 @@
           }
         ],
         "summary": "Sync every marketplace now",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
+        ]
+      }
+    },
+    "/admin/orders/{order_sn}/picks": {
+      "get": {
+        "description": "Every pick of one order, ongoing or done, by SKU, as the `pick_item_entries_update` frame sends them. The console's History order drawer sets them against the order's `item_list` (picked / required per item).",
+        "operationId": "order_picks_admin_orders__order_sn__picks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PickItemEntryResponse"
+                  },
+                  "title": "Response Order Picks Admin Orders  Order Sn  Picks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order not found (`order_not_found`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "What was picked for an order",
         "tags": [
           "admin",
           "admin \u00b7 orders"

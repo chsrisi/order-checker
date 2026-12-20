@@ -25,8 +25,8 @@ from ...models import (
     MarketplaceRecipient,
 )
 from ...timezone import as_utc
-from .. import order_times
-from ..tiktok.mapping import NEEDS_ATTENTION, NOT_FOUND, NUMBER_CONFLICT, Issue, MappedOrder
+from ...domain import order_times
+from ...domain.tiktok_mapping import NEEDS_ATTENTION, NOT_FOUND, NUMBER_CONFLICT, Issue, MappedOrder
 from .engine import get_db
 from .orders import ACTIVE_ORDER_STATUSES, _lock_sync_upsert, _past_retention
 

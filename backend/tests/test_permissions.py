@@ -17,7 +17,7 @@ def user(scope):
 
 
 def test_the_role_table():
-    admin = {Perm.CONSOLE, Perm.SHOPEE_IP, Perm.WAREHOUSE_IMPORT}
+    admin = {Perm.CONSOLE, Perm.SHOPEE_IP, Perm.WAREHOUSE_IMPORT, Perm.LABELS_PRINT}
     assert ROLE_PERMISSIONS == {
         "client": {Perm.ORDERS_WORK},
         "admin": admin,
@@ -110,7 +110,7 @@ def test_admin_me_lists_the_permissions(as_role):
         "username": "u",
         "scope": "admin",
         "language": "en",
-        "permissions": ["console", "shopee.ip", "warehouse.import"],
+        "permissions": ["console", "labels.print", "shopee.ip", "warehouse.import"],
     }
 
 
@@ -123,6 +123,7 @@ def test_permissions_of_is_sorted_by_the_endpoint():
         "admins.manage",
         "audit.read",
         "console",
+        "labels.print",
         "logs.read",
         "marketplace.alerts",
         "shopee.credentials",

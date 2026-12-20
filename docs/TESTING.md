@@ -37,6 +37,20 @@ PYTHONPATH=. uv run python tests/test_client_contract_v2.py --write
 PYTHONPATH=. uv run python tests/test_openapi_exports.py --write
 ```
 
+### Labels
+
+`tests/test_labels.py` covers the label core (T22.1): configuration checks, values and code
+payloads, text fitting, rows, and the three renderers. Golden SVG and ZPL files per shipped
+layout are in `tests/labels_golden/`; after a deliberate layout or renderer change regenerate
+them and **look at the SVGs** before committing:
+
+```bash
+PYTHONPATH=. uv run python tests/test_labels.py --write
+```
+
+`tests/test_label_print.py` covers the print path with `lp` faked. To try printing without a
+printer, run the server with `LABEL_PRINT=dry_run`: each job lands in `LABEL_DRY_RUN_DIR`.
+
 ### PostgreSQL integration layer
 
 - Runs only when `TEST_DATABASE_URL` is set. Otherwise those tests are skipped, so the
@@ -125,6 +139,12 @@ cd frontend/client-android
 ./gradlew assembleRelease -Poc.unsignedRelease=true   # without a key; signed: see its README
 ```
 
+**Compose UI tests** run with the unit tests (`testDebugUnitTest`) on Robolectric, so they need
+no emulator: `createAndroidComposeRule<ComponentActivity>()`, `@RunWith(RobolectricTestRunner)`
+and `@Config(sdk = [30], application = android.app.Application::class)` (API 30 like the MT67;
+a plain `Application`, because the app's own starts the updater through WorkManager). Example:
+`ui/ops/TrayPanelTest.kt`. A screen still gets its check on the MT67 AVD.
+
 Vue admin console (`frontend/admin-web`, Node 24):
 
 ```bash
@@ -164,6 +184,11 @@ fleet changes.
 - Add a regression test with every bug fix.
 - Assert status and stable response shape at router boundaries.
 - Never place real credentials, order numbers, labels, or customer data in fixtures.
+- Patch a name where the code under test looks it up (the module that calls it), not a
+  package re-export (`docs/CODE_RULES.md` §1).
+- `tests/test_layering.py` reads the source and fails on an import against the backend's
+  layers (`docs/CODE_RULES.md` §1); `tests/test_event_loop.py` fails on blocking work in
+  `async def`.
 
 Ruff currently enforces syntax/name correctness and deterministic formatting.
 Modern typing/import rules are intentionally not enabled until the inherited
@@ -173,8 +198,8 @@ cleanup can be reviewed as a separate mechanical change.
 finding where the fix is type-only or clearly behaviour-neutral. Where ty can't see an
 invariant (a CHECK constraint behind a `Literal`, a query that excludes NULLs, redis-py's
 stubs), suppress that one line with `# ty: ignore[<rule>]` followed by the reason. mypy-style
-`# type: ignore[...]` codes are not honoured by ty. `ty` is pre-1.0: a new version can bring new
-diagnostics, which is why Dependabot proposes it in a PR of its own.
+`# type: ignore[...]` codes are not honoured by ty. `ty` 1.x (from 1.2.0, 2026-12-19) still adds
+diagnostics in new releases, which is why Dependabot proposes it in a PR of its own.
 
 ## Release gate
 

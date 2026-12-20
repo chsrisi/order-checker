@@ -2,7 +2,7 @@
 rounds 7-9, MQ9, MQ14).
 
 The working set is what the orders of the last ``days`` (by ``ship_by``) need, resolved the way
-``order_payload._components`` resolves an order line: through its listing's marketplace BOM when
+``catalog.order_leaves`` resolves an order line: through its listing's marketplace BOM when
 there is one, otherwise through the line's own SKU, then through the standard BOM down to parts.
 A part is *located* when it has stock (> 0) at a location. One SQL statement: a recursive CTE,
 so the whole catalogue is never loaded into Python.
@@ -17,7 +17,7 @@ from sqlalchemy import text
 
 from .engine import get_db
 
-# Matches _Catalog: listing_id = model_id or item_id; sku = model_sku or item_sku (empty = none);
+# Matches catalog.Catalog: listing_id = model_id or item_id; sku = model_sku or item_sku (empty = none);
 # an assembled item is a standard BOM header with at least one detail; a marketplace header
 # without details yields no part. UNION on (line, sku) ends BOM cycles.
 _PARTS_SOLD = text(

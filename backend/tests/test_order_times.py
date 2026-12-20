@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from typing import Optional
 
-from src.services import order_times as ot
+from src.domain import order_times as ot
 
 # The server samples of 12 Dec 2026 (delta round 5), as UTC.
 SHOPEE_CREATE = datetime(2026, 12, 12, 10, 29, 48, tzinfo=UTC)  # 17:29:48 WIB

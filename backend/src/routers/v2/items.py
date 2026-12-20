@@ -9,10 +9,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path
 
 from ...dependencies import get_current_user
-from ...exceptions import DomainException
-from ...models import ItemPartResponse, ItemPartsResponse, User
-from ...services.order_payload import item_parts
-from ...services.queries.engine import get_db
+from ...models import ItemPartsResponse, User
+from ...services import bom_service
 from . import GATE_RESPONSES, require_client_version
 
 router = APIRouter(
@@ -38,13 +36,4 @@ def get_item_parts(
     sku: Annotated[str, Path(min_length=1, max_length=200)],
     current_user: User = Depends(get_current_user),
 ):
-    with get_db() as db:
-        found = item_parts(db, sku)
-    if found is None:
-        raise DomainException(404, f"Item '{sku}' not found", "item_not_found", {"sku": sku})
-    assembled, parts = found
-    return ItemPartsResponse(
-        sku=sku,
-        assembled=assembled,
-        parts=[ItemPartResponse(sku=s, item_name=n, quantity=q) for s, n, q in parts],
-    )
+    return bom_service.item_parts(sku)

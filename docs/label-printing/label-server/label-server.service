@@ -1,0 +1,24 @@
+[Unit]
+Description=Label print test server
+After=network-online.target cups.service
+Wants=network-online.target
+
+[Service]
+# Adjust the user and path. The user needs no special groups: lp talks to cupsd.
+User=printsvc
+WorkingDirectory=/opt/label-server
+ExecStart=/usr/bin/python3 /opt/label-server/server.py
+Environment=PORT=8080
+Environment=ZEBRA_ZPL_QUEUE=zebra_zpl
+Environment=ZEBRA_PDF_QUEUE=zebra
+Environment=EPSON_QUEUE=epson
+Environment=DRY_RUN=0
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/label-server/out
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

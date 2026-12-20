@@ -89,10 +89,10 @@ const rowProps = (row: UnrecordedPart) => ({ style: 'cursor: pointer', onClick: 
 }
 .mcard {
   padding: calc(10px * var(--oc-scale, 1)) 0;
-  border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
+  border-bottom: 1px solid var(--oc-line);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(2px * var(--oc-scale, 1));
   cursor: pointer;
 }
 .mrow {

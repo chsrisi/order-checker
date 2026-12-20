@@ -142,7 +142,7 @@ private fun WaitingForAdmin(wait: LoginWait, onCancel: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.login_waiting), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.login_waiting), style = AppText.screenTitle)
         Text(stringResource(R.string.login_for, wait.username))
         Text(wait.code, style = MaterialTheme.typography.displayLarge, modifier = Modifier.testTag("match_code"))
         Text(stringResource(R.string.login_same_code))

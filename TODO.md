@@ -93,7 +93,7 @@ A look in the console or on the emulator.
 | Task | Tracker status | What is left |
 |---|---|---|
 | T21.5 | waiting | The old v3 names: when every scanner runs 3.0.0 (Q6); pinned at the top. |
-| T18.11 | built, acceptance open | A claim also takes a stored tracking number (backend 2.1.0, app 3.1.2). On a device: claim a TikTok Shop and a Tokopedia regular label; instant / same-day labels still unknown (MQ8). |
+| T18.11 | built, acceptance open | A claim also takes a stored tracking number (backend 2.1.0, app 3.1.1). On a device: claim a TikTok Shop and a Tokopedia regular label; instant / same-day labels still unknown (MQ8). |
 
 ## 3. Acceptance waits
 
@@ -108,6 +108,8 @@ The next one is **device day 3**:
 - [ ] T18.11: claim a TikTok Shop and a Tokopedia regular label (either code) on a scanner.
 - [ ] MQ8: what a TikTok Shop / Tokopedia **instant or same-day** label carries (regular ones are
       known, MARKETPLACE_DELTA round 11).
+- [ ] Labels (T22.7): `~JC` on both Zebras, test prints of item (50 x 20 mm, 2 across), carton
+      and location labels, scans on the MT67.
 
 ### On the server (maintainer)
 
@@ -162,6 +164,12 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   not package `logistics_status`; `package_number` nullable in the column but required in the
   pydantic model. Orders frozen at `SHIPPED` stop refreshing: KNOWN_LIMITATIONS #19, countermeasure
   open (#18).
+- **Item, carton and location labels** (review `docs/LABEL_PRINTING_SPEC.md`, delta
+  `docs/LABEL_PRINTING_DELTA.md`, rounds 1–8; branch `feat/labels`, PR to `dev`). **Step 22**
+  (T22.1–T22.7, P-304–P-313): T22.1 (layouts), T22.5 (Labels page) and T22.6 (item editing)
+  accepted 2026-12-19 and archived. T22.2–T22.4 built, acceptance open: the printer setup notes,
+  the labels API and the console-owned item fields. T22.7 (real prints and scans) waits for device day 3. Not in the next release
+  unless decided; backend 2.1.0, console 0.5.0.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).
@@ -233,6 +241,8 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 - **Parts of an assembled item in the console Finder tray** (CONSOLE_FINDER_TRAY_DELTA Q6, pinned
   2026-12-06): needs an additive `/admin` route, because `/v2/items/{sku}/parts` is version-gated.
 - **Label renaming in the console** (MQ4, §4).
+- **Order Checker as the item master** (LABEL_PRINTING_DELTA D21): long term it supersedes the
+  ERP; until then it runs alongside, and the console owns only the item fields edited there.
 - **Listings sold without a marketplace BOM** (MQ18): worth a look when the to-record list shows
   many lines resolved by SKU alone.
 - **Unused items flag** (MQ16): an additive "inactive" flag if needed.
