@@ -394,6 +394,32 @@ class OpsControllerTest {
     }
 
     @Test
+    fun aLabelWithOnlyATrackingNumberSelectsTheOrderTheServerClaimed() { // 2026-12-19
+        answer(200, """{"message":"Order assigned successfully","order_sn":"579000000000000001"}""")
+        ops.acquire("JX1234567890")
+
+        assertTrue(ops.orderQueue.settled().isEmpty())
+        assertEquals("/v2/orders/acquire?order_sn=JX1234567890", server.takeRequest().path)
+        assertEquals("579000000000000001", ops.selectedOrder.value)
+    }
+
+    @Test
+    fun aHeldOrderFoundByTrackingNumberIsTakenOverByItsOrderNumber() {
+        answer(409, """{"detail":"server words","code":"order_claimed_by_other","params":{"owner":"bob","order_sn":"579000000000000001"}}""")
+        ops.acquire("JX1234567890")
+        val (line) = ops.orderQueue.settled()
+        assertEquals("bob", (line.second as QueueState.Failed).heldBy)
+        server.takeRequest()
+
+        answer(200, """{"order_sn":"579000000000000001","owner_user":"op","previous_owner":"bob"}""")
+        ops.takeOver("JX1234567890")
+        assertEquals("579000000000000001 is yours now.", message().plain)
+        assertEquals("/v2/orders/579000000000000001/takeover", server.takeRequest().path)
+        assertTrue(ops.orderQueue.lines.value.isEmpty())
+        assertEquals("579000000000000001", ops.selectedOrder.value)
+    }
+
+    @Test
     fun aRefusedTakeoverAlertsAndKeepsTheLine() {
         answer(409, """{"detail":"server words","code":"order_claimed_by_other","params":{"owner":"bob"}}""")
         ops.acquire("261125A")
@@ -414,11 +440,14 @@ class OpsControllerTest {
     }
 
     @Test
-    fun anInvalidOrderNumberIsRedWithoutACall() {
+    fun aScanThatNamesNoOrderIsRedAfterTheServerSaidSo() { // any shape is sent since 2026-12-19
+        answer(404, """{"detail":"Order not found","code":"order_not_found"}""")
+        answer(200, "[]")
+        answer(404, """{"detail":"Order not found","code":"order_not_found"}""")
         ops.acquire("SKU-1")
         val (line) = ops.orderQueue.settled()
-        assertEquals("Invalid Order SN. Must start with YYMMDD.", line.second.english())
-        assertEquals(0, server.requestCount)
+        assertEquals("Order not found. Please check it.", line.second.english())
+        assertEquals("/v2/orders/acquire?order_sn=SKU-1", server.takeRequest().path)
     }
 
     @Test
@@ -441,6 +470,9 @@ class OpsControllerTest {
 
     @Test
     fun logoutForgetsTheQueues() {
+        answer(404, """{"detail":"Order not found","code":"order_not_found"}""")
+        answer(200, "[]")
+        answer(404, """{"detail":"Order not found","code":"order_not_found"}""")
         ops.acquire("SKU-1")
         ops.orderQueue.settled()
         ops.clear()

@@ -167,7 +167,9 @@ class OpsRepository(
 
     private inline fun <reified T> body(value: T, serializer: KSerializer<T>) = json.encodeToString(serializer, value)
 
-    suspend fun acquire(orderSn: String) = call(ApiRequest("POST", "/v2/orders/acquire", query = mapOf("order_sn" to orderSn))) { }
+    /** Claims what was scanned (an order number or a label's tracking number); answers the order claimed, null from an empty body. */
+    suspend fun acquire(scanned: String) =
+        call(ApiRequest("POST", "/v2/orders/acquire", query = mapOf("order_sn" to scanned))) { claimedOrder(it) }
 
     /** Takes the order, with its picks, from whoever holds it (T12.4). */
     suspend fun takeOver(orderSn: String) = call(

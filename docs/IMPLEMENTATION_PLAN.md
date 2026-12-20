@@ -97,7 +97,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T13.8 | built, acceptance open (build 9 / 2.5.0) | The warehouse map on Android: Finder tray map, floor chips, labels (2026-12-04). | `WAREHOUSE_MAP` is on in production. The maintainer's UX acceptance, then the floor trial on the MT67 on device day 3. Not built: the optional *Full map* screen (MQ1). |
 | T17.6 | doing | Console Finder tray docs (UX.md §3.6). | The maintainer's UX acceptance at both widths (best after the v1.0.0 deploy: v0.11.1 fixed the `/v2` proxy, v1.0.0 carries #74's map and layout fixes found on it); then archive the spec and delta. The TODO §5 item and the backlog row were removed on 2026-12-12 (built, only the acceptance waits). |
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
-| T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
+| T18.11 | built, acceptance open | A claim also takes a stored package's tracking number (backend 2.1.0, app 3.1.1; 2026-12-19, MARKETPLACE_DELTA round 11). | On a device: claim a TikTok Shop and a Tokopedia regular label by either code. Instant / same-day TikTok and Tokopedia labels are still unknown (MQ8, device day 3). |
 | T22.2 | built, acceptance open | `services/label_print.py` (`LABEL_PRINT` off / dry_run / cups, `lp` and `lpstat` on the host's CUPS, job id, `labels.print` log line), `cups-client` in the image, compose `extra_hosts`, `.env.example`; OPERATIONS "Label printers", DEPLOY_RUNBOOK draft, TESTING. | The maintainer's read of the setup notes; the host setup itself with T22.7. |
 | T22.3 | built, acceptance open | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
 | T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
@@ -232,10 +232,18 @@ are settled.
 - Accept left: the maintainer's dry run of the real workbook on the server; what it reports is
   fixed in the workbook or becomes a follow-up.
 
-**T18.11 Claiming from a Tokopedia label** (blocked: MQ8, device day 3)
+**T18.11 Claiming from a Tokopedia label** (built 2026-12-19, acceptance open)
 - Goal: one scan of the label claims the order.
 - Change: none if the label carries the order id as a barcode. Otherwise claiming also accepts a
   tracking number we have stored.
+- Built: the maintainer's label facts (MARKETPLACE_DELTA round 11) settle it for regular labels,
+  which carry only the courier's tracking number. The server claims the order whose stored
+  package has that number and answers its `order_sn` (409s name it in `params.order_sn`); the
+  app sends every order scan (the YYMMDD check is gone) and selects and takes over the order the
+  server named. Backend 2.1.0, app 3.1.1 / versionCode 13. Tests: `test_claim_by_shape.py`,
+  `integration/test_orders_pg.py`, `OpsControllerTest`, `OrderLogicTest`.
+- Accept left: a real TikTok Shop and Tokopedia regular label claimed on a device; the instant /
+  same-day labels once seen (MQ8).
 
 ### Step 17: Console Finder tray (open part)
 

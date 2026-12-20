@@ -47,7 +47,13 @@ async def get_orders(
     "/acquire",
     response_model=ShopeeAcquireResponse,
     summary="Claim an order",
-    description="Assigns an existing synchronized order to the authenticated operator.",
+    description=(
+        "Assigns an existing synchronized order to the authenticated operator. `order_sn` is "
+        "what was scanned: an order number, or a courier tracking number stored on one of the "
+        "order's packages (a TikTok Shop or Tokopedia regular label holds only that). The "
+        "answer's `order_sn` is the order claimed; a 409 `order_claimed_by_other` names it in "
+        "`params.order_sn` too."
+    ),
     responses={
         404: {"description": "Order not found"},
         409: {"description": "Order assigned to another operator"},
@@ -62,6 +68,6 @@ async def acquire_order(
         extra={"event": "shopee.order.acquire_requested", "username": current_user.username},
     )
 
-    await shopee_service.acquire_order(order_sn=order_sn, username=current_user.username)
+    claimed = await shopee_service.acquire_order(order_sn=order_sn, username=current_user.username)
 
-    return {"message": "Order assigned successfully", "order_sn": order_sn}
+    return {"message": "Order assigned successfully", "order_sn": claimed}

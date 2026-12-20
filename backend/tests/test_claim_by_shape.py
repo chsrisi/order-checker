@@ -44,14 +44,18 @@ def world(monkeypatch):
         return answer
 
     world_state = {"tiktok": None}
+    tracking: dict[str, str] = {}  # courier tracking number -> stored order
     monkeypatch.setattr(shopee_service.queries, "acquire_order", acquire)
+    monkeypatch.setattr(shopee_service.queries, "order_for_tracking", tracking.get)
     monkeypatch.setattr(shopee_service, "fetch_chunk_details", shopee_fetch)
     monkeypatch.setattr(sy, "lookup_order", tiktok_lookup)
-    return SimpleNamespace(asked=asked, claims=claims, state=world_state, stored=stored)
+    return SimpleNamespace(
+        asked=asked, claims=claims, state=world_state, stored=stored, tracking=tracking
+    )
 
 
 async def _acquire(code):
-    await shopee_service.acquire_order(code, "op")
+    return await shopee_service.acquire_order(code, "op")
 
 
 async def _not_found(code):
@@ -192,3 +196,26 @@ async def test_the_lookup_never_sends_another_shape(monkeypatch):
     _wire(monkeypatch, client)
     assert await sy.lookup_order(SHOPEE_SN) is None
     assert client.asked == []
+
+
+# --- a label with only the courier's tracking number (2026-12-19) ------------------------------
+
+
+@pytest.mark.parametrize("code", ["JX1234567890", "123456789012", "SPXID0123456789"])
+async def test_a_stored_packages_tracking_number_claims_its_order_without_asking(world, code):
+    """TikTok Shop and Tokopedia regular labels carry only the courier's tracking number."""
+    world.stored.add(TIKTOK_ID)
+    world.tracking[code] = TIKTOK_ID
+    assert await _acquire(code) == TIKTOK_ID
+    assert world.claims == [code, TIKTOK_ID]
+    assert world.asked == {"shopee": [], "tiktok": []}
+
+
+async def test_an_order_number_is_claimed_as_itself(world):
+    world.stored.add(SHOPEE_SN)
+    assert await _acquire(SHOPEE_SN) == SHOPEE_SN
+    assert world.claims == [SHOPEE_SN]
+
+
+async def test_a_tracking_number_of_no_stored_order_is_still_404(world):
+    await _not_found("JX1234567890")

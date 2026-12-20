@@ -32,7 +32,8 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 code-rules refactor (#87, scanner app 3.1.1 / build 13), step 22's labels (#92; migration
 `d5e8a1c3f7b2`, additive; `LABEL_PRINT` off until T22.7), and T21.5, the old v3 "shopee" order
 names removed (the one deliberate shrink of contract v2; every scanner runs 3.0.0 or later,
-reported 2026-12-19) with the `API_VERSION` fallback gone. Backend 2.1.0, console 0.5.0. Add a
+reported 2026-12-19) with the `API_VERSION` fallback gone; T18.11, a label's courier tracking number claims its order
+(#98). Backend 2.1.0, console 0.5.0. Add a
 DEPLOY_RUNBOOK §4 section when the release is cut.
 
 **v2.0.0 is deployed** and scanner app 3.1.0 is published (reported 2026-12-19). Step 21 (the v1
@@ -80,7 +81,7 @@ A look in the console or on the emulator.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T18.11 | blocked | MQ8: a real Tokopedia label, on device day 3. |
+| T18.11 | built, acceptance open | A claim also takes a stored tracking number (backend 2.1.0, app 3.1.1). On a device: claim a TikTok Shop and a Tokopedia regular label; instant / same-day labels still unknown (MQ8). |
 
 ## 3. Acceptance waits
 
@@ -92,8 +93,9 @@ Device day 2 is done (2026-12-06; checklist archived, `docs/archive/V2_DEVICE_DA
 The next one is **device day 3**:
 
 - [ ] The map (T13.8): UX acceptance, then the floor trial (`WAREHOUSE_MAP` is on).
-- [ ] MQ8 / T18.11: a photo or scan of a real Tokopedia label (ideally one per courier, J&T Cargo
-      first).
+- [ ] T18.11: claim a TikTok Shop and a Tokopedia regular label (either code) on a scanner.
+- [ ] MQ8: what a TikTok Shop / Tokopedia **instant or same-day** label carries (regular ones are
+      known, MARKETPLACE_DELTA round 11).
 - [ ] Labels (T22.7): `~JC` on both Zebras, test prints of item (50 x 20 mm, 2 across), carton
       and location labels, scans on the MT67.
 
@@ -126,7 +128,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 | Q22 | Newland broadcast scan API | Later, optional; wedge stays | V2_DELTA |
 | Q43 | "Disable worker" that keeps history | Kept as is; needs an additive column | V2_DELTA |
 | Q84 | Finder: who uses it and for what (F1) | The tray answered most of it; ask operators | V2_DELTA, V2_UX §3.1 |
-| MQ8 | What does a Tokopedia label carry: the order id as a barcode? | Until known, operators type the 18-digit order id; T18.11 waits | MARKETPLACE_DELTA |
+| MQ8 | What does a TikTok Shop / Tokopedia instant or same-day label carry? (Regular: QR + Code 128, both the courier's tracking number, round 11) | A claim takes the order id or a stored tracking number, so either kind of code works once the sync stored it | MARKETPLACE_DELTA |
 | MQ13 | Should the sync respect partly cancelled lines? | Cancelled lines are left out of the quantity; revisit with the Shopee sync refactor, once it is seen to happen | MARKETPLACE_DELTA |
 | UX-T6, T7 | Count screen: skip the location scan? Task screens iterated once used | No for now; revisit after use | V2_UX §2.9, V2_TASKS_DELTA |
 
@@ -138,7 +140,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   - SKUs: 6 Shopee listings without a SKU or BOM, up to 34 TikTok Shop / Tokopedia listings
     without a SKU;
   - the switch-on stages (DEPLOY_RUNBOOK "v3"), each on the maintainer's go-ahead;
-  - T18.11 and MQ8 (can a Tokopedia label be claimed), device day 3; MQ13 (§4);
+  - T18.11's device check and MQ8 (instant / same-day labels), device day 3; MQ13 (§4);
   - still unseen live (MARKETPLACE_SANDBOX_FINDINGS): dead refresh token behaviour,
     `PARTIALLY_SHIPPING`, rate limits, unpaid and bundle orders. Once these and MQ8 are
     settled, MARKETPLACE_DELTA and the findings move to `docs/archive/` too.
