@@ -349,16 +349,8 @@ jobs:
           pw="$(openssl rand -hex 16)"
           echo "::add-mask::$pw"
           { echo "ADMIN_PASSWORD=$pw"; echo "SMOKE_ADMIN_PASSWORD=$pw"; } >> "$GITHUB_ENV"
-      - name: Schemas (as init-scripts/init.sql), then migrate
-        run: |
-          uv run python - <<'PY'
-          import os
-          from sqlalchemy import create_engine, text
-          with create_engine(os.environ["DATABASE_URL"]).begin() as conn:
-              for schema in ("alembic", "auth", "orders", "shopee", "warehouse"):
-                  conn.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{schema}"'))
-          PY
-          uv run alembic upgrade head
+      - name: Migrate (Alembic creates the schemas)
+        run: uv run alembic upgrade head
       - name: Start the backend
         run: |
           KEYS_DIR="$RUNNER_TEMP/keys" nohup uv run uvicorn src.main:app --host 127.0.0.1 \

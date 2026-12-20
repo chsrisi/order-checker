@@ -144,7 +144,9 @@ returns. Functions in `queries/stocks.py` that take `db` never commit.
 
 ## 4. Data model
 
-PostgreSQL, five schemas. Timestamps are `timestamptz` and every connection runs in
+PostgreSQL, five schemas (`alembic`, `auth`, `marketplace`, `orders`, `warehouse`), all created
+by Alembic: `env.py` makes `alembic`, the migrations the rest. `init-scripts/init.sql` only
+creates the `bh_backend` role with `CONNECT` and `CREATE` on the database. Timestamps are `timestamptz` and every connection runs in
 UTC (`queries/engine.py`); the API serializes them as `...Z` (`models.UTCDateTime`). Exception:
 the imported dates on `warehouse.items`, the listing BOM tables are naive,
 zone unknown, and unused. `src/timezone.py` holds the business clock: one fixed

@@ -108,7 +108,7 @@ uv run python -m pytest
 ```
 
 The smoke tests (`tests/smoke/`, marker `smoke`) are deselected by default. They need a running
-backend: create the five schemas (`init-scripts/init.sql`), `alembic upgrade head`, start
+backend: `alembic upgrade head` (it creates the schemas), start
 Uvicorn with `SHOPEE_AUTO_SYNC_SECONDS=0` and `ADMIN_USERNAME`/`ADMIN_PASSWORD`, then:
 
 ```bash
