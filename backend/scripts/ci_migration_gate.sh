@@ -14,16 +14,20 @@ esac
 ROOT="$(git rev-parse --show-toplevel)"
 export APP_ENV=development LOG_TO_FILE=false
 
+# Drops every schema. With "old", creates the five that releases from before the schemas moved
+# into Alembic (env.py, e09271f5005e) expect from init.sql; the current code needs none.
 reset_db() {
-  (cd "$ROOT/backend" && uv run --quiet python - <<'PY'
+  (cd "$ROOT/backend" && RESET_FOR="${1:-}" uv run --quiet python - <<'PY'
 import os
 from sqlalchemy import create_engine, text
+OLD = ("alembic", "auth", "orders", "shopee", "warehouse")
 engine = create_engine(os.environ["TEST_DATABASE_URL"])
 with engine.begin() as conn:
-    conn.execute(text("DROP SCHEMA IF EXISTS marketplace CASCADE"))  # made by a migration
-    for schema in ("alembic", "auth", "orders", "shopee", "warehouse"):
+    for schema in (*OLD, "marketplace"):
         conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
-        conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+    if os.environ["RESET_FOR"] == "old":
+        for schema in OLD:
+            conn.execute(text(f'CREATE SCHEMA "{schema}"'))
 PY
   )
 }
@@ -48,7 +52,7 @@ echo "== $PREV_TAG -> head"
 WORKTREE="$(mktemp -d)"
 trap 'git -C "$ROOT" worktree remove --force "$WORKTREE" >/dev/null 2>&1 || true' EXIT
 git -C "$ROOT" worktree add --detach "$WORKTREE" "$PREV_TAG" >/dev/null
-reset_db
+reset_db old
 upgrade_head "$WORKTREE/backend"
 upgrade_head "$ROOT/backend"
 echo "== migration gate passed"
