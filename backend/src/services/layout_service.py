@@ -16,7 +16,8 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import config, layout_data
+from .. import config
+from ..domain import layout_data
 
 logger = logging.getLogger("backend.services.layout_service")
 

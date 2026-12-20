@@ -4,8 +4,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from src.services.tiktok import mapping as mp
-from src.services.tiktok.mapping import map_order
+from src.domain import tiktok_mapping as mp
+from src.domain.tiktok_mapping import map_order
 
 DEADLINE = 1_765_000_000
 ORDER_ID = "579000000000000001"

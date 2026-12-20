@@ -1,5 +1,8 @@
 import csv
 import io
+from collections.abc import Callable
+from typing import Optional
+
 from sqlalchemy import select
 from ...models import OutboundItem, Stock, WarehouseItem
 from ...timezone import business_time
@@ -41,7 +44,13 @@ def get_export_scans_csv() -> str:
         return output.getvalue()
 
 
-def get_export_stocks_csv() -> str:
+def _no_label(_location: Optional[str]) -> Optional[str]:
+    return None
+
+
+def get_export_stocks_csv(label_of: Callable[[Optional[str]], Optional[str]] = _no_label) -> str:
+    """Stock rows as CSV; ``label_of`` gives a location's readable label (T13.7, P-89: from the
+    warehouse layout, ``layout_service.label_lookup``)."""
     with get_db() as db:
         stocks = db.execute(
             select(
@@ -57,10 +66,6 @@ def get_export_stocks_csv() -> str:
 
         output = io.StringIO()
         writer = csv.writer(output)
-        # T13.7 (P-89): the readable label after the id, from the warehouse layout.
-        from ..layout_service import label_lookup
-
-        label_of = label_lookup()
         writer.writerow(["ID", "SKU", "Item Name", "Stock", "Location", "Location Label"])
         for s in stocks:
             writer.writerow(

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -54,15 +53,14 @@ import androidx.compose.ui.platform.LocalResources
 import com.bakingholic.orderchecker.core.ResourceStrings
 import com.bakingholic.orderchecker.core.asString
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.ops.menuButtonHeight
 import com.bakingholic.orderchecker.ops.openTaskCount
 import com.bakingholic.orderchecker.ops.taskEntries
 import com.bakingholic.orderchecker.scan.ScanSuffix
+import com.bakingholic.orderchecker.ui.AppText
 
 /** Where the logged-in app is (V2_UX §2.2). Kept as a name so it survives rotation. */
 enum class Destination(@param:StringRes val title: Int) {
@@ -214,7 +212,7 @@ private fun HomeMenu(ops: OpsController, onOpen: (Destination) -> Unit) {
                 Button(
                     onClick = { onOpen(d) },
                     modifier = Modifier.fillMaxWidth().height(buttonHeight).testTag("home_${d.name.lowercase()}"),
-                ) { Text(label, fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
+                ) { Text(label, style = AppText.homeButton) }
             }
         }
     }

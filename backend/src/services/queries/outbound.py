@@ -6,12 +6,9 @@ from sqlalchemy import delete, func, or_, select, union, update
 
 from ...models import OutboundItem, MarketplaceOrder, MarketplacePackage
 from .engine import get_db
-from .history import NO_FILTER, HistoryFilter, outbound_conditions
+from .history import NO_FILTER, SHIPPED_ORDER_STATUSES, HistoryFilter, outbound_conditions
 
 logger = logging.getLogger("backend.services.queries.outbound")
-
-# Left the shop, as Shopee reports it (V2_ORDERS_DELTA Q51).
-SHIPPED_ORDER_STATUSES = ("SHIPPED", "TO_CONFIRM_RECEIVE", "COMPLETED")
 
 
 def get_outbounds_data(username: str) -> List[OutboundItem]:

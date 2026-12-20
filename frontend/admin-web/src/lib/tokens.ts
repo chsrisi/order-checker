@@ -68,6 +68,10 @@ export const BASE = {
   fontSmall: 12,
   fontNote: 13,
   title: 16,
+  /** A number on a dashboard card. */
+  figure: 22,
+  /** A code a person reads off the screen (login approval, enrollment). */
+  display: 28,
   gap: 12,
 } as const
 
@@ -85,6 +89,8 @@ export function cssTokens(factor: number): Record<string, string> {
     '--oc-font-small': text(BASE.fontSmall),
     '--oc-font-note': text(BASE.fontNote),
     '--oc-title': text(BASE.title),
+    '--oc-figure': text(BASE.figure),
+    '--oc-display': text(BASE.display),
     '--oc-gap': px(BASE.gap),
   }
 }

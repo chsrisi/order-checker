@@ -59,7 +59,7 @@ async function onSubmit() {
     :show="device !== null"
     preset="card"
     :title="device ? t('device.switchDialog.title', { name: deviceName(device) }) : ''"
-    style="width: min(440px, calc(100vw - 32px))"
+    style="width: min(440px, calc(100vw - calc(32px * var(--oc-scale, 1))))"
     @update:show="(open: boolean) => !open && emit('close')"
   >
     <template v-if="device">
@@ -106,7 +106,7 @@ async function onSubmit() {
   margin-top: calc(8px * var(--oc-scale, 1));
   max-height: calc(260px * var(--oc-scale, 1));
   overflow-y: auto;
-  border: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.3));
+  border: 1px solid var(--oc-line);
   border-radius: 4px;
 }
 .row {
@@ -125,7 +125,7 @@ async function onSubmit() {
 }
 .row:hover,
 .row.selected {
-  background: rgba(128, 128, 128, 0.12);
+  background: var(--oc-fill);
 }
 .tags {
   display: flex;

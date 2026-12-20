@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -31,9 +30,8 @@ import com.bakingholic.orderchecker.core.asString
 import com.bakingholic.orderchecker.ops.QueueLine
 import com.bakingholic.orderchecker.ops.QueueState
 import com.bakingholic.orderchecker.ops.ScanQueue
+import com.bakingholic.orderchecker.ui.AppColors
 
-private val queuedOrange = Color(0xFFB45309)
-private val neutralGrey = Color(0xFF616161)
 
 /**
  * The scans of [queue] under a scan field (T12.2, P-60): newest first, up to
@@ -82,8 +80,8 @@ private fun QueueRow(line: QueueLine, onDismiss: () -> Unit, onTakeOver: (() -> 
     val state = line.state
     val color = when (state) {
         is QueueState.Failed -> MaterialTheme.colorScheme.error
-        is QueueState.Neutral -> neutralGrey
-        else -> queuedOrange
+        is QueueState.Neutral -> AppColors.muted
+        else -> AppColors.accent
     }
     Row(Modifier.fillMaxWidth().testTag("queue_line"), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 2.dp)) {

@@ -5,8 +5,8 @@ active tracker (§2) and the open tasks (§3). A task leaves this file when it i
 Finished steps and tasks are in the dated archives (§4); pending work that isn't planned yet,
 the backlog and open questions are in [TODO.md](../TODO.md).
 
-Status (2026-12-13): steps 0–21 are planned; 19 and 20 are done and archived; everything still open is listed in §2. The next
-step is **22**, the next planning default **P-304**.
+Status (2026-12-13): steps 0–22 are planned; 19 and 20 are done and archived; everything still open is listed in §2. The next
+step is **23**, the next planning default **P-314**.
 
 ---
 
@@ -46,7 +46,7 @@ New work goes through the planning flow in `CLAUDE.md` (review or spec → decis
 plan). A new step is added to §3 with:
 
 - an intro: what it delivers, which files it was planned from, the commit it was checked against;
-- **P-*** planning defaults the maintainer can veto, numbered on from the last one (P-287 next);
+- **P-*** planning defaults the maintainer can veto, numbered on from the last one (the next one is in the status line above);
 - tasks `T<step>.<n>` in the format **Goal / Refs / Change / Tests / Docs / Accept**;
 - a dependency line (`T19.1 → T19.2 → …`);
 - one row per task in the tracker (§2), status `todo`.
@@ -98,10 +98,126 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T17.6 | doing | Console Finder tray docs (UX.md §3.6). | The maintainer's UX acceptance at both widths (best after the v1.0.0 deploy: v0.11.1 fixed the `/v2` proxy, v1.0.0 carries #74's map and layout fixes found on it); then archive the spec and delta. The TODO §5 item and the backlog row were removed on 2026-12-12 (built, only the acceptance waits). |
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
+| T22.2 | built, acceptance open | `services/label_print.py` (`LABEL_PRINT` off / dry_run / cups, `lp` and `lpstat` on the host's CUPS, job id, `labels.print` log line), `cups-client` in the image, compose `extra_hosts`, `.env.example`; OPERATIONS "Label printers", DEPLOY_RUNBOOK draft, TESTING. | The maintainer's read of the setup notes; the host setup itself with T22.7. |
+| T22.3 | built, acceptance open | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
+| T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
+| T22.7 | todo | — | Printer and floor acceptance on device day 3 (item stock measured, D26); close-out. |
 
 ---
 
 ## 3. Open tasks
+
+### Step 22: Item, carton and location labels
+
+[LABEL_PRINTING_SPEC.md](LABEL_PRINTING_SPEC.md) (review) and
+[LABEL_PRINTING_DELTA.md](LABEL_PRINTING_DELTA.md) rounds 1–3 (decisions D1–D23), from the
+maintainer's starter spec and proof of concept in [label-printing/](label-printing/); checked
+against `dev` at `c746bc2`. Generates item, carton and location labels from the item master and
+the stored locations, previews them in the console and prints them as ZPL to the two USB Zebra
+ZD230s through CUPS on the server's host (or as a PDF download). Adds editing of the label
+fields of an item, with the import skipping fields the console owns. Not in release v2.0.0.
+Branch `feat/labels` off `dev`, one PR, each task on the maintainer's go-ahead. The operator
+app and its contracts are unchanged (spec R11).
+
+Planning defaults:
+
+- **P-304** Versions: backend **2.1.0** and console **0.5.0** if v2.0.0 is released before this
+  lands (the bump rule otherwise). Android unchanged.
+- **P-305** Code layout: `backend/src/domain/labels/` holds the layout model, the text fitting, the
+  renderers (`svg.py`, `pdf.py` (stdlib, from the PoC), `zpl.py`) and the versioned config
+  `templates.json` (per label type: elements, sizes, on/off fields, code type and payload
+  template, presets) and `stocks.json` (per stock: size, columns, gaps, dpi 203, `^MT` mode,
+  darkness, speed, the CUPS queue). `services/label_service.py` fills a layout from the data;
+  `routers/admin_labels.py` serves it. Config is read-only on the server; the console edits a
+  copy for the current preview and offers it as a JSON download to commit (spec R9). No table.
+- **P-306** Stocks (D6, D8, D15): `small` (item stock, 2 across, thermal transfer `^MTT`, size
+  from Q1, default 48 x 25 mm with a 4 mm gap; *measured 50 x 20 mm, 3 mm gap, delta D26*) and `big` (100 x 150 mm, direct thermal `^MTD`).
+  Item and location labels default to `small`, carton labels to `big`; any type may use either.
+  *Delta round 4 (D24):* one stock per type, the other layouts are removed.
+- **P-307** Code payload (D2, D22): a template per label type, default `{sku}` (location labels:
+  `{location}`), preset `access` = `{sku}*{qty}*{uom}***`. Code type QR, Code 128 or both (D5).
+  Values are checked before they reach a payload: a value holding `*` (or anything outside
+  printable ASCII) refuses the label with a message, rather than changing what scans.
+- **P-308** Text fitting (D18, starter D2): one step, in the layout, with fixed Helvetica metrics:
+  shrink to the element's minimum size, then wrap to `max_lines`, then cut with "…" and a warning
+  in the preview. Every renderer draws the lines it is given; ZPL places each line with its own
+  `^FO` / `^A0` (font 0 at the computed height) and uses `^FB` only to centre or right-align a
+  single line, never to wrap, so preview and print break lines at the same places. Raster `^GFA` only if T22.7 shows the difference matters.
+- **P-309** Print path (D10): CUPS on the host. Two raw queues `labels_small`, `labels_big` whose
+  device URIs name the printer's serial number; CUPS listens on localhost and the Compose network's
+  gateway only, and allows only those. The container reaches it as `host.docker.internal:631`
+  (`extra_hosts: host-gateway`). `LABEL_PRINT` = `off` (default: preview and download only),
+  `dry_run` (writes the job to `/app/data/labels/`) or `cups`; `LABEL_CUPS_SERVER` defaults to
+  `host.docker.internal:631`. Documented-block pattern (§1.1) with an OPERATIONS section.
+- **P-310** The CUPS client: Debian's `cups-client` in the image, for `lp -h` and `lpstat -h`
+  (accepted 2026-12-13).
+- **P-311** Permissions (D12): `labels.print` (new; admin and dev) for every `/admin/labels`
+  route. Item editing (D16) uses `warehouse.import`, which already governs item data.
+- **P-312** Console-owned fields (D16, D20, D21): `warehouse.items.console_fields text[] NOT NULL
+  DEFAULT '{}'` (additive migration). `PATCH /admin/items/{sku}` changes any of the eight fields
+  of D20 and adds them to it; `DELETE /admin/items/{sku}/console-fields/{field}` hands one back
+  (the value stays until the next import). The import's upsert keeps an owned field
+  (`CASE WHEN '<field>' = ANY(items.console_fields) THEN items.<field> ELSE excluded.<field>`)
+  and its report (dry run included) lists each value it kept. Audited `item.edit` and
+  `item.console_field.release`, with before and after. No live update frame.
+- **P-313** Print log (D14): `labels.print` log line per job (actor, type, stock, target, SKUs or
+  locations, label count, CUPS job id or the dry-run file); no table. Text from the item master
+  is sanitised once (`^`, `~`, control characters, length caps; LP6) before any renderer.
+
+**T22.2 Print path**
+- Goal: a rendered job reaches the right Zebra, or a file in dry run, with a job id.
+- Refs: findings LP1–LP10; delta D8, D10, D14, D15; P-309, P-310, P-313.
+- Change: `label_service.print_job` (ZPL to the stock's queue with `lp -h … -o raw`, job id from
+  the answer; queue state from `lpstat`), `LABEL_PRINT` and `LABEL_CUPS_SERVER` in `config.py`
+  and `.env.example`, compose `extra_hosts`, the image's CUPS client (P-310), the log line.
+- Tests: `off` refuses printing, `dry_run` writes the file, `cups` builds the right `lp` call
+  (subprocess faked) and surfaces a CUPS error as 502 with its message; queue names per stock.
+- Docs: OPERATIONS "Label printers" (host CUPS: packages, the two raw queues by serial URI,
+  `Listen` and `Allow` for the bridge only, firewall unchanged, calibration `~JC`, ribbon, a test
+  print per queue), DEPLOY_RUNBOOK section for the release that carries it, TESTING (dry run).
+- Accept: definition of done; the setup notes read through by the maintainer.
+
+**T22.3 Labels API**
+- Goal: the console can list, preview, download and print labels.
+- Refs: spec R5, R9; delta D12, D13, D19; P-305, P-311.
+- Change: `Perm.LABELS_PRINT` for admin and dev; `routers/admin_labels.py`: `GET
+  /admin/labels/config` (templates, stocks, presets, whether printing is on), `GET
+  /admin/labels/locations` (distinct stored locations with their cluster label), `POST
+  /admin/labels/preview` (SVG per label row, warnings), `POST /admin/labels/render` (`pdf` or
+  `zpl` download), `POST /admin/labels/print` (target stock, copies; answers the job id). Items
+  come from `GET /items/find` (D19). The request may carry an edited template and stock (preview
+  only, P-305).
+- Tests: route roles (`route_roles.json` grows), each route, 403 without `labels.print`, unknown
+  SKU or location, preview warnings, print in each `LABEL_PRINT` mode.
+- Docs: API.md; `openapi/admin.json` regenerated.
+- Accept: definition of done.
+
+**T22.4 Item editing and console-owned fields**
+- Goal: the eight label fields can be edited in the console and survive the next import.
+- Refs: delta D7, D16, D20, D21, D23; P-311, P-312.
+- Change: migration (`console_fields`), `PATCH /admin/items/{sku}`, `DELETE
+  /admin/items/{sku}/console-fields/{field}`, the import's upsert and report, audit entries;
+  item responses carry `console_fields`.
+- Tests: edit and audit; validation (unknown field, unknown SKU 404, `qty_per_pack` a number);
+  an import after an edit keeps the owned value and reports it, in dry run and apply; hand-back
+  lets the next import overwrite; the migration gate. PostgreSQL integration tests for the upsert.
+- Docs: SYSTEM_REFERENCE §2 (`warehouse.items`) and the import section, API.md, OPERATIONS
+  (import report).
+- Accept: definition of done.
+
+**T22.7 Printer and floor acceptance; close-out**
+- Goal: real labels on both Zebras, scanned on the floor; the step closed.
+- Refs: delta Q1, D5, D15; starter spec §10.
+- Change: `~JC` calibration of the item roll (size measured, delta D26); layout fixes the prints
+  show; the spec, delta and `label-printing/` moved to `docs/archive/` with banners and README
+  rows (planning flow step 6); TODO.md items closed.
+- Tests: whatever the fixes need.
+- Accept: on the maintainer's printers: item labels aligned on both columns, codes scan on the
+  MT67, SKU readable at arm's length; carton QR and Code 128 scan from about 1 m; location labels
+  for one location and for a list; long names fit the same in preview and print.
+
+Dependencies: T22.1 → T22.2, T22.1 → T22.3 → T22.5; T22.4 → T22.6 (after T22.5); T22.7 last
+(on device day 3).
 
 ### Step 18: Tokopedia and TikTok Shop orders (open part)
 
@@ -148,4 +264,4 @@ Their full task text is in the 2026-12-12 archive; what is left is in §2.
 |---|---|
 | [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md) | The whole plan as it stood on 2026-12-12: working agreement of the time, planning decisions P-1–P-286, steps 0–18, finding and v2 decision coverage, the full tracker. Rows still open that day are marked *continued* and carried here. |
 | [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md) | Steps 19 (compact console and order fixes: T19.3, T19.5–T19.7) and 20 (overview pages and a new Dashboard: T20.1–T20.4), accepted 2026-12-13, with P-287–P-297 and their tracker rows. T19.1, T19.2, T19.4 are in the 2026-12-12 archive. |
-| [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | Step 21 (the v1 clean-up) closed: its intro, planning defaults P-298–P-303 and T21.5 (the old v3 names, removed in 2.1.0) with its tracker row. T21.1–T21.4 are in the 2026-12-13 archive. |
+| [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | Step 21 (the v1 clean-up) closed: its intro, planning defaults P-298–P-303 and T21.5 (the old v3 names, removed in 2.1.0) with its tracker row; T21.1–T21.4 are in the 2026-12-13 archive. Step 22 tasks as they are accepted: T22.1 (label core), T22.5 (Labels page), T22.6 (item editing). |

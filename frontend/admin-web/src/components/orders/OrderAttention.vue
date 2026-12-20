@@ -37,7 +37,7 @@ attention.start()
 
     <NCollapseTransition :show="attention.open && attention.any">
       <section v-if="attention.issues.length" class="group">
-        <h3>{{ t('attention.issues') }}</h3>
+        <h4 class="oc-h4">{{ t('attention.issues') }}</h4>
         <p class="hint">{{ t('attention.issuesHint') }}</p>
         <div class="cards">
           <article v-for="i in attention.issues" :key="`${i.source}:${i.order_sn}:${i.reason}`" class="card" data-test="attention-issue">
@@ -52,7 +52,7 @@ attention.start()
         </div>
       </section>
       <section v-if="attention.unmapped.length" class="group">
-        <h3>{{ t('attention.unmapped') }}</h3>
+        <h4 class="oc-h4">{{ t('attention.unmapped') }}</h4>
         <p class="hint">{{ t('attention.unmappedHint') }}</p>
         <div class="cards">
           <article v-for="(u, n) in attention.unmapped" :key="`${u.order_sn}:${n}`" class="card" data-test="attention-unmapped">
@@ -85,45 +85,44 @@ attention.start()
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   flex-wrap: wrap;
 }
-.group h3 {
-  margin: 8px 0 2px;
-  font-size: calc(15px * var(--oc-scale, 1));
+.group h4 {
+  margin: calc(8px * var(--oc-scale, 1)) 0 calc(2px * var(--oc-scale, 1));
 }
 .hint {
-  margin: 0 0 8px;
+  margin: 0 0 calc(8px * var(--oc-scale, 1));
   opacity: 0.75;
-  font-size: calc(13px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
 }
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .card {
-  border: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.3));
+  border: 1px solid var(--oc-line);
   border-radius: 6px;
-  padding: 8px 10px;
+  padding: calc(8px * var(--oc-scale, 1)) calc(10px * var(--oc-scale, 1));
   min-width: 0;
 }
 .head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: calc(6px * var(--oc-scale, 1));
   flex-wrap: wrap;
 }
 .sn {
   overflow-wrap: anywhere;
 }
 .reason {
-  margin-top: 4px;
+  margin-top: calc(4px * var(--oc-scale, 1));
   overflow-wrap: anywhere;
 }
 .muted {
-  font-size: calc(12px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
   opacity: 0.7;
   overflow-wrap: anywhere;
 }

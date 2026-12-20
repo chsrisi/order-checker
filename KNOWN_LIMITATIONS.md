@@ -156,9 +156,9 @@ This document tracks known architectural, library, and system limitations within
 
 ### 9. Dormant Password Minimum Length (Admin-Created Accounts)
 - **Issue**: Passwords set through the admin app (`POST /admin/users`, `POST /admin/users/{username}/password`) accept any length from 1 character. A minimum length rule is written in the code but **commented out**.
-- **Countermeasure**: The rule is a dormant hardening switch tagged `HARDENING(password-min-length)` in `backend/src/models.py` (`AdminUserCreate`, `AdminPasswordReset`), with a matching commented-out test in `backend/tests/test_admin_users.py`. Enable it by following `docs/OPERATIONS.md` → "Dormant Hardening Switches". Enabling it is a normal backend release with no client impact.
+- **Countermeasure**: The rule is a dormant hardening switch tagged `HARDENING(password-min-length)` in `backend/src/models/api.py` (`AdminUserCreate`, `AdminPasswordReset`), with a matching commented-out test in `backend/tests/test_admin_users.py`. Enable it by following `docs/OPERATIONS.md` → "Dormant Hardening Switches". Enabling it is a normal backend release with no client impact.
 - **Scope**: It applies only to **new or reset** passwords. Existing passwords keep working at login, and the login requests (`UserAuth`) are unaffected.
-- **Code References**: `backend/src/models.py`, `backend/tests/test_admin_users.py`
+- **Code References**: `backend/src/models/api.py`, `backend/tests/test_admin_users.py`
 
 ### 10. (Removed) v1 Operator Client Ran as a Debug Build
 - Resolved by removal: the Flutter operator client left in 2.0.0 (IMPLEMENTATION_PLAN T21.1).
@@ -319,5 +319,5 @@ This document tracks known architectural, library, and system limitations within
 - **Countermeasure (not applied)**: (b) a one-off wider first read; (c) with the Shopee sync
   refactor (TODO.md); (d) claim by a stored tracking number (T18.11); (e) none possible, it is
   TikTok's rule; (f) a `source` + `listing_id` selector, added to the route when something needs it.
-- **Code References**: `backend/src/services/tiktok/sync.py`, `tiktok/mapping.py`,
+- **Code References**: `backend/src/services/tiktok/sync.py`, `domain/tiktok_mapping.py`,
   `tiktok/tokens.py`, `backend/src/routers/bom.py` (`get_bom_tree`)

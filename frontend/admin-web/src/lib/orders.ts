@@ -53,6 +53,10 @@ export interface Progress {
   state: OrderState
 }
 
+/** The tag colour of an order's picking state and of one line's picked / required. */
+export const ORDER_STATE_TAG = { not_started: 'default', partial: 'warning', done: 'success', extra: 'error' } as const satisfies Record<OrderState, string>
+export const LINE_STATE_TAG = { none: 'default', partial: 'warning', done: 'success', over: 'error' } as const satisfies Record<LineState, string>
+
 function lineState(picked: number, required: number): LineState {
   if (picked === 0) return 'none'
   if (picked < required) return 'partial'
@@ -330,6 +334,9 @@ export function groupByStatus(orders: Order[], packed: Set<string> = new Set()):
       orders: [...list].sort((a, b) => sunk(a) - sunk(b) || a.ship_by.localeCompare(b.ship_by) || a.order_sn.localeCompare(b.order_sn)),
     }))
 }
+
+/** Left the shop, a return included: History holds these, closed or not (backend `LEFT_ORDER_STATUSES`). */
+export const LEFT_STATUSES: readonly string[] = ['SHIPPED', 'TO_CONFIRM_RECEIVE', 'COMPLETED', 'TO_RETURN']
 
 /** The Shopee statuses with an agreed label (V2_LOCALIZATION_DELTA LQ6, LQ10). */
 export const KNOWN_STATUSES = [

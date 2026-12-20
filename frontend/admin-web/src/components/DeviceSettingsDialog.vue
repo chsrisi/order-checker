@@ -45,7 +45,7 @@ async function onSubmit() {
     :show="device !== null"
     preset="card"
     :title="device ? t('device.settings.title', { name: deviceName(device) }) : ''"
-    style="width: min(480px, calc(100vw - 32px))"
+    style="width: min(480px, calc(100vw - calc(32px * var(--oc-scale, 1))))"
     @update:show="(open: boolean) => !open && emit('close')"
   >
     <NText depth="3" tag="p" style="margin: 0 0 calc(12px * var(--oc-scale, 1))">{{ t('device.settings.intro') }}</NText>

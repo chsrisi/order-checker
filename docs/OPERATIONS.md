@@ -508,6 +508,12 @@ two doors, same checks, same report, both audited (`warehouse.import.dry_run`,
   that same upload (kept on the server for an hour under `IMPORTS_DIR`, default
   `data/imports`, deleted once applied). A seed outside `APP_ENV=development` asks you to type
   the target's name first.
+- **Fields edited in the console** (Labels or Stock → edit item, T22.4): the label fields an
+  admin saved there (`desc_label`, item name, UoM, category, qty per pack and per carton, whole
+  UoM and count) belong to the console for that item. The import keeps them and lists each value
+  it would have changed as the warning `console_owned_kept` (`A01_009 desc_label: kept 'CH41
+  tutup', workbook 'CH41+TUTUP'`). To let the workbook win again, hand the field back in the
+  edit dialog (or `DELETE /admin/items/{sku}/console-fields/{field}`), then import.
 - **Server script**, a dry run unless `--apply`:
 
   ```bash
@@ -621,7 +627,7 @@ grep -rn "HARDENING(" backend/
 
 | Tag | What it enforces | Where |
 |---|---|---|
-| `HARDENING(password-min-length)` | Minimum 8 characters for passwords set by an admin (create user, reset password). Login and the v1 client's register request are unaffected; existing passwords keep working. | `backend/src/models.py` (`AdminUserCreate`, `AdminPasswordReset`), test in `backend/tests/test_admin_users.py` |
+| `HARDENING(password-min-length)` | Minimum 8 characters for passwords set by an admin (create user, reset password). Login and the v1 client's register request are unaffected; existing passwords keep working. | `backend/src/models/api.py` (`AdminUserCreate`, `AdminPasswordReset`), test in `backend/tests/test_admin_users.py` |
 
 To enable a switch:
 
@@ -1064,6 +1070,88 @@ database. The console log level defaults to WARNING, so read them from the file 
 ```bash
 docker compose -f compose.yaml -f compose.prod.yaml exec server grep client_event logs/backend.log
 ```
+
+## Label printers
+
+Item, carton and location labels (IMPLEMENTATION_PLAN step 22, LABEL_PRINTING_DELTA) print as
+ZPL on two USB Zebra ZD230s through **CUPS on the server's host**; the backend container sends
+jobs with `lp` (Debian's `cups-client` in the image). No CUPS runs in the container.
+
+### `LABEL_PRINT` (documented mode switch)
+
+| Value | What happens |
+|---|---|
+| `off` (default) | Preview and PDF / ZPL download only; *Print* answers 409 `printing_off`. |
+| `dry_run` | Each job is written to `LABEL_DRY_RUN_DIR` (default `data/labels` inside the container) instead of a printer. For testing without paper. |
+| `cups` | ZPL goes to the stock's raw queue on `LABEL_CUPS_SERVER` (default `host.docker.internal:631`, the host as Compose's `extra_hosts` names it). CUPS answers the job id. |
+
+Code: `services/label_print.py` (its docstring is the in-code block). An unknown value counts as
+`off` and logs `labels.print.mode_invalid`. Restart the server to change it. To remove the
+feature's printing entirely, set `off`; nothing else depends on it.
+
+Every job logs one `labels.print` line (actor, label type, layout, stock, queue, SKUs or
+locations, label count, job id); a refused job logs `labels.print.failed`. Nothing is stored in
+the database.
+
+### Setting up the host (once)
+
+Fedora, as in LABEL_PRINTING_FINDINGS §3 (`cups cups-filters` installed, `cupsd` running). The
+queue names are fixed in `backend/src/domain/labels/stocks.json`: `labels_small` (item roll, ribbon:
+thermal transfer) and `labels_big` (100 x 150 mm, direct thermal).
+
+1. Plug in both printers and find their device URIs. The two are the same model, so the URI must
+   carry the **serial number**, or the queues can swap after a replug or reboot:
+   ```bash
+   sudo lpinfo -v | grep -i zebra
+   # usb://Zebra%20Technologies/ZTC%20ZD230-203dpi%20ZPL?serial=D4J2xxxxxxxx
+   ```
+   Tell them apart by unplugging one, or by the serial on the printer's back label.
+2. Create the two **raw** queues (raw is deprecated upstream but works on CUPS 2.x, LP10):
+   ```bash
+   sudo lpadmin -p labels_small -E -v 'usb://…?serial=<small printer>' -m raw -o printer-is-shared=true
+   sudo lpadmin -p labels_big   -E -v 'usb://…?serial=<big printer>'   -m raw -o printer-is-shared=true
+   ```
+   "Shared" is needed because the container counts as a remote client; step 3 keeps the LAN out.
+3. Let only the host and its containers reach them. In `/etc/cups/cupsd.conf`:
+   ```
+   Port 631
+   ServerAlias host.docker.internal
+   <Location /printers/labels_small>
+     Order deny,allow
+     Deny from all
+     Allow from 127.0.0.1
+     Allow from 172.16.0.0/12
+   </Location>
+   <Location /printers/labels_big>
+     Order deny,allow
+     Deny from all
+     Allow from 127.0.0.1
+     Allow from 172.16.0.0/12
+   </Location>
+   ```
+   `172.16.0.0/12` covers Docker's default networks; check the server's with
+   `docker network inspect backend_default --format '{{(index .IPAM.Config 0).Subnet}}'`.
+   `ServerAlias` lets CUPS accept the name the container uses. Then `sudo systemctl restart cups`.
+4. firewalld: containers reach the host through the `docker` zone; nothing to open for them.
+   Don't add `ipp` to the LAN zone for these queues (the proof of concept opened it for shared
+   driver queues; if those are still wanted, the `<Location>` blocks above keep the raw queues
+   closed to the LAN anyway).
+5. Per printer, once per roll: load the ribbon on the small one, calibrate the gap sensor and
+   print a test line:
+   ```bash
+   printf '~JC' | lp -d labels_small -o raw
+   printf '^XA^FO40,40^A0N,40,40^FDlabels_small^FS^XZ' | lp -d labels_small -o raw
+   printf '~JC' | lp -d labels_big -o raw
+   printf '^XA^FO40,40^A0N,60,60^FDlabels_big^FS^XZ' | lp -d labels_big -o raw
+   ```
+   Each test line must come out of the printer the queue is named after. The jobs set the media
+   type themselves (`^MTT` small, `^MTD` big).
+6. From the container: `docker compose -f compose.yaml -f compose.prod.yaml exec server lpstat -h
+   host.docker.internal:631 -p` lists both queues as idle. Then set `LABEL_PRINT=cups` and
+   restart the server.
+
+If CUPS ever drops raw queues, ZPL can go to the printer device directly (LP10); that needs a
+code change.
 
 ## Publishing a client release
 

@@ -73,7 +73,7 @@ async function onSubmit() {
 </script>
 
 <template>
-  <NModal :show="show" preset="card" :title="t('pickTask.title')" style="width: min(640px, calc(100vw - 32px))" @update:show="emit('update:show', $event)">
+  <NModal :show="show" preset="card" :title="t('pickTask.title')" style="width: min(640px, calc(100vw - calc(32px * var(--oc-scale, 1))))" @update:show="emit('update:show', $event)">
     <NForm @submit.prevent="onSubmit">
       <NText depth="3" tag="p" style="margin: 0 0 calc(12px * var(--oc-scale, 1))">
         {{ t('pickTask.intro') }}
@@ -120,7 +120,7 @@ async function onSubmit() {
 }
 .parts {
   display: block;
-  font-size: calc(12px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
   margin: calc(4px * var(--oc-scale, 1)) 0 0 calc(4px * var(--oc-scale, 1));
 }
 </style>

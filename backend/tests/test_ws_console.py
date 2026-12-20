@@ -18,6 +18,7 @@ from src.routers import websocket as ws_router
 from src.services.managers import connection_manager
 from src.services.managers.connection_manager import ConnectionManager
 from src.services.managers.ticket_manager import TicketClaims
+from src.services import order_payload
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -41,7 +42,8 @@ def _fake_queries(monkeypatch, scope="client"):
         id=1, sku="A01_001", qty=2, order_sn=None, timestamp=NOW, owner_user="operator"
     )
     monkeypatch.setattr(q, "get_pie_data", lambda **_: [pick])
-    monkeypatch.setattr(q, "item_names_for", lambda _skus: {})
+    # The pick frame names its items in order_payload.pick_entry_responses.
+    monkeypatch.setattr(order_payload, "item_names_for", lambda _skus: {})
     stock_row = SimpleNamespace(
         _mapping={"id": 1, "sku": "A01_001", "stock": 3, "location": None, "item_name": None}
     )

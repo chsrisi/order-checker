@@ -15,7 +15,7 @@ from src.models import (
 from src.routers import admin_order_issues
 from src.services import auth_service, queries
 from src.services.tiktok import sync as sy
-from src.services.tiktok.mapping import map_order
+from src.domain.tiktok_mapping import map_order
 
 from .factories import add_item, add_order
 
