@@ -272,7 +272,7 @@ of these up only when real use shows the need. Case numbers: `docs/CONSOLE_SEARC
 
 - **Shopee sync off the request path** (plan §5, now in the plan archive): auto-sync runs in the background; a requested
   sync still runs on the request path. With the sync refactor (§6).
-- **Multi-worker readiness**: Redis pub/sub fan-out and a distributed sync lock for the Shopee fetch (ARCHITECTURE; the database upsert is already serialized by an advisory lock).
+- **Multi-worker readiness**: Redis pub/sub fan-out and a distributed sync lock for the Shopee fetch (ARCHITECTURE; the database upsert is already serialized by an advisory lock), and a single owner for JWT key rotation: every process starts `key_mgr.rotate_keys_task()` on the shared `data/keys` volume, so several workers would each rotate and prune (an advisory lock or a separate job; issue #100). Sessions and refresh tokens are already in PostgreSQL.
 - **Push server setting changes to the apps live** (KNOWN_LIMITATIONS #3; `/v2/meta` and the
   per-device config cover the rest).
 - **Console end-to-end tests** (CI hardening spec WS6 follow-up): Playwright against the
