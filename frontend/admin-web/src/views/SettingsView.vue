@@ -33,7 +33,7 @@ async function copyIp() {
           {{ t('settings.ipRefused', { since: formatShort(ip.status?.undeclared_since) }) }}
         </NTag>
         <NTag v-else-if="ip.status?.ip" type="success" size="small" round>{{ t('settings.ipAccepted') }}</NTag>
-        <NText depth="3" style="font-size: 12px">
+        <NText depth="3" style="font-size: var(--oc-font-small)">
           {{ t('settings.ipNote') }}
         </NText>
       </div>
@@ -43,13 +43,13 @@ async function copyIp() {
 
 <style scoped>
 .page {
-  max-width: 760px;
+  max-width: calc(760px * var(--oc-scale, 1));
 }
 .ip {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: calc(6px * var(--oc-scale, 1)) calc(10px * var(--oc-scale, 1));
   align-items: center;
-  margin: 4px 0 4px;
+  margin: calc(4px * var(--oc-scale, 1)) 0 calc(4px * var(--oc-scale, 1));
 }
 </style>

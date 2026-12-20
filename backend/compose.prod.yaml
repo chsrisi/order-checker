@@ -11,6 +11,7 @@
 #   .secrets/database_url     postgresql+psycopg://bh_backend:<app_password>@db:5432/bakingholic
 #   .secrets/admin_password   long random admin password
 #   .secrets/partner_key      Shopee partner key
+#   .secrets/tiktok_app_secret  TikTok Shop app secret (may stay empty until TikTok is connected)
 #   .secrets/redis_password   long random Redis password
 #   .secrets/redis_url        redis://:<redis_password>@redis:6379/0
 #   .secrets/postgres_password, .secrets/app_password   (as for compose.yaml)
@@ -60,6 +61,8 @@ secrets:
     file: ./.secrets/admin_password
   partner_key: !override
     file: ./.secrets/partner_key
+  tiktok_app_secret: !override
+    file: ./.secrets/tiktok_app_secret
   redis_password:
     file: ./.secrets/redis_password
   redis_url:

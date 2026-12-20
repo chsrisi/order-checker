@@ -4,10 +4,10 @@ import { api, type Schemas } from '../api'
 import { errorText } from '../lib/errors'
 
 export type ImportReport = Schemas['ImportReport']
-export type ImportTarget = 'items' | 'stocks' | 'bom' | 'bom_marketplace' | 'shopee_items' | 'all'
+export type ImportTarget = 'items' | 'stocks' | 'bom' | 'bom_marketplace' | 'all'
 export type ImportMode = 'update' | 'seed'
 
-export const IMPORT_TARGETS: ImportTarget[] = ['items', 'stocks', 'bom', 'bom_marketplace', 'shopee_items', 'all']
+export const IMPORT_TARGETS: ImportTarget[] = ['items', 'stocks', 'bom', 'bom_marketplace', 'all']
 
 /** Apply is offered only for a clean dry run that the server kept (it has an `import_id`). */
 export function canApply(report: ImportReport | null): boolean {

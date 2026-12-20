@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 from src import config
-from src.models import ShopeeOrder, ShopeeOrderInfo, ShopeeOrderRecipientAddress
+from src.models import MarketplaceOrder, MarketplacePackage, MarketplaceRecipient
 from src.services import retention_service
 
 from .factories import add_order
@@ -16,10 +16,10 @@ def _state(factory, order_sn):
 
     with factory() as db:
         addr = db.execute(
-            select(ShopeeOrderRecipientAddress).filter_by(order_sn=order_sn)
+            select(MarketplaceRecipient).filter_by(order_sn=order_sn)
         ).scalar_one_or_none()
-        info = db.execute(select(ShopeeOrderInfo).filter_by(order_sn=order_sn)).scalar_one()
-        return addr is not None, info.note, info.tracking_number, db.get(ShopeeOrder, order_sn)
+        info = db.execute(select(MarketplacePackage).filter_by(order_sn=order_sn)).scalar_one()
+        return addr is not None, info.note, info.tracking_number, db.get(MarketplaceOrder, order_sn)
 
 
 def test_purge_by_done_at_and_ship_by(pg_session_factory, monkeypatch, caplog):

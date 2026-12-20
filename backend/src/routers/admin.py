@@ -1,15 +1,20 @@
 import logging
+from dataclasses import replace
 from datetime import date, datetime
 from typing import Any, List, Optional
 from fastapi import APIRouter, Depends, Path, Query, Response
 from fastapi.responses import StreamingResponse
 
 from .bom import bom_router
-from .admin_shopee import shopee_config_router
+from .admin_shopee import shopee_config_router, shopee_connection_router
+from .admin_tiktok import tiktok_connection_router
 from .admin_tasks import tasks_router
-from .admin_orders import orders_router
+from .admin_orders import new_router as new_orders_router, old_orders_router, orders_router
 from .admin_dev import dev_router
 from .admin_imports import imports_router
+from .admin_labels import labels_router
+from .admin_items import items_router as admin_items_router
+from .admin_order_issues import order_issues_router
 from ..models import (
     AdminDayDetailResponse,
     AdminDayResponse,
@@ -42,6 +47,7 @@ from ..services import (
     auth_service,
     device_assignment_service,
     device_service,
+    layout_service,
     login_request_service,
     outbound_service,
     queries,
@@ -53,10 +59,17 @@ logger = logging.getLogger("backend.routers.admin")
 router = APIRouter(prefix="/admin", tags=["admin"])
 router.include_router(bom_router)
 router.include_router(shopee_config_router)
+router.include_router(shopee_connection_router)
+router.include_router(tiktok_connection_router)
 router.include_router(dev_router)
 router.include_router(imports_router)
+router.include_router(labels_router)
+router.include_router(admin_items_router)
+router.include_router(order_issues_router)
 router.include_router(tasks_router)
 router.include_router(orders_router)
+router.include_router(old_orders_router)
+router.include_router(new_orders_router)
 
 
 @router.get(
@@ -623,15 +636,26 @@ def get_unrecorded_parts(
 @router.get(
     "/history/shopee/orders",
     response_model=List[ShopeeOrderResponse],
-    summary="Get completed Shopee order history",
+    summary="Get completed order history",
+    description="Old name of `/admin/history/orders` (T18.3).",
+    responses={403: {"description": "Admin scope required"}},
+    deprecated=True,
+)
+@router.get(
+    "/history/orders",
+    response_model=List[ShopeeOrderResponse],
+    summary="Get shipped and completed order history",
     description=(
-        "Returns only orders marked complete by outbound period closure. Optional filters: "
-        "completion (close) time range, day range, and `q` over order SN, worker, "
-        "tracking number and pickup code."
+        "History orders: orders that left (`SHIPPED`, `TO_CONFIRM_RECEIVE`, `COMPLETED`, "
+        "`TO_RETURN`) and orders a close completed, newest first by close time, else by ship-by "
+        "time. One that left without a close has `done: false`. Optional "
+        "filters: completion (close) time range, day range, `q` over order SN, worker, "
+        "tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, "
+        "`tokopedia`, `tiktok_shop`)."
     ),
     responses={403: {"description": "Admin scope required"}},
 )
-def get_shopee_orders_history(
+def get_orders_history(
     response: Response,
     limit: int = HISTORY_LIMIT,
     offset: int = HISTORY_OFFSET,
@@ -641,11 +665,15 @@ def get_shopee_orders_history(
     day_from: Optional[date] = DAY_FROM,
     day_to: Optional[date] = DAY_TO,
     q: Optional[str] = SEARCH,
+    platform: Optional[str] = Query(
+        None, max_length=40, description="Only orders from this platform (T18.9)."
+    ),
 ):
+    f = _history_filter(closed_from, closed_to, day_from, day_to, q)
     orders, total = queries.get_shopee_orders_history(
         limit=limit,
         offset=offset,
-        f=_history_filter(closed_from, closed_to, day_from, day_to, q),
+        f=replace(f, platform=platform),
     )
     response.headers["X-Total-Count"] = str(total)
     return shopee_service.build_shopee_order_responses(orders)
@@ -657,7 +685,9 @@ def get_shopee_orders_history(
     summary="List history days",
     description=(
         "One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made "
-        "that day, the completed orders they belong to, and the scans' tags. Optional day range, "
+        "that day, the History orders of that day (`orders_done`: those of its scans, and those "
+        "with no scan on the day they were done, else their ship-by day; `orders_unscanned` of "
+        "them had no scan), and the scans' tags. Optional day range, "
         "and `q`: only days holding a scan or an order that matches (same fields as the two "
         "history lists)."
     ),
@@ -685,7 +715,7 @@ def get_day_history(
     "/history/days/{day}",
     response_model=AdminDayDetailResponse,
     summary="Get one history day",
-    description="All closed scans made on one business day and the completed orders of that day.",
+    description="All closed scans made on one business day and the History orders of that day.",
     responses={403: {"description": "Admin scope required"}},
 )
 def get_day(day: date, _admin: User = Depends(require_admin)):
@@ -747,7 +777,7 @@ def export_scanned_items(current_user: User = Depends(require_admin)):
     responses={200: {"content": {"text/csv": {}}}, 403: {"description": "Admin scope required"}},
 )
 def export_stocks(current_user: User = Depends(require_admin)):
-    csv_data = queries.get_export_stocks_csv()
+    csv_data = queries.get_export_stocks_csv(layout_service.label_lookup())
     return StreamingResponse(
         iter([csv_data]),
         media_type="text/csv",

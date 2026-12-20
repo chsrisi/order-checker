@@ -3,9 +3,10 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace as N
 
-from src.models import ShopeeOrder, ShopeeOrderItemBOMResponse, ShopeeOrderItemList
+from src.models import MarketplaceOrder, ShopeeOrderItemBOMResponse, MarketplaceOrderLine
 from src.services import task_service
-from src.services.order_payload import _Catalog, _components
+from src.services.order_payload import components
+from src.services.queries.catalog import Catalog
 
 
 def _line(item_id, name, model_name=None, sku=None, qty=1, model_id=None):
@@ -21,7 +22,7 @@ def _line(item_id, name, model_name=None, sku=None, qty=1, model_id=None):
 
 
 def _catalog(items=None):
-    catalog = _Catalog(None)  # caches filled by hand: no queries
+    catalog = Catalog(None)  # caches filled by hand: no queries
     catalog.marketplace = {}
     catalog.standard = {}
     catalog.items = items or {}
@@ -29,7 +30,7 @@ def _catalog(items=None):
 
 
 def _rows(lines, catalog=None):
-    got = _components(N(item_list=lines), catalog or _catalog())
+    got = components(N(item_list=lines, source="shopee"), catalog or _catalog())
     return [(c.component_sku, c.component_name, c.quantity) for c in got]
 
 
@@ -57,8 +58,8 @@ def test_a_catalog_item_name_still_wins_over_the_listing_name():
 
 def test_order_lines_load_in_id_order():
     # Q7: "first line" is deterministic: the relationship sorts by id.
-    order_by = ShopeeOrder.item_list.property.order_by
-    assert [str(c) for c in order_by] == [str(ShopeeOrderItemList.__table__.c.id)]
+    order_by = MarketplaceOrder.item_list.property.order_by
+    assert [str(c) for c in order_by] == [str(MarketplaceOrderLine.__table__.c.id)]
 
 
 def test_order_tasks_count_each_no_sku_line(monkeypatch):

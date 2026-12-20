@@ -70,7 +70,7 @@ describe('tasks store', () => {
     vi.useFakeTimers()
     useTasks()
     listeners.get('pick_item_entries_update')!([])
-    listeners.get('shopee_orders_update')!([])
+    listeners.get('orders_update')!([])
     await vi.advanceTimersByTimeAsync(400)
     expect(calls.filter((c) => c.path === '/admin/order-tasks')).toHaveLength(1)
     vi.useRealTimers()

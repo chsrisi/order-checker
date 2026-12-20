@@ -15,19 +15,28 @@ from src.services import client_releases
 
 def _routes():
     from src.main import app
-    from src.routers import auth, items, meta, outbound, pick_items, shopee, stocks
+    from src.routers import auth, items, meta, orders, outbound, stocks
 
     v1 = [
         r
-        for router in (auth, outbound, pick_items, shopee, items, stocks, meta)
-        for r in router.router.routes
+        for router in (
+            auth.router,
+            auth.v2_source,
+            outbound.v2_source,
+            orders.v2_source,
+            orders.old_router,
+            items.router,
+            stocks.v2_source,
+            meta.router,
+        )
+        for r in router.routes
         if isinstance(r, APIRoute)
     ]
     v2_router = v2.build_v2_router(v1)
     return app, v1, [r for r in v2_router.routes if isinstance(r, APIRoute)]
 
 
-def test_every_mirrored_operation_reuses_the_v1_handler():
+def test_every_mirrored_operation_reuses_its_source_handler():
     _, v1, v2_routes = _routes()
     by_key = {(m, r.path): r for r in v1 for m in r.methods}
     assert len(v2_routes) == len(v2.MIRRORED_OPERATIONS) + len(v2.UNGATED_OPERATIONS)
@@ -48,6 +57,55 @@ def test_v2_does_not_mirror_registration_jwks_or_admin_operations():
     assert "/v2/.well-known/jwks.json" not in paths
     assert "/v2/outbound/close" not in paths
     assert not any(p.startswith("/v2/admin") for p in paths)
+
+
+# The v1 operator API (T21.1, P-299): gone from the root, still under /v2 where it was mirrored.
+V1_ONLY = [
+    ("POST", "/auth/login"),
+    ("POST", "/auth/register"),
+    ("GET", "/.well-known/jwks.json"),
+    ("GET", "/orders"),
+    ("POST", "/orders/acquire"),
+    ("GET", "/shopee/orders"),
+    ("POST", "/shopee/orders/acquire"),
+    ("GET", "/outbound"),
+    ("POST", "/outbound"),
+    ("GET", "/stocks"),
+    ("POST", "/stocks/update"),
+    ("GET", "/pick-items"),
+    ("POST", "/pick-items"),
+    ("POST", "/pick-items/1/assign"),
+    ("POST", "/pick-items/unassign"),
+    ("DELETE", "/pick-items/1"),
+]
+# What the console still calls at the root (P-299).
+CONSOLE_ROOT = [
+    ("POST", "/auth/admin"),
+    ("POST", "/auth/refresh"),
+    ("POST", "/auth/logout"),
+    ("POST", "/auth/ws-token"),
+    ("GET", "/meta"),
+    ("GET", "/items/find"),
+    ("POST", "/outbound/close"),
+    ("POST", "/shopee/reset-cache-state"),
+]
+
+
+@pytest.mark.parametrize("method, path", V1_ONLY)
+def test_the_v1_operator_api_is_gone_from_the_root(method, path):
+    from src.main import app
+
+    assert TestClient(app).request(method, path).status_code == 404
+
+
+def test_the_console_root_routes_stay():
+    from src.main import app
+
+    paths = app.openapi()["paths"]
+    for method, path in CONSOLE_ROOT:
+        assert method.lower() in paths.get(path, {}), (method, path)
+    root = {p for p in paths if not p.startswith(("/v2", "/admin"))}
+    assert root == {path for _, path in CONSOLE_ROOT}
 
 
 @pytest.fixture
@@ -104,7 +162,7 @@ def test_meta_is_exempt_from_the_gate(client, releases):
     releases(min_supported_version_code=99)
     response = client.get("/v2/meta")
     assert response.status_code == 200
-    assert response.json()["client_contract"] == {"min": 1, "max": 2}
+    assert response.json()["client_contract"] == {"min": 2, "max": 2}
 
 
 def test_v1_routes_are_never_gated(client, releases):

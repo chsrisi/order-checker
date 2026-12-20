@@ -54,9 +54,11 @@ one-line pointer here.
 ### Read first
 
 1. `KNOWN_LIMITATIONS.md`, especially #6 (never read, grep or print active `.env` files; only
-   `*.env.example`) and #8 (operator client contract v1 is frozen: additive changes only).
+   `*.env.example`) and #8 (operator client contract v2: additive changes only).
 2. `docs/SYSTEM_REFERENCE.md` for current behaviour, §15 for the change checklist.
 3. Task-specific guides via `docs/PROJECT.md`. `docs/archive/` is history, not current state.
+4. `docs/CODE_RULES.md` before writing code: backend routers → services → queries/managers
+   (`tests/test_layering.py`), one shared component per UI concept in each frontend.
 
 ### Current focus (temporary)
 
@@ -65,9 +67,12 @@ is in `TODO.md` at the root: open tracker rows, acceptance waits, open questions
 and the backlog. Never treat a TODO item as done unless the maintainer said so. v0.9.0 is
 released and deployed; device day 2 ran on 2026-12-06 and is closed. The Shopee package
 reconciliation (step 16) went out in v0.10.0 and the console Finder tray (step 17) in v0.11.0;
-v0.11.1 (merged and tagged 2026-12-07, deploy in TODO.md §1) fixes its nginx `/v2` proxy and
-the tunnel address. The tray's UX acceptance is open (TODO.md §5). The marketplace review and sandbox are active again; v1 retires
-with the v3 release. New features are normal features of the current version: no `V2_` prefix.
+v0.11.1 (deployed) fixes its nginx `/v2` proxy and the tunnel address; the map defects found
+on it are fixed in #74. The tray's UX acceptance is open (TODO.md §5). **v3 = v1.0.0** (step 18,
+Tokopedia and TikTok Shop orders) is deployed and switched on (2026-12-13). Steps 19–20 and
+**step 21, the v1 clean-up** (accepted 2026-12-13, #84) go out together as **v2.0.0** (TODO.md §1):
+the root operator routes, the Flutter apps and contract v1 are gone, the console is at `/`. Only
+T21.5 (the old "shopee" order names) is left, pinned at the top of TODO.md. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
 
@@ -80,26 +85,44 @@ with the v3 release. New features are normal features of the current version: no
   work is done. Before removing, check `git status --ignored` in it and ask peer sessions, since
   ignored files (`.env`, `node_modules`, local data) are lost with it.
 - Ask before adding a runtime dependency, dropping a table or column, or changing anything the
-  operator client calls (`backend/tests/contracts/client_v1.json` must stay unchanged or grow
+  operator client calls (`backend/tests/contracts/client_v2.json` must stay unchanged or grow
   additively).
 - The console (`frontend/admin-web`) is used on desktop **and** on phones: every console screen
   needs both layouts (below 768 px: cards and stacked controls, not a squeezed table) and is
-  checked at both widths before it is done (`docs/UX.md` §1.3).
+  checked at both widths before it is done (`docs/UX.md` §1.3). A page or tab with a list freezes
+  its header, footer and table header row (`components/FrozenPage.vue`, `docs/UX.md` §1.3).
+- When a console change is ready, keep a mock running for the maintainer to check (a local
+  backend on a throwaway seeded database, `scripts.seed_dev`, with the console's Vite dev server
+  in front of it) and give its URL and login. Stop it only when they are done with it.
 - Every Android screen is checked at the MT67's size (480×800 at 240 dpi, an AVD with
   `hw.mainKeys=no`; `docs/TESTING.md`) before it is done.
 - Every fix comes with a test that fails without it. Stock logic is tested in both
   `STOCK_LOCATION_MODE`s.
 - Definition of done: Ruff clean (lint and format), `ty check` clean, full pytest including PostgreSQL integration tests, the
-  migration gate when migrations change, `flutter analyze && flutter test` in each touched app,
-  docs updated in the same change (`docs/TESTING.md` has the commands).
+  migration gate when migrations change, the console's and the Android app's checks when
+  touched, docs updated in the same change (`docs/TESTING.md` has the commands).
 - `TODO.md` holds only pending work (not done, not accepted, or not decided). When a task adds
   or touches an item there: once it is done, ticked and decided, remove it from `TODO.md`
   instead of leaving it ticked, and close it out where it was decided (tracker row, delta
   round; for a spec, plan or review, the close step of the planning flow below). Server
   checks that remain move to `TODO.md` §1 or §3.
-- When a planned task list exists (`docs/IMPLEMENTATION_PLAN.md`: steps 0–13, the last v2 step
-  being 13; new steps continue from 14), update its §7 tracker in the same change as the task,
-  and `TODO.md` when an item there is planned or closed.
+- **Bump versions with the change:** the first change to the backend, the console or the
+  Android app after its last release bumps its version in the same change (SemVer):
+  `backend/pyproject.toml` (then `uv lock`), `frontend/admin-web/package.json` (and
+  `package-lock.json`), `frontend/client-android/gradle.properties` (`oc.versionCode` + 1, never
+  reused, and `oc.versionName`). Later changes before the next release keep it, unless they make
+  it a bigger bump (a breaking change → major). CI's `versions` job
+  (`.github/scripts/check_versions.py`) fails when a component changed since the latest `v*` tag
+  without a higher version. The `master` tag only marks a stable release: it is the backend
+  version, set on the release PR's merge commit (`docs/RELEASE.md` §3).
+- `docs/IMPLEMENTATION_PLAN.md` holds **only open tasks**: its §1 (how the plan works), §2 the
+  active tracker, §3 the open tasks. Update the task's tracker row in the same change as the
+  task, and `TODO.md` when an item there is planned or closed. **When a task is done** (or
+  accepted, if it waited for acceptance), move its text and row unchanged into
+  `docs/archive/IMPLEMENTATION_PLAN_ARCHIVE_<YYYY-MM-DD>.md` (today's file: create it with a
+  banner, a row in `docs/archive/README.md` and in the plan's §4, or append to it); when a
+  step's last task leaves, its intro and P-* defaults go too (plan §1.4). Ids are never reused:
+  an old "T6.14" or "P-56" is found in the archives. Next step 23, next default P-314.
 
 ### Planning flow for a milestone
 
@@ -118,23 +141,26 @@ Follow it for any multi-step change.
    `archive/STOCK_MODEL_DISCUSSION.md`).
 4. **Plan:** a new step in `docs/IMPLEMENTATION_PLAN.md`. Tasks follow the
    Goal/Refs/Change/Tests/Docs/Accept format, with P-* planning defaults the maintainer can
-   veto, the dependency graph, and §7 tracker rows. Write it only once the "before planning"
-   questions are answered.
+   veto, the dependency graph, and rows in the plan's active tracker (§2). Write it only once
+   the "before planning" questions are answered.
 5. **Implement** only on an explicit go-ahead, one step or task at a time. Update the tracker
-   row in the same change.
+   row in the same change; a done task moves to the dated plan archive (plan §1.4).
 6. **Close:** bring `SYSTEM_REFERENCE.md` and the guides up to date, then move the
    review/delta/discussion files to `docs/archive/` with a dated banner and a row in its
-   README.
+   README. Nothing of the finished step stays in `docs/IMPLEMENTATION_PLAN.md`.
 
 ### Environment notes for agents
 
 - This machine is for development only. Production and live data are on the server. To diagnose
   a live issue, ask the maintainer for samples or give them the commands to run there. Don't
   treat local logs or the local database as evidence of production behaviour.
+- **Production is on this LAN** (`192.168.1.50`, port 8000 and the console on 3000). Never point
+  a development build, script, test, mock or request at it: build the app with
+  `-Poc.defaultServer=http://10.0.2.2:<mock port>` (debug builds default to `10.0.2.2:8000`).
 - The Docker socket may be unavailable; rootless Podman works for the PostgreSQL test
   database (`postgres:18.4-alpine`, any `*_test` database via `TEST_DATABASE_URL`).
 - Backend tests that fail only in the main checkout (for example `test_stock_queries.py`'s
   single-location cases) are usually the maintainer's local `.env` leaking in. Re-run them from
   a clean `git worktree` before treating them as real (`docs/TESTING.md`).
-- The admin web image is built from `frontend/admin/Dockerfile`; check nginx changes with
+- The admin web image (the console at `/`) is built from `frontend/admin/Dockerfile`; check nginx changes with
   `nginx -t` in an `nginx:alpine` container after the template's envsubst step.

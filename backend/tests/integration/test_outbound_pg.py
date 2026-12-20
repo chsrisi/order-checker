@@ -56,11 +56,11 @@ def test_close_matches_labels_exactly(pg_session_factory):
 def _state(pg_session_factory):
     from sqlalchemy import select
 
-    from src.models import OutboundItem, ShopeeOrder
+    from src.models import OutboundItem, MarketplaceOrder
 
     with pg_session_factory() as db:
         scans = dict(db.execute(select(OutboundItem.content, OutboundItem.closed)).all())
-        orders = dict(db.execute(select(ShopeeOrder.order_sn, ShopeeOrder.done)).all())
+        orders = dict(db.execute(select(MarketplaceOrder.order_sn, MarketplaceOrder.done)).all())
     return scans, orders
 
 
@@ -93,14 +93,14 @@ def test_auto_close_by_status(pg_session_factory, status, closes):
 
 
 def test_auto_close_matches_both_barcodes_exactly_and_leaves_the_rest(pg_session_factory):
-    from src.models import ShopeeOrderInfo
+    from src.models import MarketplacePackage
 
     with pg_session_factory() as db:
         add_user(db, "alice")
         add_user(db, "bob")
         add_order(db, "BOTH", status="SHIPPED", tracking="TRK-1")
         add_order(db, "SPLIT", status="SHIPPED", tracking="PKG-A")  # Q52: PKG-B is not scanned
-        db.add(ShopeeOrderInfo(order_sn="SPLIT", package_number="P2", tracking_number="PKG-B"))
+        db.add(MarketplacePackage(order_sn="SPLIT", package_number="P2", tracking_number="PKG-B"))
         add_order(db, "UNSCANNED", status="SHIPPED", tracking="TRK-2")
         add_order(db, "DONE", status="COMPLETED", done=True)
         add_order(db, "OTHERCASE", status="SHIPPED")
@@ -129,11 +129,11 @@ def test_auto_close_catches_a_label_scanned_after_the_order_shipped(pg_session_f
 
 
 def _claim(pg_session_factory, **owners):
-    from src.models import ShopeeOrder
+    from src.models import MarketplaceOrder
 
     with pg_session_factory() as db:
         for sn, owner in owners.items():
-            db.get(ShopeeOrder, sn).owner_user = owner
+            db.get(MarketplaceOrder, sn).owner_user = owner
         db.commit()
 
 

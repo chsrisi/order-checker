@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,9 +63,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bakingholic.orderchecker.api.model.ShopeeOrderResponse
-import com.bakingholic.orderchecker.ops.LineState
 import com.bakingholic.orderchecker.ops.OrderPick
-import com.bakingholic.orderchecker.ops.OrderState
 import com.bakingholic.orderchecker.ops.displayCode
 import com.bakingholic.orderchecker.ops.matchesOrder
 import com.bakingholic.orderchecker.ops.progress
@@ -75,10 +74,11 @@ import com.bakingholic.orderchecker.ops.validQty
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.ui.scan.ScanField
 import com.bakingholic.orderchecker.ui.scan.rememberScanFieldState
+import com.bakingholic.orderchecker.ui.AppColors
+import com.bakingholic.orderchecker.ui.AppText
+import com.bakingholic.orderchecker.ui.lineStateColor
+import com.bakingholic.orderchecker.ui.orderStateColor
 
-private val green = Color(0xFF2E7D32)
-private val amber = Color(0xFFB26A00)
-private val submitOrange = Color(0xFFB45309)
 
 /** A picked line of an order: the one showing Remove, or the one being unassigned. */
 private data class LineRef(val orderSn: String, val sku: String)
@@ -255,7 +255,7 @@ private fun ItemScan(ops: OpsController, suffix: ScanSuffix, onScanned: () -> Un
     Button(
         onClick = { submit() },
         enabled = ready,
-        colors = ButtonDefaults.buttonColors(containerColor = submitOrange, contentColor = Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = Color.White),
         modifier = Modifier.fillMaxWidth().testTag("pick_submit"),
     ) { Text(stringResource(R.string.submit_scan)) }
 }
@@ -313,7 +313,7 @@ private fun ListTab(
             if (done.isNotEmpty()) {
                 item(key = "picked_divider") {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.picked_count, done.size), color = green, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.picked_count, done.size), color = AppColors.ok, fontWeight = FontWeight.SemiBold)
                         HorizontalDivider()
                     }
                 }
@@ -341,12 +341,7 @@ private fun OrderCard(
     showLocation: (String) -> String = { it },
 ) {
     val p = progress(order, picks)
-    val stateColor = when (p.state) {
-        OrderState.DONE -> green
-        OrderState.PARTIAL -> amber
-        OrderState.EXTRA -> MaterialTheme.colorScheme.error
-        OrderState.NOT_STARTED -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val stateColor = orderStateColor(p.state)
     val code = displayCode(order)
     Card(
         modifier = Modifier.fillMaxWidth().testTag("order_${order.orderSn}").semantics { this.selected = selected },
@@ -355,9 +350,13 @@ private fun OrderCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clickable(onClick = onSelect).padding(12.dp)) {
-                Text(code, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text(code, style = AppText.cardTitle)
                 Text(stringResource(R.string.ship_by, order.orderSn, order.shipBy.take(10)), style = MaterialTheme.typography.bodySmall)
-                Text(progressLabel(p).asString(), color = stateColor, fontWeight = FontWeight.SemiBold)
+                // The mark follows the progress line, or drops below it: an 18-digit id needs the title's width.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(progressLabel(p).asString(), color = stateColor, fontWeight = FontWeight.SemiBold)
+                    MarketplaceTag(order.platform)
+                }
             }
             if (onToggle != null) {
                 val toggleLabel = stringResource(if (expanded) R.string.hide_items else R.string.show_items, code)
@@ -371,12 +370,7 @@ private fun OrderCard(
         if (!expanded) return@Card
         p.lines.forEach { line ->
             val ref = LineRef(order.orderSn, line.sku)
-            val color = when (line.state) {
-                LineState.DONE -> green
-                LineState.PARTIAL -> amber
-                LineState.OVER -> MaterialTheme.colorScheme.error
-                LineState.NONE -> MaterialTheme.colorScheme.onSurfaceVariant
-            }
+            val color = lineStateColor(line.state)
             HorizontalDivider(Modifier.padding(horizontal = 12.dp))
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)

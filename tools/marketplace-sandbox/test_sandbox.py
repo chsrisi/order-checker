@@ -3,6 +3,7 @@
 cd tools/marketplace-sandbox && uv run --with pytest python -m pytest -q
 """
 
+import email.message
 import hashlib
 import hmac
 import io
@@ -107,6 +108,40 @@ def test_unknown_status_and_missing_tracking():
     assert "no_tracking" in {f.code for f in m.findings}
 
 
+def _unknown_codes(**order) -> set[str]:
+    return {f.code for f in compat.unknowns(order)}
+
+
+def test_a_known_order_raises_no_alarm():
+    line = {"id": "1", "seller_sku": "A"}
+    known = {"id": "9", "status": "IN_TRANSIT", "commerce_platform": "TIKTOK_SHOP"}
+    assert _unknown_codes(**known, line_items=[line]) == set()
+
+
+def test_every_case_never_seen_on_a_real_order_raises_an_alarm():
+    base = {"id": "9", "status": "IN_TRANSIT", "commerce_platform": "TIKTOK_SHOP"}
+    assert _unknown_codes(**{**base, "commerce_platform": "TOKOPEDIA"}) == set()
+    assert _unknown_codes(**{**base, "commerce_platform": "NEW"}) == {"platform_unknown"}
+    assert _unknown_codes(id="9", status="IN_TRANSIT") == {"platform_unknown"}
+    assert _unknown_codes(**{**base, "status": "UNPAID"}) == {"status_unverified"}
+    assert _unknown_codes(**{**base, "status": "NEW"}) == {"status_unknown"}
+    bundle = [{"id": "1", "combined_listing_skus": [{"sku_count": 2}]}]
+    assert _unknown_codes(**base, line_items=bundle) == {"bundle_unverified"}
+
+
+@pytest.mark.parametrize("extra", [[], ["--json"]])
+def test_compat_is_loud_about_unknowns_on_stderr(tmp_path, capsys, extra):
+    f = tmp_path / "o.json"
+    f.write_text(
+        json.dumps([{"id": "576400000000001234", "commerce_platform": "OTHER", "status": "X"}])
+    )
+    assert not sandbox.main(["compat", str(f), *extra])
+    err = capsys.readouterr().err
+    assert "!!! UNKNOWN" in err
+    assert "platform_unknown" in err and "status_unknown" in err
+    assert "…1234" in err and "576400000000001234" not in err
+
+
 def test_report_lists_unread_keys():
     rep = compat.report(compat.orders_from(json.loads(FIXTURE.read_text())))
     assert rep["orders"] == 1
@@ -119,12 +154,6 @@ def test_report_lists_unread_keys():
 class _Resp(io.BytesIO):
     status = 200
     headers = None
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        return False
 
 
 def _client(**kw) -> Client:
@@ -140,9 +169,10 @@ def _capture(monkeypatch, body: dict, status: int = 200, headers: dict | None = 
         sent.append(req)
         raw = json.dumps(body).encode()
         if status != 200:
-            raise urllib.error.HTTPError(
-                req.full_url, status, "err", headers or {}, io.BytesIO(raw)
-            )
+            hdrs = email.message.Message()
+            for k, v in (headers or {}).items():
+                hdrs[k] = v
+            raise urllib.error.HTTPError(req.full_url, status, "err", hdrs, io.BytesIO(raw))
         return _Resp(raw)
 
     monkeypatch.setattr(tts_client.urllib.request, "urlopen", fake_urlopen)
@@ -174,6 +204,18 @@ def test_error_response_is_saved(monkeypatch, tmp_path):
     assert json.loads(saved.read_text()) == envelope
     line = json.loads((tmp_path / "calls.jsonl").read_text())
     assert (line["status"], line["code"], line["request_id"]) == (401, 105002, "R2")
+
+
+def test_save_never_overwrites_a_response_from_the_same_second(monkeypatch, tmp_path):
+    monkeypatch.setattr(sandbox, "OUT", tmp_path)
+    monkeypatch.setattr(sandbox, "HERE", tmp_path)
+    first = Result("GET", "/a", "u", 400, 1, {"code": 1})
+    second = Result("GET", "/b", "u", 401, 1, {"code": 2})
+
+    paths = [sandbox.save("raw-error", first), sandbox.save("raw-error", second)]
+
+    assert paths[0] != paths[1]
+    assert [json.loads(p.read_text())["code"] for p in paths] == [1, 2]
 
 
 def test_rate_limit_retry_after_is_logged(monkeypatch, tmp_path):

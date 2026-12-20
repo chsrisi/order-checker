@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { NEmpty, NSpin } from 'naive-ui'
+import FrozenPage from '../FrozenPage.vue'
 import CloseAction from './CloseAction.vue'
 import ScanRow from './ScanRow.vue'
 import ScanToolbar from './ScanToolbar.vue'
@@ -16,27 +17,13 @@ const index = computed(() => labelIndex(store.orders))
 </script>
 
 <template>
-  <div class="pane">
-    <ScanToolbar />
-    <NSpin v-if="!store.loaded.scans" style="display: block; margin: 32px auto" />
-    <NEmpty v-else-if="board.shown.length === 0" :description="t('outbound.noOpen')" style="margin: 24px 0" />
+  <FrozenPage nested data-testid="outbound-page">
+    <template #header><ScanToolbar /></template>
+    <NSpin v-if="!store.loaded.scans" class="oc-loading" />
+    <NEmpty v-else-if="board.shown.length === 0" class="oc-empty" :description="t('outbound.noOpen')" />
     <div v-else class="list">
       <ScanRow v-for="s in board.shown" :key="s.id" :scan="s" :packs="orderForScan(index, s)" />
     </div>
-    <div class="footer"><CloseAction /></div>
-  </div>
+    <template #footer><CloseAction /></template>
+  </FrozenPage>
 </template>
-
-<style scoped>
-.pane {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.footer {
-  position: sticky;
-  bottom: 0;
-  padding: 10px 0 0;
-  background: inherit;
-}
-</style>

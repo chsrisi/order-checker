@@ -7,16 +7,23 @@ from fastapi import HTTPException
 
 from src.models import (
     OutboundCreate,
-    PickItemEntryAssign,
-    PickItemEntryCreate,
-    PickItemEntryUnassign,
     RefreshTokenRequest,
     ShopeeConfigUnlockRequest,
     ShopeeConfigUpdateRequest,
     StockCreate,
     UserAuth,
 )
-from src.routers import admin, admin_shopee, auth, bom, items, outbound, pick_items, shopee, stocks
+from src.routers import (
+    admin,
+    admin_shopee,
+    auth,
+    bom,
+    items,
+    orders,
+    outbound,
+    shopee,
+    stocks,
+)
 
 
 def actor(username="operator", scope="client", password_hash="hash"):
@@ -45,12 +52,8 @@ async def test_auth_router_delegates_login_variants(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_auth_register_and_ws_ticket(monkeypatch):
-    tokens = {"access_token": "a", "refresh_token": "r", "token_type": "bearer"}
-    monkeypatch.setattr(auth.auth_service, "register_client", AsyncMock(return_value=tokens))
+async def test_auth_ws_ticket(monkeypatch):
     monkeypatch.setattr(auth.ticket_mgr, "generate_ticket", AsyncMock(return_value="ticket"))
-    payload = UserAuth(username="operator", password="password")
-    assert await auth.register_client(payload) == tokens
     principal = auth.Principal(user=actor(), sid="sid-1")
     assert await auth.create_ws_token(principal) == {"token": "ticket", "expires_in": 30}
     auth.ticket_mgr.generate_ticket.assert_awaited_once_with(
@@ -71,16 +74,14 @@ async def test_auth_ws_ticket_maps_manager_failure(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_auth_logout_refresh_and_jwks(monkeypatch):
+async def test_auth_logout_and_refresh(monkeypatch):
     monkeypatch.setattr(
         auth.auth_service, "logout_user", AsyncMock(side_effect=lambda token: {"token": token})
     )
     monkeypatch.setattr(auth.auth_service, "refresh_tokens", lambda token: {"token": token})
-    monkeypatch.setattr(auth.key_mgr, "get_jwks", lambda: [{"kid": "one"}])
     body = RefreshTokenRequest(refresh_token="refresh")
     assert await auth.logout(body) == {"token": "refresh"}
     assert auth.refresh(body) == {"token": "refresh"}
-    assert auth.jwks_endpoint() == {"keys": [{"kid": "one"}]}
 
 
 @pytest.mark.asyncio
@@ -107,15 +108,27 @@ def test_admin_history_and_exports(monkeypatch):
         lambda values: [f"built-{v}" for v in values],
     )
     monkeypatch.setattr(admin.queries, "get_export_scans_csv", lambda: "a,b\n1,2\n")
-    monkeypatch.setattr(admin.queries, "get_export_stocks_csv", lambda: "sku,qty\nA,1\n")
+    monkeypatch.setattr(admin.queries, "get_export_stocks_csv", lambda _labels: "sku,qty\nA,1\n")
     from fastapi import Response
 
     response = Response()
     assert admin.get_outbound_history(response, 500, 0, admin_user) == ["scan"]
     assert response.headers["X-Total-Count"] == "7"
-    assert admin.get_shopee_orders_history(Response(), 500, 0, admin_user) == ["built-order"]
+    assert admin.get_orders_history(Response(), 500, 0, admin_user) == ["built-order"]
     assert admin.export_scanned_items(admin_user).media_type == "text/csv"
     assert admin.export_stocks(admin_user).media_type == "text/csv"
+
+
+def test_stock_export_gets_the_layout_labels(monkeypatch):
+    """The router hands the layout's labels to the CSV query (queries import no service)."""
+    seen = []
+    labels = lambda location: f"L-{location}"  # noqa: E731
+    monkeypatch.setattr(admin.layout_service, "label_lookup", lambda: labels)
+    monkeypatch.setattr(
+        admin.queries, "get_export_stocks_csv", lambda label_of: seen.append(label_of) or ""
+    )
+    admin.export_stocks(actor("admin", "admin"))
+    assert seen == [labels]
 
 
 def test_admin_history_filters_reach_the_queries(monkeypatch):
@@ -197,15 +210,9 @@ def test_admin_lookup_returns_orders_and_scans(monkeypatch):
     }
 
 
-def test_item_and_stock_reads(monkeypatch):
+def test_item_reads(monkeypatch):
     monkeypatch.setattr(items.queries, "find_warehouse_items", lambda query: [query])
     assert items.find_warehouse_items("cake", actor()) == ["cake"]
-
-    row = SimpleNamespace(
-        _mapping={"id": 1, "sku": "SKU", "stock": 2, "location": "A", "item_name": "Cake"}
-    )
-    monkeypatch.setattr(stocks.queries, "get_stocks_data", lambda **_: [row])
-    assert stocks.get_stocks(True, actor())[0].sku == "SKU"
 
 
 @pytest.mark.asyncio
@@ -220,7 +227,7 @@ async def test_stock_update_router(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_outbound_router_create_read_and_close(monkeypatch):
+async def test_outbound_router_create_and_close(monkeypatch):
     record = SimpleNamespace(
         id=1,
         content="label",
@@ -236,11 +243,6 @@ async def test_outbound_router_create_read_and_close(monkeypatch):
     response = await outbound.create_outbound(OutboundCreate(content="label"), actor())
     assert response.id == 1
 
-    monkeypatch.setattr(outbound.queries, "get_outbounds_data", lambda _: [record])
-    monkeypatch.setattr(outbound.queries, "get_all_outbound_data", lambda: [record, record])
-    assert len(outbound.read_outbounds(actor())) == 1
-    assert len(outbound.read_outbounds(actor("admin", "admin"))) == 2
-
     monkeypatch.setattr(
         outbound.outbound_service, "close_outbound_items", AsyncMock(return_value={"outbound": 1})
     )
@@ -251,65 +253,15 @@ async def test_outbound_router_create_read_and_close(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_shopee_router_operations(monkeypatch):
-    monkeypatch.setattr(shopee.shopee_service, "sync_shopee_orders", AsyncMock(return_value=[]))
-    monkeypatch.setattr(shopee.shopee_service, "acquire_order", AsyncMock())
-    assert await shopee.get_shopee_orders(False, actor()) == []
-    assert (await shopee.acquire_order("ORDER", actor()))["order_sn"] == "ORDER"
+    monkeypatch.setattr(orders.shopee_service, "sync_shopee_orders", AsyncMock(return_value=[]))
+    monkeypatch.setattr(orders.shopee_service, "acquire_order", AsyncMock())
+    assert await orders.get_orders(False, actor()) == []
+    assert (await orders.acquire_order("ORDER", actor()))["order_sn"] == "ORDER"
     shopee.cache_mgr.set_token_fatal(True)
     assert (
         "reset"
         in (await shopee.reset_shopee_cache_state(actor("admin", "admin")))["message"].lower()
     )
-
-
-@pytest.mark.asyncio
-async def test_pick_router_mutations(monkeypatch):
-    pie = SimpleNamespace(
-        id=1,
-        sku="SKU",
-        qty=2,
-        order_sn=None,
-        timestamp=datetime.now(UTC),
-        owner_user="operator",
-    )
-    monkeypatch.setattr(
-        pick_items.pick_item_service, "create_pick_item_entry", AsyncMock(return_value=pie)
-    )
-    monkeypatch.setattr(
-        pick_items.pick_item_service, "assign_pick_item_entry", AsyncMock(return_value=pie)
-    )
-    monkeypatch.setattr(pick_items.pick_item_service, "delete_pie", AsyncMock())
-    monkeypatch.setattr(pick_items.pick_item_service, "unassign_pick_item_entry", AsyncMock())
-    monkeypatch.setattr(
-        pick_items.queries, "resolve_barcode_to_item", lambda _: SimpleNamespace(item_name="Cake")
-    )
-    created = await pick_items.create_pie(PickItemEntryCreate(sku="SKU", qty=2), actor())
-    assigned = await pick_items.assign_pie(1, PickItemEntryAssign(order_sn="ORDER"), actor())
-    assert created.item_name == assigned.item_name == "Cake"
-    assert await pick_items.delete_pie(1, actor()) == {"message": "ok"}
-    body = PickItemEntryUnassign(order_sn="ORDER", sku="SKU", qty=1)
-    assert "unassigned" in (await pick_items.unassign_pie(body, actor()))["message"].lower()
-
-
-def test_pick_router_read_is_scoped(monkeypatch):
-    pie = SimpleNamespace(
-        id=1,
-        sku="SKU",
-        qty=2,
-        order_sn=None,
-        timestamp=datetime.now(UTC),
-        owner_user="operator",
-    )
-    requested = []
-    monkeypatch.setattr(
-        pick_items.queries,
-        "get_pie_data",
-        lambda username=None: requested.append(username) or [pie],
-    )
-    monkeypatch.setattr(pick_items.queries, "item_names_for", lambda _: {})
-    assert len(pick_items.get_pies(actor())) == 1
-    assert len(pick_items.get_pies(actor("admin", "admin"))) == 1
-    assert requested == ["operator", None]
 
 
 def test_bom_router_selectors(monkeypatch):
@@ -319,7 +271,7 @@ def test_bom_router_selectors(monkeypatch):
     monkeypatch.setattr(bom, "get_marketplace_bom_node", lambda value, *args: {"id": value})
     assert bom.get_bom_headers(actor("admin", "admin"))["standard"] == ["standard"]
     assert bom.get_bom_tree(" SKU ", None, 1, actor("admin", "admin")) == {"sku": "SKU"}
-    assert bom.get_bom_tree(None, 7, 1, actor("admin", "admin")) == {"id": 7}
+    assert bom.get_bom_tree(None, 7, 1, actor("admin", "admin")) == {"id": "7"}
     with pytest.raises(HTTPException) as exc:
         bom.get_bom_tree(None, None, actor("admin", "admin"))
     assert exc.value.status_code == 400
@@ -350,6 +302,8 @@ async def test_shopee_config_unlock_and_save(monkeypatch):
     monkeypatch.setattr(admin_shopee.redis_mgr, "get", AsyncMock(return_value="admin"))
     monkeypatch.setattr(admin_shopee.token_mgr, "set_token", AsyncMock())
     monkeypatch.setattr(admin_shopee.queries, "record_audit", lambda *a, **k: None)  # T11.4
+    monkeypatch.setattr(admin_shopee.token_mgr, "forget_issued", AsyncMock())
+    monkeypatch.setattr(admin_shopee.token_mgr, "drop_shop_info", AsyncMock())
     payload = ShopeeConfigUpdateRequest(access_token="access", refresh_token="refresh")
     assert (
         "saved"

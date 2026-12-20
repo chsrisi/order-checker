@@ -4,26 +4,6 @@
  */
 
 export interface paths {
-    "/.well-known/jwks.json": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get JSON Web Key Set
-         * @description Returns public RSA keys used to verify Order Checker access tokens.
-         */
-        get: operations["jwks_endpoint__well_known_jwks_json_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/bom/headers": {
         parameters: {
             query?: never;
@@ -461,7 +441,7 @@ export interface paths {
         };
         /**
          * List history days
-         * @description One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made that day, the completed orders they belong to, and the scans' tags. Optional day range, and `q`: only days holding a scan or an order that matches (same fields as the two history lists).
+         * @description One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made that day, the History orders of that day (`orders_done`: those of its scans, and those with no scan on the day they were done, else their ship-by day; `orders_unscanned` of them had no scan), and the scans' tags. Optional day range, and `q`: only days holding a scan or an order that matches (same fields as the two history lists).
          */
         get: operations["get_day_history_admin_history_days_get"];
         put?: never;
@@ -481,9 +461,29 @@ export interface paths {
         };
         /**
          * Get one history day
-         * @description All closed scans made on one business day and the completed orders of that day.
+         * @description All closed scans made on one business day and the History orders of that day.
          */
         get: operations["get_day_admin_history_days__day__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/history/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get shipped and completed order history
+         * @description History orders: orders that left (`SHIPPED`, `TO_CONFIRM_RECEIVE`, `COMPLETED`, `TO_RETURN`) and orders a close completed, newest first by close time, else by ship-by time. One that left without a close has `done: false`. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).
+         */
+        get: operations["get_orders_history_admin_history_orders_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -520,10 +520,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get completed Shopee order history
-         * @description Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, and `q` over order SN, worker, tracking number and pickup code.
+         * Get completed order history
+         * @deprecated
+         * @description Old name of `/admin/history/orders` (T18.3).
          */
-        get: operations["get_shopee_orders_history_admin_history_shopee_orders_get"];
+        get: operations["get_orders_history_admin_history_shopee_orders_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -543,7 +544,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a warehouse workbook (dry run)
-         * @description Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `shopee_items`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.
+         * @description Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.
          */
         post: operations["upload_import_admin_imports_post"];
         delete?: never;
@@ -566,6 +567,170 @@ export interface paths {
          * @description Applies the file, target and mode of that upload in one transaction; the checks run again first. A seed outside development needs `confirm` = the target's name (400 `import_confirm_required`, DQ9). 404 `import_not_found` once applied or after an hour; 409 `import_busy`. Audited.
          */
         post: operations["apply_import_admin_imports__import_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/items/{sku}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An item's label fields
+         * @description Exact SKU, case ignored. 404 `item_not_found`.
+         */
+        get: operations["get_item_admin_items__sku__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit an item's label fields
+         * @description Saves the fields sent (null clears one) and makes them owned by the console: the workbook import keeps them and reports `console_owned_kept`. Audited `item.edit` with before and after. 404 `item_not_found`.
+         */
+        patch: operations["edit_item_admin_items__sku__patch"];
+        trace?: never;
+    };
+    "/admin/items/{sku}/console-fields/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hand a field back to the import
+         * @description The next import overwrites it again; the value stays until then. Idempotent. Audited `item.console_field.release`. 404 `item_not_found`.
+         */
+        delete: operations["release_item_field_admin_items__sku__console_fields__field__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Label types, layouts and stocks
+         * @description The shipped configuration (`backend/src/domain/labels/*.json`) and whether printing is `off`, `dry_run` or `cups` (`LABEL_PRINT`).
+         */
+        get: operations["label_config_admin_labels_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stored locations for location labels
+         * @description Every distinct `warehouse.stocks.location`, with the cluster label from the warehouse layout when it maps one (LABEL_PRINTING_DELTA D13).
+         */
+        get: operations["label_locations_admin_labels_locations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a label job
+         * @description One SVG per row of labels, true size, and per entry its warnings (text cut) and errors (unknown SKU, a value a code can't carry, a code that doesn't fit). An edited layout or stock applies to this preview only. 400 `labels_bad_request` (unknown layout, field or payload; nothing to draw; too many).
+         */
+        post: operations["label_preview_admin_labels_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Print a label job
+         * @description ZPL to the layout's stock queue on the host's CUPS, or a file in dry run (`LABEL_PRINT`); answers the CUPS job id. Logged as `labels.print` (D14). 409 `printing_off`; 422 `labels_invalid`; 502 `print_failed` (CUPS refused or can't be reached). 400 `labels_bad_request` (unknown layout, field or payload; nothing to draw; too many).
+         */
+        post: operations["label_print_admin_labels_print_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/queues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Label printer queues
+         * @description What CUPS says about each stock's queue (`lpstat`); `unknown` while printing isn't `cups` or CUPS can't be reached.
+         */
+        get: operations["label_queues_admin_labels_queues_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download a label job as PDF or ZPL
+         * @description PDF: one page per row of labels. ZPL: as it would print. 422 `labels_invalid` when an entry has an error. 400 `labels_bad_request` (unknown layout, field or payload; nothing to draw; too many).
+         */
+        post: operations["label_render_admin_labels_render_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -692,6 +857,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/order-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Orders that need attention
+         * @description Open issues of the marketplace syncs (an unfamiliar status, a bundle, no deadline, a number another marketplace owns, an open order the marketplace no longer returns) and the lines of open orders, from every marketplace, that resolve to no item. Ids are text. Accounts with `marketplace.alerts` (devs) also get the dev-only issues and the connection warnings.
+         */
+        get: operations["get_order_issues_admin_order_issues_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/order-tasks": {
         parameters: {
             query?: never;
@@ -706,6 +891,86 @@ export interface paths {
         get: operations["list_order_tasks_admin_order_tasks_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync every marketplace now
+         * @description The console's *Sync orders*: runs the TikTok Shop / Tokopedia sync (unless it is off, already running, or a run finished in the last 30 seconds), then the Shopee sync with `refresh` (as `GET /orders?refresh=true`), and says what each did. A Shopee failure is reported in the answer (`shopee: failed` and its code), not as an error status, so the TikTok outcome still reaches the console; `orders` is then empty.
+         */
+        post: operations["sync_orders_admin_orders_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{order_sn}/picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What was picked for an order
+         * @description Every pick of one order, ongoing or done, by SKU, as the `pick_item_entries_update` frame sends them. The console's History order drawer sets them against the order's `item_list` (picked / required per item).
+         */
+        get: operations["order_picks_admin_orders__order_sn__picks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{order_sn}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a claimed order to another worker
+         * @description The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.
+         */
+        post: operations["reassign_admin_orders__order_sn__reassign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{order_sn}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release a claimed order
+         * @description The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.
+         */
+        post: operations["release_admin_orders__order_sn__release_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -816,6 +1081,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/shopee-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shopee connection
+         * @description The authorized shop (GetShopInfo, cached for a few hours) and how long the authorization and the tokens last. No unlock: no secret. A status read never refreshes a token; what Shopee cannot answer is null.
+         */
+        get: operations["shopee_connection_admin_shopee_connection_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/shopee/orders/{order_sn}/reassign": {
         parameters: {
             query?: never;
@@ -827,9 +1112,10 @@ export interface paths {
         put?: never;
         /**
          * Give a claimed order to another worker
-         * @description The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.
+         * @deprecated
+         * @description Old name of `/orders/{order_sn}/reassign`. The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.
          */
-        post: operations["reassign_admin_shopee_orders__order_sn__reassign_post"];
+        post: operations["old_reassign_admin_shopee_orders__order_sn__reassign_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -847,9 +1133,10 @@ export interface paths {
         put?: never;
         /**
          * Release a claimed order
-         * @description The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.
+         * @deprecated
+         * @description Old name of `/orders/{order_sn}/release`. The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.
          */
-        post: operations["release_admin_shopee_orders__order_sn__release_post"];
+        post: operations["old_release_admin_shopee_orders__order_sn__release_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1030,6 +1317,66 @@ export interface paths {
          * @description Open or blocked tasks; the task becomes open, and its picks move with it.
          */
         post: operations["reassign_task_admin_tasks__task_id__reassign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tiktok-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TikTok Shop connection
+         * @description The connected shop and how long its authorization lasts. No unlock: no secret.
+         */
+        get: operations["tiktok_connection_admin_tiktok_connection_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tiktok-connection/auth-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * TikTok Shop seller authorization link
+         * @description Our link with a one-time `state`, kept 30 minutes for this account. 409 `tiktok_service_id_missing` without `TIKTOK_SERVICE_ID`; 503 `tiktok_not_configured`.
+         */
+        post: operations["tiktok_auth_link_admin_tiktok_connection_auth_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tiktok-connection/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect TikTok Shop with the seller's authorization
+         * @description Exchanges the `code` from TikTok's redirect and stores the shop, as `scripts.tiktok_connect` does. 400 `tiktok_code_missing`, `tiktok_state_mismatch` (not this account's link, used, or older than 30 minutes; start again), `tiktok_connect_failed` (TikTok refused: the code is used or expired, several shops without `shop_id`, …). Audited.
+         */
+        post: operations["tiktok_connect_admin_tiktok_connection_connect_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1264,26 +1611,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/shopee/orders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Synchronize active Shopee orders
-         * @description Synchronizes with Shopee, then returns active orders: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization.
-         */
-        get: operations["get_shopee_orders_shopee_orders_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/shopee/reset-cache-state": {
         parameters: {
             query?: never;
@@ -1374,9 +1701,15 @@ export interface components {
             day: string;
             /**
              * Orders Done
-             * @description Completed orders with a scan of that day.
+             * @description History orders of that day: completed by a close, or left (shipped, to confirm, completed, to return) without one. The name is kept from when only completed orders counted.
              */
             orders_done: number;
+            /**
+             * Orders Unscanned
+             * @description Of those, orders with no closed scan: on the day they were done, else on their ship-by day.
+             * @default 0
+             */
+            orders_unscanned: number;
             /**
              * Outbound
              * @description Scans closed.
@@ -1821,7 +2154,10 @@ export interface components {
         };
         /** Body_upload_import_admin_imports_post */
         Body_upload_import_admin_imports_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /**
              * Mode
@@ -1833,7 +2169,45 @@ export interface components {
              * Target
              * @enum {string}
              */
-            target: "items" | "stocks" | "bom" | "bom_marketplace" | "shopee_items" | "all";
+            target: "items" | "stocks" | "bom" | "bom_marketplace" | "all";
+        };
+        /** Code128Element */
+        Code128Element: {
+            /**
+             * Align
+             * @default left
+             * @enum {string}
+             */
+            align: "left" | "center" | "right";
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** H */
+            h: number;
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "code128";
+            /**
+             * Max Module
+             * @default 3
+             */
+            max_module: number;
+            /** Requires */
+            requires?: string[];
+            /** Unless */
+            unless?: string[];
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** ContractRange */
         ContractRange: {
@@ -1946,14 +2320,14 @@ export interface components {
         ImportIssue: {
             /**
              * Code
-             * @description Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`. Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`.
+             * @description Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`, `id_stored_as_number`, `unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, `bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs involved). Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`, `console_owned_kept` (`SKU field: kept X, workbook Y` for fields edited in the console, T22.4).
              */
             code: string;
             /** Count */
             count: number;
             /**
              * Part
-             * @description `items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, `mp_details`, `shopee_items`, `bom`, `bom_marketplace`, or null
+             * @description `items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, `mp_details`, `bom`, `bom_marketplace`, or null
              */
             part: string | null;
             /**
@@ -1996,6 +2370,378 @@ export interface components {
             target: string;
             /** Warnings */
             warnings: components["schemas"]["ImportIssue"][];
+        };
+        /** ItemDetail */
+        ItemDetail: {
+            /** Category */
+            category?: string | null;
+            /**
+             * Console Fields
+             * @description Fields edited in the console; the workbook import keeps their values.
+             */
+            console_fields: string[];
+            /** Desc Label */
+            desc_label?: string | null;
+            /** Item Name */
+            item_name?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Qty Per Box */
+            qty_per_box?: string | null;
+            /** Qty Per Pack */
+            qty_per_pack?: number | null;
+            /** Sku */
+            sku: string;
+            /** Uom */
+            uom?: string | null;
+            /** Whole Deno */
+            whole_deno?: number | null;
+            /** Whole Uom */
+            whole_uom?: string | null;
+        };
+        /**
+         * ItemEdit
+         * @description Only the fields sent are saved (and become owned by the console); null clears one.
+         */
+        ItemEdit: {
+            /** Category */
+            category?: string | null;
+            /** Desc Label */
+            desc_label?: string | null;
+            /** Item Name */
+            item_name?: string | null;
+            /** Qty Per Box */
+            qty_per_box?: string | null;
+            /** Qty Per Pack */
+            qty_per_pack?: number | null;
+            /** Uom */
+            uom?: string | null;
+            /** Whole Deno */
+            whole_deno?: number | null;
+            /** Whole Uom */
+            whole_uom?: string | null;
+        };
+        /** LabelConfigResponse */
+        LabelConfigResponse: {
+            /**
+             * Fields
+             * @description The fields each label kind can show.
+             */
+            fields: {
+                [key: string]: string[];
+            };
+            /** Layouts */
+            layouts: components["schemas"]["LabelLayout"][];
+            /**
+             * Printing
+             * @enum {string}
+             */
+            printing: "off" | "dry_run" | "cups";
+            /** Stocks */
+            stocks: components["schemas"]["LabelStock"][];
+            /** Types */
+            types: components["schemas"]["LabelType"][];
+        };
+        /** LabelItemEntry */
+        LabelItemEntry: {
+            /**
+             * Count
+             * @description Labels of this item.
+             * @default 1
+             */
+            count: number;
+            /** Sku */
+            sku: string;
+            /**
+             * Values
+             * @description Values typed on the page; they win over the item's (an empty one clears it).
+             */
+            values?: {
+                [key: string]: string | null;
+            };
+        };
+        /**
+         * LabelJob
+         * @description What to draw: the layout, the code's payload and the items or locations (T22.3).
+         */
+        LabelJob: {
+            /** Items */
+            items?: components["schemas"]["LabelItemEntry"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "carton" | "location";
+            /**
+             * Layout
+             * @description A layout id of this kind.
+             */
+            layout: string;
+            /** @description An edited copy of the layout, for this preview only (P-305). */
+            layout_override?: components["schemas"]["LabelLayout"] | null;
+            /** Locations */
+            locations?: components["schemas"]["LabelLocationEntry"][];
+            /**
+             * Payload
+             * @description A preset name of the label type, or a payload format such as `{sku}`. Default: the type's payload.
+             */
+            payload?: string | null;
+            /** @description An edited copy of the layout's stock (same id), for this job only; its queue is ignored, printing always uses the configured one. */
+            stock_override?: components["schemas"]["LabelStock"] | null;
+        };
+        /**
+         * LabelLayout
+         * @description Where each element goes on one label of one stock (P-305).
+         */
+        LabelLayout: {
+            /** Elements */
+            elements: (components["schemas"]["TextElement"] | components["schemas"]["QrElement"] | components["schemas"]["Code128Element"] | components["schemas"]["RuleElement"])[];
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "carton" | "location";
+            /** Name */
+            name: string;
+            /** Stock */
+            stock: string;
+        };
+        /** LabelLocation */
+        LabelLocation: {
+            /** Cluster */
+            cluster?: string | null;
+            /** Location */
+            location: string;
+            /**
+             * Skus
+             * @description SKUs stored there.
+             */
+            skus: number;
+        };
+        /** LabelLocationEntry */
+        LabelLocationEntry: {
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /** Location */
+            location: string;
+            /**
+             * Values
+             * @description Values typed on the page; they win over the item's (an empty one clears it).
+             */
+            values?: {
+                [key: string]: string | null;
+            };
+        };
+        /** LabelPreviewResponse */
+        LabelPreviewResponse: {
+            /** Column Gap */
+            column_gap: number;
+            /** Columns */
+            columns: number;
+            /** Label H */
+            label_h: number;
+            /** Label W */
+            label_w: number;
+            /**
+             * Labels
+             * @description Labels in the job (rows x columns, blanks not counted).
+             */
+            labels: number;
+            /** Left Offset */
+            left_offset: number;
+            /**
+             * Ok
+             * @description No entry has an error; only then can the job print.
+             */
+            ok: boolean;
+            /**
+             * Payload
+             * @description The payload format used.
+             */
+            payload: string;
+            /**
+             * Results
+             * @description Per entry, in request order.
+             */
+            results: components["schemas"]["LabelResult"][];
+            /** Row W */
+            row_w: number;
+            /**
+             * Rows
+             * @description One SVG per row of labels, true size in mm.
+             */
+            rows: string[];
+        };
+        /** LabelPrintRequest */
+        LabelPrintRequest: {
+            /**
+             * Copies
+             * @description Repeats the whole job.
+             * @default 1
+             */
+            copies: number;
+            /** Items */
+            items?: components["schemas"]["LabelItemEntry"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "carton" | "location";
+            /**
+             * Layout
+             * @description A layout id of this kind.
+             */
+            layout: string;
+            /** @description An edited copy of the layout, for this preview only (P-305). */
+            layout_override?: components["schemas"]["LabelLayout"] | null;
+            /** Locations */
+            locations?: components["schemas"]["LabelLocationEntry"][];
+            /**
+             * Payload
+             * @description A preset name of the label type, or a payload format such as `{sku}`. Default: the type's payload.
+             */
+            payload?: string | null;
+            /** @description An edited copy of the layout's stock (same id), for this job only; its queue is ignored, printing always uses the configured one. */
+            stock_override?: components["schemas"]["LabelStock"] | null;
+        };
+        /** LabelPrintResponse */
+        LabelPrintResponse: {
+            /** Job Id */
+            job_id: string;
+            /** Labels */
+            labels: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "dry_run" | "cups";
+        };
+        /** LabelQueue */
+        LabelQueue: {
+            /** Detail */
+            detail: string;
+            /** Queue */
+            queue: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "idle" | "printing" | "disabled" | "unknown";
+            /** Stock */
+            stock: string;
+        };
+        /** LabelRenderRequest */
+        LabelRenderRequest: {
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "pdf" | "zpl";
+            /** Items */
+            items?: components["schemas"]["LabelItemEntry"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "carton" | "location";
+            /**
+             * Layout
+             * @description A layout id of this kind.
+             */
+            layout: string;
+            /** @description An edited copy of the layout, for this preview only (P-305). */
+            layout_override?: components["schemas"]["LabelLayout"] | null;
+            /** Locations */
+            locations?: components["schemas"]["LabelLocationEntry"][];
+            /**
+             * Payload
+             * @description A preset name of the label type, or a payload format such as `{sku}`. Default: the type's payload.
+             */
+            payload?: string | null;
+            /** @description An edited copy of the layout's stock (same id), for this job only; its queue is ignored, printing always uses the configured one. */
+            stock_override?: components["schemas"]["LabelStock"] | null;
+        };
+        /** LabelResult */
+        LabelResult: {
+            /** Errors */
+            errors: string[];
+            /**
+             * Subject
+             * @description The entry's SKU or location.
+             */
+            subject: string;
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * LabelStock
+         * @description A label roll on one printer (P-306).
+         */
+        LabelStock: {
+            /**
+             * Column Gap
+             * @default 0
+             */
+            column_gap: number;
+            /**
+             * Columns
+             * @default 1
+             */
+            columns: number;
+            /** Darkness */
+            darkness?: number | null;
+            /** Id */
+            id: string;
+            /** Label H */
+            label_h: number;
+            /** Label W */
+            label_w: number;
+            /**
+             * Left Offset
+             * @default 0
+             */
+            left_offset: number;
+            /**
+             * Media
+             * @enum {string}
+             */
+            media: "thermal_transfer" | "direct_thermal";
+            /** Name */
+            name: string;
+            /** Queue */
+            queue: string;
+            /** Speed */
+            speed?: number | null;
+        };
+        /**
+         * LabelType
+         * @description A label type: its code payload (P-307) and how a row is filled.
+         */
+        LabelType: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "carton" | "location";
+            /** Name */
+            name: string;
+            /**
+             * Odd
+             * @default blank
+             * @enum {string}
+             */
+            odd: "blank" | "copy";
+            /** Payload */
+            payload: string;
+            /** Presets */
+            presets?: {
+                [key: string]: string;
+            };
         };
         /** LanguageUpdate */
         LanguageUpdate: {
@@ -2046,6 +2792,21 @@ export interface components {
              */
             next?: string | null;
         };
+        /**
+         * MarketplaceWarningResponse
+         * @description A technical warning about a marketplace connection, for devs (T18.8, LQ1).
+         */
+        MarketplaceWarningResponse: {
+            /**
+             * Code
+             * @description `tiktok_not_connected`, `tiktok_authorization_ending` (`days` left, `since` = when it ends), `tiktok_sync_failing` (`since` = the last good run), `no_tokopedia_orders` (`days` without one, `since` = the last one).
+             */
+            code: string;
+            /** Days */
+            days?: number | null;
+            /** Since */
+            since?: string | null;
+        };
         /** MessageResponse */
         MessageResponse: {
             /** Message */
@@ -2056,7 +2817,7 @@ export interface components {
             /**
              * Api Version
              * @deprecated
-             * @description Deprecated: the same value as server_version, kept for compatibility. Removed when v1 is sunset.
+             * @description The same value as server_version, kept as a permanent alias (scanner app 3.0.0 requires it). Read server_version.
              */
             api_version: string;
             /** App Env */
@@ -2067,12 +2828,33 @@ export interface components {
                 [key: string]: boolean;
             };
             /**
+             * Order Day Cutoff
+             * @description `ORDER_DAY_CUTOFF` as HH:MM, business time (T19.3): an order ready at or after it is worked on the next day (`after_cutoff` on an order).
+             * @default 17:00
+             */
+            order_day_cutoff: string;
+            /**
              * Server Version
              * @description Backend release version (SemVer). Not the contract: see client_contract.
              */
             server_version: string;
             /** Stock Location Mode */
             stock_location_mode: string;
+        };
+        /**
+         * OrderAttentionResponse
+         * @description What needs somebody's attention among the orders (T18.8).
+         */
+        OrderAttentionResponse: {
+            /** Issues */
+            issues: components["schemas"]["OrderIssueResponse"][];
+            /** Unmapped */
+            unmapped: components["schemas"]["UnmappedLineResponse"][];
+            /**
+             * Warnings
+             * @description Only for accounts with `marketplace.alerts` (devs); empty otherwise.
+             */
+            warnings: components["schemas"]["MarketplaceWarningResponse"][];
         };
         /**
          * OrderHolderResponse
@@ -2086,10 +2868,84 @@ export interface components {
             /** Previous Owner */
             previous_owner?: string | null;
         };
+        /**
+         * OrderIssueResponse
+         * @description One open issue of a marketplace sync (T18.8, P-279). Never buyer data.
+         */
+        OrderIssueResponse: {
+            /**
+             * Detail
+             * @description The status, field name or source the reason is about.
+             */
+            detail?: string | null;
+            /**
+             * First Seen
+             * Format: date-time
+             */
+            first_seen: string;
+            /**
+             * Last Seen
+             * Format: date-time
+             */
+            last_seen: string;
+            /**
+             * Order Sn
+             * @description The marketplace's order number, as text (TikTok: 18 digits).
+             */
+            order_sn: string;
+            /**
+             * Platform
+             * @description The stored order's platform, if stored.
+             */
+            platform?: string | null;
+            /**
+             * Reason
+             * @description `unknown_status`, `missing_deadline`, `missing_field`, `bundle`, `number_conflict`, `not_found`; for devs also `unknown_platform`.
+             */
+            reason: string;
+            /**
+             * Source
+             * @description The connection: `shopee` or `tiktok`.
+             */
+            source: string;
+            /**
+             * Stored
+             * @description False when the order couldn't be stored (no deadline).
+             */
+            stored: boolean;
+        };
         /** OrderReassignRequest */
         OrderReassignRequest: {
             /** Username */
             username: string;
+        };
+        /**
+         * OrderSyncResponse
+         * @description What the console's *Sync orders* did, per connection (IMPLEMENTATION_PLAN T19.1, P-288).
+         */
+        OrderSyncResponse: {
+            /**
+             * Orders
+             * @description Active orders of every marketplace, as `GET /orders` returns them to an admin.
+             */
+            orders?: components["schemas"]["ShopeeOrderResponse"][];
+            /**
+             * Shopee
+             * @description Whether the Shopee sync went through.
+             * @enum {string}
+             */
+            shopee: "ok" | "failed";
+            /**
+             * Shopee Error
+             * @description The error code when `shopee` is `failed`: `shopee_fetch_failed` or `shopee_reauth_required`.
+             */
+            shopee_error?: string | null;
+            /**
+             * Tiktok
+             * @description The TikTok Shop / Tokopedia sync: `ok` ran; `shadow` ran in shadow mode (nothing shows in the lists); `recent` a run finished less than 30 s ago and went well; `running` one is running now; `off` the sync is switched off (`TIKTOK_SYNC`); `failed` this run, or the one less than 30 s ago, failed (see `tiktok.sync.failed` in the log).
+             * @enum {string}
+             */
+            tiktok: "ok" | "shadow" | "recent" | "running" | "off" | "failed";
         };
         /**
          * OrderTaskResponse
@@ -2158,6 +3014,51 @@ export interface components {
             /** Tags */
             tags?: string[];
         };
+        /** PickItemEntryResponse */
+        PickItemEntryResponse: {
+            /** Id */
+            id: number;
+            /** Item Name */
+            item_name?: string | null;
+            /** Order Sn */
+            order_sn?: string | null;
+            /** Owner User */
+            owner_user: string;
+            /** Qty */
+            qty: number;
+            /** Sku */
+            sku: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
+        };
+        /** QrElement */
+        QrElement: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "qr";
+            /** Requires */
+            requires?: string[];
+            /** Size */
+            size: number;
+            /** Unless */
+            unless?: string[];
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** RefreshTokenRequest */
         RefreshTokenRequest: {
             /**
@@ -2165,6 +3066,33 @@ export interface components {
              * @description Refresh token returned by login or registration.
              */
             refresh_token: string;
+        };
+        /** RuleElement */
+        RuleElement: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** H */
+            h: number;
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "rule";
+            /** Requires */
+            requires?: string[];
+            /** Unless */
+            unless?: string[];
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** ShopeeAuthLink */
         ShopeeAuthLink: {
@@ -2216,6 +3144,48 @@ export interface components {
              * @description Shopee refresh token; never returned in logs.
              */
             refresh_token: string;
+        };
+        /**
+         * ShopeeConnectionStatus
+         * @description Dev → Marketplaces (Shopee): what is connected and how long it lasts. Never a token.
+         */
+        ShopeeConnectionStatus: {
+            /**
+             * Access Days Left
+             * @description Days (a fraction: 4 hours at most) the access token still works; the server renews it by itself. Unknown for tokens saved by hand.
+             */
+            access_days_left?: number | null;
+            /**
+             * Authorization Days Left
+             * @description Days until the seller must authorize again (GetShopInfo `expire_time`).
+             */
+            authorization_days_left?: number | null;
+            /**
+             * Configured
+             * @description `SHOPEE_URL`, `PARTNER_ID`, `PARTNER_KEY`, `SHOP_ID` set.
+             */
+            configured: boolean;
+            /**
+             * Connected
+             * @description An access and a refresh token are stored.
+             */
+            connected: boolean;
+            /**
+             * Reauth Required
+             * @description The refresh token was refused: the sync stopped until the shop authorizes again.
+             */
+            reauth_required: boolean;
+            /**
+             * Refresh Days Left
+             * @description Days the refresh token still works (30 from when it was issued; each refresh issues a new one). Unknown for tokens saved by hand.
+             */
+            refresh_days_left?: number | null;
+            /** Shop Id */
+            shop_id?: string | null;
+            /** Shop Name */
+            shop_name?: string | null;
+            /** Shop Region */
+            shop_region?: string | null;
         };
         /**
          * ShopeeIpStatus
@@ -2283,20 +3253,57 @@ export interface components {
         /** ShopeeOrderResponse */
         ShopeeOrderResponse: {
             /**
+             * After Cutoff
+             * @description `ready_at` (else `first_seen_at`) is at or after `ORDER_DAY_CUTOFF` (business time, default 17:00) on its day: the order is worked on the next day.
+             * @default false
+             */
+            after_cutoff: boolean;
+            /**
+             * Delivery Option
+             * @description The delivery speed the buyer chose, when the marketplace names it.
+             */
+            delivery_option?: string | null;
+            /**
              * Done
              * @default false
              */
             done: boolean;
             /** Done At */
             done_at?: string | null;
+            /**
+             * First Seen At
+             * @description When our sync first stored the order; empty for older orders.
+             */
+            first_seen_at?: string | null;
             /** Info */
             info?: components["schemas"]["ShopeeOrderInfoResponse"][];
             /** Item List */
             item_list?: components["schemas"]["ShopeeOrderItemBOMResponse"][];
+            /**
+             * Marketplace Created At
+             * @description When the buyer placed the order, as the marketplace says.
+             */
+            marketplace_created_at?: string | null;
             /** Order Sn */
             order_sn: string;
             /** Owner User */
             owner_user?: string | null;
+            /**
+             * Paid At
+             * @description When the buyer paid; empty for cash on delivery.
+             */
+            paid_at?: string | null;
+            /**
+             * Platform
+             * @description Where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`. Show an unfamiliar value as it is.
+             * @default shopee
+             */
+            platform: string;
+            /**
+             * Ready At
+             * @description When the order became processable (Shopee ready to ship, TikTok awaiting shipment): the console's *Our order created*. Set once.
+             */
+            ready_at?: string | null;
             recipient_address?: components["schemas"]["ShopeeOrderRecipientResponse"] | null;
             /**
              * Ship By
@@ -2540,6 +3547,130 @@ export interface components {
              */
             token: string;
         };
+        /** TextElement */
+        TextElement: {
+            /**
+             * Align
+             * @default left
+             * @enum {string}
+             */
+            align: "left" | "center" | "right";
+            /** Below */
+            below?: string | null;
+            /**
+             * Bold
+             * @default false
+             */
+            bold: boolean;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Format */
+            format: string;
+            /**
+             * Gap
+             * @default 0.5
+             */
+            gap: number;
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "text";
+            /**
+             * Max Lines
+             * @default 1
+             */
+            max_lines: number;
+            /** Min Size */
+            min_size?: number | null;
+            /** Requires */
+            requires?: string[];
+            /** Size */
+            size: number;
+            /** Unless */
+            unless?: string[];
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** TikTokAuthLink */
+        TikTokAuthLink: {
+            /**
+             * Expires In
+             * @description Seconds the `state` stays valid.
+             */
+            expires_in: number;
+            /**
+             * Url
+             * @description The seller authorization link, with a one-time `state`.
+             */
+            url: string;
+        };
+        /** TikTokConnectRequest */
+        TikTokConnectRequest: {
+            /**
+             * Address
+             * @description The whole address TikTok sent the browser to (its `code` and `state` are read from it). Or give `code` and `state`.
+             */
+            address?: string | null;
+            /** Code */
+            code?: string | null;
+            /**
+             * Dev Shop
+             * @description The link came from a Development Shop's own console: it carries no `state` of ours, so none is checked (OPERATIONS).
+             * @default false
+             */
+            dev_shop: boolean;
+            /**
+             * Shop Id
+             * @description When the seller authorized more than one shop.
+             */
+            shop_id?: string | null;
+            /** State */
+            state?: string | null;
+        };
+        /**
+         * TikTokConnectionStatus
+         * @description Dev → Marketplaces (TikTok Shop / Tokopedia): what is connected. Never a token.
+         */
+        TikTokConnectionStatus: {
+            /**
+             * Access Days Left
+             * @description Days the access token still works; the server renews it by itself.
+             */
+            access_days_left?: number | null;
+            /**
+             * Authorization Days Left
+             * @description Days until the seller must authorize again (about 90 after it).
+             */
+            authorization_days_left?: number | null;
+            /**
+             * Configured
+             * @description `TIKTOK_APP_KEY` and the app secret are set.
+             */
+            configured: boolean;
+            /** Connected */
+            connected: boolean;
+            /**
+             * Service Id Set
+             * @description `TIKTOK_SERVICE_ID` is set (needed for our link).
+             */
+            service_id_set: boolean;
+            /** Shop Id */
+            shop_id?: string | null;
+            /** Shop Name */
+            shop_name?: string | null;
+            /** Shop Region */
+            shop_region?: string | null;
+        };
         /** Token */
         Token: {
             /**
@@ -2558,6 +3689,34 @@ export interface components {
              * @constant
              */
             token_type: "bearer";
+        };
+        /**
+         * UnmappedLineResponse
+         * @description A line of an open order that resolves to no item: no listing BOM, and its SKU is neither
+         *     an item nor a standard BOM (T18.8, CATALOG_DATA_DISCUSSION revision 2).
+         */
+        UnmappedLineResponse: {
+            /**
+             * Listing Id
+             * @description The variant (else listing) id, as text: TikTok's have 19 digits.
+             */
+            listing_id?: string | null;
+            /**
+             * Name
+             * @description The listing and variant name.
+             */
+            name?: string | null;
+            /** Order Sn */
+            order_sn: string;
+            /** Platform */
+            platform: string;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Sku
+             * @description The seller SKU the marketplace sent, if any.
+             */
+            sku?: string | null;
         };
         /**
          * UnrecordedPartResponse
@@ -2654,26 +3813,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    jwks_endpoint__well_known_jwks_json_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
     get_bom_headers_admin_bom_headers_get: {
         parameters: {
             query?: never;
@@ -3769,6 +4908,61 @@ export interface operations {
             };
         };
     };
+    get_orders_history_admin_history_orders_get: {
+        parameters: {
+            query?: {
+                /** @description Page size (newest first). */
+                limit?: number;
+                /** @description Rows to skip. */
+                offset?: number;
+                /** @description Closed at or after this time (inclusive). */
+                closed_from?: string | null;
+                /** @description Closed at or before this time (inclusive). */
+                closed_to?: string | null;
+                /** @description On or after this business day (YYYY-MM-DD). */
+                day_from?: string | null;
+                /** @description On or before this business day (YYYY-MM-DD). */
+                day_to?: string | null;
+                /** @description Case-insensitive substring search. */
+                q?: string | null;
+                /** @description Only orders from this platform (T18.9). */
+                platform?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopeeOrderResponse"][];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_outbound_history_admin_history_outbound_get: {
         parameters: {
             query?: {
@@ -3822,7 +5016,7 @@ export interface operations {
             };
         };
     };
-    get_shopee_orders_history_admin_history_shopee_orders_get: {
+    get_orders_history_admin_history_shopee_orders_get: {
         parameters: {
             query?: {
                 /** @description Page size (newest first). */
@@ -3839,6 +5033,8 @@ export interface operations {
                 day_to?: string | null;
                 /** @description Case-insensitive substring search. */
                 q?: string | null;
+                /** @description Only orders from this platform (T18.9). */
+                platform?: string | null;
             };
             header?: never;
             path?: never;
@@ -3930,6 +5126,265 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_item_admin_items__sku__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_item_admin_items__sku__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_item_field_admin_items__sku__console_fields__field__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                field: "desc_label" | "item_name" | "uom" | "category" | "qty_per_pack" | "qty_per_box" | "whole_uom" | "whole_deno";
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    label_config_admin_labels_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelConfigResponse"];
+                };
+            };
+        };
+    };
+    label_locations_admin_labels_locations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelLocation"][];
+                };
+            };
+        };
+    };
+    label_preview_admin_labels_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelJob"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    label_print_admin_labels_print_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelPrintRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelPrintResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    label_queues_admin_labels_queues_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelQueue"][];
+                };
+            };
+        };
+    };
+    label_render_admin_labels_render_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelRenderRequest"];
+            };
+        };
+        responses: {
+            /** @description The file, as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                    "text/plain": unknown;
                 };
             };
             /** @description Validation Error */
@@ -4227,6 +5682,35 @@ export interface operations {
             };
         };
     };
+    get_order_issues_admin_order_issues_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderAttentionResponse"];
+                };
+            };
+            /** @description Console account required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_order_tasks_admin_order_tasks_get: {
         parameters: {
             query?: {
@@ -4249,6 +5733,204 @@ export interface operations {
             };
             /** @description Admin scope required */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_orders_admin_orders_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSyncResponse"];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    order_picks_admin_orders__order_sn__picks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_sn: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickItemEntryResponse"][];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order not found (`order_not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reassign_admin_orders__order_sn__reassign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_sn: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderReassignRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderHolderResponse"];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order (`order_not_found`) or worker (`worker_not_found`) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order already completed (`order_completed`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_admin_orders__order_sn__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_sn: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderHolderResponse"];
+                };
+            };
+            /** @description Console access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order not found (`order_not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Order completed (`order_completed`) or has picks (`order_has_picks`) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4501,7 +6183,27 @@ export interface operations {
             };
         };
     };
-    reassign_admin_shopee_orders__order_sn__reassign_post: {
+    shopee_connection_admin_shopee_connection_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopeeConnectionStatus"];
+                };
+            };
+        };
+    };
+    old_reassign_admin_shopee_orders__order_sn__reassign_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4563,7 +6265,7 @@ export interface operations {
             };
         };
     };
-    release_admin_shopee_orders__order_sn__release_post: {
+    old_release_admin_shopee_orders__order_sn__release_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -5088,6 +6790,112 @@ export interface operations {
             };
             /** @description The task's status does not allow this */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tiktok_connection_admin_tiktok_connection_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TikTokConnectionStatus"];
+                };
+            };
+        };
+    };
+    tiktok_auth_link_admin_tiktok_connection_auth_link_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token returned by POST /admin/shopee-config/unlock. */
+                "X-Config-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TikTokAuthLink"];
+                };
+            };
+            /** @description Configuration session invalid or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tiktok_connect_admin_tiktok_connection_connect_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token returned by POST /admin/shopee-config/unlock. */
+                "X-Config-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TikTokConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TikTokConnectionStatus"];
+                };
+            };
+            /** @description Configuration session invalid or expired */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5650,51 +7458,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-        };
-    };
-    get_shopee_orders_shopee_orders_get: {
-        parameters: {
-            query?: {
-                refresh?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShopeeOrderResponse"][];
-                };
-            };
-            /** @description Invalid bearer token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Shopee request failed */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

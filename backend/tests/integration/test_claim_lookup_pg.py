@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import func, select
 
 from src.exceptions import DomainException
-from src.models import ShopeeOrder, ShopeeOrderItemList
+from src.models import MarketplaceOrder, MarketplaceOrderLine
 from src.services import queries, shopee_service
 from src.services.managers.shopee_cache_manager import ShopeeOrderCacheManager
 
@@ -37,8 +37,8 @@ def shopee(monkeypatch):
 
 def _rows(factory):
     with factory() as db:
-        orders = db.execute(select(ShopeeOrder.order_sn, ShopeeOrder.owner_user)).all()
-        items = db.execute(select(func.count()).select_from(ShopeeOrderItemList)).scalar_one()
+        orders = db.execute(select(MarketplaceOrder.order_sn, MarketplaceOrder.owner_user)).all()
+        items = db.execute(select(func.count()).select_from(MarketplaceOrderLine)).scalar_one()
         return [tuple(o) for o in orders], items
 
 

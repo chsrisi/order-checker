@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, type Schemas } from '../api'
-import { packedOrders, type Order, type Outbound, type PickEntry } from '../lib/orders'
+import { packedOrders, type Order, type Outbound, type PickEntry, type SyncResult } from '../lib/orders'
 import { useLive } from './live'
 
 export type CloseResult = Schemas['OutboundCloseResponse']
@@ -39,7 +39,7 @@ export const useOrders = defineStore('orders', () => {
   const lastClose = ref<CloseResult | null>(null)
   const live = useLive()
 
-  live.on('shopee_orders_update', (data) => {
+  live.on('orders_update', (data) => {
     orders.value = data as Order[]
     loaded.value.orders = true
     // Forget ticks of orders that left the ongoing list (closed or cancelled).
@@ -56,7 +56,7 @@ export const useOrders = defineStore('orders', () => {
   const packed = computed(() => packedOrders(orders.value, scans.value))
 
   function start() {
-    live.snapshot('get_shopee_orders')
+    live.snapshot('get_orders')
     live.snapshot('get_items')
   }
 
@@ -71,15 +71,19 @@ export const useOrders = defineStore('orders', () => {
     setTicks(next)
   }
 
-  /** Pulls from Shopee now; the result arrives as a live frame too. */
-  async function sync() {
+  /**
+   * *Sync orders* (T19.1, P-288): TikTok Shop / Tokopedia, then Shopee with a refresh. Returns
+   * what each did, for the message; the orders also arrive as a live frame.
+   */
+  async function sync(): Promise<SyncResult> {
     syncing.value = true
     try {
-      const result = await api().get<Order[]>('/shopee/orders')
-      if (Array.isArray(result)) {
-        orders.value = result
+      const result = await api().post<SyncResult>('/admin/orders/sync')
+      if (result.shopee === 'ok') {
+        orders.value = result.orders ?? []
         loaded.value.orders = true
       }
+      return result
     } finally {
       syncing.value = false
     }
@@ -95,14 +99,14 @@ export const useOrders = defineStore('orders', () => {
     const result = await api().post<CloseResult>('/outbound/close', contents)
     lastClose.value = result
     live.request('get_items')
-    live.request('get_shopee_orders')
+    live.request('get_orders')
     return result
   }
 
   // T12.4: the live frames bring the new holder; nothing to reload here.
-  const release = (orderSn: string) => api().post(`/admin/shopee/orders/${encodeURIComponent(orderSn)}/release`)
+  const release = (orderSn: string) => api().post(`/admin/orders/${encodeURIComponent(orderSn)}/release`)
   const reassign = (orderSn: string, username: string) =>
-    api().post(`/admin/shopee/orders/${encodeURIComponent(orderSn)}/reassign`, { username })
+    api().post(`/admin/orders/${encodeURIComponent(orderSn)}/reassign`, { username })
 
   return { orders, picks, scans, loaded, ticked, packed, syncing, lastClose, start, toggleTick, sync, resetSync, close, release, reassign }
 })

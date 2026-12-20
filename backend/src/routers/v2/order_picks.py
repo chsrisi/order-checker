@@ -10,10 +10,11 @@ from fastapi import APIRouter, Depends, Path
 from ...dependencies import require_operator
 from ...models import ORDER_SN_MAX_LENGTH, OrderPickRequest, OrderPickResponse, User
 from ...services import pick_item_service
+from ..old_names import old_names
 from . import GATE_RESPONSES, require_client_version
 
 router = APIRouter(
-    prefix="/v2/shopee/orders/{order_sn}/picks",
+    prefix="/v2/orders/{order_sn}/picks",
     tags=["v2 · order picks"],
     dependencies=[Depends(require_client_version)],
 )
@@ -75,3 +76,6 @@ async def unassign(
         order_sn, body.sku, body.qty, current_user.username
     )
     return OrderPickResponse(**line._asdict())
+
+
+old_router = old_names(router, "/v2/orders", "/v2/shopee/orders")

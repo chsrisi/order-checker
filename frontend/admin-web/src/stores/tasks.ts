@@ -44,7 +44,7 @@ export const useTasks = defineStore('tasks', () => {
     if (orderReload) clearTimeout(orderReload)
     orderReload = setTimeout(() => void loadOrders(), 300)
   }
-  live.on('shopee_orders_update', scheduleOrders)
+  live.on('orders_update', scheduleOrders)
   live.on('pick_item_entries_update', scheduleOrders)
 
   function fail(e: unknown) {

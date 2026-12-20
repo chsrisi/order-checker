@@ -2,7 +2,7 @@
 
 Maps one 202309 order (as saved by ``sandbox.py``) onto the columns of ``shopee.orders``,
 ``shopee.order_info``, ``shopee.order_recipient_address`` and ``shopee.order_item_list``
-(``backend/src/models.py``), and lists what doesn't fit. It is a probe for
+(``backend/src/models/``), and lists what doesn't fit. It is a probe for
 MARKETPLACE_REVIEW F1 (generalise the key or add parallel tables), not a converter the
 backend will use. Field names follow the 202309 Get Order List / Get Order Detail pages
 (docs/external/tiktok-shop/); the sandbox confirms them on real responses.
@@ -250,6 +250,31 @@ def map_order(order: dict[str, Any]) -> Mapped:
             f"{len(lines)} line_items folded into {len(m.items)} item rows",
         )
     return m
+
+
+# Not seen on a real order yet (findings F28): must be reported loudly, never skipped silently.
+PLATFORMS_SEEN = ("TIKTOK_SHOP", "TOKOPEDIA")  # real orders: findings F29
+STATUSES_UNVERIFIED = ("UNPAID",)
+
+
+def unknowns(order: dict[str, Any]) -> list[Finding]:
+    """What this order carries that no call has confirmed. Tokopedia is the main focus."""
+    found: list[Finding] = []
+    if not order.get("id"):  # Get Order Detail's stub for an id it doesn't know (F18)
+        return [Finding("unknown", "order_without_id", "an id-less stub: order not found")]
+    platform, status = order.get("commerce_platform"), order.get("status")
+    if platform not in PLATFORMS_SEEN:
+        found.append(Finding("unknown", "platform_unknown", f"commerce_platform {platform!r}"))
+    if status not in STATUS_MAP:
+        found.append(Finding("unknown", "status_unknown", f"status {status!r}"))
+    elif status in STATUSES_UNVERIFIED:
+        found.append(Finding("unknown", "status_unverified", f"status {status!r}"))
+    if any(
+        line.get("combined_listing_skus") or line.get("sub_item_info")
+        for line in order.get("line_items") or []
+    ):
+        found.append(Finding("unknown", "bundle_unverified", "a virtual bundle line"))
+    return found
 
 
 def report(orders: list[dict[str, Any]]) -> dict[str, Any]:

@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,8 +62,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.api.model.TaskResponse
 import com.bakingholic.orderchecker.ops.CANT_FINISH_REASONS
-import com.bakingholic.orderchecker.ops.LineState
-import com.bakingholic.orderchecker.ops.OrderState
 import com.bakingholic.orderchecker.ops.StockAction
 import com.bakingholic.orderchecker.ops.StockFlow
 import com.bakingholic.orderchecker.ops.StockLock
@@ -81,10 +80,11 @@ import com.bakingholic.orderchecker.ops.validQty
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.ui.scan.ScanField
 import com.bakingholic.orderchecker.ui.scan.rememberScanFieldState
+import com.bakingholic.orderchecker.ui.AppColors
+import com.bakingholic.orderchecker.ui.AppText
+import com.bakingholic.orderchecker.ui.lineStateColor
+import com.bakingholic.orderchecker.ui.orderStateColor
 
-private val green = Color(0xFF2E7D32)
-private val amber = Color(0xFFB26A00)
-private val submitOrange = Color(0xFFB45309)
 
 /** The worker's tasks and claimed orders (T9.4, V2_UX §2.9), live from `tasks_update`. */
 @Composable
@@ -129,12 +129,12 @@ private fun Spacer8() = Box(Modifier.padding(top = 4.dp))
 private fun TaskRow(task: TaskResponse, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("task_${task.id}")) {
         Column(Modifier.padding(12.dp)) {
-            Text(describeTask(task).asString(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+            Text(describeTask(task).asString(), style = AppText.cardTitle)
             task.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             when {
                 task.status == TaskResponse.Status.BLOCKED ->
                     Text(stringResource(R.string.task_blocked, task.blockedReason.orEmpty()), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-                task.inProgress -> Text(stringResource(R.string.task_in_progress), color = amber, fontWeight = FontWeight.SemiBold)
+                task.inProgress -> Text(stringResource(R.string.task_in_progress), color = AppColors.warning, fontWeight = FontWeight.SemiBold)
                 else -> Text(stringResource(R.string.task_todo), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -143,17 +143,16 @@ private fun TaskRow(task: TaskResponse, onClick: () -> Unit) {
 
 @Composable
 private fun OrderTaskRow(entry: TaskEntry.Order, onClick: () -> Unit) {
-    val color = when (entry.progress.state) {
-        OrderState.PARTIAL -> amber
-        OrderState.EXTRA -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val color = orderStateColor(entry.progress.state)
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("order_task_${entry.order.orderSn}")) {
         Column(Modifier.padding(12.dp)) {
             Text(stringResource(R.string.label_order), style = MaterialTheme.typography.labelMedium)
-            Text(displayCode(entry.order), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+            Text(displayCode(entry.order), style = AppText.cardTitle)
             Text(stringResource(R.string.ship_by, entry.order.orderSn, entry.order.shipBy.take(10)), style = MaterialTheme.typography.bodySmall)
-            Text(progressLabel(entry.progress).asString(), color = color, fontWeight = FontWeight.SemiBold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(progressLabel(entry.progress).asString(), color = color, fontWeight = FontWeight.SemiBold)
+                MarketplaceTag(entry.order.platform)
+            }
         }
     }
 }
@@ -167,7 +166,7 @@ private fun TaskHeader(task: TaskResponse, ops: OpsController, onClose: () -> Un
         Column(Modifier.weight(1f)) {
             // The pick screen shows its progress in the lines card, so the header names the task only.
             val title = if (task.type == TaskResponse.Type.PICK) pickTitle(task) else describeTask(task)
-            Text(title.asString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(title.asString(), style = AppText.cardTitle)
             task.note?.let { Text(stringResource(R.string.task_note, it), style = MaterialTheme.typography.bodySmall) }
         }
         Box {
@@ -311,7 +310,7 @@ private fun PickTaskScreen(task: TaskResponse, ops: OpsController, suffix: ScanS
         Button(
             onClick = { submit() },
             enabled = ready,
-            colors = ButtonDefaults.buttonColors(containerColor = submitOrange, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = Color.White),
             modifier = Modifier.fillMaxWidth().testTag("task_pick_submit"),
         ) { Text(stringResource(R.string.submit_scan)) }
 
@@ -323,12 +322,7 @@ private fun PickTaskScreen(task: TaskResponse, ops: OpsController, suffix: ScanS
             )
             task.leaves().forEach { line ->
                 val picked = line.picked ?: 0
-                val color = when (lineState(line)) {
-                    LineState.DONE -> green
-                    LineState.PARTIAL -> amber
-                    LineState.OVER -> MaterialTheme.colorScheme.error
-                    LineState.NONE -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
+                val color = lineStateColor(lineState(line))
                 HorizontalDivider(Modifier.padding(horizontal = 12.dp))
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp)

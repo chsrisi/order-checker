@@ -38,9 +38,9 @@ async def close_outbound_items(contents: List[str], admin_username: str) -> dict
 
     # Broadcast updates
     await conn_mgr.broadcast(WSMessageType.OUTBOUNDS, scope="admin")
-    await conn_mgr.broadcast(WSMessageType.SHOPEE_ORDERS, scope="admin")
+    await conn_mgr.broadcast(WSMessageType.ORDERS, scope="admin")
     for owner in owners:  # their closed orders leave their lists (V2_PICKING_DELTA Q81)
-        await conn_mgr.send_to_user(WSMessageType.SHOPEE_ORDERS, username=owner)
+        await conn_mgr.send_to_user(WSMessageType.ORDERS, username=owner)
 
     return result
 

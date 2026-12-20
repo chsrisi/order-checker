@@ -2,10 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NTabPane, NTabs, useMessage, useThemeVars } from 'naive-ui'
+import FrozenPage from '../components/FrozenPage.vue'
 import OngoingOrders from '../components/orders/OngoingOrders.vue'
 import OutboundScans from '../components/orders/OutboundScans.vue'
 import OrderHistory from '../components/orders/OrderHistory.vue'
 import PairedBoard from '../components/orders/PairedBoard.vue'
+import OrderAttention from '../components/orders/OrderAttention.vue'
 import { useOrders } from '../stores/orders'
 import { useOrdersBoard } from '../stores/ordersBoard'
 import { useIsMobile } from '../lib/useIsMobile'
@@ -79,16 +81,22 @@ watch(
 </script>
 
 <template>
-  <NTabs v-model:value="tab" type="line" animated :style="jumpColor">
-    <template v-if="mobile">
-      <NTabPane name="ongoing" :tab="t('orders.tab.orders')"><OngoingOrders /></NTabPane>
-      <NTabPane name="outbound" :tab="t('orders.tab.outbound', { n: orders.scans.length })"><OutboundScans /></NTabPane>
-    </template>
-    <NTabPane v-else name="ongoing" :tab="t('orders.tab.ongoing')">
-      <PairedBoard />
-    </NTabPane>
-    <NTabPane name="history" :tab="t('orders.tab.history')"><OrderHistory :find="find" /></NTabPane>
-  </NTabs>
+  <!-- Desktop: the page fills the window; the attention banner and the tab bar stay put, each tab
+       freezes its own header and footer. Phone: the banner scrolls away, the tab's header sticks. -->
+  <FrozenPage data-testid="orders-page">
+    <template v-if="!mobile" #header><OrderAttention /></template>
+    <OrderAttention v-if="mobile" />
+    <NTabs v-model:value="tab" type="line" animated class="frozen-tabs" :style="jumpColor">
+      <template v-if="mobile">
+        <NTabPane name="ongoing" :tab="t('orders.tab.orders')"><OngoingOrders /></NTabPane>
+        <NTabPane name="outbound" :tab="t('orders.tab.outbound', { n: orders.scans.length })"><OutboundScans /></NTabPane>
+      </template>
+      <NTabPane v-else name="ongoing" :tab="t('orders.tab.ongoing')">
+        <PairedBoard />
+      </NTabPane>
+      <NTabPane name="history" :tab="t('orders.tab.history')"><OrderHistory :find="find" /></NTabPane>
+    </NTabs>
+  </FrozenPage>
 </template>
 
 <style>

@@ -36,15 +36,6 @@ describe('finder tray store (T17.4, delta Q2)', () => {
     tray.select({ kind: 'location', locations: ['203'], title: '203' })
     expect(tray.open).toBe(true)
   })
-  it('the panel collapse is not a manual choice', () => {
-    const tray = useFinderTray()
-    tray.select({ kind: 'item', sku: 'A' })
-    tray.collapseForPanel()
-    expect(tray.open).toBe(false)
-    expect(tray.manuallyCollapsed).toBe(false)
-    tray.select({ kind: 'item', sku: 'B' })
-    expect(tray.open).toBe(true)
-  })
   it('the map switch comes from /meta; a failure leaves it off and retries later', async () => {
     const tray = useFinderTray()
     meta = () => { throw new Error('offline') }

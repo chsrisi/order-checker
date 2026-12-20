@@ -23,23 +23,17 @@
     "admin": true,
     "dev": true
   },
+  "DELETE /admin/items/{sku}/console-fields/{field}": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "DELETE /admin/users": {
     "login": true,
     "client": false,
     "admin": true,
     "dev": true
-  },
-  "DELETE /pick-items/{entry_id}": {
-    "login": true,
-    "client": true,
-    "admin": true,
-    "dev": true
-  },
-  "GET /.well-known/jwks.json": {
-    "login": false,
-    "client": false,
-    "admin": false,
-    "dev": false
   },
   "GET /admin/bom/headers": {
     "login": true,
@@ -107,6 +101,12 @@
     "admin": true,
     "dev": true
   },
+  "GET /admin/history/orders": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "GET /admin/history/outbound": {
     "login": true,
     "client": false,
@@ -114,6 +114,30 @@
     "dev": true
   },
   "GET /admin/history/shopee/orders": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/items/{sku}": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/labels/config": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/labels/locations": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/labels/queues": {
     "login": true,
     "client": false,
     "admin": true,
@@ -137,7 +161,19 @@
     "admin": true,
     "dev": true
   },
+  "GET /admin/order-issues": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "GET /admin/order-tasks": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "GET /admin/orders/{order_sn}/picks": {
     "login": true,
     "client": false,
     "admin": true,
@@ -153,6 +189,12 @@
     "login": true,
     "client": false,
     "admin": true,
+    "dev": true
+  },
+  "GET /admin/shopee-connection": {
+    "login": true,
+    "client": false,
+    "admin": false,
     "dev": true
   },
   "GET /admin/stock-changes": {
@@ -179,6 +221,12 @@
     "admin": true,
     "dev": true
   },
+  "GET /admin/tiktok-connection": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
   "GET /admin/users": {
     "login": true,
     "client": false,
@@ -196,30 +244,6 @@
     "client": false,
     "admin": false,
     "dev": false
-  },
-  "GET /outbound": {
-    "login": true,
-    "client": true,
-    "admin": true,
-    "dev": true
-  },
-  "GET /pick-items": {
-    "login": true,
-    "client": true,
-    "admin": true,
-    "dev": true
-  },
-  "GET /shopee/orders": {
-    "login": true,
-    "client": true,
-    "admin": true,
-    "dev": true
-  },
-  "GET /stocks": {
-    "login": true,
-    "client": true,
-    "admin": true,
-    "dev": true
   },
   "GET /v2/client/apk/{version_code}": {
     "login": false,
@@ -263,6 +287,12 @@
     "admin": false,
     "dev": false
   },
+  "GET /v2/orders": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
   "GET /v2/shopee/orders": {
     "login": true,
     "client": true,
@@ -276,6 +306,12 @@
     "dev": false
   },
   "PATCH /admin/devices/{device_id}": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "PATCH /admin/items/{sku}": {
     "login": true,
     "client": false,
     "admin": true,
@@ -341,6 +377,24 @@
     "admin": true,
     "dev": true
   },
+  "POST /admin/labels/preview": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/labels/print": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/labels/render": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "POST /admin/login-requests/{request_id}/approve": {
     "login": true,
     "client": false,
@@ -348,6 +402,24 @@
     "dev": true
   },
   "POST /admin/login-requests/{request_id}/deny": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/orders/sync": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/orders/{order_sn}/reassign": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/orders/{order_sn}/release": {
     "login": true,
     "client": false,
     "admin": true,
@@ -419,6 +491,18 @@
     "admin": true,
     "dev": true
   },
+  "POST /admin/tiktok-connection/auth-link": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
+  "POST /admin/tiktok-connection/connect": {
+    "login": true,
+    "client": false,
+    "admin": false,
+    "dev": true
+  },
   "POST /admin/users": {
     "login": true,
     "client": false,
@@ -443,12 +527,6 @@
     "admin": false,
     "dev": false
   },
-  "POST /auth/login": {
-    "login": false,
-    "client": false,
-    "admin": false,
-    "dev": false
-  },
   "POST /auth/logout": {
     "login": false,
     "client": false,
@@ -461,19 +539,7 @@
     "admin": false,
     "dev": false
   },
-  "POST /auth/register": {
-    "login": false,
-    "client": false,
-    "admin": false,
-    "dev": false
-  },
   "POST /auth/ws-token": {
-    "login": true,
-    "client": true,
-    "admin": true,
-    "dev": true
-  },
-  "POST /outbound": {
     "login": true,
     "client": true,
     "admin": true,
@@ -485,39 +551,9 @@
     "admin": true,
     "dev": true
   },
-  "POST /pick-items": {
-    "login": true,
-    "client": true,
-    "admin": true,
-    "dev": true
-  },
-  "POST /pick-items/unassign": {
-    "login": true,
-    "client": true,
-    "admin": true,
-    "dev": true
-  },
-  "POST /pick-items/{entry_id}/assign": {
-    "login": true,
-    "client": true,
-    "admin": true,
-    "dev": true
-  },
-  "POST /shopee/orders/acquire": {
-    "login": true,
-    "client": true,
-    "admin": true,
-    "dev": true
-  },
   "POST /shopee/reset-cache-state": {
     "login": true,
     "client": false,
-    "admin": true,
-    "dev": true
-  },
-  "POST /stocks/update": {
-    "login": true,
-    "client": true,
     "admin": true,
     "dev": true
   },
@@ -592,6 +628,30 @@
     "client": true,
     "admin": true,
     "dev": true
+  },
+  "POST /v2/orders/acquire": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/orders/{order_sn}/picks": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/orders/{order_sn}/picks/unassign": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
+  },
+  "POST /v2/orders/{order_sn}/takeover": {
+    "login": true,
+    "client": true,
+    "admin": false,
+    "dev": false
   },
   "POST /v2/outbound": {
     "login": true,

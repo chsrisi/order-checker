@@ -6,6 +6,7 @@ import pytest
 from src.models import WSMessageType
 from src.services.managers import connection_manager
 from src.services.managers.connection_manager import ConnectionManager
+from src.services import order_payload
 
 
 class FakeWebSocket:
@@ -90,9 +91,8 @@ def test_get_data_builds_user_pick_and_stock_payloads(monkeypatch):
     monkeypatch.setattr(
         connection_manager.queries, "get_pie_data", lambda username=None: [pick_record()]
     )
-    monkeypatch.setattr(
-        connection_manager.queries, "item_names_for", lambda skus: {s: "Cake" for s in skus}
-    )
+    # The frame's rows are built by order_payload.pick_entry_responses, which names the items.
+    monkeypatch.setattr(order_payload, "item_names_for", lambda skus: {s: "Cake" for s in skus})
     stock = SimpleNamespace(
         _mapping={"id": 1, "sku": "SKU", "stock": 2, "location": "A", "item_name": "Cake"}
     )
@@ -221,7 +221,7 @@ async def test_broadcast_builds_one_payload_per_audience_without_user_lookups(mo
     assert len(calls) == 1 and all(len(ws.messages) == 1 for ws in sockets)
 
     calls.clear()
-    await manager.broadcast(WSMessageType.SHOPEE_ORDERS)
+    await manager.broadcast(WSMessageType.ORDERS)
     assert sorted(calls) == [("admin", "admin"), ("op1", "client"), ("op2", "client")]
 
 

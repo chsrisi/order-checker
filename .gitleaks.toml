@@ -7,3 +7,10 @@ useDefault = true
 # and response samples (docs/archive/CI_HARDENING_REVIEW.md §2 WS1, CI_HARDENING_DELTA CQ2). Not our secrets.
 description = "vendor documentation examples"
 paths = ['''^docs/external/''']
+
+[[allowlists]]
+# The console's shell test logs in with a fake session token: a JWT whose payload is only
+# {"sub":"dev1"}, with dummy "x" / "y" for header and signature (T19.4, shell.test.ts). Not a key.
+description = "console test fake JWT"
+regexes = ['''x\.eyJzdWIiOiJkZXYxIn0\.y''']
+

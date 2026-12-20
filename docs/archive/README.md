@@ -83,7 +83,7 @@ address went live the same day: both scanners use the domain with the LAN as fal
 
 Step 15 closed with [CONSOLE_UX_DELTA](CONSOLE_UX_DELTA.md) round 2 (accepted after the v0.9.0
 deploy). What is built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) and
-[V2_UX.md](../V2_UX.md) §2.5, §2.12.
+[V2_UX.md](V2_UX.md) §2.5, §2.12.
 
 | File | What it was |
 |---|---|
@@ -105,3 +105,50 @@ accepted. What the screens do now and the rules they follow are in [UX.md](../UX
 | File | What it was |
 |---|---|
 | [ANDROID_CONNECTION_BANNER_SPEC.md](ANDROID_CONNECTION_BANNER_SPEC.md) | Spec for T6.15f, the Home connection banner: when it shows (5 s grace), wording, decisions (§8) and the MT67 check (§9) |
+
+## Archived 2026-12-12: marketplace review and sandbox (step 18)
+
+Tokopedia and TikTok Shop orders are built (IMPLEMENTATION_PLAN step 18, T18.1–T18.10 and the
+T18.12 runbook, branch `feat/marketplace-tables` at the close-out commit). What's built is in
+[SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) §7.11. The decision log
+[MARKETPLACE_DELTA.md](../MARKETPLACE_DELTA.md) and the findings
+[MARKETPLACE_SANDBOX_FINDINGS.md](../MARKETPLACE_SANDBOX_FINDINGS.md) stay active until MQ8 (the
+Tokopedia label, device day) and the items still unseen live are settled (TODO.md §5).
+
+| File | What it was |
+|---|---|
+| [MARKETPLACE_REVIEW.md](MARKETPLACE_REVIEW.md) | First assessment of a Tokopedia / TikTok Shop integration: external facts, where the code assumed Shopee (§3), findings F1–F4, the questions before planning |
+| [MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md) | The sandbox plan: calls to try, checklist (§4), findings and answers (§6, §7); harness in `tools/marketplace-sandbox/` |
+| [MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md](MARKETPLACE_SANDBOX_FINDINGS_TEMPLATE.md) | The template the findings file was copied from |
+
+## Archived 2026-12-12: implementation plan, steps 0–18
+
+The plan now keeps only open tasks; done ones move to dated archives (IMPLEMENTATION_PLAN §1.4).
+
+| File | What it was |
+|---|---|
+| [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md) | The whole plan as it stood: planning decisions P-1–P-286, steps 0–18, finding coverage, the full tracker. Rows open that day are marked *continued* and carried in the plan |
+
+## Archived 2026-12-13: compact console and overview pages (steps 19 and 20)
+
+Built and accepted on `feat/console-compact` (IMPLEMENTATION_PLAN archive 2026-12-13). What's
+built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md) §12.3 and [UX.md](../UX.md) §1.3, §3.
+The shell sandbox (`docs/mockups/console-shell.html`) and the maintainer's title-bar prototype
+(`docs/prototypes/title-bar/`) stay beside the docs.
+
+| File | What it was |
+|---|---|
+| [CONSOLE_COMPACT_SPEC.md](CONSOLE_COMPACT_SPEC.md) | Compact console at 1600×900, sidebar scroll, TikTok mark, Tokopedia texts, *Sync orders* scope, the "our order created" time: findings, options, questions |
+| [CONSOLE_COMPACT_DELTA.md](CONSOLE_COMPACT_DELTA.md) | Decisions, rounds 1–6: 80 % scale on both widths, the size switch, the 17:00 cut-off, the ready-time rule from samples, acceptance |
+| [CONSOLE_ONBOARDING_SPEC.md](CONSOLE_ONBOARDING_SPEC.md) | One overview page per app and a cross-app Dashboard: what existed, the proposal, Q1–Q10 |
+| [CONSOLE_ONBOARDING_DELTA.md](CONSOLE_ONBOARDING_DELTA.md) | Decisions, rounds 1–2: *Overview* at `/overview/<app>`, CRM's overview alone, two numbers to the backlog, acceptance |
+| [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md) | Steps 19 (T19.3, T19.5–T19.7) and 20 (T20.1–T20.4) with P-287–P-297 and their tracker rows |
+
+## Archived 2026-12-19: step 22 tasks (labels)
+
+Accepted tasks of step 22 on `feat/labels`; the step stays open in the plan until T22.7.
+
+| File | What it was |
+|---|---|
+| [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | T22.1 (label core), T22.5 (Labels page) and T22.6 (item editing) with their tracker rows |
+

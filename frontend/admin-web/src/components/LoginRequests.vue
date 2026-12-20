@@ -20,13 +20,13 @@ async function decide(r: LoginRequest, what: 'approve' | 'deny') {
 </script>
 
 <template>
-  <NAlert v-if="requests.error" type="warning" style="margin-bottom: 16px">
+  <NAlert v-if="requests.error" type="warning" style="margin-bottom: calc(16px * var(--oc-scale, 1))">
     {{ t('loginRequest.errorPrefix', { error: requests.error }) }}
   </NAlert>
-  <section v-if="requests.open.length" style="margin-bottom: 24px">
-    <NH2 style="margin: 0 0 4px">{{ t('loginRequest.title') }}</NH2>
+  <section v-if="requests.open.length" style="margin-bottom: calc(24px * var(--oc-scale, 1))">
+    <NH2 style="margin: 0 0 calc(4px * var(--oc-scale, 1))">{{ t('loginRequest.title') }}</NH2>
     <NText depth="3">{{ t('loginRequest.hint') }}</NText>
-    <NGrid cols="1 m:2 l:3" responsive="screen" :x-gap="12" :y-gap="12" style="margin-top: 12px">
+    <NGrid cols="1 m:2 l:3" responsive="screen" :x-gap="12" :y-gap="12" style="margin-top: calc(12px * var(--oc-scale, 1))">
       <NGridItem v-for="r in requests.open" :key="r.id">
         <NCard size="small" :title="r.username">
           <template #header-extra><span class="code">{{ r.match_code }}</span></template>
@@ -47,13 +47,13 @@ async function decide(r: LoginRequest, what: 'approve' | 'deny') {
 
 <style scoped>
 .code {
-  font-size: 24px;
-  font-weight: 700;
+  font-size: var(--oc-display);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .actions {
   display: flex;
-  gap: 8px;
-  margin-top: 12px;
+  gap: calc(8px * var(--oc-scale, 1));
+  margin-top: calc(12px * var(--oc-scale, 1));
 }
 </style>

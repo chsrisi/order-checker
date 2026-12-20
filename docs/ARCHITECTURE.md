@@ -3,10 +3,10 @@
 ## System context
 
 ```text
-Operator Flutter app ----\
-                         +-- HTTP/WebSocket --> FastAPI --> PostgreSQL
-Admin Flutter app -------/                         |------> Redis
-                                                   `------> Shopee OpenAPI
+Operator app (Kotlin, /v2) --\
+                              +-- HTTP/WebSocket --> FastAPI --> PostgreSQL
+Console (Vue, via nginx) ----/                         |------> Redis
+                                                       `------> Shopee, TikTok Shop APIs
 ```
 
 Order Checker is a modular monolith. One deployable API owns authentication,
@@ -23,7 +23,8 @@ src/main.py
   -> services/      business workflows and domain-error translation
   -> services/queries/  transaction-scoped SQLAlchemy persistence
   -> services/managers/ long-lived key, ticket, cache, token, and socket state
-  -> models.py      SQLAlchemy entities and Pydantic API models
+  -> models/        tables (orm), API schemas (api), Shopee shapes, shared types
+  -> domain/        pure rules, no I/O; any layer may import them
 ```
 
 `routers/v2/` serves operator-client contract v2 under `/v2`: it registers the client
@@ -49,22 +50,18 @@ A new `async def` that touches the database must follow the same rule. This is g
 
 ## Frontends
 
-Both Flutter apps use `Provider` and a central `AppState` for authentication,
-HTTP calls, cached view state, and WebSocket reconnection.
+The operator app (`frontend/client-android`, Kotlin + Compose) runs on **Android only** and
+speaks contract v2 (`/v2`); it updates itself over the air. The console (`frontend/admin-web`,
+Vue 3 + Naive UI + Pinia) runs in a browser on desktop and phone, served at `/` by nginx
+(`frontend/admin/nginx.conf.template`), which proxies the API on the same origin. The v1 Flutter
+apps (operator client and admin) were removed in 2.0.0.
 
-Supported platforms: the operator clients (v1 Flutter, v2 Kotlin) run on **Android only**.
-The admin app runs on the **web**, served by nginx (`frontend/admin/nginx.conf.template`).
-The admin Windows build and the client web build were dropped (delta D2.1), and the client
-Windows build too (TH.3, V2_DELTA D1).
+- The operator app handles order claiming, picking, outbound scanning, item lookup, stock
+  counts and transfers, and tasks.
+- The console handles workers and devices, orders and history, period closure, CSV exports,
+  stock and the warehouse map, tasks, BOM inspection, and the marketplace connections.
 
-- The client app handles order claiming, picking, scanning, item lookup, and stock
-  adjustment/transfer.
-- The admin app handles users, order/scan history, period closure, CSV exports,
-  inventory, BOM inspection, and protected Shopee-token management.
-
-Access/refresh tokens are stored with `flutter_secure_storage`. Each app verifies
-access-token signatures against the backend JWKS and refreshes JWKS after a failed
-verification to tolerate key rotation.
+Neither app verifies tokens itself: the server checks every request's token and session.
 
 ## Core flows
 
@@ -132,9 +129,8 @@ negative.
 
 A pick locks the item's stock rows (`ORDER BY sku, location FOR UPDATE`) and deducts bin by
 bin. It writes one allocation per bin and a structured `stocks_log` row per change. A
-shortfall never blocks the pick, unless `STOCK_STRICT=1`. In contract v1, assign and unassign move
-allocations, oldest first, without touching stock, and a delete returns them. In contract v2 a pick
-belongs to an order and unassign returns stock directly. Each operation is one transaction,
+shortfall never blocks the pick, unless `STOCK_STRICT=1`. A pick belongs to an order (or a task)
+and unassign returns stock directly (contract v1's pool, assign and delete left in 2.0.0). Each operation is one transaction,
 and `stocks_update` / `pick_item_entries_update` are broadcast after the commit. Rules and log
 reasons: OPERATIONS "Inventory".
 
@@ -148,8 +144,8 @@ server setting change to running apps live is still open (KNOWN_LIMITATIONS #3; 
 | --- | --- |
 | `auth` | users, refresh tokens |
 | `orders` | outbound scans/tags, pick entries/logs |
-| `shopee` | orders, packages, recipients, sold items |
-| `warehouse` | items, stock, stock logs, standard/marketplace BOMs |
+| `marketplace` | orders, packages, recipients, sold items |
+| `warehouse` | items, stock, stock logs, standard/listing BOMs |
 | `alembic` | migration version |
 
 Redis keys use these namespaces:
@@ -174,6 +170,7 @@ Redis keys use these namespaces:
 ## Dependency direction
 
 Allowed imports flow from routers to services to queries/models. Query modules
-must not import routers, and domain services should not depend on Flutter-specific
-payloads. Circular imports currently avoided through narrow local imports should
+must not import services, managers or routers, and domain services should not depend on
+client-specific payloads. `tests/test_layering.py` checks the direction; where code goes and
+the known exceptions are in [CODE_RULES.md](CODE_RULES.md). Circular imports currently avoided through narrow local imports should
 be removed as services mature.

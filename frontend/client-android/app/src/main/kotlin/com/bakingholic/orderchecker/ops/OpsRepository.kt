@@ -118,7 +118,7 @@ class OpsRepository(
     }
 
     fun requestSnapshots() {
-        ws.send("get_shopee_orders") // orders and pick entries
+        ws.send("get_orders") // orders and pick entries
         ws.send("get_items") // outbound history
         ws.send("get_stocks")
     }
@@ -128,7 +128,7 @@ class OpsRepository(
 
     internal fun apply(type: WsEventType, data: JsonArray) {
         when (type) {
-            WsEventType.SHOPEE_ORDERS -> {
+            WsEventType.ORDERS -> {
                 _orders.value = decode(ShopeeOrderResponse.serializer(), data)
                 _ordersLoaded.value = true
             }
@@ -167,15 +167,15 @@ class OpsRepository(
 
     private inline fun <reified T> body(value: T, serializer: KSerializer<T>) = json.encodeToString(serializer, value)
 
-    suspend fun acquire(orderSn: String) = call(ApiRequest("POST", "/v2/shopee/orders/acquire", query = mapOf("order_sn" to orderSn))) { }
+    suspend fun acquire(orderSn: String) = call(ApiRequest("POST", "/v2/orders/acquire", query = mapOf("order_sn" to orderSn))) { }
 
     /** Takes the order, with its picks, from whoever holds it (T12.4). */
     suspend fun takeOver(orderSn: String) = call(
-        ApiRequest("POST", "/v2/shopee/orders/${URLEncoder.encode(orderSn, "UTF-8").replace("+", "%20")}/takeover"),
+        ApiRequest("POST", "/v2/orders/${URLEncoder.encode(orderSn, "UTF-8").replace("+", "%20")}/takeover"),
     ) { }
 
     /** v1's "backend refresh" when an order is not found: a Shopee sync. */
-    suspend fun syncOrders() = call(ApiRequest("GET", "/v2/shopee/orders", query = mapOf("refresh" to "true"))) { }
+    suspend fun syncOrders() = call(ApiRequest("GET", "/v2/orders", query = mapOf("refresh" to "true"))) { }
 
     /** Picks straight into the order (V2_PICKING_SPEC); answers the resolved SKU and its total. */
     suspend fun pick(orderSn: String, sku: String, qty: Int) = orderPicks(orderSn, "", sku, qty)
@@ -187,7 +187,7 @@ class OpsRepository(
         ApiRequest(
             "POST",
             // The label is scanned text: escape it as one path segment.
-            "/v2/shopee/orders/${URLEncoder.encode(orderSn, "UTF-8").replace("+", "%20")}/picks$suffix",
+            "/v2/orders/${URLEncoder.encode(orderSn, "UTF-8").replace("+", "%20")}/picks$suffix",
             jsonBody = body(OrderPickRequest(qty = qty, sku = sku), OrderPickRequest.serializer()),
         ),
     ) { json.decodeFromString(OrderPickResponse.serializer(), it) }

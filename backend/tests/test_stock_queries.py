@@ -26,7 +26,7 @@ def sqlite_test_db(monkeypatch):
     @event.listens_for(test_engine, "connect")
     def do_connect(dbapi_connection, connection_record):
         cursor = dbapi_connection.cursor()
-        for schema in ["warehouse", "auth", "shopee", "orders"]:
+        for schema in ["warehouse", "auth", "marketplace", "orders"]:
             cursor.execute(f"ATTACH DATABASE ':memory:' AS {schema}")
         cursor.close()
 

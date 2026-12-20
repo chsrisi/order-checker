@@ -20,6 +20,7 @@ import os
 from sqlalchemy import create_engine, text
 engine = create_engine(os.environ["TEST_DATABASE_URL"])
 with engine.begin() as conn:
+    conn.execute(text("DROP SCHEMA IF EXISTS marketplace CASCADE"))  # made by a migration
     for schema in ("alembic", "auth", "orders", "shopee", "warehouse"):
         conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
         conn.execute(text(f'CREATE SCHEMA "{schema}"'))

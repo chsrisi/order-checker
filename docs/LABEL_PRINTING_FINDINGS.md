@@ -3,7 +3,7 @@
 > **Proof of concept completed** (the maintainer, 2026-11-29 to 2026-12-06). Operational use
 > is **parked**; waiting for the next features and review. Moved off the device-day checklist
 > ([archive/V2_DEVICE_DAY_TODO.md](archive/V2_DEVICE_DAY_TODO.md) F). Feeds
-> [MARKETPLACE_SANDBOX_SPEC.md](MARKETPLACE_SANDBOX_SPEC.md) §5.4 (barcode facts for the
+> [MARKETPLACE_SANDBOX_SPEC.md](archive/MARKETPLACE_SANDBOX_SPEC.md) §5.4 (barcode facts for the
 > barcode rules) and, if it works, a spec of its own.
 >
 > **Never paste buyer data.** No names, phones, addresses, tokens or real label images. Quote

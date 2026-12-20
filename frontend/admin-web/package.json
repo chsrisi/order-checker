@@ -1,7 +1,7 @@
 {
   "name": "order-checker-admin-web",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,7 @@
     "check:api": "openapi-typescript ../../backend/openapi/admin.json -o /tmp/oc-admin-schema.d.ts && diff -q /tmp/oc-admin-schema.d.ts src/api/schema.d.ts"
   },
   "dependencies": {
+    "@fontsource/lora": "^5.3.1",
     "bwip-js": "^4.11.4",
     "naive-ui": "^2.45.3",
     "pinia": "^4.1.0",

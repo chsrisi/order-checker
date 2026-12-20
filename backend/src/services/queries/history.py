@@ -8,18 +8,24 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import List, Optional
 
-from sqlalchemy import func, literal, or_, select, union_all
+from sqlalchemy import case, func, literal, or_, select, union_all
 from sqlalchemy.orm import selectinload
 
 from ...models import (
     OutboundItem,
     OutboundTag,
-    ShopeeOrder,
-    ShopeeOrderInfo,
-    ShopeeOrderRecipientAddress,
+    MarketplaceOrder,
+    MarketplacePackage,
+    MarketplaceRecipient,
 )
 from ...timezone import BUSINESS_TZ, as_utc, business_time, day_start
 from .engine import get_db
+
+
+# Left the shop, as the marketplace reports it (V2_ORDERS_DELTA Q51): the auto-close.
+SHIPPED_ORDER_STATUSES = ("SHIPPED", "TO_CONFIRM_RECEIVE", "COMPLETED")
+# History holds every order that left, scanned or not; a return left too.
+LEFT_ORDER_STATUSES = (*SHIPPED_ORDER_STATUSES, "TO_RETURN")
 
 
 def _escape_like(value: str) -> str:
@@ -36,6 +42,8 @@ class HistoryFilter:
     day_from: Optional[date] = None
     day_to: Optional[date] = None
     q: Optional[str] = None
+    # Orders only (T18.9): where the buyer ordered. Scans have no marketplace.
+    platform: Optional[str] = None
 
     def time_conditions(self, column) -> list:
         conditions = []
@@ -71,27 +79,46 @@ def outbound_conditions(f: HistoryFilter) -> list:
     return conditions
 
 
+def in_history():
+    """An order of History: one a close completed (``done``), whatever its status, or one that
+    left (``LEFT_ORDER_STATUSES``) even if its label was never scanned."""
+    return or_(
+        MarketplaceOrder.done == True,  # noqa: E712
+        MarketplaceOrder.status.in_(LEFT_ORDER_STATUSES),
+    )
+
+
 def order_conditions(f: HistoryFilter) -> list:
-    conditions = [ShopeeOrder.done == True, *f.time_conditions(ShopeeOrder.done_at)]  # noqa: E712
+    """History orders (``in_history``) narrowed by ``f``; days by ``_order_days``."""
+    conditions = [in_history(), *f.time_conditions(MarketplaceOrder.done_at)]
     if f.day_from is not None or f.day_to is not None:
-        days = _order_days()
-        conditions.append(
-            ShopeeOrder.order_sn.in_(select(days.c.order_sn).where(*_in_days(days.c.day, f)))
-        )
+        conditions.append(_on_days(f))
+    return conditions + _order_match(f)
+
+
+def _on_days(f: HistoryFilter):
+    days = _order_days()
+    return MarketplaceOrder.order_sn.in_(select(days.c.order_sn).where(*_in_days(days.c.day, f)))
+
+
+def _order_match(f: HistoryFilter) -> list:
+    conditions = []
+    if f.platform:
+        conditions.append(MarketplaceOrder.platform == f.platform)
     if f.pattern:
         conditions.append(
             or_(
-                ShopeeOrder.order_sn.ilike(f.pattern, escape="\\"),
-                ShopeeOrder.owner_user.ilike(f.pattern, escape="\\"),
-                ShopeeOrder.shipping_carrier.ilike(f.pattern, escape="\\"),
+                MarketplaceOrder.order_sn.ilike(f.pattern, escape="\\"),
+                MarketplaceOrder.owner_user.ilike(f.pattern, escape="\\"),
+                MarketplaceOrder.shipping_carrier.ilike(f.pattern, escape="\\"),
                 # Buyer names exist only within RECIPIENT_RETENTION_DAYS (V2_ORDERS_DELTA F5).
-                ShopeeOrder.recipient_address.has(
-                    ShopeeOrderRecipientAddress.name.ilike(f.pattern, escape="\\")
+                MarketplaceOrder.recipient_address.has(
+                    MarketplaceRecipient.name.ilike(f.pattern, escape="\\")
                 ),
-                ShopeeOrder.info.any(
+                MarketplaceOrder.info.any(
                     or_(
-                        ShopeeOrderInfo.tracking_number.ilike(f.pattern, escape="\\"),
-                        ShopeeOrderInfo.pickup_code.ilike(f.pattern, escape="\\"),
+                        MarketplacePackage.tracking_number.ilike(f.pattern, escape="\\"),
+                        MarketplacePackage.pickup_code.ilike(f.pattern, escape="\\"),
                     )
                 ),
             )
@@ -105,28 +132,39 @@ def _scan_day(column):
 
 
 def _order_days():
-    """``(day, order_sn)`` of done orders: every day one of their closed scans was made, or the
-    day they were done when they have none (V2_ORDERS_DELTA R4.2)."""
+    """``(day, order_sn, scanned)`` of History orders: every day one of their closed scans was
+    made (``scanned`` 1), else (``scanned`` 0) the day they were done, else their ship-by day:
+    an order that left without a scan (V2_ORDERS_DELTA R4.2)."""
     labels = union_all(
-        select(ShopeeOrder.order_sn.label("order_sn"), ShopeeOrder.order_sn.label("label")),
-        select(ShopeeOrderInfo.order_sn, ShopeeOrderInfo.tracking_number),
+        select(
+            MarketplaceOrder.order_sn.label("order_sn"), MarketplaceOrder.order_sn.label("label")
+        ),
+        select(MarketplacePackage.order_sn, MarketplacePackage.tracking_number),
     ).subquery()
     scanned = (
         select(
-            _scan_day(OutboundItem.created_at).label("day"), ShopeeOrder.order_sn.label("order_sn")
+            _scan_day(OutboundItem.created_at).label("day"),
+            MarketplaceOrder.order_sn.label("order_sn"),
         )
         .join(labels, labels.c.label == OutboundItem.content)
-        .join(ShopeeOrder, ShopeeOrder.order_sn == labels.c.order_sn)
-        .where(OutboundItem.closed == True, ShopeeOrder.done == True)  # noqa: E712
+        .join(MarketplaceOrder, MarketplaceOrder.order_sn == labels.c.order_sn)
+        .where(OutboundItem.closed == True, in_history())  # noqa: E712
         .distinct()
         .cte("scanned_orders")
     )
-    unscanned = select(_scan_day(ShopeeOrder.done_at), ShopeeOrder.order_sn).where(
-        ShopeeOrder.done == True,  # noqa: E712
-        ShopeeOrder.done_at.isnot(None),
-        ShopeeOrder.order_sn.notin_(select(scanned.c.order_sn)),
+    unscanned_day = case(
+        (
+            (MarketplaceOrder.done == True) & MarketplaceOrder.done_at.isnot(None),  # noqa: E712
+            _scan_day(MarketplaceOrder.done_at),
+        ),
+        else_=_scan_day(MarketplaceOrder.ship_by),
     )
-    return union_all(select(scanned.c.day, scanned.c.order_sn), unscanned).cte("order_days")
+    unscanned = select(unscanned_day, MarketplaceOrder.order_sn, literal(0)).where(
+        in_history(), MarketplaceOrder.order_sn.notin_(select(scanned.c.order_sn))
+    )
+    return union_all(
+        select(scanned.c.day, scanned.c.order_sn, literal(1).label("scanned")), unscanned
+    ).cte("order_days")
 
 
 def _in_days(column, f: HistoryFilter) -> list:
@@ -142,21 +180,28 @@ def get_day_history(
     limit: Optional[int] = None, offset: int = 0, f: HistoryFilter = NO_FILTER
 ) -> tuple[List[dict], int]:
     """History by business day, newest first (V2_ORDERS_DELTA C2, Q53): closed scans by the day
-    they were made, done orders by ``_order_days``, and the scans' tags. With ``f.q``, only days
-    holding a matching scan or order are listed, still with their full counts."""
+    they were made, History orders by ``_order_days`` (how many of them have no scan), and the
+    scans' tags. With ``f.q``, only days holding a matching scan or order are listed, still with
+    their full counts."""
     scan_day = _scan_day(OutboundItem.created_at)
     order_days = _order_days()
     rows = union_all(
-        select(scan_day.label("day"), literal(1).label("outbound"), literal(0).label("orders_done"))
+        select(
+            scan_day.label("day"),
+            literal(1).label("outbound"),
+            literal(0).label("orders_done"),
+            literal(0).label("unscanned"),
+        )
         .select_from(OutboundItem)
         .where(OutboundItem.closed == True),  # noqa: E712
-        select(order_days.c.day, literal(0), literal(1)),
+        select(order_days.c.day, literal(0), literal(1), 1 - order_days.c.scanned),
     ).subquery()
     grouped = (
         select(
             rows.c.day,
             func.sum(rows.c.outbound).label("outbound"),
             func.sum(rows.c.orders_done).label("orders_done"),
+            func.sum(rows.c.unscanned).label("unscanned"),
         )
         .where(*_in_days(rows.c.day, f))
         .group_by(rows.c.day)
@@ -167,7 +212,7 @@ def get_day_history(
             select(scan_day.label("day")).where(*outbound_conditions(match)),
             select(order_days.c.day).where(
                 order_days.c.order_sn.in_(
-                    select(ShopeeOrder.order_sn).where(*order_conditions(match))
+                    select(MarketplaceOrder.order_sn).where(*order_conditions(match))
                 )
             ),
         ).subquery()
@@ -193,6 +238,7 @@ def get_day_history(
             "day": row.day,
             "outbound": int(row.outbound),
             "orders_done": int(row.orders_done),
+            "orders_unscanned": int(row.unscanned),
             "tags": tags[row.day],
         }
         for row in page
@@ -200,7 +246,7 @@ def get_day_history(
 
 
 def get_day(day: date) -> dict:
-    """Everything of one business day: its closed scans and done orders, unpaged (F12)."""
+    """Everything of one business day: its closed scans and History orders, unpaged (F12)."""
     f = HistoryFilter(day_from=day, day_to=day)
     with get_db() as db:
         scans = (
@@ -215,13 +261,13 @@ def get_day(day: date) -> dict:
         )
         orders = (
             db.execute(
-                select(ShopeeOrder)
+                select(MarketplaceOrder)
                 .where(*order_conditions(f))
-                .order_by(ShopeeOrder.done_at.desc().nulls_last(), ShopeeOrder.order_sn)
+                .order_by(MarketplaceOrder.done_at.desc().nulls_last(), MarketplaceOrder.order_sn)
                 .options(
-                    selectinload(ShopeeOrder.info),
-                    selectinload(ShopeeOrder.item_list),
-                    selectinload(ShopeeOrder.recipient_address),
+                    selectinload(MarketplaceOrder.info),
+                    selectinload(MarketplaceOrder.item_list),
+                    selectinload(MarketplaceOrder.recipient_address),
                 )
             )
             .scalars()
@@ -233,26 +279,27 @@ def get_day(day: date) -> dict:
 def lookup_label(label: str) -> dict:
     """Where an exact label is (V2_ORDERS_DELTA Q49): orders whose SN or a tracking number is
     ``label``, and scans of it, open or closed. Trimmed, then exact, like the close (Q57);
-    a few rows at most, newest first. ``day`` is the History day it left on, if it left."""
+    a few rows at most, newest first. ``day`` is the History day it left on, if it left
+    (closed or not)."""
     key = (label or "").strip()
     if not key:
         return {"orders": [], "scans": [], "day": None}
     with get_db() as db:
         orders = (
             db.execute(
-                select(ShopeeOrder)
+                select(MarketplaceOrder)
                 .where(
                     or_(
-                        ShopeeOrder.order_sn == key,
-                        ShopeeOrder.info.any(ShopeeOrderInfo.tracking_number == key),
+                        MarketplaceOrder.order_sn == key,
+                        MarketplaceOrder.info.any(MarketplacePackage.tracking_number == key),
                     )
                 )
-                .order_by(ShopeeOrder.done_at.desc().nulls_first(), ShopeeOrder.order_sn)
+                .order_by(MarketplaceOrder.done_at.desc().nulls_first(), MarketplaceOrder.order_sn)
                 .limit(10)
                 .options(
-                    selectinload(ShopeeOrder.info),
-                    selectinload(ShopeeOrder.item_list),
-                    selectinload(ShopeeOrder.recipient_address),
+                    selectinload(MarketplaceOrder.info),
+                    selectinload(MarketplaceOrder.item_list),
+                    selectinload(MarketplaceOrder.recipient_address),
                 )
             )
             .scalars()
@@ -270,7 +317,7 @@ def lookup_label(label: str) -> dict:
             .all()
         )
         day = None
-        if orders and orders[0].done:
+        if orders and (orders[0].done or orders[0].status in LEFT_ORDER_STATUSES):
             order_days = _order_days()
             day = db.execute(
                 select(func.max(order_days.c.day)).where(

@@ -51,7 +51,7 @@ def get_bom_tree(
         sku = sku.strip()
         return get_standard_bom_node(sku, qty, False)
     if shopee_id is not None:
-        node = get_marketplace_bom_node(shopee_id, qty)
+        node = get_marketplace_bom_node(str(shopee_id), qty)
         if not node:
             raise HTTPException(status_code=404, detail="Marketplace BOM not found")
         return node

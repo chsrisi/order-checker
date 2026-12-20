@@ -33,14 +33,15 @@ from .services import (
     shopee_service,
 )
 from .services.shopee_service import shopee_client_session
+from .services.tiktok import sync as tiktok_sync
 from .routers import (
     auth,
     admin,
     outbound,
     items,
     stocks,
+    orders,
     shopee,
-    pick_items,
     websocket,
     meta,
     client_release,
@@ -86,12 +87,14 @@ async def lifespan(_app: FastAPI):
     bg_tasks.append(asyncio.create_task(auth_service.remove_outdated_refresh_task()))
     bg_tasks.append(asyncio.create_task(retention_service.recipient_retention_task()))
     bg_tasks.append(asyncio.create_task(shopee_service.auto_sync_task()))
+    bg_tasks.append(asyncio.create_task(tiktok_sync.auto_sync_task()))
     bg_tasks.append(asyncio.create_task(device_assignment_service.assignment_expiry_task()))
 
     # Initialize Persistent aiohttp Session
     session = aiohttp.ClientSession()
     _app.state.aiohttp_session = session
     shopee_client_session.session = session
+    tiktok_sync.http.session = session
     logger.info("Persistent aiohttp session initialized in app.state and shopee_service")
 
     # Seed admin user via queries service
@@ -245,35 +248,37 @@ app.add_exception_handler(CodedHTTPException, coded_http_exception_handler)
 app.add_exception_handler(ClientUpgradeRequired, client_upgrade_required_handler)
 
 # Include separated sub-routers
+# At the root: only what the console calls (P-299); the operator API is under /v2.
 app.include_router(auth.router)
-app.include_router(auth.public_router)
 app.include_router(admin.router)
 app.include_router(outbound.router)
 app.include_router(items.router)
-app.include_router(stocks.router)
 app.include_router(shopee.router)
-app.include_router(pick_items.router)
 app.include_router(websocket.router)
 app.include_router(websocket.v2_router)
 app.include_router(client_release.router)
 app.include_router(device.router)
 app.include_router(meta.router)
 app.include_router(order_picks.router)
+app.include_router(order_picks.old_router)
 app.include_router(order_claims.router)
+app.include_router(order_claims.old_router)
 app.include_router(v2_items.router)
 app.include_router(v2_layout.router)
 app.include_router(login_requests.router)
 app.include_router(v2_tasks.router)
 app.include_router(v2_me.router)
-# Contract v2 mirrors the client operations registered above (T6.3).
+# Contract v2 reuses these handlers (T6.3); the ``v2_source`` routers are served only there.
 include_v2(
     app,
     [
         auth.router,
-        outbound.router,
-        shopee.router,
+        auth.v2_source,
+        outbound.v2_source,
+        orders.v2_source,
+        orders.old_router,
         items.router,
-        stocks.router,
+        stocks.v2_source,
         meta.router,
     ],
 )

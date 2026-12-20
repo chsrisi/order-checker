@@ -9,10 +9,10 @@ from src.models import (
     ODItemList,
     ODPackageList,
     ODRecipientAddress,
-    ShopeeOrder,
-    ShopeeOrderInfo,
-    ShopeeOrderItemList,
-    ShopeeOrderRecipientAddress,
+    MarketplaceOrder,
+    MarketplacePackage,
+    MarketplaceOrderLine,
+    MarketplaceRecipient,
     ShpOrderDetails,
 )
 from src.services import queries
@@ -69,9 +69,9 @@ def test_existing_order_gets_ship_by_items_and_recipient_refreshed(pg_session_fa
         (order,) = queries.get_all_shopee_order_data()
         assert abs(order.ship_by.replace(tzinfo=UTC) - new_ship_by) < timedelta(seconds=1)
         assert order.status == "PROCESSED" and order.shipping_carrier == "X"
-        items = db.execute(select(ShopeeOrderItemList)).scalars().all()
+        items = db.execute(select(MarketplaceOrderLine)).scalars().all()
         assert [(i.item_name, i.model_quantity_purchased) for i in items] == [("Renamed", 2)]
-        recipient = db.execute(select(ShopeeOrderRecipientAddress)).scalar_one()
+        recipient = db.execute(select(MarketplaceRecipient)).scalar_one()
         assert (recipient.name, recipient.city) == ("New Name", "New City")
 
 
@@ -84,8 +84,8 @@ def test_resync_never_restores_purged_buyer_data(pg_session_factory):
 
     queries.sync_shopee_orders_to_db([([_detail("OLD-DONE", status="COMPLETED")], {}, set())])
     with pg_session_factory() as db:
-        assert db.execute(select(ShopeeOrderRecipientAddress)).all() == []
-        assert {i.note for i in db.execute(select(ShopeeOrderInfo)).scalars()} == {None}
+        assert db.execute(select(MarketplaceRecipient)).all() == []
+        assert {i.note for i in db.execute(select(MarketplacePackage)).scalars()} == {None}
 
 
 def test_failed_packages_keep_their_tracking_number(pg_session_factory):
@@ -96,7 +96,7 @@ def test_failed_packages_keep_their_tracking_number(pg_session_factory):
     detail.package_list[0].package_number = "PKG-TRACKED"
     queries.sync_shopee_orders_to_db([([detail], {}, {"PKG-TRACKED"})])
     with pg_session_factory() as db:
-        assert db.execute(select(ShopeeOrderInfo.tracking_number)).scalar_one() == "TRK-KEEP"
+        assert db.execute(select(MarketplacePackage.tracking_number)).scalar_one() == "TRK-KEEP"
 
 
 def test_sync_names_the_owners_of_orders_that_left_the_active_list(pg_session_factory):
@@ -118,7 +118,7 @@ def test_sync_names_the_owners_of_orders_that_left_the_active_list(pg_session_fa
             add_order(db, sn, status=before, done=done)
         db.flush()
         for sn, (owner, *_) in plan.items():
-            db.get(ShopeeOrder, sn).owner_user = owner
+            db.get(MarketplaceOrder, sn).owner_user = owner
         db.commit()
     details = [_detail(sn, status=now) for sn, (_, _, _, now) in plan.items()]
     details.append(_detail("NEW", status="CANCELLED"))
@@ -136,9 +136,9 @@ def _packages(*pairs):
 def _infos(pg_session_factory, sn):
     with pg_session_factory() as db:
         rows = db.execute(
-            select(ShopeeOrderInfo)
-            .where(ShopeeOrderInfo.order_sn == sn)
-            .order_by(ShopeeOrderInfo.id)
+            select(MarketplacePackage)
+            .where(MarketplacePackage.order_sn == sn)
+            .order_by(MarketplacePackage.id)
         ).scalars()
         return {r.package_number: r for r in rows}
 
@@ -252,7 +252,7 @@ def test_upsert_waits_for_another_writer_holding_the_sync_lock(pg_session_factor
         add_order(other, "LOCKED")
         other.flush()
         other.add(
-            ShopeeOrderInfo(order_sn="LOCKED", package_number="PKG-LOCKED", logistics_status="X")
+            MarketplacePackage(order_sn="LOCKED", package_number="PKG-LOCKED", logistics_status="X")
         )
         other.commit()
         assert done.wait(10)
@@ -263,3 +263,60 @@ def test_upsert_waits_for_another_writer_holding_the_sync_lock(pg_session_factor
     infos = _infos(pg_session_factory, "LOCKED")
     assert list(infos) == ["PKG-LOCKED"]
     assert infos["PKG-LOCKED"].logistics_status == "LOGISTICS_READY"
+
+
+# --- order times (T19.3, P-290) ---------------------------------------------------------------
+
+
+def test_shopee_sync_stores_the_order_times_and_never_moves_ready_at(pg_session_factory):
+    now = datetime(2026, 12, 12, 11, 0, tzinfo=UTC)
+    first = _detail("TIMES-1", status="READY_TO_SHIP").model_copy(
+        update={"create_time": 1797071388, "pay_time": 1797071399}
+    )
+    queries.sync_shopee_orders_to_db([([first], {}, set())], now=now)
+    with pg_session_factory() as db:
+        order = db.get(MarketplaceOrder, "TIMES-1")
+        assert order is not None
+        assert order.marketplace_created_at == datetime(2026, 12, 12, 10, 29, 48, tzinfo=UTC)
+        assert order.paid_at == datetime(2026, 12, 12, 10, 29, 59, tzinfo=UTC)
+        assert order.ready_at == order.paid_at
+        assert order.first_seen_at == now
+
+    # a later sync with other times moves nothing but what the marketplace changed
+    again = first.model_copy(update={"order_status": "PROCESSED", "pay_time": 1797071500})
+    queries.sync_shopee_orders_to_db([([again], {}, set())], now=now + timedelta(hours=2))
+    with pg_session_factory() as db:
+        order = db.get(MarketplaceOrder, "TIMES-1")
+        assert order is not None
+        assert order.ready_at == datetime(2026, 12, 12, 10, 29, 59, tzinfo=UTC)
+        assert order.first_seen_at == now
+
+
+def test_shopee_cod_is_ready_when_placed_and_unpaid_is_not_ready(pg_session_factory):
+    cod = _detail("TIMES-COD", status="READY_TO_SHIP").model_copy(
+        update={"create_time": 1797071388, "pay_time": 0}
+    )
+    unpaid = _detail("TIMES-UNPAID", status="UNPAID").model_copy(update={"create_time": 1797071388})
+    queries.sync_shopee_orders_to_db([([cod, unpaid], {}, set())])
+    with pg_session_factory() as db:
+        cod_row = db.get(MarketplaceOrder, "TIMES-COD")
+        unpaid_row = db.get(MarketplaceOrder, "TIMES-UNPAID")
+        assert cod_row is not None and unpaid_row is not None
+        assert cod_row.paid_at is None
+        assert cod_row.ready_at == cod_row.marketplace_created_at
+        assert unpaid_row.ready_at is None
+
+
+def test_an_order_stored_before_the_times_gets_ready_at_but_no_first_seen(pg_session_factory):
+    with pg_session_factory() as db:
+        add_order(db, "TIMES-OLD", status="READY_TO_SHIP")
+        db.commit()
+    detail = _detail("TIMES-OLD", status="READY_TO_SHIP").model_copy(
+        update={"create_time": 1797071388, "pay_time": 1797071399}
+    )
+    queries.sync_shopee_orders_to_db([([detail], {}, set())])
+    with pg_session_factory() as db:
+        order = db.get(MarketplaceOrder, "TIMES-OLD")
+        assert order is not None
+        assert order.first_seen_at is None
+        assert order.ready_at == datetime(2026, 12, 12, 10, 29, 59, tzinfo=UTC)

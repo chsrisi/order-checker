@@ -18,16 +18,14 @@ from typing import Any
 
 EXPORT_DIR = Path(__file__).resolve().parent.parent / "openapi"
 
-# Root paths the admin apps call besides everything under /admin (frontend/admin/lib).
+# Root paths the console calls besides everything under /admin (P-299).
 ADMIN_ROOT_PATHS = {
     "/auth/admin",
     "/auth/refresh",
     "/auth/logout",
     "/auth/ws-token",
-    "/.well-known/jwks.json",
     "/items/find",
     "/outbound/close",
-    "/shopee/orders",
     "/shopee/reset-cache-state",
     "/meta",
 }

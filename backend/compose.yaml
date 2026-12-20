@@ -13,6 +13,9 @@ services:
       context: .
     ports:
       - "${PORT:-8000}:8000"
+    # The host's CUPS for label printing (T22.2, P-309; OPERATIONS "Label printers").
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy
@@ -54,6 +57,8 @@ services:
       - source: shop_id
         mode: 444
       - source: shopee_url
+        mode: 444
+      - source: tiktok_app_secret
         mode: 444
 
   db:
@@ -101,9 +106,6 @@ services:
     environment:
       - BACKEND_HOST=${BACKEND_HOST:-server}
       - BACKEND_PORT=${BACKEND_PORT:-8000}
-      - BASE=${BASE:-}
-      - BASE_URL=${BASE_URL:-}
-      - WS_URL=${WS_URL:-}
       - WEB_PORT=80
     depends_on:
       - server
@@ -129,6 +131,8 @@ secrets:
     environment: SHOP_ID
   shopee_url:
     environment: SHOPEE_URL
+  tiktok_app_secret:
+    environment: TIKTOK_APP_SECRET
   access_token:
     environment: ACCESS_TOKEN
   refresh_token:

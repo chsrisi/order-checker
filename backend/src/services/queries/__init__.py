@@ -51,6 +51,13 @@ from .outbound import (
     close_shipped_outbound,
     clear_all_outbound_items,
 )
+from .order_issues import open_order_issues, unmapped_open_lines
+from .tiktok_orders import (
+    StoreResult,
+    open_tiktok_order_ids,
+    record_tiktok_not_found,
+    store_tiktok_orders,
+)
 from .orders import (
     resolve_shopee_order_bom_tree,
     get_shopee_order_data,
@@ -73,24 +80,22 @@ from .stocks import (
     merge_all_to_single,
     InsufficientStockError,
 )
+from .catalog import item_parts
 from .pick_items import (
-    create_pick_item_entry,
-    assign_pick_item_entry,
-    unassign_pick_item_entry,
     get_pie_data,
+    order_pick_entries,
     clear_open_pick_entries,
     pick_for_order,
     unassign_from_order,
-    count_unassigned_picks,
-    release_unassigned_picks,
     OrderClosedError,
     PickQuantityError,
-    delete_pie,
 )
 from .warehouse import (
     resolve_barcode_to_item,
     item_names_for,
     find_warehouse_items,
+    label_items,
+    stock_locations,
 )
 from .bom import (
     get_standard_bom_node_internal,
@@ -105,6 +110,7 @@ from .csv_export import (
 )
 
 __all__ = [
+    "item_parts",
     "list_console_accounts",
     "record_audit",
     "list_audit",
@@ -169,6 +175,12 @@ __all__ = [
     "get_shopee_orders_history",
     "acquire_order",
     "sync_shopee_orders_to_db",
+    "StoreResult",
+    "store_tiktok_orders",
+    "open_tiktok_order_ids",
+    "record_tiktok_not_found",
+    "open_order_issues",
+    "unmapped_open_lines",
     "active_orders_query",
     "purge_recipient_data",
     "count_superseded_packages",
@@ -180,22 +192,19 @@ __all__ = [
     "get_stocks_data",
     "location_policy",
     "merge_all_to_single",
-    "create_pick_item_entry",
-    "assign_pick_item_entry",
-    "unassign_pick_item_entry",
     "pick_for_order",
     "unassign_from_order",
-    "count_unassigned_picks",
-    "release_unassigned_picks",
     "PickQuantityError",
     "InsufficientStockError",
     "get_pie_data",
     "clear_open_pick_entries",
     "OrderClosedError",
-    "delete_pie",
     "resolve_barcode_to_item",
     "item_names_for",
+    "order_pick_entries",
     "find_warehouse_items",
+    "label_items",
+    "stock_locations",
     "get_standard_bom_node_internal",
     "get_bom_headers",
     "get_marketplace_bom_headers",

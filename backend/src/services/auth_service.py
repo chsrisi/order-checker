@@ -220,7 +220,7 @@ def get_tokens(
     agent: str | None = None,
     new_sid: str | None = None,
 ):
-    """Issue a token pair. Without ``sid`` a new session starts (login, registration); with
+    """Issue a token pair. Without ``sid`` a new session starts (login); with
     ``sid`` the pair belongs to that existing, live session (refresh rotation). ``new_sid``
     names the new session when the caller has to know its id."""
     logger.info(f"Generating tokens for user: {user.username} (scope: {user.scope})")
@@ -266,7 +266,7 @@ async def delete_user(username: str, actor: str = "admin") -> None:
     # deleted and its claimed orders released.
     await conn_mgr.broadcast(WSMessageType.PICK_ITEM_ENTRIES, scope="admin")
     await conn_mgr.broadcast(WSMessageType.OUTBOUNDS, scope="admin")
-    await conn_mgr.broadcast(WSMessageType.SHOPEE_ORDERS, scope="admin")
+    await conn_mgr.broadcast(WSMessageType.ORDERS, scope="admin")
     await conn_mgr.broadcast(WSMessageType.STOCKS)
 
 
@@ -324,26 +324,6 @@ async def admin_reset_password(username: str, password: str) -> None:
     logger.info(f"Password reset for {username}; sessions revoked")
     await conn_mgr.disconnect_user(username)
     await conn_mgr.broadcast(WSMessageType.USERS, scope="admin")
-
-
-async def register_client(username: str, password: str) -> dict:
-    logger.info(f"Registration attempt for username: {username}")
-    if not config.ALLOW_REGISTRATION:
-        # Path and schema stay (client contract v1); production creates accounts admin-side.
-        raise DomainException(status_code=403, detail="Registration is disabled")
-    user = await asyncio.to_thread(queries.get_user_data, username)
-    if user:
-        logger.warning(f"Registration failed: Username {username} already exists")
-        raise HTTPException(status_code=400, detail="Username already registered")
-
-    hashed_password = await asyncio.to_thread(get_password_hash, password)
-    new_user = await asyncio.to_thread(
-        queries.create_user, username=username, password_hash=hashed_password, scope="client"
-    )
-    logger.info(f"User {username} successfully registered")
-
-    await conn_mgr.broadcast(WSMessageType.USERS, scope="admin")
-    return get_tokens(new_user)
 
 
 _DUMMY_HASH: str | None = None

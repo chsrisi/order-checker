@@ -1,0 +1,504 @@
+{
+  "version": 1,
+  "types": [
+    {
+      "kind": "item",
+      "name": "Item label",
+      "payload": "{sku}",
+      "presets": {
+        "plain": "{sku}",
+        "access": "{sku}*{qty}*{uom}***"
+      },
+      "odd": "blank"
+    },
+    {
+      "kind": "carton",
+      "name": "Carton label",
+      "payload": "{sku}",
+      "presets": {
+        "plain": "{sku}",
+        "access": "{sku}*{qty}*{uom}***"
+      },
+      "odd": "blank"
+    },
+    {
+      "kind": "location",
+      "name": "Location label",
+      "payload": "{location}",
+      "presets": {
+        "plain": "{location}"
+      },
+      "odd": "blank"
+    }
+  ],
+  "layouts": [
+    {
+      "id": "item_small",
+      "name": "Item: name first (as today)",
+      "kind": "item",
+      "stock": "small",
+      "elements": [
+        {
+          "kind": "text",
+          "id": "desc",
+          "x": 1.5,
+          "y": 1.2,
+          "w": 33,
+          "size": 4,
+          "format": "{desc}",
+          "min_size": 2.6,
+          "max_lines": 2,
+          "bold": true
+        },
+        {
+          "kind": "text",
+          "id": "qty",
+          "x": 1.5,
+          "y": 10.9,
+          "w": 33,
+          "size": 4,
+          "format": "{qty} {uom}",
+          "min_size": 2.8,
+          "bold": false,
+          "below": "desc",
+          "gap": 0.6
+        },
+        {
+          "kind": "text",
+          "id": "category",
+          "x": 1.5,
+          "y": 15.6,
+          "w": 17.5,
+          "size": 2.4,
+          "format": "{category}",
+          "enabled": false
+        },
+        {
+          "kind": "text",
+          "id": "note",
+          "x": 1.5,
+          "y": 15.6,
+          "w": 18,
+          "size": 3.4,
+          "format": "{note}",
+          "min_size": 2.4,
+          "bold": true
+        },
+        {
+          "kind": "qr",
+          "id": "qr",
+          "x": 36.5,
+          "y": 1.2,
+          "size": 12
+        },
+        {
+          "kind": "code128",
+          "id": "code128",
+          "x": 1.5,
+          "y": 15,
+          "w": 30,
+          "h": 4,
+          "enabled": false
+        },
+        {
+          "kind": "text",
+          "id": "sku",
+          "x": 19.5,
+          "y": 16.1,
+          "w": 29,
+          "size": 3,
+          "format": "{sku}",
+          "min_size": 2.4,
+          "bold": false,
+          "align": "right"
+        }
+      ]
+    },
+    {
+      "id": "item_small_sku",
+      "name": "Item: SKU first",
+      "kind": "item",
+      "stock": "small",
+      "elements": [
+        {
+          "kind": "text",
+          "id": "sku",
+          "x": 1.5,
+          "y": 1.2,
+          "w": 33,
+          "size": 3.2,
+          "format": "{sku}",
+          "min_size": 2.6
+        },
+        {
+          "kind": "text",
+          "id": "desc",
+          "x": 1.5,
+          "y": 5,
+          "w": 33,
+          "size": 4,
+          "format": "{desc}",
+          "min_size": 2.6,
+          "max_lines": 2,
+          "bold": true
+        },
+        {
+          "kind": "text",
+          "id": "qty",
+          "x": 1.5,
+          "y": 15.6,
+          "w": 17,
+          "size": 3,
+          "format": "QTY {qty} {uom}",
+          "min_size": 2.2
+        },
+        {
+          "kind": "text",
+          "id": "note",
+          "x": 19,
+          "y": 15.4,
+          "w": 29.5,
+          "size": 3.4,
+          "format": "{note}",
+          "min_size": 2.4,
+          "bold": true
+        },
+        {
+          "kind": "qr",
+          "id": "qr",
+          "x": 36.5,
+          "y": 1.2,
+          "size": 12
+        },
+        {
+          "kind": "code128",
+          "id": "code128",
+          "x": 1.5,
+          "y": 15,
+          "w": 30,
+          "h": 4,
+          "enabled": false
+        }
+      ]
+    },
+    {
+      "id": "carton_big",
+      "name": "Carton (dus)",
+      "kind": "carton",
+      "stock": "big",
+      "elements": [
+        {
+          "kind": "text",
+          "id": "desc",
+          "x": 5,
+          "y": 4,
+          "w": 90,
+          "size": 9,
+          "format": "{desc}",
+          "min_size": 5,
+          "max_lines": 2,
+          "bold": true
+        },
+        {
+          "kind": "text",
+          "id": "sku",
+          "x": 5,
+          "y": 25.4,
+          "w": 90,
+          "size": 6,
+          "format": "{sku}",
+          "bold": false,
+          "below": "desc",
+          "gap": 0.8
+        },
+        {
+          "kind": "rule",
+          "id": "rule_1",
+          "x": 2.5,
+          "y": 33,
+          "w": 95,
+          "h": 0.5
+        },
+        {
+          "kind": "qr",
+          "id": "qr",
+          "x": 5,
+          "y": 37,
+          "size": 35
+        },
+        {
+          "kind": "text",
+          "id": "uom_caption",
+          "x": 45,
+          "y": 38,
+          "w": 27,
+          "size": 4,
+          "format": "Satuan",
+          "requires": [
+            "uom"
+          ],
+          "min_size": 3
+        },
+        {
+          "kind": "text",
+          "id": "uom",
+          "x": 73,
+          "y": 38,
+          "w": 22,
+          "size": 4,
+          "format": "{uom}",
+          "bold": true
+        },
+        {
+          "kind": "text",
+          "id": "box_caption",
+          "x": 45,
+          "y": 45,
+          "w": 27,
+          "size": 4,
+          "format": "Isi per dus",
+          "requires": [
+            "qty_per_box"
+          ],
+          "min_size": 3
+        },
+        {
+          "kind": "text",
+          "id": "box",
+          "x": 73,
+          "y": 45,
+          "w": 22,
+          "size": 4,
+          "format": "{qty_per_box}",
+          "min_size": 3,
+          "bold": true
+        },
+        {
+          "kind": "text",
+          "id": "pack_caption",
+          "x": 45,
+          "y": 52,
+          "w": 27,
+          "size": 4,
+          "format": "Isi per pack",
+          "requires": [
+            "qty_per_pack"
+          ],
+          "min_size": 3
+        },
+        {
+          "kind": "text",
+          "id": "pack",
+          "x": 73,
+          "y": 52,
+          "w": 22,
+          "size": 4,
+          "format": "{qty_per_pack}",
+          "bold": true
+        },
+        {
+          "kind": "text",
+          "id": "packs_caption",
+          "x": 45,
+          "y": 59,
+          "w": 27,
+          "size": 4,
+          "format": "Pack per dus",
+          "requires": [
+            "packs_per_carton"
+          ],
+          "min_size": 3
+        },
+        {
+          "kind": "text",
+          "id": "packs",
+          "x": 73,
+          "y": 59,
+          "w": 22,
+          "size": 4,
+          "format": "{packs_per_carton}",
+          "bold": true
+        },
+        {
+          "kind": "text",
+          "id": "whole_caption",
+          "x": 45,
+          "y": 66,
+          "w": 27,
+          "size": 4,
+          "format": "Kemasan utuh",
+          "enabled": false,
+          "requires": [
+            "whole_deno"
+          ],
+          "min_size": 3
+        },
+        {
+          "kind": "text",
+          "id": "whole",
+          "x": 73,
+          "y": 66,
+          "w": 22,
+          "size": 4,
+          "format": "{whole_deno} {whole_uom}",
+          "min_size": 3,
+          "bold": true,
+          "enabled": false
+        },
+        {
+          "kind": "rule",
+          "id": "rule_2",
+          "x": 2.5,
+          "y": 76,
+          "w": 95,
+          "h": 0.5
+        },
+        {
+          "kind": "code128",
+          "id": "code128",
+          "x": 5,
+          "y": 80,
+          "w": 90,
+          "h": 18,
+          "align": "center",
+          "max_module": 5
+        },
+        {
+          "kind": "text",
+          "id": "sku_text",
+          "x": 5,
+          "y": 99,
+          "w": 90,
+          "size": 4.5,
+          "format": "{sku}",
+          "align": "center",
+          "requires": [
+            "sku"
+          ]
+        },
+        {
+          "kind": "rule",
+          "id": "rule_3",
+          "x": 2.5,
+          "y": 106,
+          "w": 95,
+          "h": 0.5
+        },
+        {
+          "kind": "text",
+          "id": "location",
+          "x": 5,
+          "y": 109,
+          "w": 90,
+          "size": 4.5,
+          "format": "Lokasi: {location_label}",
+          "min_size": 3.5,
+          "max_lines": 2
+        },
+        {
+          "kind": "text",
+          "id": "note",
+          "x": 5,
+          "y": 120,
+          "w": 90,
+          "size": 4.5,
+          "format": "Catatan: {note}",
+          "min_size": 3.5,
+          "max_lines": 3,
+          "bold": true,
+          "below": "location",
+          "gap": 1.5
+        },
+        {
+          "kind": "text",
+          "id": "date",
+          "x": 5,
+          "y": 138,
+          "w": 45,
+          "size": 4,
+          "format": "Dicetak {date}",
+          "min_size": 3
+        },
+        {
+          "kind": "text",
+          "id": "carton",
+          "x": 55,
+          "y": 137,
+          "w": 40,
+          "size": 5,
+          "format": "Dus {carton_no} / {carton_total}",
+          "min_size": 3.5,
+          "bold": true,
+          "align": "right"
+        }
+      ]
+    },
+    {
+      "id": "location_small",
+      "name": "Location",
+      "kind": "location",
+      "stock": "small",
+      "elements": [
+        {
+          "kind": "text",
+          "id": "cluster",
+          "x": 1.5,
+          "y": 1.2,
+          "w": 33,
+          "size": 5.5,
+          "format": "{cluster}",
+          "min_size": 3.2,
+          "max_lines": 2,
+          "bold": true
+        },
+        {
+          "kind": "text",
+          "id": "location",
+          "x": 1.5,
+          "y": 14.4,
+          "w": 33,
+          "size": 4,
+          "format": "{location}",
+          "min_size": 2.8,
+          "bold": true,
+          "below": "cluster",
+          "gap": 0.6,
+          "requires": [
+            "cluster"
+          ]
+        },
+        {
+          "kind": "text",
+          "id": "location_alone",
+          "x": 1.5,
+          "y": 1.2,
+          "w": 33,
+          "size": 7,
+          "format": "{location}",
+          "min_size": 3.5,
+          "bold": true,
+          "unless": [
+            "cluster"
+          ],
+          "max_lines": 2
+        },
+        {
+          "kind": "qr",
+          "id": "qr",
+          "x": 36.5,
+          "y": 1.2,
+          "size": 12
+        },
+        {
+          "kind": "code128",
+          "id": "code128",
+          "x": 1.5,
+          "y": 13,
+          "w": 47,
+          "h": 6,
+          "enabled": false
+        }
+      ]
+    }
+  ]
+}

@@ -4,16 +4,17 @@ import { NButton, NDropdown, useDialog, useMessage } from 'naive-ui'
 import { useOrders } from '../../stores/orders'
 import { t } from '../../i18n'
 import { errorText } from '../../lib/errors'
+import { syncMessage } from '../../lib/orders'
 
-/** *Sync Shopee*, and *Reset sync state…* behind ⋯ with an explanation (A2). */
+/** *Sync orders* (both connections, T19.1), and *Reset sync state…* behind ⋯ with an explanation (A2). */
 const store = useOrders()
 const dialog = useDialog()
 const message = useMessage()
 
 async function sync() {
   try {
-    await store.sync()
-    message.success(t('orders.sync.done'))
+    const said = syncMessage(await store.sync())
+    message[said.type](said.text, { duration: said.type === 'success' ? 3000 : 8000 })
   } catch (e) {
     message.error(t('orders.sync.failed', { error: errorText(e) }))
   }
@@ -41,9 +42,9 @@ function confirmReset() {
 
 <template>
   <div class="actions">
-    <NButton type="primary" :loading="store.syncing" @click="sync">{{ t('orders.sync.button') }}</NButton>
+    <NButton type="primary" size="small" :loading="store.syncing" @click="sync">{{ t('orders.sync.button') }}</NButton>
     <NDropdown trigger="click" :options="more" @select="confirmReset">
-      <NButton quaternary :aria-label="t('common.more')">⋯</NButton>
+      <NButton quaternary size="small" :aria-label="t('common.more')">⋯</NButton>
     </NDropdown>
   </div>
 </template>
@@ -51,6 +52,7 @@ function confirmReset() {
 <style scoped>
 .actions {
   display: flex;
-  gap: 4px;
+  gap: calc(4px * var(--oc-scale, 1));
+  margin-left: auto;
 }
 </style>

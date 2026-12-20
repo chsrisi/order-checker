@@ -26,10 +26,16 @@ class Perm(StrEnum):
     """Read the backend log in the console (T11.5)."""
     WAREHOUSE_IMPORT = "warehouse.import"
     """Import warehouse data from Excel (T11.6)."""
+    LABELS_PRINT = "labels.print"
+    """Preview, download and print item, carton and location labels (T22.3, P-311)."""
+    MARKETPLACE_ALERTS = "marketplace.alerts"
+    """See the marketplace connections' technical warnings: an unfamiliar platform, the
+    authorization ending, a failing sync, no Tokopedia orders (T18.8, MARKETPLACE_DELTA LQ1)."""
 
 
-# warehouse.import: admins too (DEV_SCOPE_DELTA round 3, DQ19).
-_ADMIN = frozenset({Perm.CONSOLE, Perm.SHOPEE_IP, Perm.WAREHOUSE_IMPORT})
+# warehouse.import: admins too (DEV_SCOPE_DELTA round 3, DQ19); labels.print too
+# (LABEL_PRINTING_DELTA D12).
+_ADMIN = frozenset({Perm.CONSOLE, Perm.SHOPEE_IP, Perm.WAREHOUSE_IMPORT, Perm.LABELS_PRINT})
 
 ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
     "client": frozenset({Perm.ORDERS_WORK}),
@@ -42,6 +48,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
         Perm.ADMINS_MANAGE,
         Perm.AUDIT_READ,
         Perm.LOGS_READ,
+        Perm.MARKETPLACE_ALERTS,
     },
 }
 

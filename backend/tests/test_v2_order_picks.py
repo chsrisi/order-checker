@@ -10,7 +10,7 @@ from src.services import auth_service, pick_item_service, queries
 from src.services.queries.pick_items import OrderLine
 
 HEADERS = {"X-Client-Version": "1"}
-PICKS = "/v2/shopee/orders/260101ORDER1/picks"
+PICKS = "/v2/orders/260101ORDER1/picks"
 BODY = {"sku": "A01_001", "qty": 2}
 
 
@@ -95,7 +95,7 @@ def test_the_version_gate_covers_picks(client):
     [
         (PICKS, {"json": BODY}),
         (f"{PICKS}/unassign", {"json": BODY}),
-        ("/v2/shopee/orders/acquire", {"params": {"order_sn": "260101ORDER1"}}),
+        ("/v2/orders/acquire", {"params": {"order_sn": "260101ORDER1"}}),
         ("/v2/outbound", {"json": {"content": "label"}}),
     ],
 )
@@ -106,15 +106,6 @@ def test_admins_cannot_work_on_orders_in_v2(client, path, kwargs):
         "detail": "Admin accounts cannot work on orders",
         "code": "admin_cannot_work_orders",
     }
-
-
-def test_v1_order_work_stays_open_to_admins(client, monkeypatch):
-    """Q74: the root routes are untouched until v1 retires."""
-    from src.routers import shopee
-
-    monkeypatch.setattr(shopee.shopee_service, "acquire_order", AsyncMock())
-    response = client("admin").post("/shopee/orders/acquire", params={"order_sn": "260101ORDER1"})
-    assert response.status_code == 200
 
 
 @pytest.mark.parametrize(

@@ -29,8 +29,8 @@ Two things about the quiet hours:
 ## 2. The window
 
 1. **Before you start:** check the release's own steps in §4 (secrets, `.env` changes, scripts
-   to run). If a v1 device is still in use and the release logs everyone out, tell the
-   operators they'll log in at the start of their next shift.
+   to run). If the release logs everyone out, tell the operators they'll log in at the start of
+   their next shift.
 2. **Back up** (keep for at most 90 days, ideally 30; see OPERATIONS "Data Retention"):
 
    ```bash
@@ -52,16 +52,14 @@ Two things about the quiet hours:
    If startup is refused, the log lists every configuration problem (OPERATIONS
    "Environment Profiles"). Fix them and run `up -d` again.
 4. **Smoke test:**
-   - console (`/console/`): log in; Workers, Orders, Devices and Stock & finder load;
-     **Sync Shopee** finishes
+   - console (`/`; `/console/` before 2.0.0): log in; Workers, Orders, Devices and Stock &
+     finder load; **Sync Shopee** finishes
    - `curl -s http://192.168.1.50:8000/v2/meta` shows the new `server_version`
    - the operator app on one scanner (a test operator): log in, claim an order, add a pick and
      remove it (the stock comes back), scan a test label
    - close the test label in the console (or use a synthetic one)
-   - only while a v1 device is still in use: the same on v1
 5. **Before the next shift:** if the release notes ask operators for something (log in again,
-   update the app), make sure they know. The v1 app stops reconnecting after a long restart:
-   operators tap *retry* on its connection banner (KNOWN_LIMITATIONS #8).
+   update the app), make sure they know.
 
 ## 3. Rollback
 
@@ -75,6 +73,212 @@ Two things about the quiet hours:
 
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
+
+### Next release (draft): item, carton and location labels
+
+Backend 2.1.0, console 0.5.0 (IMPLEMENTATION_PLAN step 22). Filled in as the step's tasks land;
+finished before the release PR.
+
+- **Printing starts off** (`LABEL_PRINT=off`): the console's Labels page previews and downloads.
+  To print, set up the host's CUPS once (OPERATIONS "Label printers"), then `LABEL_PRINT=cups`
+  and restart the server.
+- The image now installs `cups-client` (the build needs the Debian mirrors), and the server
+  service gains `extra_hosts: host.docker.internal:host-gateway`.
+- Item editing (T22.4): label fields saved in the console are kept by the workbook import
+  (warning `console_owned_kept` in its report).
+
+**Migration:** `d5e8a1c3f7b2` adds `warehouse.items.console_fields` (an empty array for every
+item; additive, quick). Rollback revision: **`c4a7e2f9d1b6`** (v2.0.0's head); the downgrade drops
+the column, edited values stay in their columns.
+
+### v2.0.0: the console's new shell and overviews, order times, v1 removed (two migrations, no relogin)
+
+Backend 2.0.0, console 0.4.0 (shown at the foot of its menu), scanner app 3.1.0 (versionCode 12,
+published after the server has settled; 3.0.0 keeps working with 2.0.0). Steps 19, 20 and 21
+(IMPLEMENTATION_PLAN; step 21 = `V1_CLEANUP_DELTA.md`).
+
+What changes:
+
+- **The console moves from `/console/` to `/`** (T21.2). `/console/...` answers 301 to the same
+  page at the root for this release, so bookmarks keep working. The Flutter admin that was at `/`
+  is gone (it no longer works with this backend: no root `/orders`, no JWKS).
+- **Contract v1 is gone** (T21.1): the root operator routes, registration and the public JWKS
+  endpoint answer 404. The scanner app (3.0.0) uses `/v2` only and is unaffected. `/ws` takes
+  console accounts only. `/meta` reports `client_contract` `{min: 2, max: 2}`.
+- Steps 19–20 (#83): the console's compact sizes, title bar with the app switcher, overview
+  pages per app and the new Dashboard; order times ("Our order created", *After 17:00*); Dev →
+  Marketplaces with the Shopee connection card.
+- v1's pool of picks without an order is gone, with `scripts.release_unassigned_picks`
+  (T21.3).
+- `ALLOW_REGISTRATION` is no longer read (remove it from `.env` if present; harmless if left).
+  `API_VERSION` is now `SERVER_VERSION` (development only; the old name still works this release).
+- Scanner app 3.1.0: the Home info row shows `server_version` (T21.4). Publish it as usual
+  (OPERATIONS "Publishing a client release") once the server runs 2.0.0.
+
+**Migrations:** `bf4a8c6d0e35` (order times), `c4a7e2f9d1b6` (the picks table's v2 shape, T21.3:
+every pick has an order or a task line, one line per order and SKU). The second **stops with the
+rows named and changes nothing** if a v1 pool pick is left (counted 0 on 2026-12-13) or an order
+line was picked twice by two owners; duplicates of one owner are merged. If it stops: keep 1.0.0
+running (downgrade not needed, nothing changed), send the log line, and wait. The rollback
+revision is **`ae3f7b5c9d24`** (v1.0.0's head).
+
+Steps:
+
+1. Window as in §2 (back up first).
+2. After `up -d --build`: the console opens at `https://<console host>/`; open an old bookmark
+   `…/console/orders` once and check it lands on `…/orders`.
+3. **TikTok Partner Center:** change the app's **Redirect URL** from
+   `https://<console host>/console/dev/marketplaces` to `https://<console host>/dev/marketplaces`
+   (the redirect covers the old one only for this release). The Shopee link is built by the console
+   each time, nothing to change there.
+4. Smoke test, in addition to §2: `curl -s http://192.168.1.50:8000/v2/meta` shows
+   `"server_version":"2.0.0"` and `"client_contract":{"min":2,"max":2}`;
+   `curl -s -o /dev/null -w '%{http_code}\n' -X POST http://192.168.1.50:8000/auth/login` prints
+   `404`.
+
+Rollback: §3 with `alembic downgrade ae3f7b5c9d24`, then the v1.0.0 tag; the console is at
+`/console/` again.
+
+### v1.0.0 (v3): Tokopedia and TikTok Shop orders (three migrations, no relogin, scanner app afterwards)
+
+Backend 1.0.0, console 0.2.0 (shown at the foot of its menu), scanner app 3.0.0 (versionCode 11).
+
+What changes: the server reads Tokopedia and TikTok Shop orders through one TikTok Shop
+connection (IMPLEMENTATION_PLAN step 18), alongside Shopee's. The order tables leave the `shopee`
+schema, marketplace ids become text, and `warehouse.shopee_items` (unused) is dropped. Orders
+the server can't handle and order lines that match no item are listed above the console's Orders
+page. Orders carry their marketplace (console and scanner marks, filters), and Tokopedia's
+instant and same-day orders are tagged as urgent. The workbook import takes a `MarketPlace`
+column. Old route, command and frame names keep working beside the new ones (P-283), so the
+installed scanner app keeps working. Nobody logs in again.
+
+Also in this release, from #74 (found on v0.11.1 and in the review after it): the console's
+Stock & finder fills the window on desktop (only the table body scrolls, the open map is a 30 vh
+strip below it) and its toolbar sticks on a phone; a location picked on the map, in the bin row
+or in the now multi-select location dropdown is also the table's filter; the map scrolls the
+page at 1×, pinch zooms, the wheel zooms only once zoomed in (or with Ctrl), and a live stock
+update no longer resets the floor. The Shopee sync takes an advisory lock, so
+`scripts.reconcile_packages` can't race it. The tunnel addresses are below (stage 1).
+
+**Migrations:** `8c1f5d3e7a92` (schema, text ids), `9d2e6f4a8b13` (`source`, `platform`,
+`marketplace_status`, `delivery_option`), `ae3f7b5c9d24` (`marketplace.order_issues`). The
+rollback revision is **`a8c2e4f6b1d3`**. The old version can't run on the new schema, so a
+rollback always downgrades first (§3).
+
+It goes live in stages, each on the maintainer's go-ahead, over several days. Every stage can be
+undone as described at its end.
+
+#### Stage 0: before the window
+
+- **Fill in the missing SKUs in Seller Center** (at most 34 TikTok listings, step 18 findings).
+  Their lines would otherwise match no item.
+- **Dry-run the workbook import** on the server (OPERATIONS "Importing warehouse data": *Upload and check*, or the script without `--apply`), with the
+  TikTok listings in the `MarketPlace` column. Fix what it reports.
+- Create **`backend/.secrets/tiktok_app_secret`**, empty for now, with the same owner and mode as
+  the other secrets. `compose.prod.yaml` names it, so the server won't start without the file.
+- In `.env`: `TIKTOK_APP_KEY` and `TIKTOK_SERVICE_ID` from Partner Center, and **`TIKTOK_SYNC=off`**.
+  `TIKTOK_APP_SECRET` stays out of `.env` in production.
+
+#### Stage 1: deploy with the sync off (one window)
+
+§2, with the tunnel override as usual, but **`down` before `up -d`**: this release also pins
+`server` (`.2`) and `admin-web` (`.3`) on the `tunnel` network next to cloudflared (`.6`), and the
+running containers hold `.2`/`.3` in either order:
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml down
+docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml up -d --build
+docker network inspect backend_tunnel   # server .2, admin-web .3, cloudflared .6
+```
+
+(A brief reconnect for the scanners.) The log shows the three migrations, then
+`startup_config_accepted`. Nothing calls TikTok yet.
+
+**Smoke test,** in addition to §2:
+
+- `curl -s http://192.168.1.50:8000/v2/meta` shows `"server_version":"1.0.0"`; the console's
+  menu ends with *Console 0.2.0*.
+- Console, Orders: Shopee orders as before, each with a *Shopee* mark. History → Orders done
+  loads, and its marketplace filter keeps only Shopee orders.
+- The installed scanner app claims, picks and unassigns as before.
+- Console, Stock & finder (#74): on desktop only the table body scrolls; pick a cluster on the
+  map and the table filters to it; on a phone, a swipe over the map scrolls the page.
+- Apply the workbook import (*Apply*, or the script with `--apply`). Order lines that match no item now show in
+  *Orders need attention* (Shopee ones too, for example the 6 Shopee listings without a SKU).
+
+Rollback: `alembic downgrade a8c2e4f6b1d3`, then check out `v0.11.1` and rebuild (§3).
+`warehouse.shopee_items` comes back empty. TikTok listing BOMs the import added stay, tagged
+`v3:tiktok`: the old version ignores them, and the next upgrade takes them back.
+
+#### Stage 2: connect
+
+1. Put the app secret from Partner Center in `.secrets/tiktok_app_secret` (one line). The server
+   reads it at each call, so no restart is needed.
+2. Run `python -m scripts.tiktok_connect` in the server container and approve in Seller Center
+   (OPERATIONS "TikTok Shop connection").
+3. `python -m scripts.tiktok_connect --status` shows the shop and about 90 days left.
+
+Nothing is read yet while `TIKTOK_SYNC=off`. Undo: cancel the app's access in Seller Center.
+
+#### Stage 3: shadow, at least one day
+
+Set `TIKTOK_SYNC=shadow` in `.env`, then `docker compose -f compose.yaml -f compose.prod.yaml
+up -d` (it recreates `server` with the new setting). Every 5 minutes the server reads and maps
+orders and stores nothing. Each run logs one line:
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml logs --since 1h server | grep '"tiktok.sync.done"'
+```
+
+- The **first** run reads the last 2 days. Its `statuses` count TikTok's own statuses:
+  `AWAITING_SHIPMENT` should match Seller Center's *To ship* (orders unchanged for more than 2
+  days are left out), and `platforms` splits Tokopedia from TikTok Shop. Later runs count only
+  the orders that changed since.
+- `issues` should be empty, or each reason understood. Any `unknown_status` or `bundle` is
+  reported before going on; it names no buyer.
+- No `tiktok.sync.failed` lines. Logged in as dev, the console's Orders page shows no red
+  TikTok alert.
+- `tiktok.tokopedia.first` appears once Tokopedia orders arrive.
+
+Undo: `TIKTOK_SYNC=off`, then `up -d`. Nothing was stored.
+
+#### Stage 4: tell the operators
+
+Before going live, tell the operators:
+
+- From now on, Tokopedia and TikTok Shop orders appear in their list with a marketplace mark,
+  and they're picked like Shopee's.
+- **Stop picking these orders loose:** the order's picks deduct the stock (P-282).
+- Claim by scanning the label. Until device day settles what a Tokopedia label carries (MQ8),
+  if a scan doesn't claim, type the 18-digit order id instead (*Ketik*).
+
+#### Stage 5: on
+
+Set `TIKTOK_SYNC=on`, then `up -d`. The first run reads the last 2 days again, with its own
+cursor; an older open order is fetched when its id is scanned.
+
+- The `tiktok.sync.done` line shows `inserted`; Console Orders shows them with *Tokopedia* /
+  *TikTok Shop* marks, and the same-day ones tagged *Instant / same day*.
+- *Orders need attention*: give each unmatched TikTok line a listing BOM or a SKU (workbook).
+- A test claim with one real order. Then unassign it, or pick it and pack it as usual.
+
+**From here on, rollback is no longer a downgrade:** the downgrade refuses while TikTok orders
+are stored. To stop, set `TIKTOK_SYNC=off` and `up -d`. New orders stop coming; orders already
+stored stay, but no longer change by themselves, so check the open ones against Seller Center.
+A server fix goes forward as a new release.
+
+#### Stage 6: the scanner app, once the server has settled
+
+After some days on `on` with no rollback, publish the scanner app **3.0.0 (versionCode 11)** (RELEASE.md §5; `--min-supported` unchanged: older apps keep working on v3). It
+calls the new route names, which an older server doesn't have, and Android can't go back to an
+earlier version. So it waits until the server is no longer going to roll back.
+
+**Release notes:** Tokopedia and TikTok Shop orders arrive by themselves and are picked like
+Shopee's, each with a marketplace mark. In the console, a marketplace filter, an urgent tag on
+instant and same-day orders, and *Orders need attention* above Orders. The Sync button now says
+*Sync orders*. Operators stop picking these orders loose. Stock & finder keeps its toolbar and
+table header in place, a location picked on the map filters the table, and the map scrolls the
+page until it is zoomed in.
 
 ### v0.11.1: console Finder tray map and tunnel address fixes (no migration, no relogin)
 
@@ -117,6 +321,10 @@ network differs), with `.6` for cloudflared. (Corrected 2026-12-07: this said to
 
 Release notes: the Finder tray in Stock & finder now shows the warehouse map. Nothing else
 changes for operators.
+
+Deployed (after v0.10.0 and v0.11.0 on 2026-12-07). The console map defects found on it (gestures,
+the floor reset by a live update, the Stock & finder layout) are fixed in #74 and ship in
+v1.0.0. (Noted 2026-12-12.)
 
 ### v0.11.0: console Finder tray with the warehouse map, tunnel address fix (no migration, no relogin)
 
@@ -376,7 +584,7 @@ task); count afterwards if task picks existed.
 5. Optional in `.env`, all with safe defaults (OPERATIONS): `SHOPEE_AUTO_SYNC_SECONDS` (300),
    `STOCK_STRICT` (0: picks behave as in v0.6.0), `DEVICE_ASSIGNMENT_TTL_SECONDS` (600).
 6. `up -d --build` rebuilds the admin web image, which also serves the Vue console at
-   `/console/` (OPERATIONS "Vue console at `/console/`").
+   `/console/` (OPERATIONS "Vue console at `/`" since 2.0.0).
 7. Smoke test, in addition to §2: `curl -s http://192.168.1.50:8000/v2/meta` shows
    `"server_version":"0.7.0"` (and the deprecated `api_version` with the same value); the console
    opens at `/console/`, Operations → Tasks and Warehouse → Stock & finder load; v1 on one
@@ -432,7 +640,7 @@ Migration `c3f8a2d5e6b1` (down revision `b7c4e1a9d2f3`) drops the never-used tab
 the downgrade; `alembic downgrade b7c4e1a9d2f3` recreates the table empty.
 
 1. Deploy as in §2. `up -d --build` rebuilds **both** the backend and the admin web image.
-   When only the admin changed, see OPERATIONS "Rebuilding the Admin Web After a Code Change".
+   When only the admin changed, see OPERATIONS "Rebuilding the console after a code change".
 2. **Admin browsers, once:** v0.4.0 and earlier served `main.dart.js` and the other `.js`
    files as `immutable` for a year. Do a hard reload (Ctrl+Shift+R) or clear the site data in
    every browser that has opened the admin app. Without it, the browser keeps the old bundle.

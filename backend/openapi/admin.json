@@ -110,9 +110,16 @@
             "type": "string"
           },
           "orders_done": {
-            "description": "Completed orders with a scan of that day.",
+            "description": "History orders of that day: completed by a close, or left (shipped, to confirm, completed, to return) without one. The name is kept from when only completed orders counted.",
             "minimum": 0.0,
             "title": "Orders Done",
+            "type": "integer"
+          },
+          "orders_unscanned": {
+            "default": 0,
+            "description": "Of those, orders with no closed scan: on the day they were done, else on their ship-by day.",
+            "minimum": 0.0,
+            "title": "Orders Unscanned",
             "type": "integer"
           },
           "outbound": {
@@ -1133,6 +1140,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           },
@@ -1151,7 +1159,6 @@
               "stocks",
               "bom",
               "bom_marketplace",
-              "shopee_items",
               "all"
             ],
             "title": "Target",
@@ -1163,6 +1170,93 @@
           "target"
         ],
         "title": "Body_upload_import_admin_imports_post",
+        "type": "object"
+      },
+      "Code128Element": {
+        "additionalProperties": false,
+        "properties": {
+          "align": {
+            "default": "left",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "title": "Align",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "h": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 150.0,
+            "title": "H",
+            "type": "number"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "code128",
+            "default": "code128",
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_module": {
+            "default": 3,
+            "maximum": 6.0,
+            "minimum": 2.0,
+            "title": "Max Module",
+            "type": "integer"
+          },
+          "requires": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Requires",
+            "type": "array"
+          },
+          "unless": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unless",
+            "type": "array"
+          },
+          "w": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "W",
+            "type": "number"
+          },
+          "x": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "Code128Element",
         "type": "object"
       },
       "ContractRange": {
@@ -1409,7 +1503,7 @@
       "ImportIssue": {
         "properties": {
           "code": {
-            "description": "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`. Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`.",
+            "description": "Errors: `sheet_missing`, `both_sheets_needed`, `unknown_sku`, `unmatched_detail`, `negative_stock`, `still_referenced`, `id_stored_as_number`, `unknown_marketplace`, `sku_spaces`, `sku_case_clash`, `item_without_name`, `bad_quantity`, `item_twice` (the last seven list `row N: value` or the SKUs involved). Warnings: `duplicate_rows`, `skipped_no_key`, `skipped_discontinued`, `shopee_sku_cleared`, `console_owned_kept` (`SKU field: kept X, workbook Y` for fields edited in the console, T22.4).",
             "title": "Code",
             "type": "string"
           },
@@ -1426,7 +1520,7 @@
                 "type": "null"
               }
             ],
-            "description": "`items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, `mp_details`, `shopee_items`, `bom`, `bom_marketplace`, or null",
+            "description": "`items`, `stocks`, `bom_headers`, `bom_details`, `mp_headers`, `mp_details`, `bom`, `bom_marketplace`, or null",
             "title": "Part"
           },
           "values": {
@@ -1521,6 +1615,1028 @@
         "title": "ImportReport",
         "type": "object"
       },
+      "ItemDetail": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "console_fields": {
+            "description": "Fields edited in the console; the workbook import keeps their values.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Console Fields",
+            "type": "array"
+          },
+          "desc_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desc Label"
+          },
+          "item_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Name"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "qty_per_box": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Per Box"
+          },
+          "qty_per_pack": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Per Pack"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "uom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uom"
+          },
+          "whole_deno": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Deno"
+          },
+          "whole_uom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Uom"
+          }
+        },
+        "required": [
+          "sku",
+          "console_fields"
+        ],
+        "title": "ItemDetail",
+        "type": "object"
+      },
+      "ItemEdit": {
+        "additionalProperties": false,
+        "description": "Only the fields sent are saved (and become owned by the console); null clears one.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "desc_label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desc Label"
+          },
+          "item_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Name"
+          },
+          "qty_per_box": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Per Box"
+          },
+          "qty_per_pack": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Per Pack"
+          },
+          "uom": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uom"
+          },
+          "whole_deno": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Deno"
+          },
+          "whole_uom": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Uom"
+          }
+        },
+        "title": "ItemEdit",
+        "type": "object"
+      },
+      "LabelConfigResponse": {
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "The fields each label kind can show.",
+            "title": "Fields",
+            "type": "object"
+          },
+          "layouts": {
+            "items": {
+              "$ref": "#/components/schemas/LabelLayout"
+            },
+            "title": "Layouts",
+            "type": "array"
+          },
+          "printing": {
+            "enum": [
+              "off",
+              "dry_run",
+              "cups"
+            ],
+            "title": "Printing",
+            "type": "string"
+          },
+          "stocks": {
+            "items": {
+              "$ref": "#/components/schemas/LabelStock"
+            },
+            "title": "Stocks",
+            "type": "array"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/LabelType"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "types",
+          "layouts",
+          "stocks",
+          "fields",
+          "printing"
+        ],
+        "title": "LabelConfigResponse",
+        "type": "object"
+      },
+      "LabelItemEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "default": 1,
+            "description": "Labels of this item.",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "sku": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Sku",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Values typed on the page; they win over the item's (an empty one clears it).",
+            "maxProperties": 20,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "sku"
+        ],
+        "title": "LabelItemEntry",
+        "type": "object"
+      },
+      "LabelJob": {
+        "additionalProperties": false,
+        "description": "What to draw: the layout, the code's payload and the items or locations (T22.3).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LabelItemEntry"
+            },
+            "maxItems": 200,
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "item",
+              "carton",
+              "location"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "layout": {
+            "description": "A layout id of this kind.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Layout",
+            "type": "string"
+          },
+          "layout_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelLayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An edited copy of the layout, for this preview only (P-305)."
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/LabelLocationEntry"
+            },
+            "maxItems": 500,
+            "title": "Locations",
+            "type": "array"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A preset name of the label type, or a payload format such as `{sku}`. Default: the type's payload.",
+            "title": "Payload"
+          },
+          "stock_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelStock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An edited copy of the layout's stock (same id), for this job only; its queue is ignored, printing always uses the configured one."
+          }
+        },
+        "required": [
+          "kind",
+          "layout"
+        ],
+        "title": "LabelJob",
+        "type": "object"
+      },
+      "LabelLayout": {
+        "additionalProperties": false,
+        "description": "Where each element goes on one label of one stock (P-305).",
+        "properties": {
+          "elements": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "code128": "#/components/schemas/Code128Element",
+                  "qr": "#/components/schemas/QrElement",
+                  "rule": "#/components/schemas/RuleElement",
+                  "text": "#/components/schemas/TextElement"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TextElement"
+                },
+                {
+                  "$ref": "#/components/schemas/QrElement"
+                },
+                {
+                  "$ref": "#/components/schemas/Code128Element"
+                },
+                {
+                  "$ref": "#/components/schemas/RuleElement"
+                }
+              ]
+            },
+            "maxItems": 40,
+            "title": "Elements",
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "item",
+              "carton",
+              "location"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "title": "Name",
+            "type": "string"
+          },
+          "stock": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Stock",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "stock",
+          "elements"
+        ],
+        "title": "LabelLayout",
+        "type": "object"
+      },
+      "LabelLocation": {
+        "properties": {
+          "cluster": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cluster"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "skus": {
+            "description": "SKUs stored there.",
+            "title": "Skus",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "location",
+          "skus"
+        ],
+        "title": "LabelLocation",
+        "type": "object"
+      },
+      "LabelLocationEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "default": 1,
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "location": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Location",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Values typed on the page; they win over the item's (an empty one clears it).",
+            "maxProperties": 20,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "location"
+        ],
+        "title": "LabelLocationEntry",
+        "type": "object"
+      },
+      "LabelPreviewResponse": {
+        "properties": {
+          "column_gap": {
+            "title": "Column Gap",
+            "type": "number"
+          },
+          "columns": {
+            "title": "Columns",
+            "type": "integer"
+          },
+          "label_h": {
+            "title": "Label H",
+            "type": "number"
+          },
+          "label_w": {
+            "title": "Label W",
+            "type": "number"
+          },
+          "labels": {
+            "description": "Labels in the job (rows x columns, blanks not counted).",
+            "title": "Labels",
+            "type": "integer"
+          },
+          "left_offset": {
+            "title": "Left Offset",
+            "type": "number"
+          },
+          "ok": {
+            "description": "No entry has an error; only then can the job print.",
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "payload": {
+            "description": "The payload format used.",
+            "title": "Payload",
+            "type": "string"
+          },
+          "results": {
+            "description": "Per entry, in request order.",
+            "items": {
+              "$ref": "#/components/schemas/LabelResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "row_w": {
+            "title": "Row W",
+            "type": "number"
+          },
+          "rows": {
+            "description": "One SVG per row of labels, true size in mm.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "row_w",
+          "label_w",
+          "label_h",
+          "columns",
+          "column_gap",
+          "left_offset",
+          "labels",
+          "results",
+          "payload",
+          "ok"
+        ],
+        "title": "LabelPreviewResponse",
+        "type": "object"
+      },
+      "LabelPrintRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "copies": {
+            "default": 1,
+            "description": "Repeats the whole job.",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Copies",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LabelItemEntry"
+            },
+            "maxItems": 200,
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "item",
+              "carton",
+              "location"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "layout": {
+            "description": "A layout id of this kind.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Layout",
+            "type": "string"
+          },
+          "layout_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelLayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An edited copy of the layout, for this preview only (P-305)."
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/LabelLocationEntry"
+            },
+            "maxItems": 500,
+            "title": "Locations",
+            "type": "array"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A preset name of the label type, or a payload format such as `{sku}`. Default: the type's payload.",
+            "title": "Payload"
+          },
+          "stock_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelStock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An edited copy of the layout's stock (same id), for this job only; its queue is ignored, printing always uses the configured one."
+          }
+        },
+        "required": [
+          "kind",
+          "layout"
+        ],
+        "title": "LabelPrintRequest",
+        "type": "object"
+      },
+      "LabelPrintResponse": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "labels": {
+            "title": "Labels",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "dry_run",
+              "cups"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "job_id",
+          "labels"
+        ],
+        "title": "LabelPrintResponse",
+        "type": "object"
+      },
+      "LabelQueue": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "queue": {
+            "title": "Queue",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "idle",
+              "printing",
+              "disabled",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "stock": {
+            "title": "Stock",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stock",
+          "queue",
+          "state",
+          "detail"
+        ],
+        "title": "LabelQueue",
+        "type": "object"
+      },
+      "LabelRenderRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "pdf",
+              "zpl"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LabelItemEntry"
+            },
+            "maxItems": 200,
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "item",
+              "carton",
+              "location"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "layout": {
+            "description": "A layout id of this kind.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Layout",
+            "type": "string"
+          },
+          "layout_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelLayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An edited copy of the layout, for this preview only (P-305)."
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/LabelLocationEntry"
+            },
+            "maxItems": 500,
+            "title": "Locations",
+            "type": "array"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A preset name of the label type, or a payload format such as `{sku}`. Default: the type's payload.",
+            "title": "Payload"
+          },
+          "stock_override": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelStock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An edited copy of the layout's stock (same id), for this job only; its queue is ignored, printing always uses the configured one."
+          }
+        },
+        "required": [
+          "kind",
+          "layout",
+          "format"
+        ],
+        "title": "LabelRenderRequest",
+        "type": "object"
+      },
+      "LabelResult": {
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "subject": {
+            "description": "The entry's SKU or location.",
+            "title": "Subject",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "subject",
+          "warnings",
+          "errors"
+        ],
+        "title": "LabelResult",
+        "type": "object"
+      },
+      "LabelStock": {
+        "additionalProperties": false,
+        "description": "A label roll on one printer (P-306).",
+        "properties": {
+          "column_gap": {
+            "default": 0,
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Column Gap",
+            "type": "number"
+          },
+          "columns": {
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Columns",
+            "type": "integer"
+          },
+          "darkness": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Darkness"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "label_h": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 300.0,
+            "title": "Label H",
+            "type": "number"
+          },
+          "label_w": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "Label W",
+            "type": "number"
+          },
+          "left_offset": {
+            "default": 0,
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Left Offset",
+            "type": "number"
+          },
+          "media": {
+            "enum": [
+              "thermal_transfer",
+              "direct_thermal"
+            ],
+            "title": "Media",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "title": "Name",
+            "type": "string"
+          },
+          "queue": {
+            "pattern": "^[A-Za-z0-9_-]{1,40}$",
+            "title": "Queue",
+            "type": "string"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "label_w",
+          "label_h",
+          "media",
+          "queue"
+        ],
+        "title": "LabelStock",
+        "type": "object"
+      },
+      "LabelType": {
+        "additionalProperties": false,
+        "description": "A label type: its code payload (P-307) and how a row is filled.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "item",
+              "carton",
+              "location"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "title": "Name",
+            "type": "string"
+          },
+          "odd": {
+            "default": "blank",
+            "enum": [
+              "blank",
+              "copy"
+            ],
+            "title": "Odd",
+            "type": "string"
+          },
+          "payload": {
+            "maxLength": 80,
+            "title": "Payload",
+            "type": "string"
+          },
+          "presets": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Presets",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "payload"
+        ],
+        "title": "LabelType",
+        "type": "object"
+      },
       "LanguageUpdate": {
         "properties": {
           "language": {
@@ -1604,6 +2720,44 @@
         "title": "LogPage",
         "type": "object"
       },
+      "MarketplaceWarningResponse": {
+        "description": "A technical warning about a marketplace connection, for devs (T18.8, LQ1).",
+        "properties": {
+          "code": {
+            "description": "`tiktok_not_connected`, `tiktok_authorization_ending` (`days` left, `since` = when it ends), `tiktok_sync_failing` (`since` = the last good run), `no_tokopedia_orders` (`days` without one, `since` = the last one).",
+            "title": "Code",
+            "type": "string"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "MarketplaceWarningResponse",
+        "type": "object"
+      },
       "MessageResponse": {
         "properties": {
           "message": {
@@ -1621,7 +2775,7 @@
         "properties": {
           "api_version": {
             "deprecated": true,
-            "description": "Deprecated: the same value as server_version, kept for compatibility. Removed when v1 is sunset.",
+            "description": "The same value as server_version, kept as a permanent alias (scanner app 3.0.0 requires it). Read server_version.",
             "title": "Api Version",
             "type": "string"
           },
@@ -1638,6 +2792,12 @@
             },
             "title": "Features",
             "type": "object"
+          },
+          "order_day_cutoff": {
+            "default": "17:00",
+            "description": "`ORDER_DAY_CUTOFF` as HH:MM, business time (T19.3): an order ready at or after it is worked on the next day (`after_cutoff` on an order).",
+            "title": "Order Day Cutoff",
+            "type": "string"
           },
           "server_version": {
             "description": "Backend release version (SemVer). Not the contract: see client_contract.",
@@ -1658,6 +2818,40 @@
           "features"
         ],
         "title": "MetaResponse",
+        "type": "object"
+      },
+      "OrderAttentionResponse": {
+        "description": "What needs somebody's attention among the orders (T18.8).",
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/OrderIssueResponse"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "unmapped": {
+            "items": {
+              "$ref": "#/components/schemas/UnmappedLineResponse"
+            },
+            "title": "Unmapped",
+            "type": "array"
+          },
+          "warnings": {
+            "description": "Only for accounts with `marketplace.alerts` (devs); empty otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceWarningResponse"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "issues",
+          "unmapped",
+          "warnings"
+        ],
+        "title": "OrderAttentionResponse",
         "type": "object"
       },
       "OrderHolderResponse": {
@@ -1696,6 +2890,75 @@
         "title": "OrderHolderResponse",
         "type": "object"
       },
+      "OrderIssueResponse": {
+        "description": "One open issue of a marketplace sync (T18.8, P-279). Never buyer data.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The status, field name or source the reason is about.",
+            "title": "Detail"
+          },
+          "first_seen": {
+            "format": "date-time",
+            "title": "First Seen",
+            "type": "string"
+          },
+          "last_seen": {
+            "format": "date-time",
+            "title": "Last Seen",
+            "type": "string"
+          },
+          "order_sn": {
+            "description": "The marketplace's order number, as text (TikTok: 18 digits).",
+            "title": "Order Sn",
+            "type": "string"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stored order's platform, if stored.",
+            "title": "Platform"
+          },
+          "reason": {
+            "description": "`unknown_status`, `missing_deadline`, `missing_field`, `bundle`, `number_conflict`, `not_found`; for devs also `unknown_platform`.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "source": {
+            "description": "The connection: `shopee` or `tiktok`.",
+            "title": "Source",
+            "type": "string"
+          },
+          "stored": {
+            "description": "False when the order couldn't be stored (no deadline).",
+            "title": "Stored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "order_sn",
+          "reason",
+          "first_seen",
+          "last_seen",
+          "stored"
+        ],
+        "title": "OrderIssueResponse",
+        "type": "object"
+      },
       "OrderReassignRequest": {
         "properties": {
           "username": {
@@ -1709,6 +2972,59 @@
           "username"
         ],
         "title": "OrderReassignRequest",
+        "type": "object"
+      },
+      "OrderSyncResponse": {
+        "description": "What the console's *Sync orders* did, per connection (IMPLEMENTATION_PLAN T19.1, P-288).",
+        "properties": {
+          "orders": {
+            "description": "Active orders of every marketplace, as `GET /orders` returns them to an admin.",
+            "items": {
+              "$ref": "#/components/schemas/ShopeeOrderResponse"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "shopee": {
+            "description": "Whether the Shopee sync went through.",
+            "enum": [
+              "ok",
+              "failed"
+            ],
+            "title": "Shopee",
+            "type": "string"
+          },
+          "shopee_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The error code when `shopee` is `failed`: `shopee_fetch_failed` or `shopee_reauth_required`.",
+            "title": "Shopee Error"
+          },
+          "tiktok": {
+            "description": "The TikTok Shop / Tokopedia sync: `ok` ran; `shadow` ran in shadow mode (nothing shows in the lists); `recent` a run finished less than 30 s ago and went well; `running` one is running now; `off` the sync is switched off (`TIKTOK_SYNC`); `failed` this run, or the one less than 30 s ago, failed (see `tiktok.sync.failed` in the log).",
+            "enum": [
+              "ok",
+              "shadow",
+              "recent",
+              "running",
+              "off",
+              "failed"
+            ],
+            "title": "Tiktok",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shopee",
+          "tiktok"
+        ],
+        "title": "OrderSyncResponse",
         "type": "object"
       },
       "OrderTaskResponse": {
@@ -1843,6 +3159,125 @@
         "title": "OutboundResponse",
         "type": "object"
       },
+      "PickItemEntryResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Name"
+          },
+          "order_sn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Sn"
+          },
+          "owner_user": {
+            "title": "Owner User",
+            "type": "string"
+          },
+          "qty": {
+            "title": "Qty",
+            "type": "integer"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "qty",
+          "timestamp",
+          "owner_user"
+        ],
+        "title": "PickItemEntryResponse",
+        "type": "object"
+      },
+      "QrElement": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "qr",
+            "default": "qr",
+            "title": "Kind",
+            "type": "string"
+          },
+          "requires": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Requires",
+            "type": "array"
+          },
+          "size": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "Size",
+            "type": "number"
+          },
+          "unless": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unless",
+            "type": "array"
+          },
+          "x": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "y",
+          "size"
+        ],
+        "title": "QrElement",
+        "type": "object"
+      },
       "RefreshTokenRequest": {
         "properties": {
           "refresh_token": {
@@ -1856,6 +3291,76 @@
           "refresh_token"
         ],
         "title": "RefreshTokenRequest",
+        "type": "object"
+      },
+      "RuleElement": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "h": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 300.0,
+            "title": "H",
+            "type": "number"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "rule",
+            "default": "rule",
+            "title": "Kind",
+            "type": "string"
+          },
+          "requires": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Requires",
+            "type": "array"
+          },
+          "unless": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unless",
+            "type": "array"
+          },
+          "w": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "W",
+            "type": "number"
+          },
+          "x": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "RuleElement",
         "type": "object"
       },
       "ShopeeAuthLink": {
@@ -1960,6 +3465,102 @@
           "refresh_token"
         ],
         "title": "ShopeeConfigUpdateRequest",
+        "type": "object"
+      },
+      "ShopeeConnectionStatus": {
+        "description": "Dev \u2192 Marketplaces (Shopee): what is connected and how long it lasts. Never a token.",
+        "properties": {
+          "access_days_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days (a fraction: 4 hours at most) the access token still works; the server renews it by itself. Unknown for tokens saved by hand.",
+            "title": "Access Days Left"
+          },
+          "authorization_days_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days until the seller must authorize again (GetShopInfo `expire_time`).",
+            "title": "Authorization Days Left"
+          },
+          "configured": {
+            "description": "`SHOPEE_URL`, `PARTNER_ID`, `PARTNER_KEY`, `SHOP_ID` set.",
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connected": {
+            "description": "An access and a refresh token are stored.",
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "reauth_required": {
+            "description": "The refresh token was refused: the sync stopped until the shop authorizes again.",
+            "title": "Reauth Required",
+            "type": "boolean"
+          },
+          "refresh_days_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days the refresh token still works (30 from when it was issued; each refresh issues a new one). Unknown for tokens saved by hand.",
+            "title": "Refresh Days Left"
+          },
+          "shop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Id"
+          },
+          "shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Name"
+          },
+          "shop_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Region"
+          }
+        },
+        "required": [
+          "configured",
+          "connected",
+          "reauth_required"
+        ],
+        "title": "ShopeeConnectionStatus",
         "type": "object"
       },
       "ShopeeIpStatus": {
@@ -2158,6 +3759,24 @@
       },
       "ShopeeOrderResponse": {
         "properties": {
+          "after_cutoff": {
+            "default": false,
+            "description": "`ready_at` (else `first_seen_at`) is at or after `ORDER_DAY_CUTOFF` (business time, default 17:00) on its day: the order is worked on the next day.",
+            "title": "After Cutoff",
+            "type": "boolean"
+          },
+          "delivery_option": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The delivery speed the buyer chose, when the marketplace names it.",
+            "title": "Delivery Option"
+          },
           "done": {
             "default": false,
             "title": "Done",
@@ -2175,6 +3794,19 @@
             ],
             "title": "Done At"
           },
+          "first_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When our sync first stored the order; empty for older orders.",
+            "title": "First Seen At"
+          },
           "info": {
             "items": {
               "$ref": "#/components/schemas/ShopeeOrderInfoResponse"
@@ -2188,6 +3820,19 @@
             },
             "title": "Item List",
             "type": "array"
+          },
+          "marketplace_created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the buyer placed the order, as the marketplace says.",
+            "title": "Marketplace Created At"
           },
           "order_sn": {
             "title": "Order Sn",
@@ -2203,6 +3848,38 @@
               }
             ],
             "title": "Owner User"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the buyer paid; empty for cash on delivery.",
+            "title": "Paid At"
+          },
+          "platform": {
+            "default": "shopee",
+            "description": "Where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`. Show an unfamiliar value as it is.",
+            "title": "Platform",
+            "type": "string"
+          },
+          "ready_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the order became processable (Shopee ready to ship, TikTok awaiting shipment): the console's *Our order created*. Set once.",
+            "title": "Ready At"
           },
           "recipient_address": {
             "anyOf": [
@@ -2918,6 +4595,301 @@
         "title": "TemporaryTokenResponse",
         "type": "object"
       },
+      "TextElement": {
+        "additionalProperties": false,
+        "properties": {
+          "align": {
+            "default": "left",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "title": "Align",
+            "type": "string"
+          },
+          "below": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Below"
+          },
+          "bold": {
+            "default": false,
+            "title": "Bold",
+            "type": "boolean"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "format": {
+            "maxLength": 120,
+            "title": "Format",
+            "type": "string"
+          },
+          "gap": {
+            "default": 0.5,
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Gap",
+            "type": "number"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "text",
+            "default": "text",
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_lines": {
+            "default": 1,
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Max Lines",
+            "type": "integer"
+          },
+          "min_size": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Size"
+          },
+          "requires": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Requires",
+            "type": "array"
+          },
+          "size": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Size",
+            "type": "number"
+          },
+          "unless": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unless",
+            "type": "array"
+          },
+          "w": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "W",
+            "type": "number"
+          },
+          "x": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "y",
+          "w",
+          "size",
+          "format"
+        ],
+        "title": "TextElement",
+        "type": "object"
+      },
+      "TikTokAuthLink": {
+        "properties": {
+          "expires_in": {
+            "description": "Seconds the `state` stays valid.",
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "url": {
+            "description": "The seller authorization link, with a one-time `state`.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_in"
+        ],
+        "title": "TikTokAuthLink",
+        "type": "object"
+      },
+      "TikTokConnectRequest": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole address TikTok sent the browser to (its `code` and `state` are read from it). Or give `code` and `state`.",
+            "title": "Address"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "dev_shop": {
+            "default": false,
+            "description": "The link came from a Development Shop's own console: it carries no `state` of ours, so none is checked (OPERATIONS).",
+            "title": "Dev Shop",
+            "type": "boolean"
+          },
+          "shop_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the seller authorized more than one shop.",
+            "title": "Shop Id"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "title": "TikTokConnectRequest",
+        "type": "object"
+      },
+      "TikTokConnectionStatus": {
+        "description": "Dev \u2192 Marketplaces (TikTok Shop / Tokopedia): what is connected. Never a token.",
+        "properties": {
+          "access_days_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days the access token still works; the server renews it by itself.",
+            "title": "Access Days Left"
+          },
+          "authorization_days_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days until the seller must authorize again (about 90 after it).",
+            "title": "Authorization Days Left"
+          },
+          "configured": {
+            "description": "`TIKTOK_APP_KEY` and the app secret are set.",
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "service_id_set": {
+            "description": "`TIKTOK_SERVICE_ID` is set (needed for our link).",
+            "title": "Service Id Set",
+            "type": "boolean"
+          },
+          "shop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Id"
+          },
+          "shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Name"
+          },
+          "shop_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Region"
+          }
+        },
+        "required": [
+          "configured",
+          "service_id_set",
+          "connected"
+        ],
+        "title": "TikTokConnectionStatus",
+        "type": "object"
+      },
       "Token": {
         "properties": {
           "access_token": {
@@ -2942,6 +4914,66 @@
           "refresh_token"
         ],
         "title": "Token",
+        "type": "object"
+      },
+      "UnmappedLineResponse": {
+        "description": "A line of an open order that resolves to no item: no listing BOM, and its SKU is neither\nan item nor a standard BOM (T18.8, CATALOG_DATA_DISCUSSION revision 2).",
+        "properties": {
+          "listing_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The variant (else listing) id, as text: TikTok's have 19 digits.",
+            "title": "Listing Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The listing and variant name.",
+            "title": "Name"
+          },
+          "order_sn": {
+            "title": "Order Sn",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The seller SKU the marketplace sent, if any.",
+            "title": "Sku"
+          }
+        },
+        "required": [
+          "order_sn",
+          "platform",
+          "quantity"
+        ],
+        "title": "UnmappedLineResponse",
         "type": "object"
       },
       "UnrecordedPartResponse": {
@@ -3154,26 +5186,6 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/.well-known/jwks.json": {
-      "get": {
-        "description": "Returns public RSA keys used to verify Order Checker access tokens.",
-        "operationId": "jwks_endpoint__well_known_jwks_json_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get JSON Web Key Set",
-        "tags": [
-          "authentication"
-        ]
-      }
-    },
     "/admin/bom/headers": {
       "get": {
         "description": "Returns standard warehouse BOM headers and Shopee marketplace BOM headers.",
@@ -4758,7 +6770,7 @@
     },
     "/admin/history/days": {
       "get": {
-        "description": "One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made that day, the completed orders they belong to, and the scans' tags. Optional day range, and `q`: only days holding a scan or an order that matches (same fields as the two history lists).",
+        "description": "One row per business day (`BUSINESS_UTC_OFFSET`), newest first: the closed scans made that day, the History orders of that day (`orders_done`: those of its scans, and those with no scan on the day they were done, else their ship-by day; `orders_unscanned` of them had no scan), and the scans' tags. Optional day range, and `q`: only days holding a scan or an order that matches (same fields as the two history lists).",
         "operationId": "get_day_history_admin_history_days_get",
         "parameters": [
           {
@@ -4895,7 +6907,7 @@
     },
     "/admin/history/days/{day}": {
       "get": {
-        "description": "All closed scans made on one business day and the completed orders of that day.",
+        "description": "All closed scans made on one business day and the History orders of that day.",
         "operationId": "get_day_admin_history_days__day__get",
         "parameters": [
           {
@@ -4947,6 +6959,200 @@
           }
         ],
         "summary": "Get one history day",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/history/orders": {
+      "get": {
+        "description": "History orders: orders that left (`SHIPPED`, `TO_CONFIRM_RECEIVE`, `COMPLETED`, `TO_RETURN`) and orders a close completed, newest first by close time, else by ship-by time. One that left without a close has `done: false`. Optional filters: completion (close) time range, day range, `q` over order SN, worker, tracking number and pickup code, and `platform` (where the buyer ordered: `shopee`, `tokopedia`, `tiktok_shop`).",
+        "operationId": "get_orders_history_admin_history_orders_get",
+        "parameters": [
+          {
+            "description": "Page size (newest first).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Page size (newest first).",
+              "maximum": 2000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Closed at or after this time (inclusive).",
+            "in": "query",
+            "name": "closed_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Closed at or after this time (inclusive).",
+              "title": "Closed From"
+            }
+          },
+          {
+            "description": "Closed at or before this time (inclusive).",
+            "in": "query",
+            "name": "closed_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Closed at or before this time (inclusive).",
+              "title": "Closed To"
+            }
+          },
+          {
+            "description": "On or after this business day (YYYY-MM-DD).",
+            "in": "query",
+            "name": "day_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "On or after this business day (YYYY-MM-DD).",
+              "title": "Day From"
+            }
+          },
+          {
+            "description": "On or before this business day (YYYY-MM-DD).",
+            "in": "query",
+            "name": "day_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "On or before this business day (YYYY-MM-DD).",
+              "title": "Day To"
+            }
+          },
+          {
+            "description": "Case-insensitive substring search.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Case-insensitive substring search.",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Only orders from this platform (T18.9).",
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only orders from this platform (T18.9).",
+              "title": "Platform"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShopeeOrderResponse"
+                  },
+                  "title": "Response Get Orders History Admin History Orders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Admin scope required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get shipped and completed order history",
         "tags": [
           "admin"
         ]
@@ -5129,8 +7335,9 @@
     },
     "/admin/history/shopee/orders": {
       "get": {
-        "description": "Returns only orders marked complete by outbound period closure. Optional filters: completion (close) time range, day range, and `q` over order SN, worker, tracking number and pickup code.",
-        "operationId": "get_shopee_orders_history_admin_history_shopee_orders_get",
+        "deprecated": true,
+        "description": "Old name of `/admin/history/orders` (T18.3).",
+        "operationId": "get_orders_history_admin_history_shopee_orders_get",
         "parameters": [
           {
             "description": "Page size (newest first).",
@@ -5253,6 +7460,25 @@
               "description": "Case-insensitive substring search.",
               "title": "Q"
             }
+          },
+          {
+            "description": "Only orders from this platform (T18.9).",
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only orders from this platform (T18.9).",
+              "title": "Platform"
+            }
           }
         ],
         "responses": {
@@ -5263,7 +7489,7 @@
                   "items": {
                     "$ref": "#/components/schemas/ShopeeOrderResponse"
                   },
-                  "title": "Response Get Shopee Orders History Admin History Shopee Orders Get",
+                  "title": "Response Get Orders History Admin History Shopee Orders Get",
                   "type": "array"
                 }
               }
@@ -5296,7 +7522,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Get completed Shopee order history",
+        "summary": "Get completed order history",
         "tags": [
           "admin"
         ]
@@ -5304,7 +7530,7 @@
     },
     "/admin/imports": {
       "post": {
-        "description": "Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `shopee_items`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.",
+        "description": "Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `all`), `mode` (`update` or `seed`). Stores the file for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 `import_too_large`; 409 `import_busy`. Audited.",
         "operationId": "upload_import_admin_imports_post",
         "requestBody": {
           "content": {
@@ -5407,6 +7633,422 @@
         "tags": [
           "admin",
           "imports"
+        ]
+      }
+    },
+    "/admin/items/{sku}": {
+      "get": {
+        "description": "Exact SKU, case ignored. 404 `item_not_found`.",
+        "operationId": "get_item_admin_items__sku__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Sku",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "An item's label fields",
+        "tags": [
+          "admin",
+          "items"
+        ]
+      },
+      "patch": {
+        "description": "Saves the fields sent (null clears one) and makes them owned by the console: the workbook import keeps them and reports `console_owned_kept`. Audited `item.edit` with before and after. 404 `item_not_found`.",
+        "operationId": "edit_item_admin_items__sku__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Sku",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit an item's label fields",
+        "tags": [
+          "admin",
+          "items"
+        ]
+      }
+    },
+    "/admin/items/{sku}/console-fields/{field}": {
+      "delete": {
+        "description": "The next import overwrites it again; the value stays until then. Idempotent. Audited `item.console_field.release`. 404 `item_not_found`.",
+        "operationId": "release_item_field_admin_items__sku__console_fields__field__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "field",
+            "required": true,
+            "schema": {
+              "enum": [
+                "desc_label",
+                "item_name",
+                "uom",
+                "category",
+                "qty_per_pack",
+                "qty_per_box",
+                "whole_uom",
+                "whole_deno"
+              ],
+              "title": "Field",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Sku",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Hand a field back to the import",
+        "tags": [
+          "admin",
+          "items"
+        ]
+      }
+    },
+    "/admin/labels/config": {
+      "get": {
+        "description": "The shipped configuration (`backend/src/domain/labels/*.json`) and whether printing is `off`, `dry_run` or `cups` (`LABEL_PRINT`).",
+        "operationId": "label_config_admin_labels_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelConfigResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Label types, layouts and stocks",
+        "tags": [
+          "admin",
+          "labels"
+        ]
+      }
+    },
+    "/admin/labels/locations": {
+      "get": {
+        "description": "Every distinct `warehouse.stocks.location`, with the cluster label from the warehouse layout when it maps one (LABEL_PRINTING_DELTA D13).",
+        "operationId": "label_locations_admin_labels_locations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LabelLocation"
+                  },
+                  "title": "Response Label Locations Admin Labels Locations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stored locations for location labels",
+        "tags": [
+          "admin",
+          "labels"
+        ]
+      }
+    },
+    "/admin/labels/preview": {
+      "post": {
+        "description": "One SVG per row of labels, true size, and per entry its warnings (text cut) and errors (unknown SKU, a value a code can't carry, a code that doesn't fit). An edited layout or stock applies to this preview only. 400 `labels_bad_request` (unknown layout, field or payload; nothing to draw; too many).",
+        "operationId": "label_preview_admin_labels_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelJob"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview a label job",
+        "tags": [
+          "admin",
+          "labels"
+        ]
+      }
+    },
+    "/admin/labels/print": {
+      "post": {
+        "description": "ZPL to the layout's stock queue on the host's CUPS, or a file in dry run (`LABEL_PRINT`); answers the CUPS job id. Logged as `labels.print` (D14). 409 `printing_off`; 422 `labels_invalid`; 502 `print_failed` (CUPS refused or can't be reached). 400 `labels_bad_request` (unknown layout, field or payload; nothing to draw; too many).",
+        "operationId": "label_print_admin_labels_print_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelPrintRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelPrintResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Print a label job",
+        "tags": [
+          "admin",
+          "labels"
+        ]
+      }
+    },
+    "/admin/labels/queues": {
+      "get": {
+        "description": "What CUPS says about each stock's queue (`lpstat`); `unknown` while printing isn't `cups` or CUPS can't be reached.",
+        "operationId": "label_queues_admin_labels_queues_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LabelQueue"
+                  },
+                  "title": "Response Label Queues Admin Labels Queues Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Label printer queues",
+        "tags": [
+          "admin",
+          "labels"
+        ]
+      }
+    },
+    "/admin/labels/render": {
+      "post": {
+        "description": "PDF: one page per row of labels. ZPL: as it would print. 422 `labels_invalid` when an entry has an error. 400 `labels_bad_request` (unknown layout, field or payload; nothing to draw; too many).",
+        "operationId": "label_render_admin_labels_render_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelRenderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {},
+              "text/plain": {}
+            },
+            "description": "The file, as an attachment."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Download a label job as PDF or ZPL",
+        "tags": [
+          "admin",
+          "labels"
         ]
       }
     },
@@ -5795,6 +8437,44 @@
         ]
       }
     },
+    "/admin/order-issues": {
+      "get": {
+        "description": "Open issues of the marketplace syncs (an unfamiliar status, a bundle, no deadline, a number another marketplace owns, an open order the marketplace no longer returns) and the lines of open orders, from every marketplace, that resolve to no item. Ids are text. Accounts with `marketplace.alerts` (devs) also get the dev-only issues and the connection warnings.",
+        "operationId": "get_order_issues_admin_order_issues_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderAttentionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console account required"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Orders that need attention",
+        "tags": [
+          "admin",
+          "admin"
+        ]
+      }
+    },
     "/admin/order-tasks": {
       "get": {
         "description": "Read-only: each worker's claimed active orders that are not *Picked* yet, with progress (SKUs picked exactly of required). Derived, never stored.",
@@ -5863,6 +8543,291 @@
         "tags": [
           "admin",
           "admin \u00b7 tasks"
+        ]
+      }
+    },
+    "/admin/orders/sync": {
+      "post": {
+        "description": "The console's *Sync orders*: runs the TikTok Shop / Tokopedia sync (unless it is off, already running, or a run finished in the last 30 seconds), then the Shopee sync with `refresh` (as `GET /orders?refresh=true`), and says what each did. A Shopee failure is reported in the answer (`shopee: failed` and its code), not as an error status, so the TikTok outcome still reaches the console; `orders` is then empty.",
+        "operationId": "sync_orders_admin_orders_sync_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderSyncResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sync every marketplace now",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
+        ]
+      }
+    },
+    "/admin/orders/{order_sn}/picks": {
+      "get": {
+        "description": "Every pick of one order, ongoing or done, by SKU, as the `pick_item_entries_update` frame sends them. The console's History order drawer sets them against the order's `item_list` (picked / required per item).",
+        "operationId": "order_picks_admin_orders__order_sn__picks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PickItemEntryResponse"
+                  },
+                  "title": "Response Order Picks Admin Orders  Order Sn  Picks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order not found (`order_not_found`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "What was picked for an order",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
+        ]
+      }
+    },
+    "/admin/orders/{order_sn}/reassign": {
+      "post": {
+        "description": "The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.",
+        "operationId": "reassign_admin_orders__order_sn__reassign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderReassignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderHolderResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order (`order_not_found`) or worker (`worker_not_found`) not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order already completed (`order_completed`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Give a claimed order to another worker",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
+        ]
+      }
+    },
+    "/admin/orders/{order_sn}/release": {
+      "post": {
+        "description": "The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.",
+        "operationId": "release_admin_orders__order_sn__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_sn",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Order Sn",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderHolderResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Console access required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order not found (`order_not_found`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Order completed (`order_completed`) or has picks (`order_has_picks`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Release a claimed order",
+        "tags": [
+          "admin",
+          "admin \u00b7 orders"
         ]
       }
     },
@@ -6222,10 +9187,39 @@
         ]
       }
     },
+    "/admin/shopee-connection": {
+      "get": {
+        "description": "The authorized shop (GetShopInfo, cached for a few hours) and how long the authorization and the tokens last. No unlock: no secret. A status read never refreshes a token; what Shopee cannot answer is null.",
+        "operationId": "shopee_connection_admin_shopee_connection_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopeeConnectionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Shopee connection",
+        "tags": [
+          "admin",
+          "shopee configuration"
+        ]
+      }
+    },
     "/admin/shopee/orders/{order_sn}/reassign": {
       "post": {
-        "description": "The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.",
-        "operationId": "reassign_admin_shopee_orders__order_sn__reassign_post",
+        "deprecated": true,
+        "description": "Old name of `/orders/{order_sn}/reassign`. The order and every pick made for it go to `username` (a worker account). Stock does not change. Logged to the audit log as `order.reassign`.",
+        "operationId": "old_reassign_admin_shopee_orders__order_sn__reassign_post",
         "parameters": [
           {
             "in": "path",
@@ -6315,8 +9309,9 @@
     },
     "/admin/shopee/orders/{order_sn}/release": {
       "post": {
-        "description": "The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.",
-        "operationId": "release_admin_shopee_orders__order_sn__release_post",
+        "deprecated": true,
+        "description": "Old name of `/orders/{order_sn}/release`. The order goes back to nobody, so any worker can claim it. Refused while it has picks (`order_has_picks`): reassign it instead, so the picks keep an owner. Logged to the audit log as `order.release`.",
+        "operationId": "old_release_admin_shopee_orders__order_sn__release_post",
         "parameters": [
           {
             "in": "path",
@@ -7233,6 +10228,170 @@
         ]
       }
     },
+    "/admin/tiktok-connection": {
+      "get": {
+        "description": "The connected shop and how long its authorization lasts. No unlock: no secret.",
+        "operationId": "tiktok_connection_admin_tiktok_connection_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TikTokConnectionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "TikTok Shop connection",
+        "tags": [
+          "admin",
+          "tiktok connection"
+        ]
+      }
+    },
+    "/admin/tiktok-connection/auth-link": {
+      "post": {
+        "description": "Our link with a one-time `state`, kept 30 minutes for this account. 409 `tiktok_service_id_missing` without `TIKTOK_SERVICE_ID`; 503 `tiktok_not_configured`.",
+        "operationId": "tiktok_auth_link_admin_tiktok_connection_auth_link_post",
+        "parameters": [
+          {
+            "description": "Token returned by POST /admin/shopee-config/unlock.",
+            "in": "header",
+            "name": "X-Config-Token",
+            "required": true,
+            "schema": {
+              "description": "Token returned by POST /admin/shopee-config/unlock.",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "X-Config-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TikTokAuthLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Configuration session invalid or expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "TikTok Shop seller authorization link",
+        "tags": [
+          "admin",
+          "tiktok connection"
+        ]
+      }
+    },
+    "/admin/tiktok-connection/connect": {
+      "post": {
+        "description": "Exchanges the `code` from TikTok's redirect and stores the shop, as `scripts.tiktok_connect` does. 400 `tiktok_code_missing`, `tiktok_state_mismatch` (not this account's link, used, or older than 30 minutes; start again), `tiktok_connect_failed` (TikTok refused: the code is used or expired, several shops without `shop_id`, \u2026). Audited.",
+        "operationId": "tiktok_connect_admin_tiktok_connection_connect_post",
+        "parameters": [
+          {
+            "description": "Token returned by POST /admin/shopee-config/unlock.",
+            "in": "header",
+            "name": "X-Config-Token",
+            "required": true,
+            "schema": {
+              "description": "Token returned by POST /admin/shopee-config/unlock.",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "X-Config-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TikTokConnectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TikTokConnectionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Configuration session invalid or expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Connect TikTok Shop with the seller's authorization",
+        "tags": [
+          "admin",
+          "tiktok connection"
+        ]
+      }
+    },
     "/admin/users": {
       "delete": {
         "description": "Deletes a client account and its refresh tokens and outbound scans. Its pick entries are deleted with their stock restored, and its claimed orders are released.",
@@ -7955,65 +11114,6 @@
         "summary": "Close an outbound period",
         "tags": [
           "outbound"
-        ]
-      }
-    },
-    "/shopee/orders": {
-      "get": {
-        "description": "Synchronizes with Shopee, then returns active orders: all of them for admins, only the caller's claimed orders for operators. `refresh=true` invalidates the two-minute in-process cache before synchronization.",
-        "operationId": "get_shopee_orders_shopee_orders_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "refresh",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Refresh",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ShopeeOrderResponse"
-                  },
-                  "title": "Response Get Shopee Orders Shopee Orders Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "description": "Invalid bearer token"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "502": {
-            "description": "Shopee request failed"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Synchronize active Shopee orders",
-        "tags": [
-          "Shopee"
         ]
       }
     },

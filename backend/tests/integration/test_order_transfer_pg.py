@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import select
 
 from src.exceptions import DomainException
-from src.models import AuditLog, PickItemEntry, ShopeeOrder, Stock
+from src.models import AuditLog, PickItemEntry, MarketplaceOrder, Stock
 from src.services import queries, shopee_service
 from src.services.queries import tasks
 from src.services.queries.pick_items import PickQuantityError
@@ -50,7 +50,7 @@ def _seed(factory, owner="alice", done=False):
 
 def _owner(factory):
     with factory() as db:
-        return db.get(ShopeeOrder, ORDER).owner_user
+        return db.get(MarketplaceOrder, ORDER).owner_user
 
 
 def _picks(factory):
@@ -139,7 +139,7 @@ async def test_a_completed_order_is_409_and_an_unknown_one_404(pg_session_factor
     assert _owner(pg_session_factory) == "alice"
 
     with pg_session_factory() as db:
-        db.delete(db.get(ShopeeOrder, ORDER))
+        db.delete(db.get(MarketplaceOrder, ORDER))
         db.commit()
     with pytest.raises(DomainException) as exc:
         await call()

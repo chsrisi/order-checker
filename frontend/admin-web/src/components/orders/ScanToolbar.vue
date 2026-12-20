@@ -28,19 +28,20 @@ async function exportCsv() {
 </script>
 
 <template>
-  <div class="toolbar">
-    <NText strong style="font-size: 16px">{{ t('outbound.title') }}</NText>
+  <!-- two rows like the order head (T19.5): title, tags, Export; then select all and the count -->
+  <div class="toolbar" data-test="scan-head-row1">
+    <NText strong class="title">{{ t('outbound.title') }}</NText>
+    <div class="tags">
+      <NTag size="small" :checked="board.tag === null" checkable @update:checked="board.tag = null">{{ t('outbound.allTags') }}</NTag>
+      <NTag v-for="tag in board.tags" :key="tag" size="small" checkable :checked="board.tag === tag" @update:checked="(on: boolean) => (board.tag = on ? tag : null)">{{ tag }}</NTag>
+    </div>
     <NButton size="small" :loading="exporting" @click="exportCsv">{{ t('outbound.export') }}</NButton>
   </div>
-  <div class="tags">
-    <NTag :checked="board.tag === null" checkable @update:checked="board.tag = null">{{ t('outbound.allTags') }}</NTag>
-    <NTag v-for="tag in board.tags" :key="tag" checkable :checked="board.tag === tag" @update:checked="(on: boolean) => (board.tag = on ? tag : null)">{{ tag }}</NTag>
-  </div>
-  <NAlert v-if="data.lastClose" type="success" closable style="margin-bottom: 8px" @close="data.lastClose = null">
+  <NAlert v-if="data.lastClose" type="success" closable style="margin-bottom: calc(6px * var(--oc-scale, 1))" @close="data.lastClose = null">
     {{ t('outbound.lastClose', { scans: data.lastClose.outbound, orders: data.lastClose.orders_done })
     }}{{ data.lastClose.unknown ? t('outbound.lastCloseUnknown', { n: data.lastClose.unknown }) : '' }}.
   </NAlert>
-  <div class="select-row">
+  <div class="select-row" data-test="scan-head-row2">
     <NCheckbox
       :checked="board.allShownSelected"
       :indeterminate="board.selected.size > 0 && !board.allShownSelected"
@@ -56,22 +57,28 @@ async function exportCsv() {
 <style scoped>
 .toolbar {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  min-height: 34px;
+  gap: calc(6px * var(--oc-scale, 1)) calc(8px * var(--oc-scale, 1));
+  margin-bottom: calc(6px * var(--oc-scale, 1));
+}
+.title {
+  font-size: var(--oc-title);
+  white-space: nowrap;
 }
 .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 10px 0 8px;
+  gap: calc(6px * var(--oc-scale, 1));
+  flex: 1;
+  min-width: 0;
 }
 .select-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 4px 2px 8px;
-  font-size: 13px;
+  min-height: calc(28px * var(--oc-scale, 1));
+  padding: 0 2px calc(6px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
 }
 </style>

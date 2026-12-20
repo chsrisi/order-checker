@@ -70,7 +70,7 @@ class OpsControllerTest {
     }
 
     private fun orders(vararg sns: String) = repo.apply(
-        WsEventType.SHOPEE_ORDERS,
+        WsEventType.ORDERS,
         Json.parseToJsonElement(
             sns.joinToString(",", "[", "]") {
                 """{"order_sn":"$it","ship_by":"2026-11-26T00:00:00Z","status":"READY_TO_SHIP","item_list":[{"component_sku":"A","quantity":2}]}"""
@@ -111,7 +111,7 @@ class OpsControllerTest {
         ops.pick(2)
         assertEquals(UiMessage("Scan entry posted.").english(), message().english())
         val request = server.takeRequest()
-        assertEquals("/v2/shopee/orders/261125A/picks", request.path)
+        assertEquals("/v2/orders/261125A/picks", request.path)
         assertEquals("""{"qty":2,"sku":"BARCODE"}""", request.body.readUtf8())
         assertNull(ops.pendingSku.value)
 
@@ -131,7 +131,7 @@ class OpsControllerTest {
         line("A", 1)
         ops.scanSku("A")
         ops.pick(1)
-        assertEquals("/v2/shopee/orders/261125%20A%2FB%3F%23/picks", server.takeRequest(5, TimeUnit.SECONDS)!!.path)
+        assertEquals("/v2/orders/261125%20A%2FB%3F%23/picks", server.takeRequest(5, TimeUnit.SECONDS)!!.path)
     }
 
     @Test
@@ -139,7 +139,7 @@ class OpsControllerTest {
         line("A", 0)
         ops.unassign("261125A", "A", 2)
         assertEquals("Returned 2 × A to stock.", message().plain)
-        assertEquals("/v2/shopee/orders/261125A/picks/unassign", server.takeRequest().path)
+        assertEquals("/v2/orders/261125A/picks/unassign", server.takeRequest().path)
         answer(409, """{"detail":"Order already completed"}""")
         ops.unassign("261125A", "A", 1)
         assertEquals(UiMessage("Order already completed", isError = true, alert = true).english(), message().english())
@@ -334,8 +334,8 @@ class OpsControllerTest {
         assertEquals(2, ops.pendingScans)
 
         assertTrue(ops.orderQueue.settled().isEmpty())
-        assertEquals("/v2/shopee/orders/acquire?order_sn=261125A", server.takeRequest().path)
-        assertEquals("/v2/shopee/orders/acquire?order_sn=261125B", server.takeRequest().path)
+        assertEquals("/v2/orders/acquire?order_sn=261125A", server.takeRequest().path)
+        assertEquals("/v2/orders/acquire?order_sn=261125B", server.takeRequest().path)
         assertEquals("261125B", ops.selectedOrder.value)
         assertTrue(ops.itemMode.value)
         assertTrue(messages.isEmpty())
@@ -349,9 +349,9 @@ class OpsControllerTest {
         ops.acquire("261125A")
 
         assertTrue(ops.orderQueue.settled().isEmpty())
-        assertEquals("/v2/shopee/orders/acquire?order_sn=261125A", server.takeRequest().path)
-        assertEquals("/v2/shopee/orders?refresh=true", server.takeRequest().path)
-        assertEquals("/v2/shopee/orders/acquire?order_sn=261125A", server.takeRequest().path)
+        assertEquals("/v2/orders/acquire?order_sn=261125A", server.takeRequest().path)
+        assertEquals("/v2/orders?refresh=true", server.takeRequest().path)
+        assertEquals("/v2/orders/acquire?order_sn=261125A", server.takeRequest().path)
         assertEquals("261125A", ops.selectedOrder.value)
         assertTrue(messages.isEmpty()) // no blocking dialog, no alert
     }
@@ -388,7 +388,7 @@ class OpsControllerTest {
         answer(200, """{"order_sn":"261125A","owner_user":"op","previous_owner":"bob"}""")
         ops.takeOver("261125A")
         assertEquals("261125A is yours now.", message().plain)
-        assertEquals("/v2/shopee/orders/261125A/takeover", server.takeRequest().path)
+        assertEquals("/v2/orders/261125A/takeover", server.takeRequest().path)
         assertTrue(ops.orderQueue.lines.value.isEmpty())
         assertEquals("261125A", ops.selectedOrder.value)
     }

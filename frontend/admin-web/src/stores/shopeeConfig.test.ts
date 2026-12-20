@@ -72,7 +72,7 @@ describe('shopee config store', () => {
 
   it('builds the authorization link for a redirect back to the console (T11.4)', async () => {
     reply = () => ({ url: 'https://shopee.test/api/v2/shop/auth_partner?x=1' })
-    expect(await shopeeAuthLink('https://ops.example/console/dev/shopee')).toBe('https://shopee.test/api/v2/shop/auth_partner?x=1')
-    expect(calls[0]?.path).toBe('/admin/dev/shopee/auth-link?redirect=https%3A%2F%2Fops.example%2Fconsole%2Fdev%2Fshopee')
+    expect(await shopeeAuthLink('https://ops.example/dev/shopee')).toBe('https://shopee.test/api/v2/shop/auth_partner?x=1')
+    expect(calls[0]?.path).toBe('/admin/dev/shopee/auth-link?redirect=https%3A%2F%2Fops.example%2Fdev%2Fshopee')
   })
 })

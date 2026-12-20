@@ -10,7 +10,7 @@
 > **Status: review, no code changes (2026-12-02).** Checked against `dev` @ `bf357d7`. Answers
 > the pinned Q25 ("review the Shopee sync flow and its optimizations; 4–5 s today, on the request
 > path"). Related: KNOWN_LIMITATIONS #17 and #18, the backlog item "move Shopee sync off the
-> request path" (IMPLEMENTATION_PLAN §5), and the TikTok Shop sandbox findings
+> request path" (old IMPLEMENTATION_PLAN §5, now TODO.md §7), and the TikTok Shop sandbox findings
 > (MARKETPLACE_SANDBOX_SPEC, `MARKETPLACE_SANDBOX_FINDINGS.md` on `feat/marketplace-sandbox`).
 >
 > No timings were measured: the agent has no Shopee credentials. Claims about Shopee's API

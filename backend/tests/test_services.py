@@ -43,7 +43,7 @@ async def test_clear_outbounds_returns_count_and_broadcasts(monkeypatch):
     [(LookupError("missing"), 404), (ValueError("bad"), 400)],
 )
 async def test_stock_errors_become_domain_errors(monkeypatch, error, status_code):
-    def fail(**_):
+    def fail(*_a, **_k):
         raise error
 
     monkeypatch.setattr(stock_service.queries, "update_or_move_stock", fail)
@@ -54,20 +54,12 @@ async def test_stock_errors_become_domain_errors(monkeypatch, error, status_code
 
 @pytest.mark.asyncio
 async def test_pick_missing_item_becomes_not_found(monkeypatch):
-    def fail(**_):
+    def fail(*_a, **_k):
         raise LookupError("missing")
 
-    monkeypatch.setattr(pick_item_service.queries, "create_pick_item_entry", fail)
+    monkeypatch.setattr(pick_item_service.queries, "pick_for_order", fail)
     with pytest.raises(DomainException) as exc:
-        await pick_item_service.create_pick_item_entry("SKU", 1, "operator")
-    assert exc.value.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_delete_pick_enforces_query_result(monkeypatch):
-    monkeypatch.setattr(pick_item_service.queries, "delete_pie", lambda **_: False)
-    with pytest.raises(DomainException) as exc:
-        await pick_item_service.delete_pie(1, "operator")
+        await pick_item_service.pick_for_order("ORD", "SKU", 1, "operator")
     assert exc.value.status_code == 404
 
 
@@ -174,12 +166,12 @@ async def test_fetch_chunk_details_chunks_packages(monkeypatch):
 
 def test_marketplace_bom_quantity_multiplication():
     from src.services.queries.bom import get_marketplace_bom_node
-    from src.models import BOMHeaderMarketplace, BOMDetailMarketplace, WarehouseItem
+    from src.models import ListingBOM, ListingBOMPart, WarehouseItem
     from unittest.mock import MagicMock
 
-    mock_hdr = BOMHeaderMarketplace(shopee_id=123, item_name="Test Bundle", quantity_standard=1)
-    mock_dtl = BOMDetailMarketplace(
-        shopee_id=123, component_sku="SKU-A", quantity_standard=2, is_not_primary_child=False
+    mock_hdr = ListingBOM(listing_id="123", item_name="Test Bundle", quantity_standard=1)
+    mock_dtl = ListingBOMPart(
+        listing_id="123", component_sku="SKU-A", quantity_standard=2, is_not_primary_child=False
     )
     mock_item = WarehouseItem(sku="SKU-A", item_name="Item A")
 
@@ -188,9 +180,9 @@ def test_marketplace_bom_quantity_multiplication():
     def mock_execute(stmt):
         stmt_str = str(stmt).lower()
         mock_result = MagicMock()
-        if "bom_headers_marketplace" in stmt_str:
+        if "listing_boms" in stmt_str:
             mock_result.scalar_one_or_none.return_value = mock_hdr
-        elif "bom_details_marketplace" in stmt_str:
+        elif "listing_bom_parts" in stmt_str:
             mock_result.scalars.return_value.all.return_value = [mock_dtl]
         elif "warehouse.items" in stmt_str or "warehouse_items" in stmt_str:
             mock_result.scalar_one_or_none.return_value = mock_item
@@ -244,6 +236,9 @@ async def test_sync_shopee_orders_serves_db_when_bypass_enabled(monkeypatch):
 
     mock_order = SimpleNamespace(
         order_sn="250801MOCK0001",
+        source="shopee",
+        platform="shopee",
+        delivery_option=None,
         split_up=False,
         done_at=None,
         owner_user=None,
@@ -254,6 +249,10 @@ async def test_sync_shopee_orders_serves_db_when_bypass_enabled(monkeypatch):
         info=None,
         recipient_address=None,
         item_list=[],
+        marketplace_created_at=None,
+        paid_at=None,
+        first_seen_at=None,
+        ready_at=None,
     )
     monkeypatch.setattr(shopee_service.queries, "get_all_shopee_order_data", lambda: [mock_order])
 
@@ -405,6 +404,6 @@ async def test_a_close_tells_the_owners_and_keeps_them_out_of_its_response(monke
     }
     told = outbound_service.conn_mgr.send_to_user.await_args_list
     assert [(c.args[0].value, c.kwargs["username"]) for c in told] == [
-        ("shopee_orders_update", "alice"),
-        ("shopee_orders_update", "bob"),
+        ("orders_update", "alice"),
+        ("orders_update", "bob"),
     ]

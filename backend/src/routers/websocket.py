@@ -39,9 +39,10 @@ async def websocket_endpoint(
     websocket: WebSocket,
     token: Optional[str] = Query(None),
 ):
-    # Contract v1: every rejection happens before accept, as HTTP 403 (frozen).
+    """The console's socket. Every rejection happens before accept, as HTTP 403; only console
+    accounts are let in (operators use ``/v2/ws``; IMPLEMENTATION_PLAN P-299)."""
     user, sid = await _authenticate(token)
-    if not user:
+    if not user or not has(user, Perm.CONSOLE):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Forbidden",
@@ -125,9 +126,9 @@ async def _serve(websocket: WebSocket, user) -> None:
                     username=user.username,
                 )
 
-            elif command == "get_shopee_orders":
+            elif command in ("get_orders", "get_shopee_orders"):  # the second is the old name
                 await conn_mgr.send_to_session(
-                    WSMessageType.SHOPEE_ORDERS,
+                    WSMessageType.ORDERS,
                     websocket=websocket,
                     username=user.username,
                 )

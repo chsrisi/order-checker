@@ -5,7 +5,7 @@ import threading
 import pytest
 from sqlalchemy import func, select
 
-from src.models import PickItemEntry, PickStockAllocation, ShopeeOrder, Stock, StocksLog, User
+from src.models import PickItemEntry, PickStockAllocation, MarketplaceOrder, Stock, StocksLog, User
 from src.services import queries
 
 from .factories import add_item, add_order, add_stock, add_user
@@ -52,7 +52,7 @@ def _lines(factory):
 
 def _set_order(factory, **values):
     with factory() as db:
-        order = db.get(ShopeeOrder, ORDER)
+        order = db.get(MarketplaceOrder, ORDER)
         for key, value in values.items():
             setattr(order, key, value)
         db.commit()
@@ -171,18 +171,6 @@ def test_cancelled_order_accepts_unassign_only(pg_session_factory, mode):
     assert _bins(pg_session_factory) == {"A-01": 10}
 
 
-def test_duplicate_rows_left_by_v1_are_merged(pg_session_factory, mode):
-    _seed(pg_session_factory, ("A-01", 10))
-    queries.pick_for_order(ORDER, SKU, 2, "op")
-    with pg_session_factory() as db:
-        dup = PickItemEntry(sku=SKU, qty=3, order_sn=ORDER, owner_user="op")
-        dup.allocations.append(PickStockAllocation(sku=SKU, location="A-01", qty=3))
-        db.add(dup)
-        db.commit()
-    queries.unassign_from_order(ORDER, SKU, 4, "op")
-    assert _lines(pg_session_factory) == [(1, 1)] and _bins(pg_session_factory) == {"A-01": 12}
-
-
 # ------------------------------------------------------------------------ strict stock
 def test_strict_stock_is_all_or_nothing(pg_session_factory, mode, monkeypatch):
     monkeypatch.setenv("STOCK_STRICT", "1")
@@ -197,14 +185,6 @@ def test_strict_stock_is_all_or_nothing(pg_session_factory, mode, monkeypatch):
     assert _lines(pg_session_factory) == [(5, 5)]
     with pg_session_factory() as db:
         assert not db.execute(select(StocksLog).filter_by(reason="pick_shortfall")).all()
-
-
-def test_strict_stock_also_covers_v1_picks(pg_session_factory, mode, monkeypatch):
-    _seed(pg_session_factory, ("A-01", 1))
-    monkeypatch.setenv("STOCK_STRICT", "1")
-    with pytest.raises(queries.InsufficientStockError):
-        queries.create_pick_item_entry(SKU, 2, "op")
-    assert _lines(pg_session_factory) == [] and _bins(pg_session_factory) == {"A-01": 1}
 
 
 def test_strict_stock_race_for_the_last_unit(pg_session_factory, mode, monkeypatch):
@@ -249,7 +229,7 @@ def test_pick_waits_for_a_close_in_progress(pg_session_factory, mode):
             errors.append(exc)
 
     with pg_session_factory() as db:
-        db.get(ShopeeOrder, ORDER).done = True
+        db.get(MarketplaceOrder, ORDER).done = True
         db.flush()  # row locked, not committed
         t = threading.Thread(target=pick)
         t.start()
@@ -268,8 +248,8 @@ def test_worker_deletion_locks_orders_first(pg_session_factory, mode):
     queries.pick_for_order(ORDER, SKU, 2, "op")
     with pg_session_factory() as db:
         db.execute(
-            select(ShopeeOrder.order_sn)
-            .where(ShopeeOrder.order_sn == ORDER)
+            select(MarketplaceOrder.order_sn)
+            .where(MarketplaceOrder.order_sn == ORDER)
             .with_for_update(key_share=True)
         )
         t = threading.Thread(target=lambda: queries.delete_user_by_username("op", actor="boss"))
@@ -283,14 +263,3 @@ def test_worker_deletion_locks_orders_first(pg_session_factory, mode):
     assert _bins(pg_session_factory) == {"A-01": 5}
     with pg_session_factory() as db:
         assert db.get(User, "op") is None
-
-
-def test_release_unassigned_picks_leaves_order_picks_alone(pg_session_factory, mode):
-    _seed(pg_session_factory, ("A-01", 10))
-    queries.pick_for_order(ORDER, SKU, 2, "op")
-    queries.create_pick_item_entry(SKU, 3, "op")
-    queries.create_pick_item_entry(SKU, 1, "other")
-    assert queries.count_unassigned_picks() == 2
-    assert queries.release_unassigned_picks("release") == 2
-    assert queries.count_unassigned_picks() == 0
-    assert _lines(pg_session_factory) == [(2, 2)] and _bins(pg_session_factory) == {"A-01": 8}

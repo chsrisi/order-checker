@@ -1,10 +1,10 @@
 """Operator-client contract v2 under ``/v2`` (V2-5, V2_DELTA D1, IMPLEMENTATION_PLAN T6.3).
 
-The v2 surface mirrors the operations the v1 operator client calls, minus registration and
-JWKS (P-11, Q11), plus ``/v2/meta``. Each operation is registered here one by one, **reusing
-the v1 endpoint function and its OpenAPI metadata**, so the two contracts share handlers and
-services (routers stay thin) and cannot drift apart by accident. Picks differ (``order_picks``). Whole routers are not
-re-included because they also hold admin operations.
+Each operation is registered here one by one, **reusing an endpoint function and its OpenAPI
+metadata** from a root router (the console's ``/auth``, ``/items``, ``/meta``) or from a
+``v2_source`` router that is mounted nowhere else since v1 left (T21.1, P-299). Picks have their
+own routers (``order_picks``). Whole routers are not re-included because they also hold admin
+operations.
 
 Every gated operation requires ``X-Client-Version`` (the app's integer ``versionCode``):
 missing or malformed → 400; below the published ``min_supported_version_code`` → 426, so the
@@ -24,14 +24,16 @@ from ...services import client_releases
 
 V2_PREFIX = "/v2"
 
-# (method, v1 path) mirrored at /v2<path>, gated by the client version.
+# (method, source path) mirrored at /v2<path>, gated by the client version.
 MIRRORED_OPERATIONS: list[tuple[str, str]] = [
     ("POST", "/auth/login"),
     ("POST", "/auth/refresh"),
     ("POST", "/auth/logout"),
     ("POST", "/auth/ws-token"),
     ("POST", "/outbound"),
-    ("GET", "/shopee/orders"),
+    ("GET", "/orders"),
+    ("POST", "/orders/acquire"),
+    ("GET", "/shopee/orders"),  # old names (T18.3)
     ("POST", "/shopee/orders/acquire"),
     ("GET", "/items/find"),
     ("POST", "/stocks/update"),
@@ -41,6 +43,7 @@ MIRRORED_OPERATIONS: list[tuple[str, str]] = [
 # mirrored at all, see order_picks.py.
 OPERATOR_ONLY: set[tuple[str, str]] = {
     ("POST", "/outbound"),
+    ("POST", "/orders/acquire"),
     ("POST", "/shopee/orders/acquire"),
 }
 
@@ -80,11 +83,11 @@ def _find_route(app_routes, method: str, path: str) -> APIRoute:
     for route in app_routes:
         if isinstance(route, APIRoute) and route.path == path and method in route.methods:
             return route
-    raise LookupError(f"v1 operation {method} {path} not found; cannot mirror it under /v2")
+    raise LookupError(f"source operation {method} {path} not found; cannot mirror it under /v2")
 
 
 def build_v2_router(app_routes) -> APIRouter:
-    """Build the /v2 router from the v1 routes (each ``route.path`` includes its prefix)."""
+    """Build the /v2 router from the source routes (each ``route.path`` includes its prefix)."""
     router = APIRouter(prefix=V2_PREFIX)
     for operations, gated in ((MIRRORED_OPERATIONS, True), (UNGATED_OPERATIONS, False)):
         for method, path in operations:
@@ -109,12 +112,13 @@ def build_v2_router(app_routes) -> APIRouter:
                 dependencies=dependencies,
                 operation_id=None,
                 name=f"v2_{src.name}",
+                deprecated=src.deprecated,
             )
     return router
 
 
 def include_v2(app: FastAPI, source_routers: list[APIRouter]) -> None:
-    """Mount /v2, built from the v1 routers (FastAPI ≥ 0.139 keeps included routers wrapped,
-    so the source routes are looked up there rather than in ``app.routes``)."""
+    """Mount /v2, built from the source routers (FastAPI ≥ 0.139 keeps included routers
+    wrapped, so the source routes are looked up there rather than in ``app.routes``)."""
     routes = [route for router in source_routers for route in router.routes]
     app.include_router(build_v2_router(routes))

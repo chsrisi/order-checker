@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from .. import config
+from ..domain import order_times
 
 router = APIRouter(tags=["meta"])
 
@@ -21,14 +22,19 @@ class MetaResponse(BaseModel):
     api_version: str = Field(
         deprecated=True,
         description=(
-            "Deprecated: the same value as server_version, kept for compatibility. "
-            "Removed when v1 is sunset."
+            "The same value as server_version, kept as a permanent alias (scanner app 3.0.0 "
+            "requires it). Read server_version."
         ),
     )
     client_contract: ContractRange
     app_env: str
     stock_location_mode: str
     features: dict[str, bool]
+    order_day_cutoff: str = Field(
+        "17:00",
+        description="`ORDER_DAY_CUTOFF` as HH:MM, business time (T19.3): an order ready at or "
+        "after it is worked on the next day (`after_cutoff` on an order).",
+    )
 
 
 @router.get(
@@ -49,8 +55,10 @@ def get_meta() -> MetaResponse:
         ),
         app_env=config.APP_ENV,
         stock_location_mode=config.stock_location_mode(),
+        order_day_cutoff=order_times.ORDER_DAY_CUTOFF.strftime("%H:%M"),
         features={
-            "self_registration": config.ALLOW_REGISTRATION,
+            # Registration left with v1 (T21.1); the key stays, contract v2 only grows.
+            "self_registration": False,
             "pick_stock_restore": True,
             "utc_datetimes": True,
             "strict_stock": config.strict_stock(),

@@ -8,6 +8,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.Json
 
+/** The Home info row's server line: the backend release and its environment. Reads
+ *  `server_version`, not the alias `api_version` (backend 2.0.0, IMPLEMENTATION_PLAN T21.4). */
+fun serverLine(meta: MetaResponse): String = "${meta.serverVersion} · ${meta.appEnv}"
+
 /** `/v2/meta`: contract range and the stock location mode (single/multi bin UX). */
 class MetaRepository(private val api: ApiClient) {
     private val json = Json { ignoreUnknownKeys = true }

@@ -24,7 +24,7 @@ IMPORT_ID = Path(pattern=r"^[0-9a-f]{16}$")
     summary="Upload a warehouse workbook (dry run)",
     description=(
         "Multipart: `file` (`.xlsx`, at most 20 MB), `target` (`items`, `stocks`, `bom`, "
-        "`bom_marketplace`, `shopee_items`, `all`), `mode` (`update` or `seed`). Stores the file "
+        "`bom_marketplace`, `all`), `mode` (`update` or `seed`). Stores the file "
         "for an hour and answers the dry run with `import_id` (T11.6, P-53); `import_id` is null "
         "when the dry run found errors. Nothing is written. 400 `import_bad_file`; 413 "
         "`import_too_large`; 409 `import_busy`. Audited."
@@ -32,7 +32,7 @@ IMPORT_ID = Path(pattern=r"^[0-9a-f]{16}$")
 )
 async def upload_import(
     file: UploadFile = File(...),
-    target: Literal["items", "stocks", "bom", "bom_marketplace", "shopee_items", "all"] = Form(),
+    target: Literal["items", "stocks", "bom", "bom_marketplace", "all"] = Form(),
     mode: Literal["update", "seed"] = Form("update"),
     current_user: User = Depends(_import),
 ):
