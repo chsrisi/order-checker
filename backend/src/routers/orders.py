@@ -1,5 +1,5 @@
-"""Orders of every marketplace: sync and claim. Served only under ``/v2`` (routers/v2), also
-with their old ``/shopee/orders`` names (T18.3) until the old names go (T21.5)."""
+"""Orders of every marketplace: sync and claim. Served only under ``/v2`` (routers/v2). Their old
+``/shopee/orders`` names (T18.3) went in 2.1.0 (T21.5)."""
 
 import logging
 from typing import List
@@ -9,7 +9,6 @@ from ..models import ShopeeAcquireResponse, ShopeeOrderResponse, User
 from ..dependencies import get_current_user
 from ..services import shopee_service
 from ..services.tiktok import sync as tiktok_sync
-from .old_names import old_names
 
 logger = logging.getLogger("backend.routers.orders")
 
@@ -72,6 +71,3 @@ async def acquire_order(
     claimed = await shopee_service.acquire_order(order_sn=order_sn, username=current_user.username)
 
     return {"message": "Order assigned successfully", "order_sn": claimed}
-
-
-old_router = old_names(v2_source, "/orders", "/shopee/orders")

@@ -346,7 +346,9 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
 ### 3.6 Stock & finder
 
 - Tabs **Stock** (live table / cards; search over SKU, name, location or barcode; chips *Zero or
-  less*, *No location*, a location picker; CSV), **Changes** (every stock change, newest first,
+  less*, *No location*, a location picker; CSV; a name is found by its words in any order, and
+  matches the location or chips hide are counted beside the result, *4 more outside the filters ·
+  Show all*, on a phone in the sticky toolbar), **Changes** (every stock change, newest first,
   last 7 days by default, filters; reasons in words with links to the order or task) and
   **To record** (*Belum dicatat*: parts sold in 90 days with no location, with the coverage line;
   CSV).

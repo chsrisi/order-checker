@@ -26,29 +26,18 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ---
 
-> 📌 **Pinned: T21.5, the old v3 order names** (IMPLEMENTATION_PLAN step 21, P-302;
-> V1_CLEANUP_DELTA Q6). Once the console's Devices page shows **every active scanner on 3.0.0
-> (versionCode 11) or later**, say so and T21.5 starts: `routers/old_names.py` and its 10
-> `…/shopee/orders…` routes, `OLD_FRAME_NAMES` (the duplicate `shopee_orders_update` frame) and
-> the `/ws` command `get_shopee_orders` go, in the next backend release.
-
----
-
 ## 1. Release (next)
 
-**Next release: v2.0.0** = steps 19 and 20 (#83: compact console, order times, Dev →
-Marketplaces, the title bar, the overview pages) and step 21, the v1 clean-up (#84, accepted
-2026-12-13). Backend 2.0.0 (migrations `bf4a8c6d0e35`, `c4a7e2f9d1b6`), console 0.4.0, scanner app
-3.1.0 (build 12, published after the server). Window: DEPLOY_RUNBOOK §4 "v2.0.0" (TikTok's
-Redirect URL changes).
+**Next release: v2.1.0** (not scheduled). On `dev`: the History of orders that left and the
+code-rules refactor (#87, scanner app 3.1.1 / build 13), step 22's labels (#92; migration
+`d5e8a1c3f7b2`, additive; `LABEL_PRINT` off until T22.7), and T21.5, the old v3 "shopee" order
+names removed (the one deliberate shrink of contract v2; every scanner runs 3.0.0 or later,
+reported 2026-12-19) with the `API_VERSION` fallback gone; T18.11, a label's courier tracking number claims its order
+(#98). Backend 2.1.0, console 0.5.0. Add a
+DEPLOY_RUNBOOK §4 section when the release is cut.
 
-- [ ] Release branch `release/v2.0.0` → `dev` (its own PR).
-- [ ] Release PR `dev` → `master` (CI green, contract v2 only grew), tagged `v2.0.0` by the
-      maintainer.
-- [ ] Deploy; the runbook's smoke test; TikTok Redirect URL; publish app 3.1.0.
-
-**v1.0.0 = v3 is deployed** and its switch-on finished with stage 6 (scanner app 3.0.0 published;
-reported 2026-12-13, V1_CLEANUP_DELTA round 1). Not every scanner has installed 3.0.0 yet (Q6).
+**v2.0.0 is deployed** and scanner app 3.1.0 is published (reported 2026-12-19). Step 21 (the v1
+clean-up) is closed (archive/V1_CLEANUP_DELTA round 3).
 
 **v0.11.1 is deployed** (after v0.10.0 and v0.11.0 on 2026-12-07; Android 2.6.0 is published,
 the tunnel runs with cloudflared at `.6`). The console map defects that #74 fixes were found
@@ -92,7 +81,6 @@ A look in the console or on the emulator.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T21.5 | waiting | The old v3 names: when every scanner runs 3.0.0 (Q6); pinned at the top. |
 | T18.11 | built, acceptance open | A claim also takes a stored tracking number (backend 2.1.0, app 3.1.1). On a device: claim a TikTok Shop and a Tokopedia regular label; instant / same-day labels still unknown (MQ8). |
 
 ## 3. Acceptance waits
@@ -250,11 +238,35 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 
 ### Console and accounts
 
+- **The console's `/console/*` redirect** (P-300, archive/V1_CLEANUP_DELTA round 3): 301 to the
+  same path without the prefix, kept "for this release" in 2.0.0 (bookmarks, the TikTok Redirect
+  URL hint). Remove from `frontend/admin/nginx.conf.template` once no one lands there.
 - **Disable a worker** keeping their history (Q43).
 - **Translate CSV headers** (LQ7: English for now).
 - **Overview numbers without a source yet** (CONSOLE_ONBOARDING_DELTA Q8): *workers logged in*
   (Admin; the workers list has no session state) and *changes today* (WMS; the Changes tab loads
   its own list). Each needs a small endpoint.
+
+### Console search (low priority)
+
+The word search and the hidden-matches line in Stock & finder cover the everyday misses. Take one
+of these up only when real use shows the need. Case numbers: `docs/CONSOLE_SEARCH_EDGE_CASES.md`.
+
+- **Word search in the Android Finder and the console's item picker** (P1, P2): both use
+  `/items/find`, which still needs the words in order. Opt-in only (an additive parameter):
+  Stockkeeping scans use the same route and take a single result as the item whose stock changes,
+  so they must stay exact. Rank before the 50-row limit (P4).
+- **A hyphenated search read as a barcode** (T13, existing behaviour): `/items/find` looks up
+  `ABC-203` as barcode `203`; if that exists it is returned alone and hides every name match.
+- **Hidden matches in Orders → Ongoing** (§6.2): courier, category and *Hide done* can hide an
+  order the search finds; the same line as in Stock & finder.
+- **Sizes and joined words** (N7, N8, T6): `1kg` / `1 kg`, `1,5` / `1.5`, `chocochip` /
+  `choco chip`. Needs a look at the production item names first.
+- **Typos, spelling variants and units** (N10, N11, T12): `coklat` / `cokelat`, `gr` / `gram`. On
+  names only, never on SKUs, barcodes or codes; not if many names differ by one character.
+- **Word and location in one search** (T4): `tepung 203`. Today: the location filter.
+- **Field chips with counts** (§6.3 C): `Name 9 · SKU 3 · Location 2`, only if searches return too
+  many unrelated matches.
 
 ### Backend, operations and infrastructure
 
@@ -271,4 +283,10 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 - **Console image as non-root** (Semgrep, T14.2): `frontend/admin/Dockerfile` runs nginx's master
   as root (workers drop privileges). An unprivileged image needs a port above 1024 and a compose
   change. Suppressed with a `TODO(ci-hardening)`.
+- **Code-rules architecture changes R4–R9** (`docs/CODE_RULES.md` §3; review of 2026-12-19,
+  R1–R3 done in #87): R4 import query modules directly and retire `queries/__init__.py`'s
+  re-export list (gradual); R5 the five services that raise `HTTPException` use
+  `DomainException`; R6 split `routers/admin.py`; R7 split `import_service.py` into read, check
+  and apply; R8 the server serves the order status groups (console copy drifts); R9 one console
+  test hook (`data-test`). Not planned; a step of its own once the questions are settled.
 - **Dormant hardening switches** (OPERATIONS "Dormant Hardening Switches"; KNOWN_LIMITATIONS #9 password length).

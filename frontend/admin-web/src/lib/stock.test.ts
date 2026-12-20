@@ -43,6 +43,19 @@ describe('stock filter', () => {
     expect(skus({ q: ' sku-c ' })).toEqual(['SKU-C'])
   })
 
+  it('finds a name by its words in any order, all of them needed', () => {
+    const named = stockByItem([
+      { id: 1, sku: 'T1', stock: 1, location: '203', item_name: 'Tepung Segitiga Biru 1kg' },
+      { id: 2, sku: 'T2', stock: 1, location: '204', item_name: 'Tepung Cakra Kembar' },
+    ])
+    const found = (q: string) => filterStock(named, { ...none, q }).map((i) => i.sku)
+    expect(found('biru  tepung')).toEqual(['T1'])
+    expect(found('tepung')).toEqual(['T1', 'T2'])
+    expect(found('tepung merah')).toEqual([])
+    // Only the name is split: words are not mixed between the name, SKU and location.
+    expect(found('cakra 204')).toEqual([])
+  })
+
   it('applies the chips', () => {
     expect(skus({ zero: true })).toEqual(['SKU-C'])
     expect(skus({ noLocation: true })).toEqual(['SKU-A'])

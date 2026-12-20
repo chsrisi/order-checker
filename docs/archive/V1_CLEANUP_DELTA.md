@@ -1,5 +1,8 @@
 # v1 clean-up: decisions
 
+> **Archived 2026-12-19**: step 21 (the v1 clean-up) is closed (round 3 below; IMPLEMENTATION_PLAN
+> archives 2026-12-13 and 2026-12-19). A historical record, not maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md).
+
 Decisions on [V1_CLEANUP_SPEC.md](V1_CLEANUP_SPEC.md), one round per maintainer reply. Later
 rounds win over earlier ones; this file wins over the spec (delta > plan > spec).
 
@@ -50,3 +53,21 @@ because task picks (T9.1) have no order; the table holds task picks too; and the
 
 Consequences: T21.3 is complete as built; V2_PICKING_DELTA R1.4 items 2 and 4 are settled by
 R2.1–R2.3. No open questions.
+
+## Round 3 (2026-12-19): wave C, and the step closed
+
+The maintainer (2026-12-19): v2.0.0 is deployed, app 3.1.0 is published, and every scanner runs
+3.0.0 or later. That is P-302's check (Q6), so T21.5 ran.
+
+| # | Decision | Status |
+|---|---|---|
+| R3.1 | T21.5 removes the old names: `routers/old_names.py` and its routes (`/v2/shopee/orders…` ×5, `/admin/shopee/orders…` ×2, `/admin/history/shopee/orders`), the duplicate `shopee_orders_update` frame and the `/ws` command `get_shopee_orders` (now an unknown command). Backend 2.1.0 | ✅ |
+| R3.2 | The one deliberate shrink of contract v2: `client_v2.json` loses the five `/v2/shopee/orders…` operations and the `shopee_orders_update` frame; nothing else changes (checked key by key) | ✅ |
+| R3.3 | The `API_VERSION` fallback (P-303, "one release") goes in the same release: only `SERVER_VERSION` is read | ✅ |
+| R3.4 | Step 21 is closed: its intro, P-298–P-303 and T21.5 to the plan archive 2026-12-19; this file and the spec to `docs/archive/` | ✅ |
+
+Consequences: the console's types lose the admin old names (console 0.4.1). Still open from
+P-300, moved to `TODO.md` §7: the `/console/*` → `/*` redirect, "for this release" in 2.0.0,
+can go in a later one.
+
+No open questions.

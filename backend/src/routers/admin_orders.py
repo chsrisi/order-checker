@@ -19,10 +19,8 @@ from ..models import (
 )
 from ..services import pick_item_service, shopee_service
 from ..services.tiktok import sync as tiktok_sync
-from .old_names import old_names
 
 orders_router = APIRouter(tags=["admin · orders"])
-# Routes newer than the ``/shopee/`` names: they get no old name (``old_names`` below).
 new_router = APIRouter(tags=["admin · orders"])
 
 OrderSn = Annotated[str, Path(min_length=1, max_length=ORDER_SN_MAX_LENGTH)]
@@ -110,6 +108,3 @@ async def sync_orders(current_user: User = Depends(require_admin)):
 )
 def order_picks(order_sn: OrderSn, current_user: User = Depends(require_admin)):
     return pick_item_service.order_picks(order_sn)
-
-
-old_orders_router = old_names(orders_router, "/orders", "/shopee/orders")

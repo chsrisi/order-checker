@@ -84,6 +84,17 @@ const shown = computed(() =>
   filterStock(stock.items, { q: query.value, zero: zero.value, noLocation: noLocation.value, locations: filterLocations.value }, (l) => labelOf(l, layout.index)),
 )
 
+// Matches of the search that the location filter or the chips hide: the count line says so, or a
+// hidden item would read as "not in stock".
+const unfiltered = computed(() => filterStock(stock.items, { q: query.value, zero: false, noLocation: false, locations: [] }, (l) => labelOf(l, layout.index)))
+const elsewhere = computed(() => (query.value.trim() ? unfiltered.value.length - shown.value.length : 0))
+/** Lifts the filters and keeps the search. */
+function showElsewhere() {
+  zero.value = false
+  noLocation.value = false
+  onFilterLocations([])
+}
+
 // A scanned or typed barcode finds its item through the server (supplier barcodes aren't in the
 // snapshot); only when the text matches nothing locally.
 const barcodeHit = ref<{ sku: string; name: string | null } | null>(null)
@@ -92,7 +103,7 @@ watch(query, (text) => {
   barcodeHit.value = null
   clearTimeout(lookupTimer)
   const q = text.trim()
-  if (q.length < 4 || shown.value.length) return
+  if (q.length < 4 || unfiltered.value.length) return
   lookupTimer = setTimeout(async () => {
     try {
       const found = await api().get<Schemas['WarehouseItemResponse'][]>(withQuery('/items/find', { query: q }))
@@ -262,6 +273,11 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
                 @update:value="onFilterLocations"
               />
               <NButton size="small" @click="exportCsv">{{ t('outbound.export') }}</NButton>
+              <!-- On a phone in the sticky toolbar: the count line can be under the map and the panel. -->
+              <div v-if="mobile && elsewhere" class="elsewhere-row" data-testid="elsewhere">
+                {{ t('stock.elsewhere', { n: elsewhere }) }} ·
+                <NButton text type="primary" data-testid="show-elsewhere" @click="showElsewhere">{{ t('stock.showAll') }}</NButton>
+              </div>
             </div>
             <FinderMap
               v-if="mobile && mapOn && layout.layout && !trayOpen"
@@ -273,7 +289,13 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
               @cluster="selectCluster"
             />
           </div>
-          <NText depth="3">{{ t('stock.count', { shown: shown.length, total: stock.items.length }) }}</NText>
+          <div>
+            <NText depth="3">{{ t('stock.count', { shown: shown.length, total: stock.items.length }) }}</NText>
+            <span v-if="!mobile && elsewhere" data-testid="elsewhere">
+              · {{ t('stock.elsewhere', { n: elsewhere }) }} ·
+              <NButton text type="primary" data-testid="show-elsewhere" @click="showElsewhere">{{ t('stock.showAll') }}</NButton>
+            </span>
+          </div>
           <div v-if="barcodeHit" class="barcode">
             {{ t('stock.barcodeMatch') }}
             <NButton text type="primary" @click="open(barcodeHit.sku, query.trim())">{{ barcodeHit.sku }}</NButton>
@@ -440,6 +462,9 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
   gap: calc(8px * var(--oc-scale, 1));
   align-items: center;
   margin-bottom: calc(8px * var(--oc-scale, 1));
+}
+.elsewhere-row {
+  flex-basis: 100%;
 }
 .barcode {
   margin: calc(6px * var(--oc-scale, 1)) 0;
