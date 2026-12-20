@@ -37,6 +37,20 @@ PYTHONPATH=. uv run python tests/test_client_contract_v2.py --write
 PYTHONPATH=. uv run python tests/test_openapi_exports.py --write
 ```
 
+### Labels
+
+`tests/test_labels.py` covers the label core (T22.1): configuration checks, values and code
+payloads, text fitting, rows, and the three renderers. Golden SVG and ZPL files per shipped
+layout are in `tests/labels_golden/`; after a deliberate layout or renderer change regenerate
+them and **look at the SVGs** before committing:
+
+```bash
+PYTHONPATH=. uv run python tests/test_labels.py --write
+```
+
+`tests/test_label_print.py` covers the print path with `lp` faked. To try printing without a
+printer, run the server with `LABEL_PRINT=dry_run`: each job lands in `LABEL_DRY_RUN_DIR`.
+
 ### PostgreSQL integration layer
 
 - Runs only when `TEST_DATABASE_URL` is set. Otherwise those tests are skipped, so the

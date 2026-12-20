@@ -33,8 +33,14 @@ RUN adduser \
     --uid "${UID}" \
     appuser
 
-# Ensure appuser owns /app and pre-create storage directories for keys and logs
-RUN mkdir -p /app/data/keys /app/data/releases/client /app/data/imports /app/logs /app/temp/logs && chown -R appuser:appuser /app
+# The CUPS client (lp, lpstat) for label printing on the host's CUPS (IMPLEMENTATION_PLAN T22.2,
+# P-310); no CUPS server runs in the image.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends cups-client \
+    && rm -rf /var/lib/apt/lists/*
+
+# Ensure appuser owns /app and pre-create storage directories for keys, logs and dry-run labels
+RUN mkdir -p /app/data/keys /app/data/releases/client /app/data/imports /app/data/labels /app/logs /app/temp/logs && chown -R appuser:appuser /app
 
 
 # Dependencies straight from pyproject.toml with uv: --locked refuses a uv.lock that is out of

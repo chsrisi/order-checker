@@ -43,7 +43,20 @@ from zipfile import BadZipFile
 
 import pandas as pd
 from openpyxl import load_workbook
-from sqlalchemy import Boolean, DateTime, Float, Integer, delete, func, insert, select, tuple_
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    Integer,
+    case,
+    delete,
+    func,
+    String,
+    insert,
+    literal,
+    select,
+    tuple_,
+)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -62,6 +75,7 @@ from ..models import (
 )
 from . import queries
 from .queries.engine import get_db
+from .item_edit_service import EDITABLE_FIELDS
 from .queries.stocks import apply_stock_update, location_policy
 from .redis_service import redis_mgr
 
@@ -940,19 +954,67 @@ def _count_upsert(db: Session, column, keys: list, count: Count) -> None:
 
 
 def _upsert(
-    db: Session, model, rows: list[dict], key: str | list[str], columns: Iterable[str]
+    db: Session,
+    model,
+    rows: list[dict],
+    key: str | list[str],
+    columns: Iterable[str],
+    owned: Iterable[str] = (),
 ) -> None:
+    """Insert or update ``rows``. A column in ``owned`` keeps its value on a row whose
+    ``console_fields`` names it (items edited in the console, T22.4, P-312)."""
     index = [key] if isinstance(key, str) else key
     columns = list(columns)
+    owned = set(owned)
+    table = model.__table__
     for start in range(0, len(rows), 500):
         stmt = pg_insert(model).values(rows[start : start + 500])
         if columns:
-            stmt = stmt.on_conflict_do_update(
-                index_elements=index, set_={c: stmt.excluded[c] for c in columns}
-            )
+            set_ = {
+                c: (
+                    case(
+                        (literal(c, String) == func.any(table.c.console_fields), table.c[c]),
+                        else_=stmt.excluded[c],
+                    )
+                    if c in owned
+                    else stmt.excluded[c]
+                )
+                for c in columns
+            }
+            stmt = stmt.on_conflict_do_update(index_elements=index, set_=set_)
         else:
             stmt = stmt.on_conflict_do_nothing(index_elements=index)
         db.execute(stmt)
+
+
+def _shown(value: Any) -> str:
+    if value is None:
+        return "empty"
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return repr(value) if isinstance(value, str) else str(value)
+
+
+def _report_console_owned(db: Session, rows: list[dict], report: Report) -> None:
+    """Warning ``console_owned_kept``: each value the import would have changed in a field the
+    console owns (T22.4, P-312), as ``SKU field: kept X, workbook Y``."""
+    by_sku = {r["sku"]: r for r in rows}
+    owned = db.execute(
+        select(WarehouseItem).where(
+            WarehouseItem.sku.in_(list(by_sku)), func.cardinality(WarehouseItem.console_fields) > 0
+        )
+    ).scalars()
+    kept: list[str] = []
+    for item in owned:
+        row = by_sku[item.sku]
+        for name in item.console_fields:
+            if name in EDITABLE_FIELDS and name in row and row[name] != getattr(item, name):
+                kept.append(
+                    f"{item.sku} {name}: kept {_shown(getattr(item, name))}, "
+                    f"workbook {_shown(row[name])}"
+                )
+    if kept:
+        report.issue("warning", "console_owned_kept", "items", kept)
 
 
 def _delete(db: Session, stmt) -> int:
@@ -1011,7 +1073,15 @@ def execute(db: Session, parsed: Parsed, mode: str, report: Report, actor: str, 
     if parsed.items is not None:
         keys = [r["sku"] for r in parsed.items]
         _count_upsert(db, WarehouseItem.sku, keys, report.count("items"))
-        _upsert(db, WarehouseItem, parsed.items, "sku", [c for c in ITEM_COLUMNS if c != "sku"])
+        _report_console_owned(db, parsed.items, report)
+        _upsert(
+            db,
+            WarehouseItem,
+            parsed.items,
+            "sku",
+            [c for c in ITEM_COLUMNS if c != "sku"],
+            owned=EDITABLE_FIELDS,
+        )
         db.flush()
 
     # 3. stocks, through the stock engine

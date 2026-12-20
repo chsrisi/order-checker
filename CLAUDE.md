@@ -122,7 +122,7 @@ T21.5 (the old "shopee" order names) is left, pinned at the top of TODO.md. New 
   `docs/archive/IMPLEMENTATION_PLAN_ARCHIVE_<YYYY-MM-DD>.md` (today's file: create it with a
   banner, a row in `docs/archive/README.md` and in the plan's §4, or append to it); when a
   step's last task leaves, its intro and P-* defaults go too (plan §1.4). Ids are never reused:
-  an old "T6.14" or "P-56" is found in the archives. Next step 24, next default P-330 (step 22 is on `feat/labels`, step 23 camera scanning).
+  an old "T6.14" or "P-56" is found in the archives. Next step 24, next default P-330.
 
 ### Planning flow for a milestone
 
