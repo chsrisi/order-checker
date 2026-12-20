@@ -291,4 +291,10 @@ of these up only when real use shows the need. Case numbers: `docs/CONSOLE_SEARC
 - **Console image as non-root** (Semgrep, T14.2): `frontend/admin/Dockerfile` runs nginx's master
   as root (workers drop privileges). An unprivileged image needs a port above 1024 and a compose
   change. Suppressed with a `TODO(ci-hardening)`.
+- **Code-rules architecture changes R4–R9** (`docs/CODE_RULES.md` §3; review of 2026-12-19,
+  R1–R3 done in #87): R4 import query modules directly and retire `queries/__init__.py`'s
+  re-export list (gradual); R5 the five services that raise `HTTPException` use
+  `DomainException`; R6 split `routers/admin.py`; R7 split `import_service.py` into read, check
+  and apply; R8 the server serves the order status groups (console copy drifts); R9 one console
+  test hook (`data-test`). Not planned; a step of its own once the questions are settled.
 - **Dormant hardening switches** (OPERATIONS "Dormant Hardening Switches"; KNOWN_LIMITATIONS #9 password length).
