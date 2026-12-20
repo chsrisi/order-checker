@@ -98,7 +98,6 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T17.6 | doing | Console Finder tray docs (UX.md §3.6). | The maintainer's UX acceptance at both widths (best after the v1.0.0 deploy: v0.11.1 fixed the `/v2` proxy, v1.0.0 carries #74's map and layout fixes found on it); then archive the spec and delta. The TODO §5 item and the backlog row were removed on 2026-12-12 (built, only the acceptance waits). |
 | T18.7 | built, acceptance open | Import: the `MarketPlace` column and the new row-numbered checks (2026-12-12). | The maintainer's dry run of the real workbook on the server. |
 | T18.11 | blocked | — | MQ8: a real Tokopedia label, on device day 3. |
-| T21.5 | waiting | — | Wave C: the old v3 names; starts when every scanner runs 3.0.0+ (delta Q6). |
 | T22.2 | built, acceptance open | `services/label_print.py` (`LABEL_PRINT` off / dry_run / cups, `lp` and `lpstat` on the host's CUPS, job id, `labels.print` log line), `cups-client` in the image, compose `extra_hosts`, `.env.example`; OPERATIONS "Label printers", DEPLOY_RUNBOOK draft, TESTING. | The maintainer's read of the setup notes; the host setup itself with T22.7. |
 | T22.3 | built, acceptance open | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
 | T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
@@ -220,64 +219,6 @@ Planning defaults:
 Dependencies: T22.1 → T22.2, T22.1 → T22.3 → T22.5; T22.4 → T22.6 (after T22.5); T22.7 last
 (on device day 3).
 
-### Step 21: v1 clean-up
-
-[V1_CLEANUP_SPEC.md](V1_CLEANUP_SPEC.md) and [V1_CLEANUP_DELTA.md](V1_CLEANUP_DELTA.md) round 1,
-checked against `dev` at `9a59472` (v1.0.0 deployed, stage 6 done). Removes what v1 left: the v1
-operator API and its Flutter client, the Flutter admin (the console moves to `/`), the v1 shape of
-the picks table, and the versioning leftovers; the old v3 names wait for every scanner to run
-3.0.0 (T21.5). T21.1–T21.4 land on `chore/v1-cleanup` and go to `dev` as one PR and one release,
-each task on the maintainer's go-ahead; T21.5 follows in a later release.
-
-Planning defaults:
-
-- **P-298** Versions (spec F7, delta): backend **2.0.0** (routes removed), scanner app **3.1.0** /
-  versionCode 12 (T21.4). The console stays **0.4.0**: already raised for steps 19–20 and
-  unreleased, and step 21 ships in the same release (the bump rule; corrected 2026-12-13, was
-  0.5.0).
-- **P-299** What stays at the root (Q3): `/auth/admin`, `/auth/refresh`, `/auth/logout`,
-  `/auth/ws-token`, `/meta`, `/items/find`, `/outbound/close`, `/shopee/reset-cache-state`, `/ws`.
-  `/ws` accepts console accounts only (permission `console`); anyone else's ticket is refused at
-  the handshake like an invalid one. Everything else at the root that only v1 used goes (spec F2),
-  JWKS included (Q9).
-- **P-300** The console at `/` (Q4, Q5): Vite `base` `/`, nginx serves the console's `index.html`
-  for every non-API path; `/console` and `/console/*` answer 301 to the same path without the
-  prefix for this release (bookmarks, the TikTok Redirect URL hint), removed in a later one. The
-  image keeps nginx and the console; the Flutter build stage goes. *Classic admin* leaves the
-  account menu.
-- **P-301 (revised 2026-12-13, built):** `order_sn NOT NULL` can't hold: task picks (T9.1,
-  after R1.4) have no order. Instead CHECK exactly one of `order_sn` / `task_line_id` and a
-  partial unique index on `(order_sn, sku)`. **No renames** (V1_CLEANUP_DELTA round 2): the
-  table holds task picks too, and the scanner app 3.0.0 reads `pick_item_entries_update` on
-  `/v2/ws` (contract v2). The renames in the planned text below are void.
-- **P-301** (as planned) Picking migration (Q7, Q10, V2_PICKING_DELTA R1.4): rename `pick_item_entries` →
-  `order_picks`; `order_sn` NOT NULL (the migration fails, changing nothing, if any row has NULL:
-  Q7 counted 0); rows with the same `(order_sn, sku)` merge into the oldest (quantities added,
-  stock allocations moved to it) only when owner and task line agree, otherwise the migration
-  stops and names them; then unique `(order_sn, sku)`. Downgrade restores the name and drops the
-  constraints (merged rows stay merged). The frame becomes `order_picks_update`.
-- **P-302** T21.5 starts when the console's Devices page shows every active scanner on
-  versionCode 11 or later (delta Q6); until then the old names keep answering.
-- **P-303** `api_version` stays in `/meta` and `/v2/meta` as an alias of `server_version` (Q8),
-  documented as permanent; `config.API_VERSION` goes and the dev override's environment name
-  becomes `SERVER_VERSION` (`API_VERSION` still read, with a warning, for one release).
-
-T21.1–T21.4 are done and accepted (2026-12-13), archived in
-[IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md).
-The step's intro, defaults, spec and delta stay until T21.5 is done.
-
-**T21.5 Wave C: the old v3 names** (waiting: P-302)
-- Goal: the old names gone.
-- Refs: T18.3, P-283, P-302, delta Q6.
-- Change: `routers/old_names.py` and its 10 routes, `OLD_FRAME_NAMES`, the `/ws` command
-  `get_shopee_orders`; `client_v2.json` loses the old paths (the one allowed shrink of contract
-  v2, recorded in the delta). Backend 2.1.0 or with the release it lands in.
-- Tests: the old paths answer 404; no `shopee_orders_update` frame is sent.
-- Accept: definition of done; P-302's check by the maintainer.
-
-Dependencies: T21.1 → T21.2 → T21.3 (the Flutter admin reads the old frame); T21.4 independent;
-T21.5 after P-302.
-
 ### Step 18: Tokopedia and TikTok Shop orders (open part)
 
 Planned 2026-12-11 (MARKETPLACE_DELTA rounds 1–10, findings F1–F40); T18.1–T18.6, T18.8–T18.10
@@ -323,4 +264,4 @@ Their full task text is in the 2026-12-12 archive; what is left is in §2.
 |---|---|
 | [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-12.md) | The whole plan as it stood on 2026-12-12: working agreement of the time, planning decisions P-1–P-286, steps 0–18, finding and v2 decision coverage, the full tracker. Rows still open that day are marked *continued* and carried here. |
 | [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md) | Steps 19 (compact console and order fixes: T19.3, T19.5–T19.7) and 20 (overview pages and a new Dashboard: T20.1–T20.4), accepted 2026-12-13, with P-287–P-297 and their tracker rows. T19.1, T19.2, T19.4 are in the 2026-12-12 archive. |
-| [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | Step 22 tasks as they are accepted: T22.1 (label core), T22.5 (Labels page), T22.6 (item editing). |
+| [archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](archive/IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | Step 21 (the v1 clean-up) closed: its intro, planning defaults P-298–P-303 and T21.5 (the old v3 names, removed in 2.1.0) with its tracker row; T21.1–T21.4 are in the 2026-12-13 archive. Step 22 tasks as they are accepted: T22.1 (label core), T22.5 (Labels page), T22.6 (item editing). |

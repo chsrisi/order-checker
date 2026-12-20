@@ -24,7 +24,6 @@ def _routes():
             auth.v2_source,
             outbound.v2_source,
             orders.v2_source,
-            orders.old_router,
             items.router,
             stocks.v2_source,
             meta.router,

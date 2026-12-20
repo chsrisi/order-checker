@@ -1056,15 +1056,15 @@ so every event reaches v1 and v2 devices and both admins alike.
 | Command | Reply |
 |---|---|
 | `get_items` | `outbound_update` (open scans: own; admins all) |
-| `get_orders` (old name `get_shopee_orders`) | `orders_update` (active orders: claimed by caller; admins all), then `pick_item_entries_update` (own; admins all) |
+| `get_orders` | `orders_update` (active orders: claimed by caller; admins all), then `pick_item_entries_update` (own; admins all) |
 | `get_stocks` | `stocks_update` (all bins with item name; same for everyone) |
 | `get_users` | `users_update` (admins) or error `Forbidden` |
 
-**Old names (T18.3).** `/shopee/orders…`, `/v2/shopee/orders…`, `/admin/shopee/orders…` and
-`/admin/history/shopee/orders` answer exactly as the same path without `shopee`
-(`routers/old_names.py`; marked deprecated in OpenAPI). Every order frame is sent twice, as
-`orders_update` and as `shopee_orders_update`; an app ignores the name it doesn't know. The old
-names go with the v1 clean-up after v3.
+**Old names (T18.3), removed in 2.1.0 (T21.5).** `/v2/shopee/orders…`, `/admin/shopee/orders…`,
+`/admin/history/shopee/orders`, the command `get_shopee_orders` (now an unknown command: an
+`error` frame) and the second copy of every order frame as `shopee_orders_update` are gone
+(`tests/test_old_names_gone.py`). The one deliberate shrink of contract v2 (V1_CLEANUP_DELTA
+round 3).
 
 **Server pushes (after commit):**
 
@@ -1154,7 +1154,7 @@ answers 404; `tests/test_ws_console.py` guards `/ws` (frames carry `data` as a l
 a bad ticket, a revoked session or an operator's ticket → HTTP 403 before accept).
 
 **Contract v1** (the Flutter operator client, frozen from v0.4 to 1.x) was served at the root
-beside v2 from v0.6.0 and removed in 2.0.0 with the client (`V1_CLEANUP_DELTA.md`): `/auth/login`,
+beside v2 from v0.6.0 and removed in 2.0.0 with the client (`archive/V1_CLEANUP_DELTA.md`): `/auth/login`,
 `/auth/register`, `/.well-known/jwks.json`, `/orders` and `/shopee/orders` (+ `/acquire`),
 `/outbound` (list and create), `/stocks` (list, `/update`), `/pick-items` (pool, assign, unassign,
 delete), the WS command `get_shopee_orders` on `/ws` for operators. Its full inventory is in the

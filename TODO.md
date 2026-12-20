@@ -26,29 +26,17 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ---
 
-> 📌 **Pinned: T21.5, the old v3 order names** (IMPLEMENTATION_PLAN step 21, P-302;
-> V1_CLEANUP_DELTA Q6). Once the console's Devices page shows **every active scanner on 3.0.0
-> (versionCode 11) or later**, say so and T21.5 starts: `routers/old_names.py` and its 10
-> `…/shopee/orders…` routes, `OLD_FRAME_NAMES` (the duplicate `shopee_orders_update` frame) and
-> the `/ws` command `get_shopee_orders` go, in the next backend release.
-
----
-
 ## 1. Release (next)
 
-**Next release: v2.0.0** = steps 19 and 20 (#83: compact console, order times, Dev →
-Marketplaces, the title bar, the overview pages) and step 21, the v1 clean-up (#84, accepted
-2026-12-13). Backend 2.0.0 (migrations `bf4a8c6d0e35`, `c4a7e2f9d1b6`), console 0.4.0, scanner app
-3.1.0 (build 12, published after the server). Window: DEPLOY_RUNBOOK §4 "v2.0.0" (TikTok's
-Redirect URL changes).
+**Next release: v2.1.0** (not scheduled). On `dev`: the History of orders that left and the
+code-rules refactor (#87, scanner app 3.1.1 / build 13), step 22's labels (#92; migration
+`d5e8a1c3f7b2`, additive; `LABEL_PRINT` off until T22.7), and T21.5, the old v3 "shopee" order
+names removed (the one deliberate shrink of contract v2; every scanner runs 3.0.0 or later,
+reported 2026-12-19) with the `API_VERSION` fallback gone. Backend 2.1.0, console 0.5.0. Add a
+DEPLOY_RUNBOOK §4 section when the release is cut.
 
-- [ ] Release branch `release/v2.0.0` → `dev` (its own PR).
-- [ ] Release PR `dev` → `master` (CI green, contract v2 only grew), tagged `v2.0.0` by the
-      maintainer.
-- [ ] Deploy; the runbook's smoke test; TikTok Redirect URL; publish app 3.1.0.
-
-**v1.0.0 = v3 is deployed** and its switch-on finished with stage 6 (scanner app 3.0.0 published;
-reported 2026-12-13, V1_CLEANUP_DELTA round 1). Not every scanner has installed 3.0.0 yet (Q6).
+**v2.0.0 is deployed** and scanner app 3.1.0 is published (reported 2026-12-19). Step 21 (the v1
+clean-up) is closed (archive/V1_CLEANUP_DELTA round 3).
 
 **v0.11.1 is deployed** (after v0.10.0 and v0.11.0 on 2026-12-07; Android 2.6.0 is published,
 the tunnel runs with cloudflared at `.6`). The console map defects that #74 fixes were found
@@ -92,7 +80,6 @@ A look in the console or on the emulator.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T21.5 | waiting | The old v3 names: when every scanner runs 3.0.0 (Q6); pinned at the top. |
 | T18.11 | blocked | MQ8: a real Tokopedia label, on device day 3. |
 
 ## 3. Acceptance waits
@@ -249,6 +236,9 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 
 ### Console and accounts
 
+- **The console's `/console/*` redirect** (P-300, archive/V1_CLEANUP_DELTA round 3): 301 to the
+  same path without the prefix, kept "for this release" in 2.0.0 (bookmarks, the TikTok Redirect
+  URL hint). Remove from `frontend/admin/nginx.conf.template` once no one lands there.
 - **Disable a worker** keeping their history (Q43).
 - **Translate CSV headers** (LQ7: English for now).
 - **Overview numbers without a source yet** (CONSOLE_ONBOARDING_DELTA Q8): *workers logged in*
