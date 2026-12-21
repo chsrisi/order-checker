@@ -28,7 +28,7 @@ from .exceptions import (
 from .logging_config import configure_logging
 from .routers.internal import auth as internal_auth
 from .services.redis_service import redis_mgr
-from .settings_guard import enforce_startup_rules
+from .settings_guard import enforce_internal_startup_rules
 
 load_dotenv(find_dotenv())
 configure_logging()
@@ -38,7 +38,7 @@ logger = logging.getLogger("backend.internal")
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     logger.info("internal_app_starting", extra={"event": "internal.start"})
-    enforce_startup_rules()
+    enforce_internal_startup_rules()
     yield
     await redis_mgr.close()
     logger.info("internal_app_stopped", extra={"event": "internal.stop"})

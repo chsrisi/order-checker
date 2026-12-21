@@ -136,7 +136,10 @@ async def _check_not_locked(address: str) -> None:
     try:
         locked = await redis_mgr.exists(_lock_key(address))
     except Exception as exc:
-        logger.warning("service_auth_redis_down", extra={"event": "service_auth.unavailable"})
+        logger.warning(
+            "service_auth_redis_down",
+            extra={"event": "service_auth.unavailable", "error": type(exc).__name__},
+        )
         raise _unavailable() from exc
     if locked:
         raise CodedHTTPException(

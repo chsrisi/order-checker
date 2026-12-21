@@ -877,6 +877,33 @@ order-checker with a one-time code, and routers checks such sessions every minut
 backend calls order-checker's **internal app** with a service key. No order-checker token ever
 reaches routers.
 
+### The internal container and the shared network
+
+`oc-internal` (`compose.sister.yaml`) runs the internal app (`src/internal_app.py`, port 8001)
+from the server's image: only the redeem and introspect endpoints and `/healthz`, no background
+task, no signing keys, no admin password. It is on two networks: this project's default (to
+reach PostgreSQL and Redis) and `sister-internal` (shared with routers' backend). It publishes
+no port and is not on the tunnel. The main `server` is **not** on `sister-internal`, so routers
+reaches nothing else of order-checker. Routers' base URL is `http://oc-internal:8001`.
+
+```bash
+# Once per server, before the first deploy with the override (both projects declare it
+# external: neither creates nor removes it)
+docker network create --internal sister-internal
+
+# Deploy (production, tunnel, sister services)
+docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml \
+    -f compose.sister.yaml up -d --build
+```
+
+- `--internal`: the network has no route out; the containers keep their other networks.
+- `ROUTERS_CONSOLE_URL` in `.env` (`https://…` of routers' console) turns on "Open routers" in
+  the console; unset, the console doesn't offer it.
+- Health: `docker compose ps` shows `oc-internal` healthy (its healthcheck calls `/healthz`).
+  Its logs go to stdout only (`docker compose logs oc-internal`).
+- Without the override nothing changes: no `oc-internal`, routers' handoff answers 503 and
+  routers uses its own login.
+
 ### Service keys
 
 A key is `ocs_<id>.<secret>`. Only its hash is stored (`auth.service_keys`), so a lost key can't

@@ -249,7 +249,7 @@ def test_the_internal_app_builds_no_singletons_and_no_background_task():
         "import src.internal_app as m\n"
         "bad = [k for k in sys.modules if k.startswith('src.services.managers') or k == 'src.main']\n"
         "assert not bad, bad\n"
-        "m.enforce_startup_rules = lambda: None\n"
+        "m.enforce_internal_startup_rules = lambda: None\n"
         "async def run():\n"
         "    before = asyncio.all_tasks()\n"
         "    async with m.lifespan(m.app):\n"
@@ -262,3 +262,26 @@ def test_the_internal_app_builds_no_singletons_and_no_background_task():
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip().endswith("ok")
+
+
+def test_the_internal_guard_skips_only_the_admin_password():
+    from dataclasses import replace
+
+    from src.settings_guard import GuardInputs, collect_violations
+
+    prod = GuardInputs(
+        app_env="production",
+        admin_password=None,
+        cors_origins=None,
+        cors_origin_regex=None,
+        mock_order_bypass=False,
+        database_url="sqlite:///x.db",
+        redis_url="redis://redis:6379/0",
+        retention_days=30,
+    )
+    main = collect_violations(prod)
+    internal = collect_violations(replace(prod, check_admin_password=False))
+    assert any("ADMIN_PASSWORD" in p for p in main)
+    assert not any("ADMIN_PASSWORD" in p for p in internal)
+    assert any("DATABASE_URL" in p for p in internal)
+    assert any("REDIS_URL" in p for p in internal)
