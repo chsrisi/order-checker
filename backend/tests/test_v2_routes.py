@@ -83,6 +83,8 @@ CONSOLE_ROOT = [
     ("POST", "/auth/refresh"),
     ("POST", "/auth/logout"),
     ("POST", "/auth/ws-token"),
+    ("GET", "/auth/handoff"),
+    ("POST", "/auth/handoff"),
     ("GET", "/meta"),
     ("GET", "/items/find"),
     ("POST", "/outbound/close"),

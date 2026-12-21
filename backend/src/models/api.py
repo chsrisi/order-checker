@@ -1048,6 +1048,21 @@ class WebSocketTicketResponse(BaseModel):
     expires_in: int = Field(description="Ticket lifetime in seconds.", examples=[30])
 
 
+class HandoffAvailability(BaseModel):
+    available: bool = Field(
+        description="True when this account may open routers and routers is configured."
+    )
+
+
+class HandoffResponse(BaseModel):
+    code: str = Field(description="One-time code for routers; single use.")
+    expires_in: int = Field(description="Code lifetime in seconds.", examples=[60])
+    url: str = Field(
+        description="Routers' sign-in page; open it with `#code=<code>` appended.",
+        examples=["https://routers.example/sso"],
+    )
+
+
 class TemporaryTokenResponse(BaseModel):
     token: str = Field(description="Short-lived token for a protected follow-up operation.")
     expires_in: int = Field(description="Token lifetime in seconds.", examples=[120])

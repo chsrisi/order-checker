@@ -43,6 +43,7 @@ from .users import (
     delete_outdated_refresh_tokens,
     create_session,
     get_user_for_session,
+    session_user,
     revoke_session,
     revoke_user_sessions,
 )
@@ -168,6 +169,7 @@ __all__ = [
     "set_user_language",
     "create_session",
     "get_user_for_session",
+    "session_user",
     "revoke_session",
     "revoke_user_sessions",
     "delete_outdated_refresh_tokens",

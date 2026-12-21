@@ -4,15 +4,17 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..exceptions import CodedHTTPException
 from ..models import (
+    HandoffAvailability,
+    HandoffResponse,
     MessageResponse,
     RefreshTokenRequest,
     Token,
     UserAuth,
     WebSocketTicketResponse,
 )
-from ..services import auth_service
+from ..services import auth_service, handoff_service
 from ..permissions import Perm
-from ..services.auth_service import Principal, get_current_principal
+from ..services.auth_service import Principal, get_current_principal, get_current_user
 from ..services.managers import ticket_mgr
 
 logger = logging.getLogger("backend.routers.auth")
@@ -99,6 +101,39 @@ async def create_ws_token(
             code="ws_ticket_unavailable",
         ) from exc
     return {"token": ticket, "expires_in": ttl}
+
+
+@router.get(
+    "/handoff",
+    response_model=HandoffAvailability,
+    summary="Can this account open routers?",
+    description=(
+        'Whether the console offers "Open routers": the account has a routers permission '
+        "and routers' console URL is configured (T24.2)."
+    ),
+    responses={401: {"description": "Invalid bearer token"}},
+)
+def handoff_available(user=Depends(get_current_user)):
+    return {"available": handoff_service.available(user)}
+
+
+@router.post(
+    "/handoff",
+    response_model=HandoffResponse,
+    summary="Get a one-time code for routers",
+    description=(
+        "Returns a single-use code (60 s) bound to this session, for routers' sign-in page. "
+        "Routers redeems it through order-checker's internal app (T24.2, UNIFIED_LOGIN_SPEC §5)."
+    ),
+    responses={
+        401: {"description": "Invalid bearer token"},
+        403: {"description": "The account has no routers permission"},
+        429: {"description": "More than 5 codes in a minute"},
+        503: {"description": "Routers not configured, or Redis unavailable"},
+    },
+)
+async def create_handoff(principal: Principal = Depends(get_current_principal)):
+    return await handoff_service.issue(principal.user, principal.sid)
 
 
 @router.post(

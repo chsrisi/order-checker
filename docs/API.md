@@ -34,6 +34,8 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | POST | `/auth/refresh` | Public | Rotate refresh token pair |
 | POST | `/auth/logout` | Public | End the refresh token's session (its tokens stop working at once, its sockets close) |
 | POST | `/auth/ws-token` | User | Create 30-second one-use WS ticket |
+| GET | `/auth/handoff` | User | `{available}`: the account has a routers permission (`routers.admin`/`routers.view`) and `ROUTERS_CONSOLE_URL` is set; the console shows "Open routers" only then (T24.2) |
+| POST | `/auth/handoff` | User | A one-time code for routers' console: `{code, expires_in: 60, url}`; open `url` + `#code=<code>`. Single use, bound to this session and to `ROUTERS_AUDIENCE`. 403 `routers_not_allowed`; 429 `handoff_rate_limited` (more than 5 a minute); 503 `handoff_unavailable` (routers not configured, or Redis down). Routers redeems it through the internal API (below) |
 | GET | `/meta` | Public | `{server_version, api_version, client_contract: {min, max}, app_env, stock_location_mode, features}`. `server_version` is the backend release (SemVer); the contract version is `client_contract`, not a SemVer. `api_version` is an alias of `server_version`, kept because the app 3.0.0 requires it; `client_contract` is `{min: 2, max: 2}` since 2.0.0 (`{1, 2}` from v0.6.0). `features.self_registration` is always `false` since 2.0.0. No secrets or hostnames. New clients read it to negotiate the contract and adapt the stock UX. `features.worker_language` (T10.7): the server has the `lang` claim and `PUT /v2/me/language` |
 | GET/DELETE | `/admin/users` | Admin | List (`{username, scope, language}`)/delete client users. Delete restores the stock of the user's pick entries, deletes its scans and tokens, releases its orders and closes its WebSocket sessions |
 | POST | `/admin/users` | Admin | Create a client-scope operator `{username, password}`; 409 if the username exists |
@@ -315,8 +317,8 @@ Domain errors have one stable envelope:
 
 ### Error codes
 
-On `/v2/…`, `/admin/…`, the internal API `/internal/…` (step 24) and the console login
-`POST /auth/admin`, an error the operator or admin
+On `/v2/…`, `/admin/…`, the internal API `/internal/…` (step 24), the console login
+`POST /auth/admin` and `/auth/handoff`, an error the operator or admin
 can see also carries a stable `code`, and `params` for the values its message names
 (T10.3, V2_LOCALIZATION_DELTA LQ4, P-38). The apps show their own text for a code they know
 and fall back to `detail`, which stays English and unchanged. The console's other root routes
@@ -339,6 +341,10 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `too_many_attempts` | 429 | | Too many failed logins, or failed service-key attempts from one address (`Retry-After`) |
 | `invalid_service_key` | 401 | | Internal API: the service key is missing, malformed, unknown, revoked or lacks the scope (one answer for all, T24.1) |
 | `service_auth_unavailable` | 503 | | Internal API: Redis is down, so service keys are refused (fails closed, T24.1) |
+| `routers_not_allowed` | 403 | | `POST /auth/handoff`: the account has no routers permission (T24.2) |
+| `handoff_rate_limited` | 429 | | `POST /auth/handoff`: more than 5 codes a minute (`Retry-After`) |
+| `handoff_unavailable` | 503 | | `POST /auth/handoff`: routers isn't configured, or Redis is down |
+| `invalid_code` | 400 | | Internal API redeem: the code is unknown, used, expired, for another audience, or its session or permission has gone (one answer for all, T24.3) |
 | `account_not_allowed` | 403 | | The account may not use this operation |
 | `admin_cannot_work_orders` | 403 | | Admin accounts cannot claim, pick or ship orders |
 | `ws_ticket_unavailable` | 503 | | Live-update ticket service down |

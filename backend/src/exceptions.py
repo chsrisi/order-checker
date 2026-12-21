@@ -28,8 +28,9 @@ def error_code(exc: BaseException) -> tuple[Optional[str], Optional[dict[str, An
     return getattr(exc, "code", None), getattr(exc, "params", None)
 
 
-# The console's login at the root carries codes; its other root routes answer as they always did.
-CODED_ROOT_PATHS = {"/auth/admin"}
+# The console's login and the routers handoff at the root carry codes; the console's other root
+# routes answer as they always did.
+CODED_ROOT_PATHS = {"/auth/admin", "/auth/handoff"}
 
 
 def coded_paths(path: str) -> bool:

@@ -195,6 +195,8 @@ from .api import (  # noqa: F401
     V2TaskListResponse,
     WarehouseItemResponse,
     WebSocketTicketResponse,
+    HandoffAvailability,
+    HandoffResponse,
 )
 from .shopee_wire import (  # noqa: F401
     ILImageInfo,
@@ -388,6 +390,8 @@ __all__ = [
     "V2TaskListResponse",
     "WarehouseItemResponse",
     "WebSocketTicketResponse",
+    "HandoffAvailability",
+    "HandoffResponse",
     "ILImageInfo",
     "MTNFailList",
     "MTNSuccessList",

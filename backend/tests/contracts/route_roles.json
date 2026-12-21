@@ -227,6 +227,12 @@
     "admin": true,
     "dev": true
   },
+  "GET /auth/handoff": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
+  },
   "GET /items/find": {
     "login": true,
     "client": true,
@@ -502,6 +508,12 @@
     "client": false,
     "admin": false,
     "dev": false
+  },
+  "POST /auth/handoff": {
+    "login": true,
+    "client": true,
+    "admin": true,
+    "dev": true
   },
   "POST /auth/logout": {
     "login": false,

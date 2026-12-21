@@ -104,7 +104,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
 | T22.7 | todo | — | Printer and floor acceptance on device day 3 (item stock measured, D26); close-out. |
 | T24.1 | built, acceptance open | `Perm.ROUTERS_ADMIN` (admin, dev) and `ROUTERS_VIEW` (no role), `permissions.routers_role`; `auth.service_keys` (migration `e7b3c9d1a5f8`), `queries/service_keys.py`, `services/service_key_service.py` (`require_service_scope`, one 401 for every refusal, per-address lockout, fails closed), `scripts.create_service_key` (create, list, revoke; audited); `/internal/` paths carry error codes. Unit and PostgreSQL tests. | Used by T24.3; the maintainer creates routers' key at T24.6. |
-| T24.2 | todo | — | Handoff (`/auth/handoff`). |
+| T24.2 | built, acceptance open | `GET`/`POST /auth/handoff` in `routers/auth.py`, `services/handoff_service.py` (code stored under its SHA-256 for 60 s, per-user rate, `ROUTERS_CONSOLE_URL` must be http(s)), coded root path; `CONSOLE_ROOT` and `route_roles.json` grown; API.md, SYSTEM_REFERENCE §4.4 and §10, `.env.example`. | Used by T24.3 and T24.5. |
 | T24.3 | todo | — | Internal app: redeem and introspect. |
 | T24.4 | todo | — | `oc-internal` and `compose.sister.yaml`. |
 | T24.5 | todo | — | Console "Open routers". |

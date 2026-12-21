@@ -267,6 +267,23 @@ def get_user_for_session(username: str, sid: str, client_version: int | None = N
         return user
 
 
+def session_user(username: str, sid: str) -> User | None:
+    """The user, if ``sid`` is one of its live, unexpired sessions; **read only** (T24.3,
+    P-337). For the sister services' introspection, which must not count as activity: unlike
+    ``get_user_for_session`` it never writes ``last_seen_at`` or a device version."""
+    with get_db() as db:
+        return db.execute(
+            select(User)
+            .join(AuthSession, AuthSession.username == User.username)
+            .where(
+                User.username == username,
+                AuthSession.id == sid,
+                AuthSession.revoked_at.is_(None),
+                AuthSession.expires_at > datetime.now(UTC),
+            )
+        ).scalar_one_or_none()
+
+
 def revoke_session(sid: str) -> None:
     """End one session (logout): mark it revoked and delete its refresh tokens."""
     with get_db() as db:

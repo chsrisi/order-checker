@@ -373,6 +373,9 @@ previous release tag.
 | `device_cmd_last:<device>` | how the last command ended (JSON) | 3600 s | acks, cancels |
 | `device_enroll:<code>`, `device_enroll_admin:<admin>`, `device_enroll_rate:<ip>` | an enrollment code (admin, time), the admin's live code, attempts | 600 s; 600 s; 60 s | `POST /admin/devices/enrollment-code`, `/v2/device/enroll` (T8.3) |
 | `svc_auth_fail:<address>`, `svc_auth_lock:<address>` | failed service-key attempts from one source address; the lock | 60 s; `SERVICE_AUTH_LOCK_SECONDS` (300) | the internal app's service-key check (T24.1) |
+| `sso_code:<sha256 of the code>` | JSON `{username, sid, aud, issued_at}` (the code itself is never stored) | `HANDOFF_CODE_TTL_SECONDS` (60) | `POST /auth/handoff` (T24.2); taken with `GETDEL` by the internal redeem |
+| `handoff_rate:<username>` | codes asked this minute (more than 5 → 429) | 60 s | `POST /auth/handoff` |
+| `svc_redeem_fail:<key id>` | failed redeems of one service key (30 → 429) | 60 s | the internal redeem (T24.3) |
 
 Redis needs ≥ 6.2 (`GETDEL`). Compose ships `redis:8.8-alpine`.
 
@@ -1179,7 +1182,8 @@ user deletion/reset uses code 1008. A failed send drops that socket.
 ## 10. Root routes (the console) and the removed contract v1
 
 Since 2.0.0 (T21.1, P-299) the root serves only what the console calls: `/auth/admin`,
-`/auth/refresh`, `/auth/logout`, `/auth/ws-token`, `/meta`, `/items/find`, `/outbound/close`,
+`/auth/refresh`, `/auth/logout`, `/auth/ws-token`, `/auth/handoff` (GET and POST, T24.2: the
+routers login handoff, `services/handoff_service.py`), `/meta`, `/items/find`, `/outbound/close`,
 `/shopee/reset-cache-state`, `/ws` and `/admin/*`. They change with the console (same image,
 same release). `tests/test_v2_routes.py` pins the list and checks that every removed root route
 answers 404; `tests/test_ws_console.py` guards `/ws` (frames carry `data` as a list of objects;
