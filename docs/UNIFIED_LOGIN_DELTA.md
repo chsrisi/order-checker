@@ -44,3 +44,28 @@ The maintainer answered U1–U9 of the spec.
 | U9 | Release | ✅ with step 23, in one release | – |
 | Q-R1 | Define `Perm.ROUTERS_VIEW` now, with no role, or only when a role needs it? | ❓ Working default: **define it now, unassigned**. Redeem and introspect already know how to answer `"view"`, and a test pins that no role has it. | When the plan is written |
 | Q-R2 | Should a later read-only order-checker role get `routers.view`? | 📌 Kept for later. No such role exists today. | When a read-only role is planned |
+
+## Round 2 (2026-12-21)
+
+### Decisions
+
+| # | Question | Decision |
+|---|---|---|
+| U9 | Release (round 1: waits for step 23) | **Step 24 may be built in parallel with step 23**; the two ship together in one release. It no longer waits for step 23 to finish. |
+| Q-R1 | Define `Perm.ROUTERS_VIEW` now? | ✅ Yes: defined now, given to no role, with a test that pins this |
+| Q-R2 | `routers.view` for a later read-only role | 📌 Kept for later |
+
+### Consequences
+
+- Step 24 is written into the plan now (P-330 onwards; step 23 ends at P-329). It is built on
+  its own branch off `dev`, beside `feat/camera-scan`. The release block for the combined
+  release names both steps.
+
+### Open questions
+
+| # | Question | State | Needed by |
+|---|---|---|---|
+| U1–U8 | (round 1) | ✅ | – |
+| U9 | Release | ✅ built in parallel with step 23, one combined release | – |
+| Q-R1 | `routers.view` defined now | ✅ yes, no role | – |
+| Q-R2 | `routers.view` for a later read-only role | 📌 kept | When a read-only role is planned |
