@@ -325,8 +325,31 @@ def test_qr_uses_the_largest_module_that_fits():
         cfg.layout("item_small"), cfg.type("item"), data.item_fields(ITEM, "item", {})
     )
     qr = next(op for op in built.ops if isinstance(op, layout.QrOp))
-    assert len(qr.matrix) == 21 and qr.module_dots == 13 * 8 // 21
-    assert qr.size <= 13
+    assert len(qr.matrix) == 21 and qr.module_dots == int(13.5 * 8) // 21
+    assert qr.size <= 13.5
+
+
+@pytest.mark.parametrize("layout_id", ["item_small", "item_small_sku"])
+@pytest.mark.parametrize(
+    ("sku", "modules", "module_dots"),
+    [("A01_009", 21, 5), ("ABCDEFGHIJKLMNOPQR_1", 25, 4)],
+)
+def test_item_qr_modules_stay_large_enough_for_a_phone_camera(layout_id, sku, modules, module_dots):
+    # A phone camera needs clean modules of at least 4 dots (0.5 mm) at 203 dpi: at 3 dots the
+    # smeared hand-made labels needed 2-4x the pixels of a clean QR (2026-12-21 samples). The
+    # QR keeps 2 modules of quiet zone to the label's edge and to the text column.
+    cfg = config.load()
+    lay = cfg.layout(layout_id)
+    built = layout.build(lay, cfg.type("item"), data.item_fields({**ITEM, "sku": sku}, "item", {}))
+    qr = next(op for op in built.ops if isinstance(op, layout.QrOp))
+    assert (len(qr.matrix), qr.module_dots) == (modules, module_dots)
+    quiet = 2 * qr.module_dots / layout.DOTS_PER_MM
+    stock = cfg.stock(lay.stock)
+    assert qr.x + qr.size + quiet <= stock.label_w
+    text_right = max(
+        el.x + el.w for el in lay.elements if el.kind == "text" and el.y < qr.y + qr.size
+    )
+    assert text_right + quiet <= qr.x
 
 
 def test_rows_two_across_blank_or_copy():

@@ -88,6 +88,9 @@ numbers are defaults, not constants.
   truncate with "…" only as a last resort and log it.
 - **QR:** right side, ~12–15 mm square, at least 2 modules quiet zone (4 preferred). A short SKU
   fits QR version 1 (21 modules); at 203 dpi, magnification 4 = 84 dots ≈ 10.5 mm.
+  *2026-12-21:* the item layouts use a 13.5 mm box at x 35.5 mm (the text column 32.5 mm wide),
+  so a SKU prints at magnification 5 (13.1 mm) and never below 4 dots a module: the phone camera
+  (step 23) needed 2–4x the pixels on the smeared 3-dot hand-made labels.
 - **SKU text:** bottom-right, bold, large: it is what a picker reads. Consider making it the
   largest element (changes the sample's hierarchy; ask, §11 Q3).
 - **Qty + unit:** `QTY 25 Pcs` (pack quantity).
