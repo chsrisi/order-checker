@@ -134,7 +134,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 | Q84 | Finder: who uses it and for what (F1) | The tray answered most of it; ask operators | V2_DELTA, V2_UX §3.1 |
 | MQ8 | What does a TikTok Shop / Tokopedia instant or same-day label carry? (Regular: QR + Code 128, both the courier's tracking number, round 11) | A claim takes the order id or a stored tracking number, so either kind of code works once the sync stored it | MARKETPLACE_DELTA |
 | MQ13 | Should the sync respect partly cancelled lines? | Cancelled lines are left out of the quantity; revisit with the Shopee sync refactor, once it is seen to happen | MARKETPLACE_DELTA |
-| S1, S8–S12 | Shopee endpoint details (S1, fill-in sheet); arranging shipment from Order Checker (S8); how the label-printed state is set (S9); where the status band goes (S10); printed per package (S11); a PDF driver queue beside the raw one (S12) | The delta's working defaults | SHIPPING_LABELS_DELTA round 2 |
+| S1, S13–S15 | Shopee endpoint details (S1, fill-in sheet); a printed package that goes dead (S13); what a claim marks printed in a split order (S14); tracking numbers at ready to ship (S15) | The delta's working defaults | SHIPPING_LABELS_DELTA round 3 |
 | UX-T6, T7 | Count screen: skip the location scan? Task screens iterated once used | No for now; revisit after use | V2_UX §2.9, V2_TASKS_DELTA |
 
 ## 5. Active work
@@ -171,7 +171,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   13.5 mm item QR once printed (#101). Then settle `CAMERA_ZOOM` and the analysis size, and
   decide whether the hidden zoom chooser stays.
 - **Shipping labels from the marketplace, order views by status, item images** (spec
-  `docs/SHIPPING_LABELS_SPEC.md`, delta `docs/SHIPPING_LABELS_DELTA.md` rounds 1–2, 2026-12-21:
+  `docs/SHIPPING_LABELS_SPEC.md`, delta `docs/SHIPPING_LABELS_DELTA.md` rounds 1–3, 2026-12-21:
   images in the console only, on ready-to-ship cards; goal: a label-printed state in Order
   Checker). TikTok harness ready (`ship`, `label`, Development Shop only); Shopee waits for the
   fill-in sheet. First the sandbox label check (§3 above), then the plan. Revives the parked headless shipping-label printing.

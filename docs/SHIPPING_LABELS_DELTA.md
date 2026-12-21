@@ -81,3 +81,51 @@
 | S10 | Where does the status band (D7) go when the left edge already carries the worker or grey strip (D9)? | ❓ | **Right edge** for the status (hatched = ready to ship, plain = processed); left edge stays "who / printed" | Before the UI task |
 | S11 | Printed per **order** or per **package**? Labels are per package, and Shopee orders can split or have superseded packages (`live`, T16.4). | ❓ | Per package; the card shows printed when every live package is | Before planning |
 | S12 | Printing marketplace labels needs a PDF driver queue on the big Zebra (D3's finding), beside step 22's raw `labels_big`. Same printer, two queues? | ❓ | Yes, as the proof of concept did (`zebra` driver + raw queue on one USB device) | Before T22.7's host setup |
+
+---
+
+## Round 3 (2026-12-21)
+
+### Correction to round 2 ("What the saved TikTok pages say")
+
+It isn't a contradiction to explain away. It is **why the sandbox test is needed**: both
+marketplaces' **seller consoles print** the label straight from *ready to ship* for instant and
+same-day orders (on TikTok Shop / Tokopedia for instant only, same-day excepted), while the API
+docs, read alone, suggest a label needs *processed* (shipment arranged) first. Only real calls
+in the sandbox tell which is true for the API. The checklist (spec §4.2) asks it per marketplace
+and per delivery type: label at ready to ship without arranging, yes or no.
+
+### Shopee packages: the edge cases for S11 (checked in the code and docs)
+
+- **A real split:** several live packages, each with its own number, tracking number and
+  label (SYSTEM_REFERENCE glossary "Package"). `split_up` is not a split signal (Shopee sets it
+  on a re-arranged shipment too).
+- **A re-arranged shipment:** the old package goes dead (`INVALID` / `REQUEST_CANCELED`) or
+  stops being returned (`superseded_at`, T16.2–T16.4), and a new package with a new number and
+  tracking number appears beside it. **A label printed for the old package is void**, but it may
+  already be on the parcel.
+- **Tracking numbers of ready-to-ship orders aren't fetched** (`shopee_service.py:437`): an
+  instant / same-day label printed at ready to ship can't be matched by its tracking number
+  until the order is processed; its order number works.
+- A package whose tracking lookup failed keeps its old values; orders stored as `SHIPPED` and
+  older than the window aren't refreshed (KNOWN_LIMITATIONS #19). Neither matters for printing,
+  which happens before pickup.
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D11 | S8 | Arranging shipment from Order Checker is **the next step**, not this one. | This step: the views, the images, the label-printed state, the sandbox findings. |
+| D12 | S9 | **Accepted:** set when Order Checker prints the label or a worker claims the order; an admin can mark or unmark it by hand; a reprint keeps it. | A label printed from the seller console stays invisible until claimed or marked. |
+| D13 | S10 | **The status band on the right edge** (hatched = ready to ship, plain = processed); the left edge stays the worker / printed strip. Accepted once built. | UX acceptance in the console at both widths. |
+| D14 | S12 | **Yes:** a PDF driver queue for marketplace labels on the big Zebra, beside the raw `labels_big`. | OPERATIONS "Label printers" gains the driver queue with T22.7's host setup. |
+| D15 | S11 | **Printed per package**; the card counts **live** packages only (not superseded, not `INVALID` / `REQUEST_CANCELED`, as `info[].live`). The card shows printed when every live package is. | An additive per-package column (or table). A re-arranged shipment makes the order unprinted again (the new package has no label yet): S13. |
+
+### Open questions
+
+| # | Question | Status | Working default | Needed |
+|---|---|---|---|---|
+| S1 | Shopee endpoint details | ❓ | The fill-in sheet | Before the Shopee harness |
+| S13 | A **printed package goes dead** (re-arranged shipment) and a new unprinted one takes its place: the parcel may carry a void label. Just back to "not printed", or a visible "reprint" warning? | ❓ | A "reprint" warning on the card until the new package is printed or claimed | Before planning |
+| S14 | A claim marks the order printed (D9). In a **split** order, does it mark every live package, or only the one whose label was scanned (a claim by tracking number names it; one by order number doesn't)? | ❓ | Claim by tracking number: that package; by order number: every live package | Before planning |
+| S15 | The label-printed state of an instant / same-day Shopee order at ready to ship can't use the tracking number (not fetched until processed). Fetch tracking numbers for ready-to-ship orders too? | ❓ | Not before the sandbox shows whether one exists at ready to ship | After the findings |
