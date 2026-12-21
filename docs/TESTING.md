@@ -51,6 +51,28 @@ PYTHONPATH=. uv run python tests/test_labels.py --write
 `tests/test_label_print.py` covers the print path with `lp` faked. To try printing without a
 printer, run the server with `LABEL_PRINT=dry_run`: each job lands in `LABEL_DRY_RUN_DIR`.
 
+### Sister services (unified login, step 24)
+
+- `tests/test_service_keys.py`: key format, hashing, the one-401 rule, the per-address lockout,
+  Redis down (fails closed), the CLI. `tests/integration/test_service_keys_pg.py`: the table,
+  `last_used_at` throttling, audit rows.
+- `tests/test_handoff.py`: `GET`/`POST /auth/handoff` (roles, URL check, 60 s codes stored by
+  hash, rate limit, Redis down).
+- `tests/test_internal_app.py`: redeem and introspect through the internal app, every
+  `invalid_code` and `active: false` case, the main app without `/internal/*`, and a subprocess
+  check that importing the internal app builds no singleton and its lifespan starts no task.
+  `tests/integration/test_handoff_pg.py`: the read-only session check (no `last_seen_at` write,
+  expired and revoked sessions, removed users).
+- `tests/test_compose_overrides.py`: `oc-internal` only on `default` and `sister-internal`, no
+  port, only the `database_url` and `redis_url` secrets; `server` never on `sister-internal`.
+
+To try the internal app by hand: run it beside a test database and a Redis with a password
+(`uvicorn src.internal_app:app --port 8001` with `APP_ENV=production`, `DATABASE_URL`,
+`REDIS_URL`), create a key with `scripts.create_service_key`, issue a code with
+`handoff_service.issue`, and call `/internal/auth/handoff/redeem` and `/internal/auth/introspect`.
+Inside a container, a `localhost` database or Redis address is rewritten to `DB_HOST` /
+`REDIS_HOST` (`config.get_config_value`); set both when the container uses the host network.
+
 ### PostgreSQL integration layer
 
 - Runs only when `TEST_DATABASE_URL` is set. Otherwise those tests are skipped, so the

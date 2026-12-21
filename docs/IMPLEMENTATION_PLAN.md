@@ -103,11 +103,11 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T22.3 | built, acceptance open | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
 | T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
 | T22.7 | todo | — | Printer and floor acceptance on device day 3 (item stock measured, D26); close-out. |
-| T24.1 | todo | — | Permissions and service keys. |
-| T24.2 | todo | — | Handoff (`/auth/handoff`). |
-| T24.3 | todo | — | Internal app: redeem and introspect. |
-| T24.4 | todo | — | `oc-internal` and `compose.sister.yaml`. |
-| T24.5 | todo | — | Console "Open routers". |
+| T24.1 | built, acceptance open | `Perm.ROUTERS_ADMIN` (admin, dev) and `ROUTERS_VIEW` (no role), `permissions.routers_role`; `auth.service_keys` (migration `e7b3c9d1a5f8`), `queries/service_keys.py`, `services/service_key_service.py` (`require_service_scope`, one 401 for every refusal, per-address lockout, fails closed), `scripts.create_service_key` (create, list, revoke; audited); `/internal/` paths carry error codes. Unit and PostgreSQL tests. | Used by T24.3; the maintainer creates routers' key at T24.6. |
+| T24.2 | built, acceptance open | `GET`/`POST /auth/handoff` in `routers/auth.py`, `services/handoff_service.py` (code stored under its SHA-256 for 60 s, per-user rate, `ROUTERS_CONSOLE_URL` must be http(s)), coded root path; `CONSOLE_ROOT` and `route_roles.json` grown; API.md, SYSTEM_REFERENCE §4.4 and §10, `.env.example`. | Used by T24.3 and T24.5. |
+| T24.3 | built, acceptance open | `src/internal_app.py` (no background task, no singletons, docs off), `src/routers/internal/auth.py` (redeem, introspect), `handoff_service.redeem` / `introspect` / `session_status`, `queries.session_user` (read only, unexpired sessions only); unit and PostgreSQL tests; API.md internal section, SYSTEM_REFERENCE §3. | Run by `oc-internal` (T24.4). |
+| T24.4 | built, acceptance open | `backend/compose.sister.yaml` (`oc-internal`: the server image running the internal app on 8001, only `database_url` and `redis_url`, logs to stdout, healthcheck on `/healthz`, networks `default` and external `sister-internal`); `settings_guard.enforce_internal_startup_rules` (no admin password needed); compose tests; merged `docker compose config` checked with dummy secrets; the image built and run under production rules for a redeem/introspect/logout pass (2026-12-21). OPERATIONS, DEPLOY_RUNBOOK draft, TESTING. | The runbook section read by the maintainer. CI has no compose-config job, so `docker compose config` with all four files stays a manual check. |
+| T24.5 | built, acceptance open | "Open routers" first in the account menu (`AppShell.vue`, `lib/routersHandoff.ts`): shown when `GET /auth/handoff` says `available`; opens a blank tab before the request, sets `opener = null`, sends it to `url#code=…`, closes it on an error; console words for the new codes (id, en); `/auth/handoff` in the console's OpenAPI export and `schema.d.ts`. Console stays 0.5.0 (unreleased, P-330). Unit tests at desktop and phone width. | The maintainer's look at both widths with routers configured (T24.6). |
 | T24.6 | todo | — | Acceptance with routers on the server after the combined release with step 23; close-out. |
 
 ---
@@ -135,7 +135,7 @@ Planning defaults:
   `Perm.ROUTERS_VIEW` (`routers.view`) defined and given to no role. `routers_role` is `"admin"`
   when the user has `routers.admin`, else `"view"` with `routers.view`, else none.
 - **P-332** Service keys (spec F3, U3): table `auth.service_keys` (`id` text PK, 12 random
-  base32 characters; `name` unique; `secret_hash` (SHA-256 hex of a 32-byte random secret);
+  base32 characters; `name` indexed, not unique (see the end of this default); `secret_hash` (SHA-256 hex of a 32-byte random secret);
   `audience`; `scopes text[]`; `created_at`, `last_used_at`, `revoked_at`). Key format
   `ocs_<id>.<secret>`, sent as `Authorization: Bearer`; looked up by `id`, compared with
   `hmac.compare_digest`. Scopes: `auth.handoff.redeem`, `auth.introspect`, `routes.read`

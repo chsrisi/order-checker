@@ -22,6 +22,13 @@ from .devices import (
     enroll_device,
 )
 from .accounts import list_console_accounts, record_audit, list_audit, audit_since
+from .service_keys import (
+    add_service_key,
+    get_service_key,
+    list_service_keys,
+    revoke_service_key,
+    touch_service_key,
+)
 from .users import (
     get_user_data,
     get_all_user_data,
@@ -36,6 +43,7 @@ from .users import (
     delete_outdated_refresh_tokens,
     create_session,
     get_user_for_session,
+    session_user,
     revoke_session,
     revoke_user_sessions,
 )
@@ -116,6 +124,11 @@ __all__ = [
     "record_audit",
     "list_audit",
     "audit_since",
+    "add_service_key",
+    "get_service_key",
+    "list_service_keys",
+    "revoke_service_key",
+    "touch_service_key",
     "StockChangeFilter",
     "get_stock_changes",
     "Coverage",
@@ -156,6 +169,7 @@ __all__ = [
     "set_user_language",
     "create_session",
     "get_user_for_session",
+    "session_user",
     "revoke_session",
     "revoke_user_sessions",
     "delete_outdated_refresh_tokens",

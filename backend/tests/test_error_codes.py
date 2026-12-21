@@ -59,13 +59,15 @@ def test_with_code_tags_any_exception_and_from_error_keeps_it():
         ("/v2/stocks/update", True),
         ("/admin/users", True),
         ("/auth/admin", True),
+        ("/internal/auth/introspect", True),
+        ("/internalx", False),
         ("/stocks/update", False),
         ("/auth/login", False),
         ("/v2", False),
         ("/administrator", False),
     ],
 )
-def test_only_v2_admin_and_the_console_login_are_coded(path, coded):
+def test_only_v2_admin_internal_and_the_console_login_are_coded(path, coded):
     assert coded_paths(path) is coded
 
 

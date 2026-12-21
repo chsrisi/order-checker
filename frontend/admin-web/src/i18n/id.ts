@@ -413,6 +413,12 @@ export const id = {
   'error.too_many_login_requests': "Terlalu banyak permintaan masuk dari perangkat ini.",
   'error.username_taken': "Nama pengguna itu sudah dipakai.",
   'error.worker_not_found': "Pekerja tidak ditemukan.",
+  'error.routers_not_allowed': "Akun ini tidak boleh membuka routers.",
+  'error.handoff_rate_limited': "Routers terlalu sering dibuka. Tunggu satu menit lalu coba lagi.",
+  'error.handoff_unavailable': "Routers tidak bisa dibuka sekarang. Coba lagi sebentar lagi.",
+  'error.invalid_service_key': "Kunci layanan ditolak.",
+  'error.service_auth_unavailable': "Masuk layanan sedang tidak tersedia. Coba lagi sebentar lagi.",
+  'error.invalid_code': "Tautan masuk sudah kedaluwarsa atau sudah dipakai. Buka lagi.",
   'error.ws_ticket_unavailable': "Pembaruan langsung sedang tidak tersedia. Coba lagi sebentar lagi.",
 
   // history
@@ -844,6 +850,7 @@ export const id = {
   'shell.language': "Bahasa",
   'shell.live': "Live",
   'shell.loginRequests': "{n} permintaan masuk",
+  'shell.openRouters': "Buka routers",
   'shell.logout': "Keluar",
   'shell.menu': "Menu",
   'shell.offline': "Offline",

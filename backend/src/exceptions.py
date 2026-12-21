@@ -28,13 +28,20 @@ def error_code(exc: BaseException) -> tuple[Optional[str], Optional[dict[str, An
     return getattr(exc, "code", None), getattr(exc, "params", None)
 
 
-# The console's login at the root carries codes; its other root routes answer as they always did.
-CODED_ROOT_PATHS = {"/auth/admin"}
+# The console's login and the routers handoff at the root carry codes; the console's other root
+# routes answer as they always did.
+CODED_ROOT_PATHS = {"/auth/admin", "/auth/handoff"}
 
 
 def coded_paths(path: str) -> bool:
-    """Codes go to the v2 operator contract, the admin API and the console login."""
-    return path.startswith("/v2/") or path.startswith("/admin/") or path in CODED_ROOT_PATHS
+    """Codes go to the v2 operator contract, the admin API, the console login and the internal
+    API of the sister services (step 24)."""
+    return (
+        path.startswith("/v2/")
+        or path.startswith("/admin/")
+        or path.startswith("/internal/")
+        or path in CODED_ROOT_PATHS
+    )
 
 
 class ErrorBody(BaseModel):

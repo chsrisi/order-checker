@@ -114,6 +114,15 @@ and is lost on restart; running several workers would split it (see §14):
 | `ticket_mgr`, `token_mgr`, `login_throttle` | stateless wrappers over Redis |
 | `shopee_service.TOKEN_REFRESH_LOCK`, `SHOPEE_SEMAPHORE` (`SHOPEE_MAX_CONCURRENCY`, 5) | Shopee call coordination |
 
+**The internal app** (step 24, T24.3, P-335) is a second process with a different entry point,
+`uvicorn src.internal_app:app --port 8001`, in its own container `oc-internal`
+(`compose.sister.yaml`). It serves only `/internal/auth/handoff/redeem`,
+`/internal/auth/introspect` and `/healthz` (`src/routers/internal/`), with docs and OpenAPI off.
+Its lifespan runs `enforce_startup_rules()` and nothing else: no background task, and it never
+imports `services.managers`, so it builds no singleton and never touches `data/keys` (a test
+pins both). It agrees with the main app through the database (sessions, users, service keys)
+and Redis (handoff codes, rate counters) only. The main app has no `/internal/*` route.
+
 **Startup (`main.lifespan`), in order:**
 
 1. `enforce_startup_rules()`: under production rules, refuses to start on any violation
@@ -167,10 +176,24 @@ since T8.4b (`services/device_audit.py`, DC11), target = device id: `device.appr
 `device.revoke`, `device.rename`, `device.config`, `device.assign`, `device.assign_cancel`,
 `device.logout`, `device.command`, `device.command_cancel`, and `device.command_ack` with actor
 `device:<id>`, `ok` false for a failed command, `result` its detail; login requests stay
-log-only); `target`; `inputs`
+log-only; `service_key.create` and `service_key.revoke` with actor `cli`, target = key id,
+T24.1); `target`; `inputs`
 JSONB (never a password, token or code); `ok`; `result`. Written by the service functions
 (`services/account_service.py`), so the console and the scripts leave the same rows. Kept
 indefinitely.
+
+**`auth.service_keys`** (T24.1, P-332, UNIFIED_LOGIN_SPEC F3): the keys sister services
+(routers) present to the internal app as `Authorization: Bearer ocs_<id>.<secret>`. `id` PK (12
+lower-case base32 characters, public); `name` (indexed, not unique: two live keys may overlap
+during a rotation); `secret_hash` (SHA-256 hex of the 32-byte secret; the secret itself is
+printed once by `scripts.create_service_key` and never stored); `audience` (default
+`ROUTERS_AUDIENCE` = `routers.bakingholic:<APP_ENV>`); `scopes` text[] (`auth.handoff.redeem`,
+`auth.introspect`, `routes.read` reserved); `created_at`; `last_used_at` (written at most once
+per 60 s); `revoked_at`. Not users: no password, no role, in no account list.
+`services/service_key_service.py` checks a key: every refusal is the same 401
+`invalid_service_key`; failures count per source address (`SERVICE_AUTH_FAIL_LIMIT`, 10 a minute,
+then 429 for `SERVICE_AUTH_LOCK_SECONDS`, 300); Redis down → 503 `service_auth_unavailable`
+(fails closed, unlike the login throttle).
 
 **`auth.sessions`** (T6.2): one row per login. `id` PK (= the `sid` token claim);
 `username` FK → users (indexed); `created_at`; `expires_at` (indexed; extended to the newest
@@ -358,6 +381,10 @@ previous release tag.
 | `device_cmd:<device>:<kind>` | a waiting command (JSON), one per kind, until acked | `DEVICE_COMMAND_TTL_SECONDS` (86400) | admin commands (T8.4b), acks |
 | `device_cmd_last:<device>` | how the last command ended (JSON) | 3600 s | acks, cancels |
 | `device_enroll:<code>`, `device_enroll_admin:<admin>`, `device_enroll_rate:<ip>` | an enrollment code (admin, time), the admin's live code, attempts | 600 s; 600 s; 60 s | `POST /admin/devices/enrollment-code`, `/v2/device/enroll` (T8.3) |
+| `svc_auth_fail:<address>`, `svc_auth_lock:<address>` | failed service-key attempts from one source address; the lock | 60 s; `SERVICE_AUTH_LOCK_SECONDS` (300) | the internal app's service-key check (T24.1) |
+| `sso_code:<sha256 of the code>` | JSON `{username, sid, aud, issued_at}` (the code itself is never stored) | `HANDOFF_CODE_TTL_SECONDS` (60) | `POST /auth/handoff` (T24.2); taken with `GETDEL` by the internal redeem |
+| `handoff_rate:<username>` | codes asked this minute (more than 5 → 429) | 60 s | `POST /auth/handoff` |
+| `svc_redeem_fail:<key id>` | failed redeems of one service key (30 → 429) | 60 s | the internal redeem (T24.3) |
 
 Redis needs ≥ 6.2 (`GETDEL`). Compose ships `redis:8.8-alpine`.
 
@@ -396,7 +423,10 @@ code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`,
 `warehouse.import` (DQ19), `labels.print` (T22.3, LABEL_PRINTING_DELTA D12); `dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
 `admins.manage`, `audit.read` (T11.3), `logs.read` (T11.5: `services/log_service.py` reads
 `$LOG_DIR/backend.log*` backwards, masked), `marketplace.alerts` (T18.8: the marketplace
-connections' technical warnings). Imports (T11.6, `warehouse.import`, admins and devs):
+connections' technical warnings). `routers.admin` (step 24, UNIFIED_LOGIN_DELTA U1) is in the
+admin's set, so admins and devs open routers as its admin; `routers.view` (routers' read-only
+`viewer`) is defined but given to no role (Q-R1). `permissions.routers_role(who)` answers
+`admin`, `view` or `None`. Imports (T11.6, `warehouse.import`, admins and devs):
 `services/import_service.py`, Excel → warehouse tables, dry run = the apply rolled back;
 OPERATIONS "Importing warehouse data". Listing BOMs take their marketplace from the workbook's
 `MarketPlace` column (`to_source`, blank = Shopee) and are keyed `(source, listing_id)`; the
@@ -1161,7 +1191,9 @@ user deletion/reset uses code 1008. A failed send drops that socket.
 ## 10. Root routes (the console) and the removed contract v1
 
 Since 2.0.0 (T21.1, P-299) the root serves only what the console calls: `/auth/admin`,
-`/auth/refresh`, `/auth/logout`, `/auth/ws-token`, `/meta`, `/items/find`, `/outbound/close`,
+`/auth/refresh`, `/auth/logout`, `/auth/ws-token`, `/auth/handoff` (GET and POST, T24.2: the
+routers login handoff, `services/handoff_service.py`; the console's account menu uses it, T24.5,
+UX.md), `/meta`, `/items/find`, `/outbound/close`,
 `/shopee/reset-cache-state`, `/ws` and `/admin/*`. They change with the console (same image,
 same release). `tests/test_v2_routes.py` pins the list and checks that every removed root route
 answers 404; `tests/test_ws_console.py` guards `/ws` (frames carry `data` as a list of objects;
