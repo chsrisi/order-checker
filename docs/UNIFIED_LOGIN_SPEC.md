@@ -7,7 +7,8 @@
 > round 2, the order-checker proposals recorded in its §9, commit `b47cdfd`). Every claim about
 > order-checker's current behaviour in §2 was checked in the code.
 >
-> **Decisions:** a `UNIFIED_LOGIN_DELTA.md` (none yet) will win over this file.
+> **Decisions:** [UNIFIED_LOGIN_DELTA.md](UNIFIED_LOGIN_DELTA.md) (round 1, 2026-12-21: U1–U9
+> answered; admins get `routers.admin`; ships with step 23) wins over this file.
 >
 > **Planned as step 24** (step 23 is held by the camera scan work). P-* defaults are the next
 > free ones when the plan is written. Not in a release yet (§7).
