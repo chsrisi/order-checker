@@ -1,8 +1,8 @@
 # Shipping labels from the marketplace, order views by status, and item images: spec
 
 > **Review / spec** (planning flow step 1). Checked against `dev` @ `afbe94b` (2026-12-21).
-> No code changes. Decisions go into a delta (`SHIPPING_LABELS_DELTA.md`) once the maintainer
-> answers §6; precedence **delta > plan > spec**.
+> No code changes. Decisions: [SHIPPING_LABELS_DELTA.md](SHIPPING_LABELS_DELTA.md) (round 1,
+> 2026-12-21: images in the console only); precedence **delta > plan > spec**.
 >
 > Revisits the parked "Headless shipping-label printing" ([LABEL_PRINTING_FINDINGS.md](LABEL_PRINTING_FINDINGS.md),
 > TODO.md §6). Related: step 22's printer setup (OPERATIONS "Label printers"), MQ8
