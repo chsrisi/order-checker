@@ -144,7 +144,9 @@ returns. Functions in `queries/stocks.py` that take `db` never commit.
 
 ## 4. Data model
 
-PostgreSQL, five schemas. Timestamps are `timestamptz` and every connection runs in
+PostgreSQL, five schemas (`alembic`, `auth`, `marketplace`, `orders`, `warehouse`), all created
+by Alembic: `env.py` makes `alembic`, the migrations the rest. `init-scripts/init.sql` only
+creates the `bh_backend` role with `CONNECT` and `CREATE` on the database. Timestamps are `timestamptz` and every connection runs in
 UTC (`queries/engine.py`); the API serializes them as `...Z` (`models.UTCDateTime`). Exception:
 the imported dates on `warehouse.items`, the listing BOM tables are naive,
 zone unknown, and unused. `src/timezone.py` holds the business clock: one fixed
@@ -680,6 +682,16 @@ sync is not marked complete.
   holder's username, T12.3; v1's body is unchanged). Claiming ignores `status` and `ship_by`.
   On success the sync cache is invalidated and the caller plus admins get
   `orders_update`.
+- **Claim by tracking number** (T18.11, 2026-12-19; backend 2.1.0): when the scan is not an
+  order number on record, `queries.order_for_tracking` looks for a stored package whose
+  `tracking_number` is exactly the scan; an open order wins over a done one, the same number on
+  two open orders names none. That order is claimed by the same `UPDATE` (logged
+  `order.claimed_by_tracking`), before any marketplace lookup. TikTok Shop and Tokopedia regular
+  labels carry only the courier's tracking number (QR and Code 128, no order id), and a Shopee
+  regular label's second Code 128 is the courier's too. The answer's `order_sn` is the order
+  claimed, and a 409 `order_claimed_by_other` names it in `params.order_sn`; the app (3.1.1)
+  selects that order and takes it over by its number. A label scanned before the sync stored its
+  tracking number answers 404, and the app's sync-and-retry finds it.
 - **One-order lookup** (T12.1, P-57; T18.6, P-281): when the claim finds no row, the code's
   shape picks the marketplace to ask, and nobody else is asked: 14 characters starting with six
   digits (`\d{6}[0-9A-Z]{8}`) → Shopee; 18 digits → TikTok Shop; anything else (a 12-digit
@@ -1056,15 +1068,15 @@ so every event reaches v1 and v2 devices and both admins alike.
 | Command | Reply |
 |---|---|
 | `get_items` | `outbound_update` (open scans: own; admins all) |
-| `get_orders` (old name `get_shopee_orders`) | `orders_update` (active orders: claimed by caller; admins all), then `pick_item_entries_update` (own; admins all) |
+| `get_orders` | `orders_update` (active orders: claimed by caller; admins all), then `pick_item_entries_update` (own; admins all) |
 | `get_stocks` | `stocks_update` (all bins with item name; same for everyone) |
 | `get_users` | `users_update` (admins) or error `Forbidden` |
 
-**Old names (T18.3).** `/shopee/orders…`, `/v2/shopee/orders…`, `/admin/shopee/orders…` and
-`/admin/history/shopee/orders` answer exactly as the same path without `shopee`
-(`routers/old_names.py`; marked deprecated in OpenAPI). Every order frame is sent twice, as
-`orders_update` and as `shopee_orders_update`; an app ignores the name it doesn't know. The old
-names go with the v1 clean-up after v3.
+**Old names (T18.3), removed in 2.1.0 (T21.5).** `/v2/shopee/orders…`, `/admin/shopee/orders…`,
+`/admin/history/shopee/orders`, the command `get_shopee_orders` (now an unknown command: an
+`error` frame) and the second copy of every order frame as `shopee_orders_update` are gone
+(`tests/test_old_names_gone.py`). The one deliberate shrink of contract v2 (V1_CLEANUP_DELTA
+round 3).
 
 **Server pushes (after commit):**
 
@@ -1154,7 +1166,7 @@ answers 404; `tests/test_ws_console.py` guards `/ws` (frames carry `data` as a l
 a bad ticket, a revoked session or an operator's ticket → HTTP 403 before accept).
 
 **Contract v1** (the Flutter operator client, frozen from v0.4 to 1.x) was served at the root
-beside v2 from v0.6.0 and removed in 2.0.0 with the client (`V1_CLEANUP_DELTA.md`): `/auth/login`,
+beside v2 from v0.6.0 and removed in 2.0.0 with the client (`archive/V1_CLEANUP_DELTA.md`): `/auth/login`,
 `/auth/register`, `/.well-known/jwks.json`, `/orders` and `/shopee/orders` (+ `/acquire`),
 `/outbound` (list and create), `/stocks` (list, `/update`), `/pick-items` (pool, assign, unassign,
 delete), the WS command `get_shopee_orders` on `/ws` for operators. Its full inventory is in the

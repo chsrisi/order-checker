@@ -77,7 +77,7 @@ def test_openapi_documents_error_body_on_coded_paths_only():
     body = spec["components"]["schemas"]["ErrorBody"]
     assert body["required"] == ["detail"]
     assert set(body["properties"]) == {"detail", "code", "params"}
-    acquire = spec["paths"]["/v2/shopee/orders/acquire"]["post"]["responses"]
+    acquire = spec["paths"]["/v2/orders/acquire"]["post"]["responses"]
     assert acquire["409"]["content"]["application/json"]["schema"] == ref
     root = spec["paths"]["/outbound/close"]["post"]["responses"]["403"]
     assert "content" not in root
@@ -153,7 +153,7 @@ def test_params_are_sent_as_text(client, monkeypatch):
 
     monkeypatch.setattr(queries, "unassign_from_order", short)
     response = client().post(
-        "/v2/shopee/orders/260101ORDER1/picks/unassign",
+        "/v2/orders/260101ORDER1/picks/unassign",
         json={"sku": "A", "qty": 3},
         headers=HEADERS,
     )
@@ -181,7 +181,7 @@ def test_an_uncoded_error_keeps_the_old_body_on_v2(client, monkeypatch):
 
 def test_http_exception_codes_reach_v2_only(client):
     admin = client(scope="admin")
-    v2 = admin.post("/v2/shopee/orders/acquire", json={"order_sn": "X"}, headers=HEADERS)
+    v2 = admin.post("/v2/orders/acquire", json={"order_sn": "X"}, headers=HEADERS)
     assert v2.status_code == 403
     assert v2.json() == {
         "detail": "Admin accounts cannot work on orders",

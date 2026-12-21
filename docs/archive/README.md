@@ -152,3 +152,13 @@ Accepted tasks of step 22 on `feat/labels`; the step stays open in the plan unti
 |---|---|
 | [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | T22.1 (label core), T22.5 (Labels page) and T22.6 (item editing) with their tracker rows |
 
+## Archived 2026-12-19: the v1 clean-up (step 21)
+
+Built on `chore/v1-cleanup` (T21.1–T21.4, in v2.0.0) and `chore/t21.5-old-names` (T21.5, the old
+v3 names, backend 2.1.0). What's built is in SYSTEM_REFERENCE §10 and §10A.
+
+| File | Holds |
+|---|---|
+| [V1_CLEANUP_SPEC.md](V1_CLEANUP_SPEC.md) | What v1 left (operator API, Flutter apps, the console's `/console/` path, the old v3 names, the picks table), who called it, five waves, Q1–Q10 |
+| [V1_CLEANUP_DELTA.md](V1_CLEANUP_DELTA.md) | Decisions, rounds 1–3: every question answered, the picks renames dropped, wave C run and the step closed |
+| [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | Also, after the step 22 tasks: step 21's intro, P-298–P-303 and T21.5 with its tracker row (T21.1–T21.4 are in the 2026-12-13 archive) |

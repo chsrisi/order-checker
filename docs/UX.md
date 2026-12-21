@@ -171,8 +171,10 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 ### 2.3 Picking
 
 - Two tabs: **Input** and **List** (*Daftar*).
-- **Input, Order mode:** only the scan box; scanning an order label claims it (YYMMDD… shape
-  checked first). **Item mode** (after a claim): SKU, quantity, Submit and the selected order's
+- **Input, Order mode:** only the scan box; scanning an order label claims it: any code on the
+  label, the order number or the courier's tracking number (TikTok Shop and Tokopedia regular
+  labels hold only that; 3.1.1). Every scan goes to the server, which names the order it claimed;
+  a scan that names no order is red *Order not found* after one sync. **Item mode** (after a claim): SKU, quantity, Submit and the selected order's
   card. Over-quantity is warned after the pick, on the SKU the server stored.
 - **Scan queue** (order scans): each scan gets a line, orange *… queued* while waiting or sending
   (*Order not found; refreshing…* while it syncs), gone when saved, red *… failed, please rescan*
@@ -376,7 +378,9 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
 ### 3.6 Stock & finder
 
 - Tabs **Stock** (live table / cards; search over SKU, name, location or barcode; chips *Zero or
-  less*, *No location*, a location picker; CSV), **Changes** (every stock change, newest first,
+  less*, *No location*, a location picker; CSV; a name is found by its words in any order, and
+  matches the location or chips hide are counted beside the result, *4 more outside the filters ·
+  Show all*, on a phone in the sticky toolbar), **Changes** (every stock change, newest first,
   last 7 days by default, filters; reasons in words with links to the order or task) and
   **To record** (*Belum dicatat*: parts sold in 90 days with no location, with the coverage line;
   CSV).

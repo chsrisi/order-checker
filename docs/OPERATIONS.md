@@ -61,7 +61,7 @@ Docker Compose supports supplying secrets either as **Environment-Backed Secrets
 | Secret / Config Key | Sensitivity | Recommended Source | `compose.yaml` (dev) | `compose.prod.yaml` | Rationale |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `postgres_password` | **Super Sensitive** | **File-backed** (`.secrets/postgres_password`) | `file: ./.secrets/postgres_password` | same | Master superuser password for the PostgreSQL container. |
-| `app_password` | **Super Sensitive** | **File-backed** (`.secrets/app_password`) | `file: ./.secrets/app_password` | same | Application role (`bh_backend`) database password used by `init.sql`. |
+| `app_password` | **Super Sensitive** | **File-backed** (`.secrets/app_password`) | `file: ./.secrets/app_password` | same | Application role (`bh_backend`) database password; `init.sql` creates the role with it on the database's first start and stops without it. |
 | `database_url` | **Super Sensitive** | **File-backed** (`.secrets/database_url`) | `environment: DATABASE_URL` | `file: ./.secrets/database_url` | Full connection URI containing credentials, database name, and port. |
 | `partner_key` | **Super Sensitive** | **File-backed** (`.secrets/partner_key`) | `environment: PARTNER_KEY` | `file: ./.secrets/partner_key` | Shopee OpenAPI HMAC cryptographic signing secret key. |
 | `tiktok_app_secret` | **Super Sensitive** | **File-backed** (`.secrets/tiktok_app_secret`) | `environment: TIKTOK_APP_SECRET` | `file: ./.secrets/tiktok_app_secret` | TikTok Shop app secret: signs every call and, with a refresh token, mints new tokens. The file must exist in production even before TikTok is connected (empty is fine). |
@@ -208,7 +208,7 @@ line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false`
 
 | Name | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `SERVER_VERSION` | string | `[project].version` in `backend/pyproject.toml` | No | The backend version (OpenAPI `info.version`, `server_version` in `GET /meta`) is read from `pyproject.toml`. This variable overrides it **in development only**; it is ignored with a warning elsewhere. Its old name `API_VERSION` is still read in 2.0.0, with a warning (T21.4). |
+| `SERVER_VERSION` | string | `[project].version` in `backend/pyproject.toml` | No | The backend version (OpenAPI `info.version`, `server_version` in `GET /meta`) is read from `pyproject.toml`. This variable overrides it **in development only**; it is ignored with a warning elsewhere. Its old name `API_VERSION` was read until 2.0.0 and is ignored since 2.1.0. |
 | `JWT_VERSION` | string | — | No | **Deprecated and ignored** (logs a warning). Token identity now derives from `APP_ENV`. |
 | `KEYS_DIR` | string | `data/keys` | No | Directory where RSA key pairs (`.key` and `.pub`) are stored and rotated. Mounted as a persistent host volume in Docker. |
 | `KEY_CACHE_TTL_SECONDS` | int | `300` | No | In-memory cache duration for public JWKS keys before re-scanning disk (default: 5 minutes). |
@@ -826,10 +826,16 @@ docker run -d \
   -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
   -e POSTGRES_DB=bakingholic \
   -v $(pwd)/.secrets/postgres_password:/run/secrets/postgres_password:ro \
+  -v $(pwd)/.secrets/app_password:/run/secrets/app_password:ro \
   -v $(pwd)/init-scripts:/docker-entrypoint-initdb.d:ro \
   -v my-pg-data:/var/lib/postgresql \
   postgres:18.4-alpine
 ```
+
+On its first start (empty volume) `init-scripts/init.sql` creates the `bh_backend` role with the
+`app_password` secret and grants it `CONNECT` and `CREATE` on the database; without the secret
+the container stops with an error. It creates no schemas: `alembic upgrade head` (the backend's
+start) does. The script never runs again on an existing volume.
 
 Put the container name in the URL host, for example
 `postgresql+psycopg://bh_backend:<app_password>@my-postgres:5432/bakingholic`, and attach the

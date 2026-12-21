@@ -1,5 +1,5 @@
-"""Orders of every marketplace: sync and claim. Served only under ``/v2`` (routers/v2), also
-with their old ``/shopee/orders`` names (T18.3) until the old names go (T21.5)."""
+"""Orders of every marketplace: sync and claim. Served only under ``/v2`` (routers/v2). Their old
+``/shopee/orders`` names (T18.3) went in 2.1.0 (T21.5)."""
 
 import logging
 from typing import List
@@ -9,7 +9,6 @@ from ..models import ShopeeAcquireResponse, ShopeeOrderResponse, User
 from ..dependencies import get_current_user
 from ..services import shopee_service
 from ..services.tiktok import sync as tiktok_sync
-from .old_names import old_names
 
 logger = logging.getLogger("backend.routers.orders")
 
@@ -48,7 +47,13 @@ async def get_orders(
     "/acquire",
     response_model=ShopeeAcquireResponse,
     summary="Claim an order",
-    description="Assigns an existing synchronized order to the authenticated operator.",
+    description=(
+        "Assigns an existing synchronized order to the authenticated operator. `order_sn` is "
+        "what was scanned: an order number, or a courier tracking number stored on one of the "
+        "order's packages (a TikTok Shop or Tokopedia regular label holds only that). The "
+        "answer's `order_sn` is the order claimed; a 409 `order_claimed_by_other` names it in "
+        "`params.order_sn` too."
+    ),
     responses={
         404: {"description": "Order not found"},
         409: {"description": "Order assigned to another operator"},
@@ -63,9 +68,6 @@ async def acquire_order(
         extra={"event": "shopee.order.acquire_requested", "username": current_user.username},
     )
 
-    await shopee_service.acquire_order(order_sn=order_sn, username=current_user.username)
+    claimed = await shopee_service.acquire_order(order_sn=order_sn, username=current_user.username)
 
-    return {"message": "Order assigned successfully", "order_sn": order_sn}
-
-
-old_router = old_names(v2_source, "/orders", "/shopee/orders")
+    return {"message": "Order assigned successfully", "order_sn": claimed}

@@ -110,7 +110,6 @@
     <string name="err_offline">Tidak dapat terhubung ke server. Periksa koneksi jaringan.</string>
     <string name="err_server">Terjadi kesalahan server.</string>
     <string name="msg_order_gone">%1$s (%2$s) tidak ada lagi di daftar Anda: sudah selesai, dibatalkan, dilepas, atau diambil alih.</string>
-    <string name="msg_invalid_sn">SN pesanan tidak valid. Harus diawali YYMMDD.</string>
     <string name="msg_order_refresh">Pesanan tidak ditemukan; memuat ulang dari server…</string>
     <string name="msg_order_not_found">Pesanan tidak ditemukan. Mohon periksa lagi.</string>
     <string name="msg_no_order">Belum ada pesanan yang dipilih.</string>

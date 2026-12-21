@@ -253,15 +253,9 @@ PROJECT_VERSION: str = read_project_version()
 
 
 def server_version_override(app_env: str, get=get_config_value) -> str | None:
-    """``SERVER_VERSION`` from the environment, honoured in development only. Its old name
-    ``API_VERSION`` is still read for one release, with a warning (IMPLEMENTATION_PLAN P-303)."""
+    """``SERVER_VERSION`` from the environment, honoured in development only (P-303). Its old
+    name ``API_VERSION`` was read until 2.0.0 and is ignored since 2.1.0 (T21.5)."""
     value = get("SERVER_VERSION")
-    if not value:
-        value = get("API_VERSION")
-        if value:
-            logger.warning(
-                "API_VERSION is now SERVER_VERSION; the old name goes in a later release"
-            )
     if value and app_env != "development":
         logger.warning(
             "SERVER_VERSION is ignored outside development; the version comes from pyproject"

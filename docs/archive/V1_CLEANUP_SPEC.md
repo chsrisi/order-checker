@@ -1,5 +1,9 @@
 # v1 clean-up: spec
 
+> **Archived 2026-12-19**: step 21 (the v1 clean-up) is closed ([V1_CLEANUP_DELTA](V1_CLEANUP_DELTA.md)
+> round 3; IMPLEMENTATION_PLAN archives 2026-12-13 and 2026-12-19). A historical record, not
+> maintained: what's built is in [SYSTEM_REFERENCE.md](../SYSTEM_REFERENCE.md).
+
 **For:** Claude Code and the maintainer. **Status:** spec (planning flow step 1): what v1 still
 leaves in the code, who calls it, the order it can go in, and questions. No code changes.
 Decisions go to `V1_CLEANUP_DELTA.md` (created with the first reply), which then wins over this

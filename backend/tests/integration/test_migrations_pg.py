@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy import create_engine, inspect
 
-from .conftest import alembic_config, reset_schemas
+from .conftest import ALL_SCHEMAS, APP_SCHEMAS, alembic_config, reset_schemas
 
 EXPECTED_TABLES = {
     "auth": {"users", "refresh_tokens"},
@@ -15,6 +15,23 @@ def test_upgrade_from_empty_creates_every_schema_table(pg_engine):
     inspector = inspect(pg_engine)
     for schema, tables in EXPECTED_TABLES.items():
         assert tables <= set(inspector.get_table_names(schema=schema)), schema
+
+
+def test_upgrade_creates_its_schemas_on_a_database_without_any(pg_url):
+    """init.sql makes only the role: env.py and the migrations create every schema."""
+    from alembic import command
+
+    engine = create_engine(pg_url)
+    try:
+        reset_schemas(engine)
+        assert not set(ALL_SCHEMAS) & set(inspect(engine).get_schema_names())
+        command.upgrade(alembic_config(pg_url), "head")
+        schemas = set(inspect(engine).get_schema_names())
+        assert {"alembic", *APP_SCHEMAS} <= schemas
+        assert "shopee" not in schemas  # made by e09271f5005e, emptied and dropped by 8c1f5d3e7a92
+        assert "alembic_version" in inspect(engine).get_table_names(schema="alembic")
+    finally:
+        engine.dispose()
 
 
 def test_full_downgrade_and_reupgrade_round_trip(pg_url):

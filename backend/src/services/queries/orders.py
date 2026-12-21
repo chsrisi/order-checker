@@ -154,7 +154,26 @@ def acquire_order(order_sn: str, username: str) -> bool:
             ValueError("Order is already assigned to another operator"),
             "order_claimed_by_other",
             owner=current.owner_user,
+            order_sn=order_sn,  # a claim by tracking number names the order it found
         )
+
+
+def order_for_tracking(tracking_number: str) -> Optional[str]:
+    """The order whose package carries ``tracking_number``, for a claim scanned from a label that
+    holds only the courier's tracking number (TikTok Shop and Tokopedia regular labels, a Shopee
+    regular label's courier code). An open order wins over a done one; a number on two open orders
+    names none (the worker scans the order number instead)."""
+    with get_db() as db:
+        rows = db.execute(
+            select(MarketplaceOrder.order_sn, MarketplaceOrder.done)
+            .join(MarketplacePackage, MarketplacePackage.order_sn == MarketplaceOrder.order_sn)
+            .where(MarketplacePackage.tracking_number == tracking_number)
+            .distinct()
+        ).all()
+    open_ = sorted(r.order_sn for r in rows if not r.done)
+    if len(open_) > 1:
+        return None
+    return open_[0] if open_ else min((r.order_sn for r in rows), default=None)
 
 
 def transfer_order(order_sn: str, to: Optional[str]) -> Optional[str]:

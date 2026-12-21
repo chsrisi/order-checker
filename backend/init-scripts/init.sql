@@ -1,43 +1,20 @@
-\set app_password `cat /run/secrets/app_password`
-SET custom.app_password TO :'app_password';
+-- Runs once, on the first start of an empty data volume (docker-entrypoint-initdb.d): psql as
+-- the superuser, connected to $POSTGRES_DB, with ON_ERROR_STOP=1.
+-- It only creates the application role. Schemas and tables belong to Alembic
+-- (`alembic upgrade head`). A database that exists never runs this again: change a live server
+-- with a migration, or by hand.
 
--- Create database bakingholic if it does not exist
-SELECT 'CREATE DATABASE bakingholic OWNER postgres'
-WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'bakingholic')\gexec
+\set app_password `cat /run/secrets/app_password 2>/dev/null`
 
--- Connect to bakingholic database
-\c bakingholic
+SELECT :'app_password' = '' AS app_password_missing \gset
+\if :app_password_missing
+DO $$ BEGIN
+    RAISE EXCEPTION 'The app_password secret (/run/secrets/app_password) is missing or empty.';
+END $$;
+\endif
 
--- Run procedural setup in a PL/pgSQL block
-DO $$
-DECLARE
-    app_pw text;
-BEGIN
-    -- Retrieve the password from the session custom setting
-    app_pw := current_setting('custom.app_password', true);
+SELECT format('CREATE ROLE bh_backend LOGIN PASSWORD %L', :'app_password') \gexec
+\unset app_password
 
-    -- Create role bh_backend if it does not exist
-    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'bh_backend') THEN
-        IF app_pw IS NOT NULL AND app_pw <> '' THEN
-            EXECUTE format('CREATE ROLE bh_backend WITH LOGIN PASSWORD %L', app_pw);
-        ELSE
-            EXECUTE 'CREATE ROLE bh_backend WITH LOGIN';
-        END IF;
-    END IF;
-
-    -- Grant database privileges to bh_backend
-    EXECUTE 'GRANT CONNECT ON DATABASE bakingholic TO bh_backend';
-    EXECUTE 'GRANT CREATE ON DATABASE bakingholic TO bh_backend';
-
-    -- Create target schemas if they do not exist
-    EXECUTE 'CREATE SCHEMA IF NOT EXISTS alembic AUTHORIZATION bh_backend';
-    EXECUTE 'CREATE SCHEMA IF NOT EXISTS auth AUTHORIZATION bh_backend';
-    EXECUTE 'CREATE SCHEMA IF NOT EXISTS orders AUTHORIZATION bh_backend';
-    EXECUTE 'CREATE SCHEMA IF NOT EXISTS shopee AUTHORIZATION bh_backend';
-    EXECUTE 'CREATE SCHEMA IF NOT EXISTS warehouse AUTHORIZATION bh_backend';
-
-    -- Set default privileges for new tables created by bh_backend in these schemas
-    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE bh_backend IN SCHEMA alembic, auth, orders, shopee, warehouse ' ||
-            'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO bh_backend';
-END
-$$;
+-- CONNECT to use the database, CREATE so that migrations can create their schemas.
+SELECT format('GRANT CONNECT, CREATE ON DATABASE %I TO bh_backend', current_database()) \gexec
