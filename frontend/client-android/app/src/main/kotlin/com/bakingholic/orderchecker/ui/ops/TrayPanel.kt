@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.ui.AppText
+import com.bakingholic.orderchecker.ui.scan.camera.CoversCamera
 
 /**
  * The scanner app's tray (docs/UX.md §1.1, mobile trays): one item or location opened from a
@@ -37,6 +38,8 @@ import com.bakingholic.orderchecker.ui.AppText
 @Composable
 fun TrayPanel(title: String, onClose: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onClose)
+    // A camera strip under the tray stops while it is shown (step 23, P-320).
+    CoversCamera()
     Surface(modifier = modifier.fillMaxSize().testTag("tray")) {
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -28,10 +28,19 @@ class ScanPrefs(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[mapKey] = on }
     }
 
-    /** How this device scans (T8.5, DC8): only `wedge` exists until the camera reader (DC12). */
+    /** How this device scans (T8.5, DC8): the wedge, or the camera (step 23, DC12). */
     val input: Flow<ScanInputKind> = dataStore.data.map { ScanInputKind.parse(it[inputKey]) }
 
     suspend fun setInput(input: ScanInputKind) {
         dataStore.edit { it[inputKey] = input.name }
+    }
+
+    private val beepKey = booleanPreferencesKey("camera_beep")
+
+    /** A short tone on each camera read (step 23, P-322). On by default. */
+    val cameraBeep: Flow<Boolean> = dataStore.data.map { it[beepKey] ?: true }
+
+    suspend fun setCameraBeep(on: Boolean) {
+        dataStore.edit { it[beepKey] = on }
     }
 }

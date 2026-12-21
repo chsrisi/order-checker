@@ -96,7 +96,8 @@ gone, the console is at `/`. T21.5 (the old "shopee" order names) closed step 21
   backend on a throwaway seeded database, `scripts.seed_dev`, with the console's Vite dev server
   in front of it) and give its URL and login. Stop it only when they are done with it.
 - Every Android screen is checked at the MT67's size (480×800 at 240 dpi, an AVD with
-  `hw.mainKeys=no`; `docs/TESTING.md`) before it is done.
+  `hw.mainKeys=no`; `docs/TESTING.md`) before it is done; a camera screen also on the phone's
+  (`oc_phone`, 720×1612 at 320 dpi).
 - An AVD you start for testing stays running when you finish, with the mock it shows (the
   backend or mock data behind it, the app on the screen you checked), so the maintainer can
   check it. Say which AVD it is and what it shows; stop it only when the maintainer says so.

@@ -70,6 +70,9 @@ android {
         val settingsPin = providers.gradleProperty("oc.settingsPin")
             .orElse(providers.environmentVariable("OC_SETTINGS_PIN")).orElse("").get()
         buildConfigField("String", "SETTINGS_PIN", "\"$settingsPin\"")
+        // The camera decoder is native (zxing-cpp): ship only ARM for devices (P-316); the
+        // debug and rehearsal builds add x86_64 for the emulators.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -90,6 +93,7 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug" // installs beside the release app
+            ndk { abiFilters += "x86_64" }
             versionNameSuffix = "-debug"
             buildConfigField("String", "DEFAULT_SERVER", "\"$developmentServer\"")
         }
@@ -100,6 +104,7 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
             versionNameSuffix = "-rehearsal"
+            ndk { abiFilters += "x86_64" }
             buildConfigField("String", "DEFAULT_SERVER", "\"$developmentServer\"")
         }
     }
@@ -154,6 +159,12 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
+    // Camera scanning (step 23, CAMERA_SCAN_DELTA Q2).
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.compose)
+    implementation(libs.zxing.cpp)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -161,4 +172,7 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.robolectric)
+    // The decoder is native, so its image test runs on an emulator (step 23, P-328).
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

@@ -167,6 +167,18 @@ and `@Config(sdk = [30], application = android.app.Application::class)` (API 30 
 a plain `Application`, because the app's own starts the updater through WorkManager). Example:
 `ui/ops/TrayPanelTest.kt`. A screen still gets its check on the MT67 AVD.
 
+The camera decoder (zxing-cpp) is native, so its image test is an **instrumented** test
+(step 23, T23.2): `DecoderImagesTest` reads every image in `app/src/androidTest/assets/labels`
+and expects exactly the codes listed in its `expected.tsv`. The set is synthetic for now
+(made-up values, `app/src/androidTest/make_labels.py`). It stays that way: photos of real labels
+are checked locally and never committed (CAMERA_SCAN_DELTA round 5).
+Run it on **your own** emulator only: `connectedDebugAndroidTest` installs on, and uninstalls
+from, every connected device, so name one:
+
+```bash
+ANDROID_SERIAL=emulator-5560 ./gradlew connectedDebugAndroidTest
+```
+
 Vue admin console (`frontend/admin-web`, Node 24):
 
 ```bash
@@ -197,6 +209,26 @@ and `hw.mainKeys=no`, on the API 30 image. Small_Phone (360×640 dp) and the old
 short AVD are both taller than the scanner, so a screen that fits there can still be cut on the
 MT67 (device day 1 finding 3, archive/V2_DEVICE_DAY_TODO). Record new device facts here when the
 fleet changes.
+
+**Operations phone: the itel A6611L** (Android 15; camera scanning, step 23). The
+**`oc_phone`** AVD has its screen (CAMERA_SCAN_DELTA round 4): 720×1612 at 320 dpi (360×806 dp), `hw.mainKeys=no`, no hardware
+keyboard, the back camera as the emulator's virtual scene (`hw.camera.back=virtualscene`), on
+the API 30 image (the phone runs Android 15: its device day covers what the API level changes).
+Start it with labels on the virtual scene's posters, for example
+`emulator -avd oc_phone -port 5560 -virtualscene-poster wall=<label.png> -virtualscene-poster table=<label.png>`
+(the synthetic labels are in `app/src/androidTest/assets/labels`). **The AVD shows the camera but
+can't test reading:** its virtual camera stamps every frame with the same timestamp, and CameraX's
+keep-only-latest analysis drops a frame that isn't newer, so the decoder gets only the first
+frame (`dumpsys media.camera` shows frames produced, all with one timestamp). The strip, the
+sheet, the permission flow, the idle pause and the keyboard fold can be checked there; reading
+codes is checked on the phone. Switch the debug app to the camera in its hidden settings,
+*Scanner* → *Input: Kamera*, or from the console's device settings. The API 30 image resizes
+the window for the keyboard; Android 15's edge-to-edge window doesn't, and
+`CameraScreensTest` covers that with an IME inset (the app frame keeps a bottom button above it).
+For the scanning screens, run a local backend on a throwaway seeded database (`seed_dev`, plus
+`--scenario picking`; tasks from `POST /admin/tasks/pick` and `/count`) and build the debug app
+with `-Poc.defaultServer=http://10.0.2.2:8000`. Check every camera screen on both AVDs, the MT67
+one on the scanner input.
 
 ## Test conventions
 

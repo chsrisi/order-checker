@@ -15,6 +15,8 @@ This directory is the maintained technical reference for the project.
 | [Deploy runbook](DEPLOY_RUNBOOK.md) | Maintainers | When to deploy (outside operating hours), the window, rollback, each release's own steps |
 | [TODO](../TODO.md) | Maintainer / agents | Everything not fully done: open tracker rows, acceptance waits, open questions, active and parked work, backlog (since v2 closed, 2026-12-05) |
 | [UX guide](UX.md) | Maintainer / agents | How the scanner app and the console screens behave now, and the rules every screen follows (MT67 size, both console widths, scanning, language) |
+| [Camera scanning spec](CAMERA_SCAN_SPEC.md) | Maintainer / agents | Camera scanning and the phone layout for operations phones: spec |
+| [Camera scanning delta](CAMERA_SCAN_DELTA.md) | Maintainer / agents | Decisions on the camera scanning spec (wins over it) |
 | [Console search edge cases](CONSOLE_SEARCH_EDGE_CASES.md) | Maintainer / agents | Edge cases of looser item search and the field-dropdown comparison; the small fix that was built is noted at its top |
 | [Label printing findings](LABEL_PRINTING_FINDINGS.md) | Maintainer | Headless shipping-label printing: feasibility check, ongoing |
 | [Item, carton and location labels: spec](LABEL_PRINTING_SPEC.md), [delta](LABEL_PRINTING_DELTA.md) ([starter spec and PoC](label-printing/)) | Maintainer / agents | Labels generated from item and location data, printed as ZPL or PDF: review and delta rounds 1–3 (2026-12-13), planned as step 22; not planned yet, not in the next release |

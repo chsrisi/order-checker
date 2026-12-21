@@ -260,7 +260,10 @@
           "scan_input": {
             "anyOf": [
               {
-                "const": "wedge",
+                "enum": [
+                  "wedge",
+                  "camera"
+                ],
                 "type": "string"
               },
               {

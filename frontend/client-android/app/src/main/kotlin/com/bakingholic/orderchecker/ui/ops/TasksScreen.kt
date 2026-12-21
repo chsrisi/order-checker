@@ -79,6 +79,7 @@ import com.bakingholic.orderchecker.ops.taskEntries
 import com.bakingholic.orderchecker.ops.validQty
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.ui.scan.ScanField
+import com.bakingholic.orderchecker.ui.scan.ScanFieldStrip
 import com.bakingholic.orderchecker.ui.scan.rememberScanFieldState
 import com.bakingholic.orderchecker.ui.AppColors
 import com.bakingholic.orderchecker.ui.AppText
@@ -282,6 +283,8 @@ private fun PickTaskScreen(task: TaskResponse, ops: OpsController, suffix: ScanS
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TaskHeader(task, ops, onClose)
+        // On a camera device the strip spans the row, above the SKU and quantity fields (P-320).
+        ScanFieldStrip(scan)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             ScanField(
                 state = scan,
@@ -289,6 +292,7 @@ private fun PickTaskScreen(task: TaskResponse, ops: OpsController, suffix: ScanS
                 label = stringResource(R.string.label_sku),
                 keepText = true,
                 refocusAfterScan = { false },
+                stripHere = false,
                 onScan = {
                     open = null
                     sku = it.value

@@ -71,6 +71,11 @@
     <string name="scanner_title">Scanner</string>
     <string name="scanner_suffix">Suffix:</string>
     <string name="scanner_test_field">Scan a test barcode</string>
+    <string name="scanner_input">Input:</string>
+    <string name="scanner_input_wedge">Scanner</string>
+    <string name="scanner_input_camera">Camera</string>
+    <string name="scanner_camera_beep">Beep on a camera read</string>
+    <string name="scanner_camera_zoom">Zoom:</string>
     <string name="workers_title">Login picker workers</string>
     <string name="workers_empty">No workers have logged in on this device yet.</string>
     <string name="workers_hint">Removed names come back when that worker logs in again.</string>
@@ -231,6 +236,14 @@
     <string name="reason_damaged">Damaged</string>
 
     <!-- Scan field and scanner test -->
+    <string name="camera_why">The camera reads the barcodes.</string>
+    <string name="camera_allow">Allow camera</string>
+    <string name="camera_denied">Camera not allowed. Type, or allow the camera in Android\'s settings.</string>
+    <string name="camera_open_settings">Open settings</string>
+    <string name="camera_tap_to_scan">Tap to scan</string>
+    <string name="camera_torch">Torch</string>
+    <string name="camera_pause">Pause</string>
+    <string name="camera_open">Scan with the camera</string>
     <string name="scan_type">Type</string>
     <string name="scan_still_saving">Still saving. Scan %1$s again.</string>
     <string name="scan_read">Read %1$s</string>
@@ -239,6 +252,7 @@
     <string name="ending_enter">Enter key</string>
     <string name="ending_tab">Tab key</string>
     <string name="ending_ime">keyboard Done</string>
+    <string name="ending_camera">camera</string>
     <string name="ending_newline">newline in text</string>
     <string name="ending_inline_tab">tab in text</string>
 

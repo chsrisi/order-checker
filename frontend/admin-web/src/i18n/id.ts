@@ -237,6 +237,8 @@ export const id = {
   'device.actions': "Tindakan perangkat",
   'device.action.settings': "Pengaturan perangkat…",
   'device.done.settingsSaved': "Pengaturan untuk {name} disimpan. Perangkat mengambilnya saat login atau polling berikutnya.",
+  'device.settings.camera': "Kamera",
+  'device.settings.cameraNote': "Kamera perlu aplikasi 3.2.0 atau lebih baru; aplikasi lama tetap memakai scanner.",
   'device.settings.badAddress': "Alamat diawali http:// atau https:// tanpa path.",
   'device.settings.deviceDecides': "Ikuti perangkat",
   'device.settings.fallback': "Alamat cadangan (opsional)",

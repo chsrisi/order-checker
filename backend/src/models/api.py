@@ -96,10 +96,10 @@ class DeviceConfigSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     server_profile: Optional[DeviceServerAddresses] = None
-    scan_input: Optional[Literal["wedge"]] = Field(
+    scan_input: Optional[Literal["wedge", "camera"]] = Field(
         None,
-        description="How the device scans. Only `wedge` (a keyboard-wedge scanner) until the "
-        "camera reader exists (V2_DEVICE_CONTROL_DELTA DC8, DC12).",
+        description="How the device scans: `wedge` (a keyboard-wedge scanner) or `camera` (the "
+        "phone's camera, app 3.2.0+; older apps read it as `wedge`). Step 23, P-324.",
     )
     scan_suffix: Optional[Literal["enter", "tab"]] = Field(
         None, description="The key the wedge scanner sends after each barcode."
@@ -126,7 +126,7 @@ class DeviceConfigResponse(BaseModel):
     version: str = Field(description=CONFIG_VERSION_DESCRIPTION)
     label: Optional[str] = Field(None, description="The device's name in the console.")
     server_profile: Optional[DeviceServerProfile] = None
-    scan_input: Optional[Literal["wedge"]] = None
+    scan_input: Optional[Literal["wedge", "camera"]] = None
     scan_suffix: Optional[Literal["enter", "tab"]] = None
     warehouse_map: Optional[bool] = None
 

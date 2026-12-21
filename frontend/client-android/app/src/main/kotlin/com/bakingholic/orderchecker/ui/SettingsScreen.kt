@@ -33,6 +33,7 @@ import com.bakingholic.orderchecker.net.ServerProfile
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.settings.PinGate
 import com.bakingholic.orderchecker.ui.scan.ScannerTest
+import com.bakingholic.orderchecker.scan.ScanInputKind
 
 /** Hidden settings: PIN first, then the server profile and device information. */
 @Composable
@@ -46,6 +47,10 @@ fun SettingsScreen(
     onClose: () -> Unit,
     scanSuffix: ScanSuffix = ScanSuffix.ENTER,
     onScanSuffixChange: (ScanSuffix) -> Unit = {},
+    scanInput: ScanInputKind = ScanInputKind.WEDGE,
+    onScanInputChange: (ScanInputKind) -> Unit = {},
+    cameraBeep: Boolean = true,
+    onCameraBeepChange: (Boolean) -> Unit = {},
     knownWorkers: List<String> = emptyList(),
     onForgetWorker: (String) -> Unit = {},
     onForgetAllWorkers: () -> Unit = {},
@@ -119,7 +124,7 @@ fun SettingsScreen(
             OutlinedButton(onClick = onCheckUpdate) { Text(stringResource(R.string.settings_check_update)) }
         }
         EnrollSection(onEnroll)
-        ScannerTest(scanSuffix, onScanSuffixChange)
+        ScannerTest(scanSuffix, onScanSuffixChange, scanInput, onScanInputChange, cameraBeep, onCameraBeepChange)
         // T13.8 (P-91): this device's side of the warehouse map; the server's flag decides too.
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {

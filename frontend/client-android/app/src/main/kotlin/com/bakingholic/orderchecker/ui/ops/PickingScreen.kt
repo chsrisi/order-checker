@@ -73,6 +73,7 @@ import com.bakingholic.orderchecker.ops.splitPicked
 import com.bakingholic.orderchecker.ops.validQty
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.ui.scan.ScanField
+import com.bakingholic.orderchecker.ui.scan.camera.CameraPresentation
 import com.bakingholic.orderchecker.ui.scan.rememberScanFieldState
 import com.bakingholic.orderchecker.ui.AppColors
 import com.bakingholic.orderchecker.ui.AppText
@@ -197,7 +198,7 @@ private fun OrderScan(ops: OpsController, suffix: ScanSuffix) {
     val scan = rememberScanFieldState()
     RefocusOn(ops, scan)
     // Every scan is queued (T12.2): none is dropped while the previous claim is still saving.
-    ScanField(state = scan, suffix = suffix, label = stringResource(R.string.scan_order_label), onScan = { ops.acquire(it.value) })
+    ScanField(state = scan, suffix = suffix, label = stringResource(R.string.scan_order_label), camera = CameraPresentation.SHEET, onScan = { ops.acquire(it.value) })
 }
 
 /** SKU and quantity side by side (v1): the SKU scan's Enter moves on to the quantity. */
@@ -232,6 +233,7 @@ private fun ItemScan(ops: OpsController, suffix: ScanSuffix, onScanned: () -> Un
             suffix = suffix,
             label = stringResource(R.string.label_sku), // stays enabled while saving: a disabled field cannot take the focus back
             keepText = true,
+            camera = CameraPresentation.SHEET,
             refocusAfterScan = { false },
             onScan = {
                 onScanned()
@@ -304,6 +306,7 @@ private fun ListTab(
             // A scan here searches; it never selects or picks (Q77).
             ScanField(
                 state = scan, suffix = suffix, label = stringResource(R.string.search_orders), keepText = true,
+                camera = CameraPresentation.SHEET,
                 onScan = { onSearched() }, modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { scan.clear(); onSearched() }, modifier = Modifier.testTag("search_clear")) { Text(stringResource(R.string.action_clear)) }

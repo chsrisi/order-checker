@@ -54,11 +54,37 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
 - **Target device: the Newland MT67**, 480×800 at 240 dpi (320×533 dp). Every screen is checked
   at that size before it is done (an AVD with `hw.mainKeys=no`; [TESTING.md](TESTING.md)).
   Small_Phone and taller AVDs hide cut-offs.
+- **Second target: the operations phone** (itel A6611L, 720×1612 at 320 dpi, 360×806 dp; the
+  `oc_phone` AVD). It scans with the camera and types on the soft keyboard. The screens are the
+  same; what changes follows the device's scan input, not the screen size (CAMERA_SCAN_SPEC F5):
+  scanning screens start with the camera strip or a camera button (below), quantity fields use
+  the number keyboard, the strip folds while the keyboard is open, and the primary action
+  (Submit, Confirm, *Count N*) stays above the keyboard (the app frame pads for it). Home is
+  unchanged: the buttons stay centred and stop at 72 dp. A camera screen is checked on both
+  AVDs, the MT67 one on the scanner input (no visible change there).
 - **Scanning** goes through `ui/scan/ScanField`: read-only while scanning (no soft keyboard;
   characters come from the key events, so the scanner must be in keystroke mode), submits on
   the device's suffix (Enter by default, Tab per device), clears and takes the focus back after
   every submit and dialog, ignores blank input and a double-fire within 300 ms. A tap or **Type**
   opens the keyboard for typing by hand. The hidden settings have a scanner test.
+- **Camera input** (step 23, a device whose scan input is `camera`): the same `ScanField` also
+  reads from the back camera, in one of two ways chosen per screen. A **strip** sits above the
+  field, 30 % of the screen high (at least 160 dp), with a red aiming line, a torch and a pause
+  button. Only a code under the line counts, and a label is read once while it stays in view.
+  The camera zooms 2×, so a label is held a little away, not up close: too close it can't focus
+  (the distance is checked on the phone, T23.6). A tap on the picture focuses on the line again.
+  After 20 s without a read the camera stops and the strip shows its last frame with *Tap to
+  scan*. It folds away while the keyboard is open and comes back when it closes (closing the keyboard
+  ends typing on a camera device). It stops under a tray, a dialog, or when the
+  app leaves the screen. A **sheet** is a camera button in the field. It opens the camera full
+  screen; the first code under the line closes it and is submitted, and ✕ or Back closes it
+  without a read. Per screen: the **strip** on Outbound, Stockkeeping (every step), Tasks (count
+  and pick; on the pick task it spans the SKU and quantity row) and the scanner test; the
+  **sheet** on Picking (order scan, SKU, list search) and the Finder. A read flashes the frame green, gives a haptic tick and a short beep (hidden
+  setting *Bunyi saat kamera membaca*). A read the screen refuses flashes it orange, with the usual line
+  under the field. The camera permission is asked when a camera view first opens. If it is
+  refused, the view says *Camera not allowed* with a button to Android's settings. Type and a
+  Bluetooth scanner keep working either way.
 - **The scan field keeps the focus.** The top bar, menus and the task ⋯ never take key focus, so
   a scanner's Enter can't press Back. A field is never disabled while saving: a scan in that
   moment is refused with "Still saving. Scan … again." (Stockkeeping, Tasks, Finder) or queued
@@ -134,8 +160,11 @@ Contents: [1. Rules](#1-rules) · [2. Scanner app](#2-scanner-app-frontendclient
   account; the screen switches once the server took it) and **Log out** (asks first when scans
   are still queued).
 - **Hidden settings** (hold the version label 5 s, PIN): server profile (addresses and Access
-  token), check for an update, enroll by QR, scanner test and suffix, *Peta gudang* switch, known
-  workers.
+  token), check for an update, enroll by QR (with a camera button on a device that has a camera,
+  T23.5: only the console's QR is taken), scanner test with the suffix, the scan input
+  (*Scanner* / *Kamera*) and, on the camera, *Bunyi saat kamera membaca*, a *Zoom* choice and a
+  line about each analysed frame (device tuning), *Peta gudang* switch,
+  known workers.
 - **Updates:** a banner for an optional update, a blocking screen for a required one; the
   console's *Update now* shows Android's install prompt once no scan is queued.
 
@@ -269,8 +298,11 @@ Dashboard and *Orders · Order Checker* elsewhere, with *(dev)* on a non-product
 - **Switch worker…:** search, *Log in directly (no password)* or *Select on the scanner*, a
   summary line saying exactly what happens; then the card shows waiting, done, expired (*Try
   again*), replaced or dropped.
-- **Device settings…:** server address and fallback, scan input, suffix, map; empty means the
+- **Device settings…:** server address and fallback, scan input (*Device decides*, *Scanner
+  (keyboard)*, *Camera*: a note says camera needs app 3.2.0+), suffix, map; empty means the
   device keeps its own. The device moves only after the new address answers.
+- A pushed scan input shows as a small tag beside the device's name (table and cards): *Camera*
+  or *Scanner (keyboard)*; none when the device decides (step 23, camera delta Q4).
 - **Enroll a device:** a one-time QR with the code in large type, its validity and address;
   "Enrolled: <name>" when the scanner uses it.
 

@@ -49,6 +49,7 @@ import com.bakingholic.orderchecker.ops.matchLocation
 import com.bakingholic.orderchecker.ops.partsStock
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.ui.scan.ScanField
+import com.bakingholic.orderchecker.ui.scan.camera.CameraPresentation
 import com.bakingholic.orderchecker.ui.scan.rememberScanFieldState
 import com.bakingholic.orderchecker.ui.AppText
 
@@ -104,7 +105,7 @@ private fun FinderSearch(ops: OpsController, suffix: ScanSuffix, onRecord: (Stri
     // focused under it.
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ScanField(state = scan, suffix = suffix, label = stringResource(R.string.finder_field), enabled = !saving, onScan = { ops.find(it.value) })
+            ScanField(state = scan, suffix = suffix, label = stringResource(R.string.finder_field), enabled = !saving, camera = CameraPresentation.SHEET, onScan = { ops.find(it.value) })
             LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                 if (bin != null) {
                     item(key = "bin") {

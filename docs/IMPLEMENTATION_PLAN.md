@@ -5,9 +5,8 @@ active tracker (§2) and the open tasks (§3). A task leaves this file when it i
 Finished steps and tasks are in the dated archives (§4); pending work that isn't planned yet,
 the backlog and open questions are in [TODO.md](../TODO.md).
 
-Status (2026-12-21): steps 0–22 and 24 are planned (step 23, the camera scan, is planned on
-`feat/camera-scan`); 19 and 20 are done and archived; everything still open is listed in §2. The next
-step is **25**, the next planning default **P-340**.
+Status (2026-12-21): steps 0–24 are planned; 19 and 20 are done and archived; everything still
+open is listed in §2. The next step is **25**, the next planning default **P-340**.
 
 ---
 
@@ -103,6 +102,12 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T22.3 | built, acceptance open | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
 | T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
 | T22.7 | todo | — | Printer and floor acceptance on device day 3 (item stock measured, D26); close-out. |
+| T23.1 | built, acceptance open | `scan_input` accepts `camera` (backend 2.1.0); console radio *Camera* with a 3.2.0 note, a scan-input tag on the Devices table and cards (console 0.5.0) (2026-12-19). Console checked at 1440 and 390 px on a local seeded backend (2026-12-20): the *Kamera* option and its 3.2.0 note in the device settings dialog, the scan-input tag on the table and the cards. | The maintainer's acceptance; ships with the next server release (P-329). |
+| T23.2 | built, acceptance open | CameraX 1.7.0 + zxing-cpp 3.2.2 (QR, Code 128), ARM ABIs (+x86_64 debug/rehearsal), `ScanInputKind.CAMERA`, `ScanEnding.CAMERA`, `chooseAimed`, `CameraRepeatRule`, `CAMERA` permission; app 3.2.0 / 15; instrumented `DecoderImagesTest` on synthetic labels; release APK 3.89 → 5.45 MB (2026-12-19). | The maintainer's look at the report. Real label photos: done (CAMERA_SCAN_DELTA round 5, 2026-12-21). They were checked locally and are not committed. |
+| T23.3 | built, acceptance open | `CameraStrip` / `CameraSheet` over a swappable `CameraHost` (CameraX surface, permission); `ScanField` takes `input` (`LocalScanInput`) and `camera: CameraPresentation`, camera reads go through its gate as `ScanEnding.CAMERA`; 20 s idle pause, keyboard fold, stops under a tray, a dialog or when not resumed; flash, haptic, beep (`camera_beep`); permission ask and denied state; 12 Robolectric tests (2026-12-19). Release APK 6.29 MB. On `oc_phone`: permission ask, live strip, 20 s pause, fold with the keyboard and back after Back checked (2026-12-19). | Reading codes on the phone: the AVD's virtual camera repeats one frame timestamp, so CameraX analyses only its first frame (TESTING.md). The sheet seen on `oc_phone` (Picking, Finder) with T23.4 (2026-12-20). The phone install for reading: 2026-12-20, on the maintainer's check. |
+| T23.4 | built, acceptance open | `SHEET` on Picking (3 fields) and the Finder, the strip elsewhere; Tasks pick places `ScanFieldStrip` above its SKU and quantity row (`stripHere = false`); hidden settings *Input: Scanner / Kamera* and *Bunyi saat kamera membaca* in the scanner test; the app frame pads for the keyboard (`appFrame()`, edge-to-edge Android 15); `ScanPrefsTest`, `CameraScreensTest` (keyboard inset, placed strip, settings); docs (UX §1.2, TESTING, CLAUDE.md, SYSTEM_REFERENCE §12.6) (2026-12-20). Checked on `oc_phone` (every scanning screen, the sheet, the fold with *Simpan scan* above the keyboard, the settings) and on the MT67 AVD on the scanner input (unchanged). | The keyboard rule on Android 15 itself (the AVDs are API 30): on the phone, T23.6. |
+| T23.5 | built, acceptance open | A camera button in the enrollment field on a device with a camera (`FEATURE_CAMERA_ANY`), the sheet with `check = isEnrollQr`; unit and Compose UI tests; OPERATIONS "Enrolling a device", UX §2.2 (2026-12-20). The sheet opens and closes on `oc_phone`. | Enrolling from the console's QR: the AVD can't decode (TESTING.md), so on the phone (T23.6). |
+| T23.6 | todo | First findings (2026-12-20, the maintainer on the itel): QR reads; Code 128 didn't; too close the camera can't focus. P-317 revised (1920×1080, 2× zoom, focus on the aiming line, the scanner test's frame report); `DecoderImagesTest` frames a label at 1080 and 720 px. Tuning the zoom and analysis size is pinned in TODO.md §5 (2026-12-21). | Device day on the itel A6611L, after T23.3–T23.5 (its screen is 720×1612 at 320 dpi, delta round 4). |
 | T24.1 | built, acceptance open | `Perm.ROUTERS_ADMIN` (admin, dev) and `ROUTERS_VIEW` (no role), `permissions.routers_role`; `auth.service_keys` (migration `e7b3c9d1a5f8`), `queries/service_keys.py`, `services/service_key_service.py` (`require_service_scope`, one 401 for every refusal, per-address lockout, fails closed), `scripts.create_service_key` (create, list, revoke; audited); `/internal/` paths carry error codes. Unit and PostgreSQL tests. | Used by T24.3; the maintainer creates routers' key at T24.6. |
 | T24.2 | built, acceptance open | `GET`/`POST /auth/handoff` in `routers/auth.py`, `services/handoff_service.py` (code stored under its SHA-256 for 60 s, per-user rate, `ROUTERS_CONSOLE_URL` must be http(s)), coded root path; `CONSOLE_ROOT` and `route_roles.json` grown; API.md, SYSTEM_REFERENCE §4.4 and §10, `.env.example`. | Used by T24.3 and T24.5. |
 | T24.3 | built, acceptance open | `src/internal_app.py` (no background task, no singletons, docs off), `src/routers/internal/auth.py` (redeem, introspect), `handoff_service.redeem` / `introspect` / `session_status`, `queries.session_user` (read only, unexpired sessions only); unit and PostgreSQL tests; API.md internal section, SYSTEM_REFERENCE §3. | Run by `oc-internal` (T24.4). |
@@ -245,6 +250,177 @@ Planning defaults:
 
 Dependencies: T24.1 → T24.2 → T24.3 → T24.4; T24.2 → T24.5; T24.6 last (with routers' T2.4).
 Independent of step 23.
+
+### Step 23: Camera scanning and the phone layout
+
+[CAMERA_SCAN_SPEC.md](CAMERA_SCAN_SPEC.md) and [CAMERA_SCAN_DELTA.md](CAMERA_SCAN_DELTA.md)
+rounds 1–2 (2026-12-19), checked against `dev` at `5097241` (v2.0.0 released; app 3.1.0 /
+versionCode 12). Adds a **camera** scan input next to the wedge for operations phones (the itel
+A6611L, Android 15): chosen per device, read with CameraX + `zxing-cpp`, shown as a viewfinder
+strip or a full-screen scan sheet depending on the screen, feeding the same `ScanField` path as
+the wedge. The MT67 on `wedge` doesn't change. Step 22 (label printing) is planned on
+`feat/labels`; this step doesn't depend on it.
+
+Planning defaults:
+
+- **P-314** Versions (spec F8, delta Q10): app **3.2.0** / versionCode **15** (3.1.1 / 13 and
+  3.1.2 / 14 are on unmerged branches; if one of them is released first, 3.2.0 / 15 still holds).
+  Backend and console: a minor each, or nothing more if T23.1 lands in a release that already
+  raised them (backend 2.1.0 and console 0.4.1 / 0.5.0 are raised on unmerged branches).
+- **P-315** Dependencies (delta Q2, new runtime dependencies approved): CameraX
+  (`camera-core`, `camera-camera2`, `camera-lifecycle`, and either `camera-compose` or
+  `camera-view`, whichever the current docs recommend for Compose when T23.2 starts) and the
+  `zxing-cpp` Android wrapper, each pinned in `gradle/libs.versions.toml` at its latest stable
+  when the task starts. The reader's formats are **QR and Code 128 only** (delta Q11): one line
+  to change later.
+- **P-316** ABIs: the release APK carries `arm64-v8a` and `armeabi-v7a` (`abiFilters`); the
+  debug build adds `x86_64` for the AVDs. T23.2's report gives the APK size before and after.
+- **P-317** Analysis: CameraX `ImageAnalysis` at about 1920×1080 (was 1280×720 until the
+  2026-12-20 finding below), `STRATEGY_KEEP_ONLY_LATEST`, the Y plane passed as luminance,
+  decoding on one background executor (low-end chip, delta round 1). The camera zooms 2× and
+  focuses on the aiming line when it starts and on a tap. *Finding on the itel (2026-12-20):*
+  QR read, Code 128 didn't, and the camera can't focus with the label too close. At 720 px across
+  a tracking Code 128 (about 2 px per bar needed) had to fill most of the frame, closer than the
+  camera focuses; 1080 px and the 2× zoom let it be held about 3× farther. The hidden scanner test
+  shows each frame's report and offers 1×/1.5×/2×/3× to tune this on the device. The **aiming line** (delta Q8) is the horizontal centre line of what the preview
+  shows: a code counts only if its box crosses it; of several, the one whose centre is nearest
+  the preview's centre.
+- **P-318** Camera repeat rule (spec F2): a value isn't read again while it stays in view, nor
+  within **2 s** after it was last seen. It sits before `ScanGate`, whose 300 ms rule and busy
+  refusal stay as they are.
+- **P-319** Presentation per screen (delta Q7, Q7a): a `ScanField` parameter
+  `camera: CameraPresentation` (`STRIP` / `SHEET`). **Strip:** Outbound, Stockkeeping (every
+  step), Tasks (count and pick task), scanner test. **Sheet:** Picking (order scan, SKU, list
+  search), Finder. It only matters when the device's input is `CAMERA`; on `WEDGE` the field is
+  exactly as today.
+- **P-320** Strip: at the top of the screen above the scan field, 30 % of the screen height
+  (at least 160 dp), with the aiming line, torch and pause buttons. The camera stops after
+  **20 s** without a read (delta Q7), the strip keeps its last frame with *Tap to scan*; a tap
+  resumes. It folds while the soft keyboard is open (`WindowInsets.ime` visible) and stops the
+  camera while the app isn't resumed, a dialog is open, or a `TrayPanel` covers the screen.
+- **P-321** Sheet: the field shows a camera button; a tap opens the camera full screen (aiming
+  line, torch, ✕). One read closes it and submits; ✕ or Back closes it without a read. No idle
+  pause (the camera runs only while it is open).
+- **P-322** Feedback (delta Q6): a read flashes the frame green, gives the existing haptic tick
+  and a short beep (`ToneGenerator`); a refused read (busy, wrong shape) flashes orange with
+  the line under the field as now. Hidden settings gain *Camera beep* (on by default,
+  DataStore `camera_beep`).
+- **P-323** Permission (spec F7): `CAMERA` with `uses-feature android.hardware.camera
+  required=false`. Asked the first time a strip, sheet or the enrollment camera opens, with one
+  line saying why. Denied: *Camera not allowed* and a button to the app's Android settings;
+  **Type** still works.
+- **P-324** Choosing the input (delta Q3): `scan_input` = `camera`, pushed from the console or
+  set in the hidden settings (*Scan input: Scanner / Camera*), applied like the other pushed
+  settings today (`DeviceConfigSync`). Nothing is auto-detected; the default stays `wedge`.
+- **P-325** Enrollment (spec F6): a camera button beside the enrollment field on any device with
+  a camera (`FEATURE_CAMERA_ANY`), whatever its scan input. It opens the sheet; a value that
+  doesn't start with `oc-enroll:` is refused with a line and the sheet stays open.
+- **P-326** Phone AVD (delta Q1a, confirmed in round 4): **720×1612 at 320 dpi** (360×806 dp),
+  gesture navigation, named `oc_phone`, beside the MT67 AVD, the phone's own size. Every camera screen is checked on both AVDs (the MT67 one on `wedge`:
+  no visible change); the AVD's virtual scene camera shows a QR and a Code 128 label.
+- **P-327** Home (delta round 3, Q5): **no change.** The buttons stay centred vertically
+  (`HomeMenu` in `Shell.kt`), capped at 72 dp, so a tall phone shows them in the middle.
+- **P-328** Tests (spec F9): the Compose UI tests use Robolectric + `ui-test-junit4` from
+  `feat/history-shipped-orders` (11ecce1), so T23.3 starts after that branch is on `dev`. The
+  decoder is native, so its image test is an **instrumented** test (`app/src/androidTest`, the
+  test-only `androidx.test` runner and `ext-junit`) over the synthetic labels in its assets, and
+  a library swap is measured on the same set. *Revised (delta round 5, 2026-12-21):* the
+  maintainer's real label photos are checked locally and never committed. They are not added
+  to the image set.
+- **P-329** Branches and releases (delta Q10): this spec, delta and plan go to `dev` as a docs
+  PR first. T23.1 lands with the next server release; T23.2–T23.5 go out together as app
+  3.2.0 after it. Implementation on `feat/camera-scan` from `dev`, one task at a time on the
+  maintainer's go-ahead.
+
+**T23.1 Server and console: the `camera` input** (built, acceptance open)
+- Goal: a device can be set to camera input from the console, and the Devices list shows it.
+- Refs: spec S3, F6, F8; delta Q3, Q4; P-314, P-324.
+- Change: `scan_input: Optional[Literal["wedge", "camera"]]` in `DeviceConfigSettings` and
+  `DeviceConfigResponse` (`backend/src/models.py`); no migration (settings are JSON in the
+  device's `config`, validated through the model). Regenerate `openapi/{v2,admin}.json` and the
+  console's `schema.d.ts`. Console: the device settings radio gains *Camera*
+  (`DeviceSettingsDialog.vue`, `lib/devices.ts`); the Devices list shows the input kind beside
+  the device, both layouts (cards below 768 px); i18n `en`, `id`.
+- Tests: backend: settings accept and return `camera`, reject another value; the contract test
+  passes with `client_v2.json` unchanged (it doesn't list the values; if the snapshot changes,
+  it may only grow). Console: `devices.test.ts` round-trips `camera`; the list shows it.
+- Docs: SYSTEM_REFERENCE (device settings), API.md, UX.md (console Devices).
+- Accept: definition of done; console checked at both widths.
+
+**T23.2 App: camera input core (no screens)** (built, acceptance open)
+- Goal: the app knows the camera input and can turn a camera frame into one chosen code.
+- Refs: spec F1, F2, F4, F7; delta Q2, Q8, Q11; P-314–P-318, P-323, P-328.
+- Change: the CameraX and `zxing-cpp` dependencies and ABI filters; `ScanInputKind.CAMERA`
+  (parsing `camera`; unknown values still `WEDGE`) and `ScanEnding.CAMERA` (scanner test
+  label); `BarcodeDecoder` (frame in, codes with format, text and box out) with a `zxing-cpp`
+  implementation reading QR and Code 128; `chooseAimed(codes, preview)` and the camera repeat
+  rule in plain Kotlin; `CAMERA` permission and `uses-feature`. App 3.2.0 / 15.
+- Tests: unit: the aiming-line choice (none, one, two crossing, off-line codes ignored), the
+  repeat rule (in view, 2 s after, a different value at once), parsing `camera`, the config
+  sync storing it. Instrumented: the decoder reads every photo in the set with the right format
+  and text (run on the AVD).
+- Docs: TESTING.md (instrumented test, the label photo set), SYSTEM_REFERENCE (scan input).
+- Accept: definition of done; the app's checks; APK size before and after in the report.
+
+**T23.3 App: the strip, the sheet and `ScanField`** (built, acceptance open)
+- Goal: on a camera device every `ScanField` reads from the camera, the way its screen asks.
+- Refs: spec F2, F3, F7; delta Q6, Q7; P-319–P-323, P-328.
+- Change: `CameraStrip` and `CameraSheet` composables over the T23.2 core; `ScanField` takes
+  the device's input kind and `camera: CameraPresentation` and, on `CAMERA`, submits a read as
+  `submit(raw, ScanEnding.CAMERA)` through `ScanGate` (busy refusal, feedback lines, `keepText`,
+  refocus unchanged); the strip's idle pause, keyboard fold and stop rules (P-320); the sheet
+  (P-321); feedback and *Camera beep* (P-322); the permission flow and denied state (P-323).
+  The wedge keeps working on a camera device (a Bluetooth scanner).
+  Colours and text roles come from `ui/AppStyle.kt` (`AppColors`, `AppText`; CODE_RULES §2.4 on
+  `feat/history-shipped-orders` 8da5df2, enforced by `StyleRulesTest`): no `Color(0x…)` or
+  `fontSize =` in the camera composables.
+- Tests: Compose UI (Robolectric): the strip folds while the keyboard is open, pauses under a
+  `TrayPanel`, shows *Tap to scan* after 20 s (test clock), shows the denied state; the sheet
+  closes on a read and on ✕ without one; a `WEDGE` field renders no camera. Unit: a camera read
+  goes through the same gate and busy rules as a wedge scan.
+- Docs: UX.md §1.2 (camera input, both presentations), SYSTEM_REFERENCE.
+- Accept: definition of done; the app's checks; the strip and sheet on the phone AVD with the
+  virtual scene camera.
+
+**T23.4 App: screens, hidden settings and the phone layout** (built, acceptance open)
+- Goal: every scanning screen works on a phone, with the presentation decided per screen.
+- Refs: spec F5, F6; delta Q7, Q7a, Q9, round 3; P-319, P-324, P-326, P-327.
+- Change: each `ScanField` gets its presentation (P-319); hidden settings gain *Scan input:
+  Scanner / Camera* and *Camera beep*; Home unchanged (P-327); on each scanning
+  screen the primary action (Submit, Confirm, *Count N*) stays above the open keyboard
+  (`imePadding` where the edge-to-edge window doesn't resize); the phone AVD (P-326).
+- Tests: unit for the hidden settings storing both values; Compose UI: a scanning screen's
+  primary action is shown with the keyboard open.
+- Docs: TESTING.md (the `oc_phone` AVD), UX.md §1.2 (second target size, phone rules from spec
+  F5), CLAUDE.md's AVD line (both sizes).
+- Accept: definition of done; every scanning screen checked on both AVDs (the MT67 one on
+  `wedge`: no visible change); the AVDs left running with what they show (CLAUDE.md).
+
+**T23.5 App: enrollment by camera** (built, acceptance open)
+- Goal: a new phone enrolls by scanning the console's QR, without typing.
+- Refs: spec S1, F6; P-325.
+- Change: a camera button in `ui/EnrollSection.kt` opening the sheet; only `oc-enroll:` values
+  are submitted.
+- Tests: unit for the value check; Compose UI: the button shows only with a camera, a wrong
+  value keeps the sheet open with a line, a right one submits.
+- Docs: OPERATIONS (enrolling a phone), UX.md.
+- Accept: definition of done; enrollment from the console's screen into the phone AVD's virtual
+  camera.
+
+**T23.6 Device day on the phone** (after T23.3–T23.5; the screen size is known, delta round 4)
+- Goal: camera scanning accepted on the real itel A6611L.
+- Refs: spec F9; delta Q1a, Q7; P-326.
+- Change: none planned; findings become fixes or delta rounds. (The phone AVD already has the
+  real size, delta round 4.)
+- Tests: on the phone, in the warehouse light: enroll by QR; each label kind in spec S5; our
+  item and location labels (step 22); a shift of Outbound for heat, battery and reads per
+  second; strip vs sheet per screen as the operators prefer it (delta Q7's "try").
+- Docs: a delta round with the results; TODO.md §3 items closed.
+- Accept: the maintainer's.
+
+Dependencies: T23.1 independent (server release); T23.2 → T23.3 → T23.4 and T23.5; T23.3 also
+needs `feat/history-shipped-orders` (Robolectric) on `dev`; T23.6 after T23.1 is deployed and
+3.2.0 is installed on the phone.
 
 ### Step 22: Item, carton and location labels
 

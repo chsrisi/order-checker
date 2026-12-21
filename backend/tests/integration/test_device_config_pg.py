@@ -69,6 +69,14 @@ def test_admin_sets_each_key_and_the_device_gets_it(client, env, token):
     assert (body["scan_input"], body["scan_suffix"]) == ("wedge", "tab")
 
 
+def test_camera_input_is_stored_and_pushed(client, env, token):
+    """Step 23 (T23.1): a phone is set to camera input from the console."""
+    r = put(client, env, {"scan_input": "camera"})
+    assert r.status_code == 200 and r.json()["config"]["scan_input"] == "camera"
+    assert stored(env) == {"scan_input": "camera"}
+    assert fetch(client, token).json()["scan_input"] == "camera"
+
+
 def test_null_keys_are_not_stored_and_an_empty_body_clears(client, env):
     put(client, env, {"scan_suffix": "enter", "server_profile": None})
     assert stored(env) == {"scan_suffix": "enter"}
@@ -79,7 +87,7 @@ def test_null_keys_are_not_stored_and_an_empty_body_clears(client, env):
 @pytest.mark.parametrize(
     "body",
     [
-        {"scan_input": "camera"},  # not until the camera reader exists (DC12)
+        {"scan_input": "bluetooth"},
         {"scan_suffix": "space"},
         {"server_profile": {"primary": "ftp://x"}},
         {"server_profile": {"primary": "https://a.example.com/path"}},

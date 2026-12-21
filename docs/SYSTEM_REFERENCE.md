@@ -207,7 +207,7 @@ the refresh-cleanup task once `expires_at` passed, and with the user.
 `app_version_code`; `token_hash` (SHA-256 hex of the device's update token, T8.2: written when
 an `active` device asks with `needs_token`, replaced on each new issue, cleared on revoke);
 `config` JSONB nullable (T8.5: the settings pushed to the app, only the keys set:
-`server_profile` `{primary, fallback}`, `scan_input`, `scan_suffix`, `warehouse_map` (T13.8)); `current_username` FK → users
+`server_profile` `{primary, fallback}`, `scan_input` (`wedge` or `camera`, step 23), `scan_suffix`, `warehouse_map` (T13.8)); `current_username` FK → users
 `ON DELETE SET NULL` (the SQL word `current_user` is reserved); `enrolled_at`, `last_seen_at`.
 `auth.sessions.device_id` FK → devices `ON DELETE SET NULL` (indexed, NULL for v1 and admin).
 
@@ -1432,6 +1432,53 @@ unfamiliar platform as it came, in grey; null or blank: no mark), drawn by
 the progress line so an 18-digit id keeps the title's width on the MT67. The generated model
 defaults `platform` to `shopee`, so an older server's orders show *Shopee*. Scanning is
 unchanged: its six-digit rule lets TikTok ids through, and the server decides by shape (§7.2).
+
+### 12.6 Android operator app: camera scanning (step 23)
+
+- **Input:** `ScanPrefs.input` (`scan_input`: `WEDGE` by default, or `CAMERA`, pushed by
+  `DeviceConfigSync`) and `camera_beep` (on by default) reach every `ScanField` through
+  `LocalScanInput` / `LocalCameraBeep`, provided in `MainActivity`. On `CAMERA` a field takes a
+  `camera: CameraPresentation` (`STRIP` by default, or `SHEET`). On `WEDGE` it is unchanged.
+  `SHEET`: Picking (order scan, SKU, list search) and the Finder; the other scanning screens use
+  the strip (P-319). The Tasks pick screen calls `ScanField(stripHere = false)` and places
+  `ScanFieldStrip` above its SKU and quantity row; the strip submits through the field
+  (`ScanFieldState.cameraRead`). The hidden settings' scanner test sets the input and the beep
+  (`AppViewModel.setScanInput` / `setCameraBeep`); a console push replaces the input later.
+- **Keyboard:** `MainActivity` frames the app with `appFrame()` = `systemBarsPadding().imePadding()`.
+  On Android 15+ (targetSdk 35+, edge-to-edge) the window no longer shrinks for the soft
+  keyboard, so the IME padding keeps a screen's primary action above it. On API 30 (the MT67)
+  the window resizes and the IME inset stays zero.
+- **Enrollment by camera** (T23.5, `ui/EnrollSection.kt`): on a device with any camera
+  (`FEATURE_CAMERA_ANY`), whatever its scan input, the field has a camera button that opens
+  `CameraSheet` with `check = isEnrollQr` (only `oc-enroll:1:<address>:<code>`); anything else
+  keeps the sheet open with *Ini bukan kode pendaftaran*, the QR fills the field and enrolls.
+- **Decoding** (`scan/camera/`): CameraX `Preview` and `ImageAnalysis` (about 1920×1080,
+  `ANALYSIS_LONG`/`ANALYSIS_SHORT`, keep-only-latest, one background thread) in a
+  `UseCaseGroup` whose `ViewPort` has the view's shape, so the analysed crop is what the screen
+  shows. The camera zooms to `CAMERA_ZOOM` (2×, within what it can do) and focuses and meters on
+  the aiming line for 3 s when it starts and on a tap of the picture, then goes back to its own
+  continuous focus. **Quirk:** reading depends on the camera's focus, so a label held too close
+  doesn't read; and a Code 128 needs about 2 px per bar, which at the old 720 px across meant
+  holding it closer than the camera focuses (QR read, Code 128 didn't). The zoom and 1080 px let
+  the label be held about 3× farther. The hidden scanner test, on the camera, offers a zoom
+  (1×/1.5×/2×/3×, through `LocalCameraDebug`) and shows each frame's `frameReport`: upright
+  size, decode time, zoom, every code found and whether it crosses the aiming line. `ZxingDecoder` (zxing-cpp, QR and
+  Code 128) gives boxes as fractions of the upright crop. `chooseAimed` keeps the code crossing
+  the middle line nearest the centre. `CameraRepeatRule` drops a value seen within 2 s, so a
+  label held in view is read once.
+- **Views** (`ui/scan/camera/`): `CameraStrip` and `CameraSheet` over a `CameraHost` (the
+  CameraX surface in `CameraXSurface.kt`, and the permission). The Compose UI tests swap in a
+  fake through `LocalCameraHost`. The strip runs only while the permission is granted, it isn't
+  paused (20 s idle or the pause button), no `TrayPanel` is shown (`CoversCamera` /
+  `LocalCameraCovers`), the window has the focus (a dialog is its own window) and the screen is
+  resumed. It folds while the keyboard is open (`keyboardOpen()` reads the window's insets, since
+  the activity fits the system windows on API 30). On a camera device, closing the keyboard ends
+  typing. On stopping, the surface keeps the last analysed frame. A read is submitted as
+  `ScanEnding.CAMERA` through the field's own `ScanGate` (300 ms double-read rule, busy
+  refusal).
+- **Permission:** `CAMERA` with `uses-feature android.hardware.camera required=false`. It is asked
+  once per app start, when a view first opens. After a refusal the views show *Camera not
+  allowed* and open the app's Android settings. The permission is checked again on resume.
 
 ## 13. Tests and CI
 
