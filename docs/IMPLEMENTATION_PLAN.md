@@ -5,8 +5,9 @@ active tracker (§2) and the open tasks (§3). A task leaves this file when it i
 Finished steps and tasks are in the dated archives (§4); pending work that isn't planned yet,
 the backlog and open questions are in [TODO.md](../TODO.md).
 
-Status (2026-12-13): steps 0–22 are planned; 19 and 20 are done and archived; everything still open is listed in §2. The next
-step is **23**, the next planning default **P-314**.
+Status (2026-12-21): steps 0–22 and 24 are planned (step 23, the camera scan, is planned on
+`feat/camera-scan`); 19 and 20 are done and archived; everything still open is listed in §2. The next
+step is **25**, the next planning default **P-340**.
 
 ---
 
@@ -102,10 +103,148 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T22.3 | built, acceptance open | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
 | T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
 | T22.7 | todo | — | Printer and floor acceptance on device day 3 (item stock measured, D26); close-out. |
+| T24.1 | todo | — | Permissions and service keys. |
+| T24.2 | todo | — | Handoff (`/auth/handoff`). |
+| T24.3 | todo | — | Internal app: redeem and introspect. |
+| T24.4 | todo | — | `oc-internal` and `compose.sister.yaml`. |
+| T24.5 | todo | — | Console "Open routers". |
+| T24.6 | todo | — | Acceptance with routers on the server after the combined release with step 23; close-out. |
 
 ---
 
 ## 3. Open tasks
+
+### Step 24: Unified login for sister services (routers)
+
+[UNIFIED_LOGIN_SPEC.md](UNIFIED_LOGIN_SPEC.md) (review) and
+[UNIFIED_LOGIN_DELTA.md](UNIFIED_LOGIN_DELTA.md) rounds 1–2 (U1–U9, Q-R1), from issue #100 and
+routers' `docs/UNIFIED_LOGIN_SPEC.md` §9 (the shapes agreed with routers). Checked against `dev`
+at `61ddeaa`. Lets order-checker's console users open routers' console without a second login
+(a one-time code handoff), lets routers learn within 60 s that such a login has ended
+(introspection), and adds hashed service keys and an internal-only container that serves both.
+No order-checker token reaches routers; the JWKS stays removed. Built **in parallel with step 23**
+and released **together with it** (round 2). Branch `feat/unified-login` off `dev`, one PR, each
+task on the maintainer's go-ahead. The operator app and contract v2 are unchanged (spec F7).
+
+Planning defaults:
+
+- **P-330** Versions: the bump rule. The backend stays at the unreleased 2.1.0 if that is still
+  the version on `dev`; the console is bumped by T24.5 if it has been released since; Android
+  unchanged. The combined release with step 23 settles the numbers (U9).
+- **P-331** Permissions (U1, Q-R1): `Perm.ROUTERS_ADMIN` (`routers.admin`) for `admin` and `dev`;
+  `Perm.ROUTERS_VIEW` (`routers.view`) defined and given to no role. `routers_role` is `"admin"`
+  when the user has `routers.admin`, else `"view"` with `routers.view`, else none.
+- **P-332** Service keys (spec F3, U3): table `auth.service_keys` (`id` text PK, 12 random
+  base32 characters; `name` unique; `secret_hash` (SHA-256 hex of a 32-byte random secret);
+  `audience`; `scopes text[]`; `created_at`, `last_used_at`, `revoked_at`). Key format
+  `ocs_<id>.<secret>`, sent as `Authorization: Bearer`; looked up by `id`, compared with
+  `hmac.compare_digest`. Scopes: `auth.handoff.redeem`, `auth.introspect`, `routes.read`
+  (reserved, U7). `last_used_at` is written at most once a minute. Several live keys per name
+  are allowed, so rotation can overlap.
+- **P-333** CLI (U3): `scripts.create_service_key --name --audience --scope …` prints the key
+  once and never stores the secret; `--revoke <id>` and `--list` (no secrets). Audited
+  `service_key.create` / `service_key.revoke`, actor `cli`, target the key id.
+- **P-334** Handoff (spec F5, U4, U5): `POST /auth/handoff` (console token, a routers permission)
+  stores `{username, sid, aud, issued_at}` under `sso_code:<sha256(code)>` for 60 s and answers
+  `{code, expires_in, url}`. `GET /auth/handoff` answers `{available}` (the user has a routers
+  permission **and** `ROUTERS_CONSOLE_URL` is set), which the console uses to show the menu
+  item. Config: `ROUTERS_CONSOLE_URL` (unset = off) and `ROUTERS_AUDIENCE` (default
+  `routers.bakingholic:<APP_ENV>`).
+- **P-335** Internal app (spec F1, U2): `src/internal_app.py`, a FastAPI app with only
+  `src/routers/internal/` (`/internal/auth/handoff/redeem`, `/internal/auth/introspect`) and
+  `/healthz`. Its lifespan runs `enforce_startup_rules()` only, with **no background tasks** (no
+  key rotation, syncs or sweepers). Docs and OpenAPI are off. Compose service `oc-internal`: the
+  server image, `uvicorn src.internal_app:app --host 0.0.0.0 --port 8001`, no migrations, no
+  published port, on `default` and `sister-internal` only (`compose.sister.yaml`).
+- **P-336** Rate limits and Redis keys (U6): `svc_auth_fail:<ip>` (10 a minute, then 429 for
+  5 min), `svc_redeem_fail:<key id>` (30 a minute), `handoff_rate:<username>` (5 a minute).
+  Service-key paths **fail closed** when Redis is down (503); handoff answers 503
+  `handoff_unavailable`.
+- **P-337** Read-only session check (spec F2, F6): `queries.session_status(sub, sid)` with the
+  same join as `get_user_for_session` but no writes. Introspect answers
+  `{active, routers_role}` only; every negative case is `{active: false, routers_role: null}`.
+
+**T24.1 Permissions and service keys**
+- Goal: order-checker can issue, check and revoke scoped service keys; the routers permissions
+  exist.
+- Refs: delta U1, U3, U6, Q-R1; spec F3; P-331, P-332, P-333, P-336.
+- Change: the two permissions; migration and model for `auth.service_keys`; queries; the
+  service-key dependency `require_service_scope(scope)` (parse, look up, compare, scope,
+  revoked, rate limit, `last_used_at`); `scripts.create_service_key` with audit.
+- Tests: no role has `routers.view`, admin and dev have `routers.admin`; key parse errors, an
+  unknown id, a wrong secret, a revoked key and a missing scope all answer 401
+  `invalid_service_key` (the shapes agreed with routers have no 403); the rate limit and Redis down (fail closed); the CLI
+  creates, lists without secrets, revokes, audits; the migration gate. PostgreSQL integration
+  tests.
+- Docs: SYSTEM_REFERENCE §2 (`auth.service_keys`), §4.4 (the Redis keys), permissions;
+  OPERATIONS "Service keys" (create, hand to routers' `.secrets/`, rotate with two live keys,
+  revoke).
+- Accept: definition of done.
+
+**T24.2 Handoff**
+- Goal: a console user with a routers permission gets a one-time code for routers.
+- Refs: delta U4, U5, U6; spec F4, F5; P-334, P-336.
+- Change: `POST` and `GET /auth/handoff` in `routers/auth.py`; the code store in a small
+  manager beside `ticket_manager.py`; config in `config.py` and `.env.example`.
+- Tests: 403 `routers_not_allowed` for a client, 200 for admin and dev; `available` false
+  without the URL; the stored value and its 60 s TTL; the rate limit; Redis down → 503;
+  `CONSOLE_ROOT` in `tests/test_v2_routes.py` and `route_roles.json` grow.
+- Docs: SYSTEM_REFERENCE §10 (root routes), API.md; `openapi/` regenerated.
+- Accept: definition of done.
+
+**T24.3 Internal app: redeem and introspect**
+- Goal: routers' backend can redeem a code and check a session, and only through the internal
+  app.
+- Refs: delta U2, U7; spec F1, F2, F4, F6, §5; P-335, P-337.
+- Change: `src/internal_app.py`, `src/routers/internal/`, `queries.session_status`.
+- Tests: redeem answers `{sub, sid, lang, routers_role}` once; a second use, after 60 s, a wrong
+  audience, after logout and after losing the permission → 400 `invalid_code`; introspect for
+  every negative case and that it writes nothing (`last_seen_at` unchanged); `"view"` from a
+  role patched to hold only `routers.view`; the main app (`src.main:app`) has no `/internal/*`
+  route and the internal app has nothing else; the internal app starts no background task.
+  PostgreSQL integration tests.
+- Docs: SYSTEM_REFERENCE §3 (a second process: what it runs and what it doesn't), API.md
+  (internal API, its own section).
+- Accept: definition of done.
+
+**T24.4 The `oc-internal` container and the shared network**
+- Goal: routers reaches the internal app at `http://oc-internal:8001` and nothing else of
+  order-checker.
+- Refs: delta U2, U8; P-335.
+- Change: `backend/compose.sister.yaml` (service `oc-internal`, network `sister-internal`
+  `external: true`), its healthcheck.
+- Tests: `test_compose_overrides.py`: `oc-internal` publishes no port, is not on `tunnel`, is on
+  `default` and `sister-internal`; `server` is not on `sister-internal`; the network is
+  external. `docker compose config` with all overrides in CI's compose check.
+- Docs: OPERATIONS (the network, created once with `docker network create --internal
+  sister-internal`; the deploy command with the fourth file), DEPLOY_RUNBOOK section for the
+  combined release, TESTING.
+- Accept: definition of done; the runbook section read by the maintainer.
+
+**T24.5 Console: "Open routers"**
+- Goal: the console opens routers already logged in.
+- Refs: delta U4; spec F5; P-334.
+- Change: an "Open routers" item in `AppShell.vue`'s account menu when `GET /auth/handoff`
+  says `available`; on click, `POST /auth/handoff` and open `url + "#code=" + code` in a new
+  tab; errors as a toast. Console version per P-330.
+- Tests: shown and hidden by `available`; the opened URL; 403 and 503 messages. Checked at both
+  widths (UX §1.3).
+- Docs: UX.md (the account menu), SYSTEM_REFERENCE console section.
+- Accept: definition of done.
+
+**T24.6 Acceptance with routers; close-out**
+- Goal: the login works end to end on the server; the step closed.
+- Refs: delta U8, U9; routers' plan T2.4.
+- Change: fixes the acceptance shows; the spec and delta moved to `docs/archive/` with banners
+  and README rows (planning flow step 6); issue #100 closed on the maintainer's word.
+- Tests: whatever the fixes need.
+- Accept: on the server, after the combined release with step 23: an admin opens routers from
+  the console without a second login; logging out in order-checker ends the routers session
+  within about 60 s; with `oc-internal` stopped, routers' own login still works; `api.<domain>`
+  and the LAN port answer 404 for `/internal/auth/introspect`.
+
+Dependencies: T24.1 → T24.2 → T24.3 → T24.4; T24.2 → T24.5; T24.6 last (with routers' T2.4).
+Independent of step 23.
 
 ### Step 22: Item, carton and location labels
 
