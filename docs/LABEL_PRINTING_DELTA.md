@@ -241,3 +241,18 @@ None.
 
 None.
 
+
+---
+
+## Round 9 (2026-12-21)
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D33 | The LAN (supersedes D10's "raw queues never on the LAN", review R10, LP2) | **The label printers stay shared on the LAN**: other devices print to them. CUPS on the same host, as D10. | OPERATIONS "Label printers" steps 2–4: the `<Location>` blocks allow `@LOCAL` as well as the host and the container bridge; firewalld opens `ipp` and `mdns` in the LAN zone. Anyone on the LAN can send raw ZPL to `labels_small` / `labels_big` (accepted). |
+| D34 | `LABEL_PRINT=cups` | **Waits for the marketplace label check**: first find out whether the marketplace APIs generate the shipping label themselves, in the sandbox only ([SHIPPING_LABELS_SPEC.md](SHIPPING_LABELS_SPEC.md) §4). | TODO.md §3 (beside T22.7). Preview and download (`off`) are unaffected; T22.7 stays open until then. |
+
+### Open questions
+
+None new here; the shipping-label questions are in SHIPPING_LABELS_SPEC §6.
