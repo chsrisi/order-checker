@@ -1184,8 +1184,11 @@ thermal transfer) and `labels_big` (100 x 150 mm, direct thermal).
    sudo lpadmin -p labels_small -E -v 'usb://…?serial=<small printer>' -m raw -o printer-is-shared=true
    sudo lpadmin -p labels_big   -E -v 'usb://…?serial=<big printer>'   -m raw -o printer-is-shared=true
    ```
-   "Shared" is needed because the container counts as a remote client; step 3 keeps the LAN out.
-3. Let only the host and its containers reach them. In `/etc/cups/cupsd.conf`:
+   "Shared" is needed because the container counts as a remote client, and so the LAN's
+   computers can print to them too.
+3. **The printers stay shared on the LAN** (the maintainer, 2026-12-21: other devices print to
+   them, as in the proof of concept's shared `zebra` and `epson` queues). Let the host, its
+   containers and the LAN reach them; nothing from outside. In `/etc/cups/cupsd.conf`:
    ```
    Port 631
    ServerAlias host.docker.internal
@@ -1193,22 +1196,29 @@ thermal transfer) and `labels_big` (100 x 150 mm, direct thermal).
      Order deny,allow
      Deny from all
      Allow from 127.0.0.1
+     Allow from @LOCAL
      Allow from 172.16.0.0/12
    </Location>
    <Location /printers/labels_big>
      Order deny,allow
      Deny from all
      Allow from 127.0.0.1
+     Allow from @LOCAL
      Allow from 172.16.0.0/12
    </Location>
    ```
+   `@LOCAL` is every subnet of the server's own network interfaces (the LAN).
    `172.16.0.0/12` covers Docker's default networks; check the server's with
    `docker network inspect backend_default --format '{{(index .IPAM.Config 0).Subnet}}'`.
    `ServerAlias` lets CUPS accept the name the container uses. Then `sudo systemctl restart cups`.
+   Anyone on the LAN can send raw ZPL to the two queues; that is accepted.
 4. firewalld: containers reach the host through the `docker` zone; nothing to open for them.
-   Don't add `ipp` to the LAN zone for these queues (the proof of concept opened it for shared
-   driver queues; if those are still wanted, the `<Location>` blocks above keep the raw queues
-   closed to the LAN anyway).
+   For the LAN, open IPP (and mDNS, so the queues are found) in the LAN's zone, as the proof of
+   concept did (LABEL_PRINTING_FINDINGS §3):
+   ```bash
+   sudo firewall-cmd --permanent --add-service=ipp --add-service=mdns
+   sudo firewall-cmd --reload
+   ```
 5. Per printer, once per roll: load the ribbon on the small one, calibrate the gap sensor and
    print a test line:
    ```bash
