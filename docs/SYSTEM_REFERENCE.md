@@ -1423,7 +1423,9 @@ unchanged: its six-digit rule lets TikTok ids through, and the server decides by
 Facts verified against the source on 2026-11-21. Fixing them is not scheduled unless the
 plan says so.
 
-1. Process-local state (sockets, sync cache/lock, Shopee circuit): one worker only.
+1. Process-local state (sockets, sync cache/lock, Shopee circuit, JWT key rotation): one worker
+   only. Every process starts `key_mgr.rotate_keys_task()` on the shared `data/keys` volume, so
+   several workers would each rotate and prune keys (verified 2026-12-20; TODO.md backlog).
 2. ~~Access tokens stay valid until expiry after logout~~: fixed by sessions (T6.2).
 3. `refresh_tokens.revoked_at/ip_address/agent` are
    never written (sessions hold IP and agent since T6.2).
