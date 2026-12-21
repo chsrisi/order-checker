@@ -35,6 +35,7 @@ import { sizeMenuOptions, useSize, type SizeMode } from '../lib/size'
 import { tokenPx } from '../lib/tokens'
 import { languages, t, useLanguage, type Key, type Lang } from '../i18n'
 import { CONSOLE_VERSION } from '../lib/version'
+import { openRouters, routersAvailable } from '../lib/routersHandoff'
 
 const session = useSession()
 const live = useLive()
@@ -104,7 +105,11 @@ const liveTag = computed(() =>
 const size = useSize()
 const siderWidth = computed(() => tokenPx('sideWidth', size.factor.value))
 const language = useLanguage()
+// "Open routers" (T24.5): only when the server says this account may and routers is configured.
+const routers = ref(false)
+void routersAvailable().then((ok) => (routers.value = ok))
 const accountMenu = computed(() => [
+  ...(routers.value ? [{ key: 'routers', label: t('shell.openRouters') }] : []),
   { key: 'about', label: t('shell.serverInfo') },
   {
     key: 'theme',
@@ -130,6 +135,13 @@ async function onAccount(key: string) {
     // Saved to the account; on failure the language stays as it was (P-42).
     try {
       await saveMyLanguage(key.slice('lang:'.length) as Lang)
+    } catch (e) {
+      message.error(errorText(e))
+    }
+  }
+  else if (key === 'routers') {
+    try {
+      await openRouters()
     } catch (e) {
       message.error(errorText(e))
     }

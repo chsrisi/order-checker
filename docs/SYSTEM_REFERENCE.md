@@ -1192,7 +1192,8 @@ user deletion/reset uses code 1008. A failed send drops that socket.
 
 Since 2.0.0 (T21.1, P-299) the root serves only what the console calls: `/auth/admin`,
 `/auth/refresh`, `/auth/logout`, `/auth/ws-token`, `/auth/handoff` (GET and POST, T24.2: the
-routers login handoff, `services/handoff_service.py`), `/meta`, `/items/find`, `/outbound/close`,
+routers login handoff, `services/handoff_service.py`; the console's account menu uses it, T24.5,
+UX.md), `/meta`, `/items/find`, `/outbound/close`,
 `/shopee/reset-cache-state`, `/ws` and `/admin/*`. They change with the console (same image,
 same release). `tests/test_v2_routes.py` pins the list and checks that every removed root route
 answers 404; `tests/test_ws_console.py` guards `/ws` (frames carry `data` as a list of objects;

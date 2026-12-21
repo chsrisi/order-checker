@@ -407,6 +407,12 @@ export const en: Dict = {
   'error.too_many_login_requests': "Too many login requests from this device.",
   'error.username_taken': "That username is taken.",
   'error.worker_not_found': "Worker not found.",
+  'error.routers_not_allowed': "This account may not open routers.",
+  'error.handoff_rate_limited': "Routers was opened too often. Wait a minute and try again.",
+  'error.handoff_unavailable': "Routers can't be opened right now. Try again shortly.",
+  'error.invalid_service_key': "The service key was refused.",
+  'error.service_auth_unavailable': "Service sign-in is unavailable right now. Try again shortly.",
+  'error.invalid_code': "The sign-in link has expired or was already used. Open it again.",
   'error.ws_ticket_unavailable': "Live updates are unavailable right now. Try again shortly.",
 
   // history
@@ -838,6 +844,7 @@ export const en: Dict = {
   'shell.language': "Language",
   'shell.live': "Live",
   'shell.loginRequests': { one: "{n} login request", other: "{n} login requests" },
+  'shell.openRouters': "Open routers",
   'shell.logout': "Log out",
   'shell.menu': "Menu",
   'shell.offline': "Offline",
