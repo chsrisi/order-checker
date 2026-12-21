@@ -33,8 +33,14 @@ CODED_ROOT_PATHS = {"/auth/admin"}
 
 
 def coded_paths(path: str) -> bool:
-    """Codes go to the v2 operator contract, the admin API and the console login."""
-    return path.startswith("/v2/") or path.startswith("/admin/") or path in CODED_ROOT_PATHS
+    """Codes go to the v2 operator contract, the admin API, the console login and the internal
+    API of the sister services (step 24)."""
+    return (
+        path.startswith("/v2/")
+        or path.startswith("/admin/")
+        or path.startswith("/internal/")
+        or path in CODED_ROOT_PATHS
+    )
 
 
 class ErrorBody(BaseModel):

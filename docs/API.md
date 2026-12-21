@@ -315,7 +315,8 @@ Domain errors have one stable envelope:
 
 ### Error codes
 
-On `/v2/…`, `/admin/…` and the console login `POST /auth/admin`, an error the operator or admin
+On `/v2/…`, `/admin/…`, the internal API `/internal/…` (step 24) and the console login
+`POST /auth/admin`, an error the operator or admin
 can see also carries a stable `code`, and `params` for the values its message names
 (T10.3, V2_LOCALIZATION_DELTA LQ4, P-38). The apps show their own text for a code they know
 and fall back to `detail`, which stays English and unchanged. The console's other root routes
@@ -335,7 +336,9 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `client_version_required` | 400 | | `X-Client-Version` missing or malformed |
 | `client_update_required` | 426 | | App too old (body also has `min_supported_version_code`) |
 | `invalid_credentials` | 401 | | Wrong username or password |
-| `too_many_attempts` | 429 | | Too many failed logins (`Retry-After`) |
+| `too_many_attempts` | 429 | | Too many failed logins, or failed service-key attempts from one address (`Retry-After`) |
+| `invalid_service_key` | 401 | | Internal API: the service key is missing, malformed, unknown, revoked or lacks the scope (one answer for all, T24.1) |
+| `service_auth_unavailable` | 503 | | Internal API: Redis is down, so service keys are refused (fails closed, T24.1) |
 | `account_not_allowed` | 403 | | The account may not use this operation |
 | `admin_cannot_work_orders` | 403 | | Admin accounts cannot claim, pick or ship orders |
 | `ws_ticket_unavailable` | 503 | | Live-update ticket service down |

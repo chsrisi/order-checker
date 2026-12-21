@@ -147,6 +147,29 @@ class RefreshToken(Base):
     agent: Mapped[Optional[str]] = mapped_column(String)
 
 
+class ServiceKey(Base):
+    """A sister service's key (UNIFIED_LOGIN_SPEC F3, P-332): ``ocs_<id>.<secret>``, sent as a
+    bearer token to the internal app. Only the SHA-256 of the secret is stored. Not a user: it
+    can't log in, has no role, and appears in no account list. Several live keys may share a
+    ``name`` so a rotation can overlap. Created and revoked by ``scripts.create_service_key``."""
+
+    __tablename__ = "service_keys"
+    __table_args__ = {"schema": "auth"}
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    name: Mapped[str] = mapped_column(String, index=True)
+    secret_hash: Mapped[str] = mapped_column(String)
+    audience: Mapped[str] = mapped_column(String)
+    # text[] on PostgreSQL (the migration); JSON where unit tests build the schema on SQLite.
+    scopes: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(ARRAY(String), "postgresql"), default=list
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+    last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
 # marketplace
 class MarketplaceOrder(Base):
     __tablename__ = "orders"

@@ -870,6 +870,46 @@ points at the container.
 
 ---
 
+## Sister services (routers)
+
+Step 24 (`UNIFIED_LOGIN_SPEC.md`, `UNIFIED_LOGIN_DELTA.md`): routers' console logs in through
+order-checker with a one-time code, and routers checks such sessions every minute. Routers'
+backend calls order-checker's **internal app** with a service key. No order-checker token ever
+reaches routers.
+
+### Service keys
+
+A key is `ocs_<id>.<secret>`. Only its hash is stored (`auth.service_keys`), so a lost key can't
+be shown again: revoke it and create a new one.
+
+```bash
+# Create routers' key (printed once; copy it straight into routers' secret file)
+docker compose -f compose.yaml -f compose.prod.yaml exec server \
+    python -m scripts.create_service_key --name routers \
+    --scope auth.handoff.redeem --scope auth.introspect
+
+# List keys (no secrets): id, name, audience, scopes, created, last used, live/revoked
+docker compose -f compose.yaml -f compose.prod.yaml exec server \
+    python -m scripts.create_service_key --list
+
+# Revoke one at once
+docker compose -f compose.yaml -f compose.prod.yaml exec server \
+    python -m scripts.create_service_key --revoke <id>
+```
+
+- **Where it goes:** routers' `backend/.secrets/` (its runbook names the file), mode 600. Never in
+  an `.env`, a chat or a ticket. The terminal output is the only copy.
+- **Audience:** defaults to `ROUTERS_AUDIENCE` (`routers.bakingholic:<APP_ENV>`). A key only
+  redeems handoff codes made for its audience.
+- **Rotation (manual, UNIFIED_LOGIN_SPEC L5):** create a second key with the same `--name`, put it
+  in routers and restart routers, check `--list` shows the new key used, then revoke the old one.
+  Both work in between.
+- **Audit:** creating and revoking write `service_key.create` / `service_key.revoke` (actor
+  `cli`) to the audit log (Dev → Audit).
+- **Refusals:** a wrong, revoked or under-scoped key answers 401 `invalid_service_key`. Ten
+  failures within a minute from one address lock it out for five minutes (429). With Redis down,
+  every service-key request answers 503 and routers uses its own login.
+
 ## Domain access (Cloudflare Tunnel)
 
 Checked **2026-12-06**. Live since stage 2 (2026-12-06): both scanners use the domain, with the LAN as

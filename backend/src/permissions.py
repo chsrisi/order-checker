@@ -31,11 +31,25 @@ class Perm(StrEnum):
     MARKETPLACE_ALERTS = "marketplace.alerts"
     """See the marketplace connections' technical warnings: an unfamiliar platform, the
     authorization ending, a failing sync, no Tokopedia orders (T18.8, MARKETPLACE_DELTA LQ1)."""
+    ROUTERS_ADMIN = "routers.admin"
+    """Open routers' console as its admin through the login handoff (T24.2, UNIFIED_LOGIN_DELTA
+    U1: admins edit routes there)."""
+    ROUTERS_VIEW = "routers.view"
+    """Open routers' console read-only (routers' ``viewer``). Defined with no role yet
+    (UNIFIED_LOGIN_DELTA Q-R1, P-331)."""
 
 
 # warehouse.import: admins too (DEV_SCOPE_DELTA round 3, DQ19); labels.print too
-# (LABEL_PRINTING_DELTA D12).
-_ADMIN = frozenset({Perm.CONSOLE, Perm.SHOPEE_IP, Perm.WAREHOUSE_IMPORT, Perm.LABELS_PRINT})
+# (LABEL_PRINTING_DELTA D12); routers.admin too (UNIFIED_LOGIN_DELTA U1).
+_ADMIN = frozenset(
+    {
+        Perm.CONSOLE,
+        Perm.SHOPEE_IP,
+        Perm.WAREHOUSE_IMPORT,
+        Perm.LABELS_PRINT,
+        Perm.ROUTERS_ADMIN,
+    }
+)
 
 ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
     "client": frozenset({Perm.ORDERS_WORK}),
@@ -73,3 +87,13 @@ def has(who: "HasScope | str | None", perm: Perm) -> bool:
     """``who``: a user (anything with ``scope``) or a role name."""
     role = who if isinstance(who, str) or who is None else who.scope
     return perm in permissions_of(role)
+
+
+def routers_role(who: "HasScope | str | None") -> str | None:
+    """The role routers gives this account (P-331): ``admin`` wins over ``view``; ``None``
+    means no access to routers."""
+    if has(who, Perm.ROUTERS_ADMIN):
+        return "admin"
+    if has(who, Perm.ROUTERS_VIEW):
+        return "view"
+    return None

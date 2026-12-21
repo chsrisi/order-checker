@@ -103,7 +103,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T22.3 | built, acceptance open | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
 | T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
 | T22.7 | todo | — | Printer and floor acceptance on device day 3 (item stock measured, D26); close-out. |
-| T24.1 | todo | — | Permissions and service keys. |
+| T24.1 | built, acceptance open | `Perm.ROUTERS_ADMIN` (admin, dev) and `ROUTERS_VIEW` (no role), `permissions.routers_role`; `auth.service_keys` (migration `e7b3c9d1a5f8`), `queries/service_keys.py`, `services/service_key_service.py` (`require_service_scope`, one 401 for every refusal, per-address lockout, fails closed), `scripts.create_service_key` (create, list, revoke; audited); `/internal/` paths carry error codes. Unit and PostgreSQL tests. | Used by T24.3; the maintainer creates routers' key at T24.6. |
 | T24.2 | todo | — | Handoff (`/auth/handoff`). |
 | T24.3 | todo | — | Internal app: redeem and introspect. |
 | T24.4 | todo | — | `oc-internal` and `compose.sister.yaml`. |
@@ -135,7 +135,7 @@ Planning defaults:
   `Perm.ROUTERS_VIEW` (`routers.view`) defined and given to no role. `routers_role` is `"admin"`
   when the user has `routers.admin`, else `"view"` with `routers.view`, else none.
 - **P-332** Service keys (spec F3, U3): table `auth.service_keys` (`id` text PK, 12 random
-  base32 characters; `name` unique; `secret_hash` (SHA-256 hex of a 32-byte random secret);
+  base32 characters; `name` indexed, not unique (see the end of this default); `secret_hash` (SHA-256 hex of a 32-byte random secret);
   `audience`; `scopes text[]`; `created_at`, `last_used_at`, `revoked_at`). Key format
   `ocs_<id>.<secret>`, sent as `Authorization: Bearer`; looked up by `id`, compared with
   `hmac.compare_digest`. Scopes: `auth.handoff.redeem`, `auth.introspect`, `routes.read`

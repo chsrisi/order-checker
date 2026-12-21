@@ -22,6 +22,13 @@ from .devices import (
     enroll_device,
 )
 from .accounts import list_console_accounts, record_audit, list_audit, audit_since
+from .service_keys import (
+    add_service_key,
+    get_service_key,
+    list_service_keys,
+    revoke_service_key,
+    touch_service_key,
+)
 from .users import (
     get_user_data,
     get_all_user_data,
@@ -116,6 +123,11 @@ __all__ = [
     "record_audit",
     "list_audit",
     "audit_since",
+    "add_service_key",
+    "get_service_key",
+    "list_service_keys",
+    "revoke_service_key",
+    "touch_service_key",
     "StockChangeFilter",
     "get_stock_changes",
     "Coverage",
