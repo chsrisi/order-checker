@@ -263,7 +263,11 @@ device grid. CRM: the parked note. *Late* = ship-by passed and not packed; *due 
 later today (P-297). **Dashboard**: the login requests, every app's *Needs you now* (most urgent
 first), then one card per app (its tile, name, two or three numbers, *Open overview*; CRM's says
 parked).
-The account menu has Theme, Size and Language. **Top bar** (T19.7, `docs/prototypes/title-bar`):
+The account menu has Theme, Size and Language, and **Open routers** first when `GET /auth/handoff`
+says `available` (T24.5: a routers permission and `ROUTERS_CONSOLE_URL` set; desktop and phone
+alike). It opens a blank tab at once (pop-up blockers), cuts the tab's link back to the console,
+asks for a one-time code and sends the tab to routers' `/sso#code=…`; on an error the tab closes
+and a message says why (`lib/routersHandoff.ts`). **Top bar** (T19.7, `docs/prototypes/title-bar`):
 every group belongs to an app: Order Checker (Operations), WMS (Warehouse), CRM, Admin
 (Administration, Dev); the Dashboard and Server to all. On the desktop the left shows the four
 apps as tiles: the page's app lit with its name, the others grey tiles, all lit on the Dashboard;

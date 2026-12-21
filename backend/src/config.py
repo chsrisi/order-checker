@@ -280,3 +280,10 @@ DEFAULT_JWT_AUDIENCE: str = f"api.bakingholic:{APP_ENV}"
 DEFAULT_JWT_ISSUER: str = f"auth.bakingholic:{APP_ENV}"
 JWT_AUDIENCE: str = get_config_value("JWT_AUDIENCE", DEFAULT_JWT_AUDIENCE) or DEFAULT_JWT_AUDIENCE
 JWT_ISSUER: str = get_config_value("JWT_ISSUER", DEFAULT_JWT_ISSUER) or DEFAULT_JWT_ISSUER
+
+# Sister services (step 24, UNIFIED_LOGIN_DELTA). The audience a routers service key and its
+# handoff codes carry, per environment like the JWT identity (P-332, P-334).
+DEFAULT_ROUTERS_AUDIENCE: str = f"routers.bakingholic:{APP_ENV}"
+ROUTERS_AUDIENCE: str = (
+    get_config_value("ROUTERS_AUDIENCE", DEFAULT_ROUTERS_AUDIENCE) or DEFAULT_ROUTERS_AUDIENCE
+)

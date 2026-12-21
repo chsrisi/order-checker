@@ -1,0 +1,65 @@
+# Sister services override (opt-in, production): OPERATIONS "Sister services (routers)".
+# IMPLEMENTATION_PLAN T24.4; UNIFIED_LOGIN_SPEC F1; UNIFIED_LOGIN_DELTA U2, U8; P-335.
+#
+#   docker compose -f compose.yaml -f compose.prod.yaml [-f compose.tunnel.yaml] \
+#       -f compose.sister.yaml up -d --build
+#
+# Adds `oc-internal`: the server image running only the internal app (src/internal_app.py) on
+# port 8001, for routers' backend: the login handoff redeem and the session check. It is on the
+# `sister-internal` network (shared with routers' backend) and on this project's default network
+# (for PostgreSQL and Redis). It publishes no port and is never on the `tunnel` network, so
+# neither the tunnel nor the LAN reaches it. The main `server` does NOT join `sister-internal`:
+# routers can't reach order-checker's main API at all.
+#
+# `sister-internal` is created once, by hand, before the first start (both projects declare it
+# external, so neither creates or removes it):
+#
+#   docker network create --internal sister-internal
+#
+# Needs the production secrets (database_url, redis_url from compose.prod.yaml). It gets no admin
+# password, no Shopee or TikTok secret and no signing keys: it doesn't need them. It writes logs
+# to stdout only (the server owns logs/backend.log).
+
+services:
+  oc-internal:
+    build:
+      context: .
+    restart: unless-stopped
+    command: ["uvicorn", "src.internal_app:app", "--host", "0.0.0.0", "--port", "8001"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - path: "${ENV_FILE:-.env}"
+        required: false
+    environment:
+      - APP_ENV=${APP_ENV:-production}
+      - CORS_ORIGINS=
+      - LOG_LEVEL=${LOG_LEVEL:-WARNING}
+      - LOG_LEVEL_CONSOLE=${LOG_LEVEL_CONSOLE:-WARNING}
+      - LOG_FORMAT=${LOG_FORMAT:-json}
+      - LOG_TO_FILE=false
+    secrets:
+      - source: database_url
+        mode: 0444
+      - source: redis_url
+        mode: 0444
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      default:
+      sister-internal:
+
+networks:
+  sister-internal:
+    external: true
+    name: sister-internal

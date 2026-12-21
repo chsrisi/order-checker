@@ -24,6 +24,7 @@ ADMIN_ROOT_PATHS = {
     "/auth/refresh",
     "/auth/logout",
     "/auth/ws-token",
+    "/auth/handoff",
     "/items/find",
     "/outbound/close",
     "/shopee/reset-cache-state",

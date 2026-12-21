@@ -158,6 +158,13 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   accepted 2026-12-19 and archived. T22.2–T22.4 built, acceptance open: the printer setup notes,
   the labels API and the console-owned item fields. T22.7 (real prints and scans) waits for device day 3. Not in the next release
   unless decided; backend 2.1.0, console 0.5.0.
+- **Camera scanning (step 23, PR #99):** T23.1–T23.5 built, acceptance open; T23.6 (device day
+  on the itel A6611L) todo. **Pinned for later: the camera scale.** The 2× zoom and the
+  1920×1080 analysis size (P-317 revised, 2026-12-20) are first guesses from synthetic labels
+  and the maintainer's photos (2026-12-21). Tune them on the itel with the scanner test's zoom
+  chips (1×, 1.5×, 2×, 3×) and frame report: the dense SPXID tracking Code 128 first, then the
+  13.5 mm item QR once printed (#101). Then settle `CAMERA_ZOOM` and the analysis size, and
+  decide whether the hidden zoom chooser stays.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).
@@ -187,8 +194,8 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 - **Operations phones as devices, camera scanning:** planned as **step 23** (T23.1–T23.6,
   `docs/IMPLEMENTATION_PLAN.md`, 2026-12-19) from `docs/CAMERA_SCAN_SPEC.md` and
   `docs/CAMERA_SCAN_DELTA.md`; each task waits for the maintainer's go-ahead. The itel
-  A6611L's screen (720×1612 at 320 dpi) is known (delta round 4); T23.6's device day follows
-  T23.3–T23.5.
+  A6611L's screen (720×1612 at 320 dpi) is known (delta round 4). Status and the camera
+  scale: §5.
 - **Stockkeeping "not on the map" warning** (V2_UX §2.10, ex T6.26): when a layout is loaded, a
   location that matches no cluster asks "203A isn't on the map: use it anyway?". Today only the
   Finder tray says *tidak ada di denah* (checked in the code 2026-12-05).
@@ -274,7 +281,7 @@ of these up only when real use shows the need. Case numbers: `docs/CONSOLE_SEARC
 
 - **Shopee sync off the request path** (plan §5, now in the plan archive): auto-sync runs in the background; a requested
   sync still runs on the request path. With the sync refactor (§6).
-- **Multi-worker readiness**: Redis pub/sub fan-out and a distributed sync lock for the Shopee fetch (ARCHITECTURE; the database upsert is already serialized by an advisory lock).
+- **Multi-worker readiness**: Redis pub/sub fan-out and a distributed sync lock for the Shopee fetch (ARCHITECTURE; the database upsert is already serialized by an advisory lock), and a single owner for JWT key rotation: every process starts `key_mgr.rotate_keys_task()` on the shared `data/keys` volume, so several workers would each rotate and prune (an advisory lock or a separate job; issue #100). Sessions and refresh tokens are already in PostgreSQL.
 - **Push server setting changes to the apps live** (KNOWN_LIMITATIONS #3; `/v2/meta` and the
   per-device config cover the rest).
 - **Console end-to-end tests** (CI hardening spec WS6 follow-up): Playwright against the

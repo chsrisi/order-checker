@@ -1428,6 +1428,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Can this account open routers?
+         * @description Whether the console offers "Open routers": the account has a routers permission and routers' console URL is configured (T24.2).
+         */
+        get: operations["handoff_available_auth_handoff_get"];
+        put?: never;
+        /**
+         * Get a one-time code for routers
+         * @description Returns a single-use code (60 s) bound to this session, for routers' sign-in page. Routers redeems it through order-checker's internal app (T24.2, UNIFIED_LOGIN_SPEC §5).
+         */
+        post: operations["create_handoff_auth_handoff_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -2228,6 +2252,34 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HandoffAvailability */
+        HandoffAvailability: {
+            /**
+             * Available
+             * @description True when this account may open routers and routers is configured.
+             */
+            available: boolean;
+        };
+        /** HandoffResponse */
+        HandoffResponse: {
+            /**
+             * Code
+             * @description One-time code for routers; single use.
+             */
+            code: string;
+            /**
+             * Expires In
+             * @description Code lifetime in seconds.
+             * @example 60
+             */
+            expires_in: number;
+            /**
+             * Url
+             * @description Routers' sign-in page; open it with `#code=<code>` appended.
+             * @example https://routers.example/sso
+             */
+            url: string;
         };
         /** ImportApply */
         ImportApply: {
@@ -7002,6 +7054,91 @@ export interface operations {
             };
             /** @description Too many failed attempts for this username; retry later */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    handoff_available_auth_handoff_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoffAvailability"];
+                };
+            };
+            /** @description Invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_handoff_auth_handoff_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoffResponse"];
+                };
+            };
+            /** @description Invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The account has no routers permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description More than 5 codes in a minute */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Routers not configured, or Redis unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

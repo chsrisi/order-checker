@@ -1450,6 +1450,52 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HandoffAvailability": {
+        "properties": {
+          "available": {
+            "description": "True when this account may open routers and routers is configured.",
+            "title": "Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "HandoffAvailability",
+        "type": "object"
+      },
+      "HandoffResponse": {
+        "properties": {
+          "code": {
+            "description": "One-time code for routers; single use.",
+            "title": "Code",
+            "type": "string"
+          },
+          "expires_in": {
+            "description": "Code lifetime in seconds.",
+            "examples": [
+              60
+            ],
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "url": {
+            "description": "Routers' sign-in page; open it with `#code=<code>` appended.",
+            "examples": [
+              "https://routers.example/sso"
+            ],
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "expires_in",
+          "url"
+        ],
+        "title": "HandoffResponse",
+        "type": "object"
+      },
       "ImportApply": {
         "properties": {
           "confirm": {
@@ -10488,6 +10534,108 @@
           }
         },
         "summary": "Log in an administrator",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/auth/handoff": {
+      "get": {
+        "description": "Whether the console offers \"Open routers\": the account has a routers permission and routers' console URL is configured (T24.2).",
+        "operationId": "handoff_available_auth_handoff_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffAvailability"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid bearer token"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Can this account open routers?",
+        "tags": [
+          "authentication"
+        ]
+      },
+      "post": {
+        "description": "Returns a single-use code (60 s) bound to this session, for routers' sign-in page. Routers redeems it through order-checker's internal app (T24.2, UNIFIED_LOGIN_SPEC \u00a75).",
+        "operationId": "create_handoff_auth_handoff_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The account has no routers permission"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "More than 5 codes in a minute"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Routers not configured, or Redis unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get a one-time code for routers",
         "tags": [
           "authentication"
         ]

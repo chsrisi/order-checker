@@ -76,8 +76,8 @@ sections are the record of what was run.
 
 ### Next release (draft): item, carton and location labels
 
-Backend 2.1.0, console 0.5.0 (IMPLEMENTATION_PLAN step 22). Filled in as the step's tasks land;
-finished before the release PR.
+Backend 2.1.0, console 0.5.0 (IMPLEMENTATION_PLAN step 22, and steps 23 and 24 in the same
+release). Filled in as the steps' tasks land; finished before the release PR.
 
 - **Printing starts off** (`LABEL_PRINT=off`): the console's Labels page previews and downloads.
   To print, set up the host's CUPS once (OPERATIONS "Label printers"), then `LABEL_PRINT=cups`
@@ -90,6 +90,29 @@ finished before the release PR.
 **Migration:** `d5e8a1c3f7b2` adds `warehouse.items.console_fields` (an empty array for every
 item; additive, quick). Rollback revision: **`c4a7e2f9d1b6`** (v2.0.0's head); the downgrade drops
 the column, edited values stay in their columns.
+
+**Unified login for routers (step 24, released with step 23).** Off until set up; nothing changes
+for the console or the scanners until then. Order (OPERATIONS "Sister services (routers)"):
+
+1. Once per server: `docker network create --internal sister-internal` (routers' runbook has the
+   same step: whoever runs first creates it, the second sees "already exists").
+2. Set `ROUTERS_CONSOLE_URL` (routers' console address) in `.env`; leave `ROUTERS_AUDIENCE` at
+   its default unless routers was told otherwise.
+3. Deploy with the fourth file: `docker compose -f compose.yaml -f compose.prod.yaml
+   -f compose.tunnel.yaml -f compose.sister.yaml up -d --build`. Check: `docker compose ps`
+   shows `oc-internal` healthy with **no** published port; `docker compose exec server python -c "import
+   urllib.request as u; u.urlopen('http://localhost:8000/internal/auth/introspect')"` fails with
+   `HTTP Error 404` (the main app has no internal routes; the image has no curl).
+4. Create routers' key (`scripts.create_service_key --name routers --scope auth.handoff.redeem
+   --scope auth.introspect`), put it in routers' secret file, then deploy routers.
+5. Acceptance (T24.6): an admin opens routers from the console's account menu without a second
+   login; logging out in order-checker ends the routers session within about a minute; with
+   `oc-internal` stopped, routers' own login still works; `https://api.<domain>/internal/auth/introspect`
+   and `http://<LAN>:8000/internal/auth/introspect` answer 404.
+
+**Migration:** `e7b3c9d1a5f8` adds `auth.service_keys` (a new table; additive, quick). The
+rollback revision above stays **`c4a7e2f9d1b6`**; its downgrade also drops the table, which ends
+every service key (create routers' key again after a roll forward).
 
 ### v2.0.0: the console's new shell and overviews, order times, v1 removed (two migrations, no relogin)
 

@@ -10,7 +10,13 @@ import { NDialogProvider, NMessageProvider } from 'naive-ui'
  * title is in the top bar on the desktop too (pages drop their own title rows), and the banners
  * are one line until asked for more.
  */
-vi.mock('../api', () => ({ api: () => ({ get: async () => [], post: async () => ({ token: 't' }) }) }))
+const handoff = vi.hoisted(() => ({ available: false }))
+vi.mock('../api', () => ({
+  api: () => ({
+    get: async (path: string) => (path === '/auth/handoff' ? { available: handoff.available } : []),
+    post: async () => ({ token: 't' }),
+  }),
+}))
 
 let host: HTMLElement | undefined
 let app: App | undefined
@@ -103,6 +109,44 @@ describe('AppShell', () => {
     useSize().setSize(90)
     expect(localStorage.getItem('oc.console.size')).toBe('90')
     useSize().setSize(80)
+  })
+})
+
+describe('Open routers (T24.5)', () => {
+  async function accountMenu(mobile = false) {
+    width(mobile)
+    const { useSession } = await import('../stores/session')
+    const root = await mount((await import('./AppShell.vue')).default, () => {
+      useSession().$patch({ accessToken: 'x.eyJzdWIiOiJkZXYxIn0.y' } as never)
+    })
+    ;[...root.querySelectorAll<HTMLElement>('.header-right .n-button')].at(-1)!.click()
+    await settle()
+    return [...document.querySelectorAll<HTMLElement>('.n-dropdown-option')].map((o) => o.textContent?.trim())
+  }
+
+  it('is in the account menu when the server offers it', async () => {
+    handoff.available = true
+    try {
+      const options = await accountMenu()
+      expect(options[0]).toBe('Open routers')
+    } finally {
+      handoff.available = false
+    }
+  })
+
+  it('is in the account menu on a phone too', async () => {
+    handoff.available = true
+    try {
+      expect(await accountMenu(true)).toContain('Open routers')
+    } finally {
+      handoff.available = false
+    }
+  })
+
+  it('is not there otherwise', async () => {
+    const options = await accountMenu()
+    expect(options).not.toContain('Open routers')
+    expect(options).toContain('Log out')
   })
 })
 

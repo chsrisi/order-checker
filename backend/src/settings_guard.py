@@ -8,7 +8,7 @@ violation is reported at once so an operator can fix them in one pass.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Optional
 from urllib.parse import urlparse
 
@@ -32,6 +32,8 @@ class GuardInputs:
     retention_days: int
     shopee_url: Optional[str] = None
     allow_live_shopee_in_nonprod: bool = False
+    # The internal app (T24.3) has no admin login and gets no admin password secret (P-335).
+    check_admin_password: bool = True
 
     @property
     def production_rules(self) -> bool:
@@ -82,7 +84,9 @@ def collect_violations(cfg: GuardInputs) -> list[str]:
     if not cfg.production_rules:
         return problems
 
-    if (cfg.admin_password or "").strip() in PLACEHOLDER_ADMIN_PASSWORDS:
+    if cfg.check_admin_password and (cfg.admin_password or "").strip() in (
+        PLACEHOLDER_ADMIN_PASSWORDS
+    ):
         problems.append("ADMIN_PASSWORD is empty or a default/placeholder value")
     origins = [o.strip() for o in (cfg.cors_origins or "").split(",") if o.strip()]
     if "*" in origins:
@@ -117,3 +121,9 @@ def enforce_startup_rules(cfg: Optional[GuardInputs] = None) -> None:
         "startup_config_accepted",
         extra={"event": "startup.config_accepted", "app_env": cfg.app_env},
     )
+
+
+def enforce_internal_startup_rules() -> None:
+    """The same rules for the internal app (``src/internal_app.py``), minus the admin password
+    it neither has nor needs: it serves no login (step 24, P-335)."""
+    enforce_startup_rules(replace(load_inputs(), check_admin_password=False))

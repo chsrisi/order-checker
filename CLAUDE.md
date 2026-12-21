@@ -127,7 +127,7 @@ gone, the console is at `/`. T21.5 (the old "shopee" order names) closed step 21
   `docs/archive/IMPLEMENTATION_PLAN_ARCHIVE_<YYYY-MM-DD>.md` (today's file: create it with a
   banner, a row in `docs/archive/README.md` and in the plan's §4, or append to it); when a
   step's last task leaves, its intro and P-* defaults go too (plan §1.4). Ids are never reused:
-  an old "T6.14" or "P-56" is found in the archives. Next step 24, next default P-330.
+  an old "T6.14" or "P-56" is found in the archives. Next step 25, next default P-340.
 
 ### Planning flow for a milestone
 

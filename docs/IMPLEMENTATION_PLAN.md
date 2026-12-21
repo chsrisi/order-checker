@@ -5,8 +5,8 @@ active tracker (§2) and the open tasks (§3). A task leaves this file when it i
 Finished steps and tasks are in the dated archives (§4); pending work that isn't planned yet,
 the backlog and open questions are in [TODO.md](../TODO.md).
 
-Status (2026-12-20): steps 0–23 are planned; 19 and 20 are done and archived; everything still
-open is listed in §2. The next step is **24**, the next planning default **P-330**.
+Status (2026-12-21): steps 0–24 are planned; 19 and 20 are done and archived; everything still
+open is listed in §2. The next step is **25**, the next planning default **P-340**.
 
 ---
 
@@ -107,11 +107,149 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T23.3 | built, acceptance open | `CameraStrip` / `CameraSheet` over a swappable `CameraHost` (CameraX surface, permission); `ScanField` takes `input` (`LocalScanInput`) and `camera: CameraPresentation`, camera reads go through its gate as `ScanEnding.CAMERA`; 20 s idle pause, keyboard fold, stops under a tray, a dialog or when not resumed; flash, haptic, beep (`camera_beep`); permission ask and denied state; 12 Robolectric tests (2026-12-19). Release APK 6.29 MB. On `oc_phone`: permission ask, live strip, 20 s pause, fold with the keyboard and back after Back checked (2026-12-19). | Reading codes on the phone: the AVD's virtual camera repeats one frame timestamp, so CameraX analyses only its first frame (TESTING.md). The sheet seen on `oc_phone` (Picking, Finder) with T23.4 (2026-12-20). The phone install for reading: 2026-12-20, on the maintainer's check. |
 | T23.4 | built, acceptance open | `SHEET` on Picking (3 fields) and the Finder, the strip elsewhere; Tasks pick places `ScanFieldStrip` above its SKU and quantity row (`stripHere = false`); hidden settings *Input: Scanner / Kamera* and *Bunyi saat kamera membaca* in the scanner test; the app frame pads for the keyboard (`appFrame()`, edge-to-edge Android 15); `ScanPrefsTest`, `CameraScreensTest` (keyboard inset, placed strip, settings); docs (UX §1.2, TESTING, CLAUDE.md, SYSTEM_REFERENCE §12.6) (2026-12-20). Checked on `oc_phone` (every scanning screen, the sheet, the fold with *Simpan scan* above the keyboard, the settings) and on the MT67 AVD on the scanner input (unchanged). | The keyboard rule on Android 15 itself (the AVDs are API 30): on the phone, T23.6. |
 | T23.5 | built, acceptance open | A camera button in the enrollment field on a device with a camera (`FEATURE_CAMERA_ANY`), the sheet with `check = isEnrollQr`; unit and Compose UI tests; OPERATIONS "Enrolling a device", UX §2.2 (2026-12-20). The sheet opens and closes on `oc_phone`. | Enrolling from the console's QR: the AVD can't decode (TESTING.md), so on the phone (T23.6). |
-| T23.6 | todo | First findings (2026-12-20, the maintainer on the itel): QR reads; Code 128 didn't; too close the camera can't focus. P-317 revised (1920×1080, 2× zoom, focus on the aiming line, the scanner test's frame report); `DecoderImagesTest` frames a label at 1080 and 720 px. | Device day on the itel A6611L, after T23.3–T23.5 (its screen is 720×1612 at 320 dpi, delta round 4). |
+| T23.6 | todo | First findings (2026-12-20, the maintainer on the itel): QR reads; Code 128 didn't; too close the camera can't focus. P-317 revised (1920×1080, 2× zoom, focus on the aiming line, the scanner test's frame report); `DecoderImagesTest` frames a label at 1080 and 720 px. Tuning the zoom and analysis size is pinned in TODO.md §5 (2026-12-21). | Device day on the itel A6611L, after T23.3–T23.5 (its screen is 720×1612 at 320 dpi, delta round 4). |
+| T24.1 | built, acceptance open | `Perm.ROUTERS_ADMIN` (admin, dev) and `ROUTERS_VIEW` (no role), `permissions.routers_role`; `auth.service_keys` (migration `e7b3c9d1a5f8`), `queries/service_keys.py`, `services/service_key_service.py` (`require_service_scope`, one 401 for every refusal, per-address lockout, fails closed), `scripts.create_service_key` (create, list, revoke; audited); `/internal/` paths carry error codes. Unit and PostgreSQL tests. | Used by T24.3; the maintainer creates routers' key at T24.6. |
+| T24.2 | built, acceptance open | `GET`/`POST /auth/handoff` in `routers/auth.py`, `services/handoff_service.py` (code stored under its SHA-256 for 60 s, per-user rate, `ROUTERS_CONSOLE_URL` must be http(s)), coded root path; `CONSOLE_ROOT` and `route_roles.json` grown; API.md, SYSTEM_REFERENCE §4.4 and §10, `.env.example`. | Used by T24.3 and T24.5. |
+| T24.3 | built, acceptance open | `src/internal_app.py` (no background task, no singletons, docs off), `src/routers/internal/auth.py` (redeem, introspect), `handoff_service.redeem` / `introspect` / `session_status`, `queries.session_user` (read only, unexpired sessions only); unit and PostgreSQL tests; API.md internal section, SYSTEM_REFERENCE §3. | Run by `oc-internal` (T24.4). |
+| T24.4 | built, acceptance open | `backend/compose.sister.yaml` (`oc-internal`: the server image running the internal app on 8001, only `database_url` and `redis_url`, logs to stdout, healthcheck on `/healthz`, networks `default` and external `sister-internal`); `settings_guard.enforce_internal_startup_rules` (no admin password needed); compose tests; merged `docker compose config` checked with dummy secrets; the image built and run under production rules for a redeem/introspect/logout pass (2026-12-21). OPERATIONS, DEPLOY_RUNBOOK draft, TESTING. | The runbook section read by the maintainer. CI has no compose-config job, so `docker compose config` with all four files stays a manual check. |
+| T24.5 | built, acceptance open | "Open routers" first in the account menu (`AppShell.vue`, `lib/routersHandoff.ts`): shown when `GET /auth/handoff` says `available`; opens a blank tab before the request, sets `opener = null`, sends it to `url#code=…`, closes it on an error; console words for the new codes (id, en); `/auth/handoff` in the console's OpenAPI export and `schema.d.ts`. Console stays 0.5.0 (unreleased, P-330). Unit tests at desktop and phone width. | The maintainer's look at both widths with routers configured (T24.6). |
+| T24.6 | todo | — | Acceptance with routers on the server after the combined release with step 23; close-out. |
 
 ---
 
 ## 3. Open tasks
+
+### Step 24: Unified login for sister services (routers)
+
+[UNIFIED_LOGIN_SPEC.md](UNIFIED_LOGIN_SPEC.md) (review) and
+[UNIFIED_LOGIN_DELTA.md](UNIFIED_LOGIN_DELTA.md) rounds 1–2 (U1–U9, Q-R1), from issue #100 and
+routers' `docs/UNIFIED_LOGIN_SPEC.md` §9 (the shapes agreed with routers). Checked against `dev`
+at `61ddeaa`. Lets order-checker's console users open routers' console without a second login
+(a one-time code handoff), lets routers learn within 60 s that such a login has ended
+(introspection), and adds hashed service keys and an internal-only container that serves both.
+No order-checker token reaches routers; the JWKS stays removed. Built **in parallel with step 23**
+and released **together with it** (round 2). Branch `feat/unified-login` off `dev`, one PR, each
+task on the maintainer's go-ahead. The operator app and contract v2 are unchanged (spec F7).
+
+Planning defaults:
+
+- **P-330** Versions: the bump rule. The backend stays at the unreleased 2.1.0 if that is still
+  the version on `dev`; the console is bumped by T24.5 if it has been released since; Android
+  unchanged. The combined release with step 23 settles the numbers (U9).
+- **P-331** Permissions (U1, Q-R1): `Perm.ROUTERS_ADMIN` (`routers.admin`) for `admin` and `dev`;
+  `Perm.ROUTERS_VIEW` (`routers.view`) defined and given to no role. `routers_role` is `"admin"`
+  when the user has `routers.admin`, else `"view"` with `routers.view`, else none.
+- **P-332** Service keys (spec F3, U3): table `auth.service_keys` (`id` text PK, 12 random
+  base32 characters; `name` indexed, not unique (see the end of this default); `secret_hash` (SHA-256 hex of a 32-byte random secret);
+  `audience`; `scopes text[]`; `created_at`, `last_used_at`, `revoked_at`). Key format
+  `ocs_<id>.<secret>`, sent as `Authorization: Bearer`; looked up by `id`, compared with
+  `hmac.compare_digest`. Scopes: `auth.handoff.redeem`, `auth.introspect`, `routes.read`
+  (reserved, U7). `last_used_at` is written at most once a minute. Several live keys per name
+  are allowed, so rotation can overlap.
+- **P-333** CLI (U3): `scripts.create_service_key --name --audience --scope …` prints the key
+  once and never stores the secret; `--revoke <id>` and `--list` (no secrets). Audited
+  `service_key.create` / `service_key.revoke`, actor `cli`, target the key id.
+- **P-334** Handoff (spec F5, U4, U5): `POST /auth/handoff` (console token, a routers permission)
+  stores `{username, sid, aud, issued_at}` under `sso_code:<sha256(code)>` for 60 s and answers
+  `{code, expires_in, url}`. `GET /auth/handoff` answers `{available}` (the user has a routers
+  permission **and** `ROUTERS_CONSOLE_URL` is set), which the console uses to show the menu
+  item. Config: `ROUTERS_CONSOLE_URL` (unset = off) and `ROUTERS_AUDIENCE` (default
+  `routers.bakingholic:<APP_ENV>`).
+- **P-335** Internal app (spec F1, U2): `src/internal_app.py`, a FastAPI app with only
+  `src/routers/internal/` (`/internal/auth/handoff/redeem`, `/internal/auth/introspect`) and
+  `/healthz`. Its lifespan runs `enforce_startup_rules()` only, with **no background tasks** (no
+  key rotation, syncs or sweepers). Docs and OpenAPI are off. Compose service `oc-internal`: the
+  server image, `uvicorn src.internal_app:app --host 0.0.0.0 --port 8001`, no migrations, no
+  published port, on `default` and `sister-internal` only (`compose.sister.yaml`).
+- **P-336** Rate limits and Redis keys (U6): `svc_auth_fail:<ip>` (10 a minute, then 429 for
+  5 min), `svc_redeem_fail:<key id>` (30 a minute), `handoff_rate:<username>` (5 a minute).
+  Service-key paths **fail closed** when Redis is down (503); handoff answers 503
+  `handoff_unavailable`.
+- **P-337** Read-only session check (spec F2, F6): `queries.session_status(sub, sid)` with the
+  same join as `get_user_for_session` but no writes. Introspect answers
+  `{active, routers_role}` only; every negative case is `{active: false, routers_role: null}`.
+
+**T24.1 Permissions and service keys**
+- Goal: order-checker can issue, check and revoke scoped service keys; the routers permissions
+  exist.
+- Refs: delta U1, U3, U6, Q-R1; spec F3; P-331, P-332, P-333, P-336.
+- Change: the two permissions; migration and model for `auth.service_keys`; queries; the
+  service-key dependency `require_service_scope(scope)` (parse, look up, compare, scope,
+  revoked, rate limit, `last_used_at`); `scripts.create_service_key` with audit.
+- Tests: no role has `routers.view`, admin and dev have `routers.admin`; key parse errors, an
+  unknown id, a wrong secret, a revoked key and a missing scope all answer 401
+  `invalid_service_key` (the shapes agreed with routers have no 403); the rate limit and Redis down (fail closed); the CLI
+  creates, lists without secrets, revokes, audits; the migration gate. PostgreSQL integration
+  tests.
+- Docs: SYSTEM_REFERENCE §2 (`auth.service_keys`), §4.4 (the Redis keys), permissions;
+  OPERATIONS "Service keys" (create, hand to routers' `.secrets/`, rotate with two live keys,
+  revoke).
+- Accept: definition of done.
+
+**T24.2 Handoff**
+- Goal: a console user with a routers permission gets a one-time code for routers.
+- Refs: delta U4, U5, U6; spec F4, F5; P-334, P-336.
+- Change: `POST` and `GET /auth/handoff` in `routers/auth.py`; the code store in a small
+  manager beside `ticket_manager.py`; config in `config.py` and `.env.example`.
+- Tests: 403 `routers_not_allowed` for a client, 200 for admin and dev; `available` false
+  without the URL; the stored value and its 60 s TTL; the rate limit; Redis down → 503;
+  `CONSOLE_ROOT` in `tests/test_v2_routes.py` and `route_roles.json` grow.
+- Docs: SYSTEM_REFERENCE §10 (root routes), API.md; `openapi/` regenerated.
+- Accept: definition of done.
+
+**T24.3 Internal app: redeem and introspect**
+- Goal: routers' backend can redeem a code and check a session, and only through the internal
+  app.
+- Refs: delta U2, U7; spec F1, F2, F4, F6, §5; P-335, P-337.
+- Change: `src/internal_app.py`, `src/routers/internal/`, `queries.session_status`.
+- Tests: redeem answers `{sub, sid, lang, routers_role}` once; a second use, after 60 s, a wrong
+  audience, after logout and after losing the permission → 400 `invalid_code`; introspect for
+  every negative case and that it writes nothing (`last_seen_at` unchanged); `"view"` from a
+  role patched to hold only `routers.view`; the main app (`src.main:app`) has no `/internal/*`
+  route and the internal app has nothing else; the internal app starts no background task.
+  PostgreSQL integration tests.
+- Docs: SYSTEM_REFERENCE §3 (a second process: what it runs and what it doesn't), API.md
+  (internal API, its own section).
+- Accept: definition of done.
+
+**T24.4 The `oc-internal` container and the shared network**
+- Goal: routers reaches the internal app at `http://oc-internal:8001` and nothing else of
+  order-checker.
+- Refs: delta U2, U8; P-335.
+- Change: `backend/compose.sister.yaml` (service `oc-internal`, network `sister-internal`
+  `external: true`), its healthcheck.
+- Tests: `test_compose_overrides.py`: `oc-internal` publishes no port, is not on `tunnel`, is on
+  `default` and `sister-internal`; `server` is not on `sister-internal`; the network is
+  external. `docker compose config` with all overrides in CI's compose check.
+- Docs: OPERATIONS (the network, created once with `docker network create --internal
+  sister-internal`; the deploy command with the fourth file), DEPLOY_RUNBOOK section for the
+  combined release, TESTING.
+- Accept: definition of done; the runbook section read by the maintainer.
+
+**T24.5 Console: "Open routers"**
+- Goal: the console opens routers already logged in.
+- Refs: delta U4; spec F5; P-334.
+- Change: an "Open routers" item in `AppShell.vue`'s account menu when `GET /auth/handoff`
+  says `available`; on click, `POST /auth/handoff` and open `url + "#code=" + code` in a new
+  tab; errors as a toast. Console version per P-330.
+- Tests: shown and hidden by `available`; the opened URL; 403 and 503 messages. Checked at both
+  widths (UX §1.3).
+- Docs: UX.md (the account menu), SYSTEM_REFERENCE console section.
+- Accept: definition of done.
+
+**T24.6 Acceptance with routers; close-out**
+- Goal: the login works end to end on the server; the step closed.
+- Refs: delta U8, U9; routers' plan T2.4.
+- Change: fixes the acceptance shows; the spec and delta moved to `docs/archive/` with banners
+  and README rows (planning flow step 6); issue #100 closed on the maintainer's word.
+- Tests: whatever the fixes need.
+- Accept: on the server, after the combined release with step 23: an admin opens routers from
+  the console without a second login; logging out in order-checker ends the routers session
+  within about 60 s; with `oc-internal` stopped, routers' own login still works; `api.<domain>`
+  and the LAN port answer 404 for `/internal/auth/introspect`.
+
+Dependencies: T24.1 → T24.2 → T24.3 → T24.4; T24.2 → T24.5; T24.6 last (with routers' T2.4).
+Independent of step 23.
 
 ### Step 23: Camera scanning and the phone layout
 
