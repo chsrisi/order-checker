@@ -137,3 +137,18 @@ device day.
 | # | Question | Status | Needed |
 |---|---|---|---|
 | Q1a | The A6611L's screen size and density | ✅ 720×1612 at 320 dpi | — |
+
+## Round 5 (2026-12-21): real label photos
+
+| # | Decision | Status |
+|---|---|---|
+| Q12 | **The real label photos are done and stay out of the repository.** The maintainer took two 12 MP photos, on purpose not held the way you scan (a Shopee SPX label and an SKU label sheet). They are kept only on the maintainer's machine (`docs/label-printing/samples/`, excluded from git) and are **never committed**. They were checked locally with zxing-cpp: every code reads at full size. The SKU label's QR at about 0.45 mm per module (the old payload) needs about 110–280 px across. The Shopee SN Code 128 needs about 280–380 px across, and the SPXID tracking Code 128 about 340 px sharp or 870 px blurred. The decoder options did not help. That led to the larger item QR (#101) and the 1920×1080 analysis with 2× zoom (P-317 revised). `DecoderImagesTest` keeps only synthetic labels | ✅ (replaces the "masked photos join the image set" of P-328 and spec F9) |
+
+Consequence: T23.2's acceptance no longer waits for photos (plan tracker). Tuning the zoom
+and the analysis size on the phone is pinned in TODO.md §5 for T23.6.
+
+### Open questions
+
+| # | Question | Status | Needed |
+|---|---|---|---|
+| Q12 | Real label photos for the decoder test | ✅ checked locally, not committed | — |

@@ -170,7 +170,8 @@ a plain `Application`, because the app's own starts the updater through WorkMana
 The camera decoder (zxing-cpp) is native, so its image test is an **instrumented** test
 (step 23, T23.2): `DecoderImagesTest` reads every image in `app/src/androidTest/assets/labels`
 and expects exactly the codes listed in its `expected.tsv`. The set is synthetic for now
-(made-up values, `app/src/androidTest/make_labels.py`); masked photos of real labels join it.
+(made-up values, `app/src/androidTest/make_labels.py`). It stays that way: photos of real labels
+are checked locally and never committed (CAMERA_SCAN_DELTA round 5).
 Run it on **your own** emulator only: `connectedDebugAndroidTest` installs on, and uninstalls
 from, every connected device, so name one:
 
