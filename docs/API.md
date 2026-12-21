@@ -125,6 +125,28 @@ in OpenAPI so generated clients do not need to duplicate this table.
 `shopee_orders_update` frame are gone; the old paths answer 404. Every scanner runs 3.0.0 or
 later, which uses only the new names.
 
+## Internal API for sister services (`/internal`, step 24)
+
+Served **only** by the internal app (`src/internal_app.py`, container `oc-internal`, port 8001)
+on the `sister-internal` Docker network. The main app answers 404 for `/internal/*`, so the
+tunnel and the LAN port can't reach it (UNIFIED_LOGIN_SPEC F1). No docs or OpenAPI are served
+there. Callers authenticate with a service key (`scripts.create_service_key`, OPERATIONS
+"Sister services (routers)"):
+
+```http
+Authorization: Bearer ocs_<id>.<secret>
+```
+
+| Method | Path | Scope | Purpose |
+| --- | --- | --- | --- |
+| POST | `/internal/auth/handoff/redeem` | `auth.handoff.redeem` | `{code}` → `{sub, sid, lang, routers_role: "admin"\|"view"}`. Takes the code once. Re-checks at redeem time that the code was made for this key's audience, that the session is live and that the user still has a routers permission; any failure is 400 `invalid_code`. 30 failures a minute per key → 429 |
+| POST | `/internal/auth/introspect` | `auth.introspect` | `{sid, sub}` → `{active: true, routers_role}` while the session is live and unexpired and the user has a routers permission; `{active: false, routers_role: null}` for every other case (never 404 or 403). Read only: it doesn't update `last_seen_at`. Routers caches the answer for at most 60 s |
+| GET | `/healthz` | none | `{status: "ok"}` (the container's healthcheck) |
+
+Every service-key refusal is 401 `invalid_service_key`; ten in a minute from one address → 429
+for five minutes; Redis down → 503 `service_auth_unavailable`. Reserved, not built:
+`GET /internal/routes?date=` (scope `routes.read`, with the routes tab; UNIFIED_LOGIN_DELTA U7).
+
 ## Operator-client contract v2 (`/v2`)
 
 The operator app's API (KNOWN_LIMITATIONS #8: it only grows). Some operations share their handler

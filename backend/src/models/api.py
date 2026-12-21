@@ -1063,6 +1063,27 @@ class HandoffResponse(BaseModel):
     )
 
 
+class HandoffRedeemRequest(BaseModel):
+    code: str = Field(max_length=128, description="The code from `POST /auth/handoff`.")
+
+
+class HandoffRedeemResponse(BaseModel):
+    sub: str = Field(description="The order-checker username.")
+    sid: str = Field(description="The order-checker session; pass it to introspect.")
+    lang: str = Field(description="The account's language (`id` or `en`).")
+    routers_role: Literal["admin", "view"] = Field(description="The role in routers.")
+
+
+class IntrospectRequest(BaseModel):
+    sid: str = Field(max_length=128)
+    sub: str = Field(max_length=128)
+
+
+class IntrospectResponse(BaseModel):
+    active: bool
+    routers_role: Optional[Literal["admin", "view"]] = None
+
+
 class TemporaryTokenResponse(BaseModel):
     token: str = Field(description="Short-lived token for a protected follow-up operation.")
     expires_in: int = Field(description="Token lifetime in seconds.", examples=[120])

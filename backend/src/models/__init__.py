@@ -197,6 +197,10 @@ from .api import (  # noqa: F401
     WebSocketTicketResponse,
     HandoffAvailability,
     HandoffResponse,
+    HandoffRedeemRequest,
+    HandoffRedeemResponse,
+    IntrospectRequest,
+    IntrospectResponse,
 )
 from .shopee_wire import (  # noqa: F401
     ILImageInfo,
@@ -392,6 +396,10 @@ __all__ = [
     "WebSocketTicketResponse",
     "HandoffAvailability",
     "HandoffResponse",
+    "HandoffRedeemRequest",
+    "HandoffRedeemResponse",
+    "IntrospectRequest",
+    "IntrospectResponse",
     "ILImageInfo",
     "MTNFailList",
     "MTNSuccessList",

@@ -114,6 +114,15 @@ and is lost on restart; running several workers would split it (see §14):
 | `ticket_mgr`, `token_mgr`, `login_throttle` | stateless wrappers over Redis |
 | `shopee_service.TOKEN_REFRESH_LOCK`, `SHOPEE_SEMAPHORE` (`SHOPEE_MAX_CONCURRENCY`, 5) | Shopee call coordination |
 
+**The internal app** (step 24, T24.3, P-335) is a second process with a different entry point,
+`uvicorn src.internal_app:app --port 8001`, in its own container `oc-internal`
+(`compose.sister.yaml`). It serves only `/internal/auth/handoff/redeem`,
+`/internal/auth/introspect` and `/healthz` (`src/routers/internal/`), with docs and OpenAPI off.
+Its lifespan runs `enforce_startup_rules()` and nothing else: no background task, and it never
+imports `services.managers`, so it builds no singleton and never touches `data/keys` (a test
+pins both). It agrees with the main app through the database (sessions, users, service keys)
+and Redis (handoff codes, rate counters) only. The main app has no `/internal/*` route.
+
 **Startup (`main.lifespan`), in order:**
 
 1. `enforce_startup_rules()`: under production rules, refuses to start on any violation

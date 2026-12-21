@@ -105,7 +105,7 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T22.7 | todo | — | Printer and floor acceptance on device day 3 (item stock measured, D26); close-out. |
 | T24.1 | built, acceptance open | `Perm.ROUTERS_ADMIN` (admin, dev) and `ROUTERS_VIEW` (no role), `permissions.routers_role`; `auth.service_keys` (migration `e7b3c9d1a5f8`), `queries/service_keys.py`, `services/service_key_service.py` (`require_service_scope`, one 401 for every refusal, per-address lockout, fails closed), `scripts.create_service_key` (create, list, revoke; audited); `/internal/` paths carry error codes. Unit and PostgreSQL tests. | Used by T24.3; the maintainer creates routers' key at T24.6. |
 | T24.2 | built, acceptance open | `GET`/`POST /auth/handoff` in `routers/auth.py`, `services/handoff_service.py` (code stored under its SHA-256 for 60 s, per-user rate, `ROUTERS_CONSOLE_URL` must be http(s)), coded root path; `CONSOLE_ROOT` and `route_roles.json` grown; API.md, SYSTEM_REFERENCE §4.4 and §10, `.env.example`. | Used by T24.3 and T24.5. |
-| T24.3 | todo | — | Internal app: redeem and introspect. |
+| T24.3 | built, acceptance open | `src/internal_app.py` (no background task, no singletons, docs off), `src/routers/internal/auth.py` (redeem, introspect), `handoff_service.redeem` / `introspect` / `session_status`, `queries.session_user` (read only, unexpired sessions only); unit and PostgreSQL tests; API.md internal section, SYSTEM_REFERENCE §3. | Run by `oc-internal` (T24.4). |
 | T24.4 | todo | — | `oc-internal` and `compose.sister.yaml`. |
 | T24.5 | todo | — | Console "Open routers". |
 | T24.6 | todo | — | Acceptance with routers on the server after the combined release with step 23; close-out. |
