@@ -98,6 +98,10 @@ The next one is **device day 3**:
       known, MARKETPLACE_DELTA round 11).
 - [ ] Labels (T22.7): `~JC` on both Zebras, test prints of item (50 x 20 mm, 2 across), carton
       and location labels, scans on the MT67.
+- [ ] **Before `LABEL_PRINT=cups`:** check shipping-label generation from the marketplace APIs
+      themselves, **sandbox accounts only, never production** (Shopee sandbox host, TikTok Shop
+      Development Shop): SHIPPING_LABELS_SPEC §4, LABEL_PRINTING_DELTA D34. Waits for the
+      endpoint list (S1).
 
 ### On the server (maintainer)
 
@@ -130,6 +134,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 | Q84 | Finder: who uses it and for what (F1) | The tray answered most of it; ask operators | V2_DELTA, V2_UX §3.1 |
 | MQ8 | What does a TikTok Shop / Tokopedia instant or same-day label carry? (Regular: QR + Code 128, both the courier's tracking number, round 11) | A claim takes the order id or a stored tracking number, so either kind of code works once the sync stored it | MARKETPLACE_DELTA |
 | MQ13 | Should the sync respect partly cancelled lines? | Cancelled lines are left out of the quantity; revisit with the Shopee sync refactor, once it is seen to happen | MARKETPLACE_DELTA |
+| S1, S13–S15 | Shopee endpoint details (S1, fill-in sheet); a printed package that goes dead (S13); what a claim marks printed in a split order (S14); tracking numbers at ready to ship (S15) | The delta's working defaults | SHIPPING_LABELS_DELTA round 3 |
 | UX-T6, T7 | Count screen: skip the location scan? Task screens iterated once used | No for now; revisit after use | V2_UX §2.9, V2_TASKS_DELTA |
 
 ## 5. Active work
@@ -165,6 +170,11 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   chips (1×, 1.5×, 2×, 3×) and frame report: the dense SPXID tracking Code 128 first, then the
   13.5 mm item QR once printed (#101). Then settle `CAMERA_ZOOM` and the analysis size, and
   decide whether the hidden zoom chooser stays.
+- **Shipping labels from the marketplace, order views by status, item images** (spec
+  `docs/SHIPPING_LABELS_SPEC.md`, delta `docs/SHIPPING_LABELS_DELTA.md` rounds 1–3, 2026-12-21:
+  images in the console only, on ready-to-ship cards; goal: a label-printed state in Order
+  Checker). TikTok harness ready (`ship`, `label`, Development Shop only); Shopee waits for the
+  fill-in sheet. First the sandbox label check (§3 above), then the plan. Revives the parked headless shipping-label printing.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).
@@ -216,10 +226,6 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 - **Show automatic closes in History** (Q55: logged only; needs an additive column).
 - **Shopee order list step can miss orders** (KNOWN_LIMITATIONS #18, countermeasure not applied).
 - **Admin shortfall / reconciliation report** (plan §5, now in the plan archive, Q5).
-- **Headless shipping-label printing** (proof of concept done 2026-12-06, operational use
-  parked): can a label be printed without the seller dashboard? Findings:
-  `docs/LABEL_PRINTING_FINDINGS.md`; the barcode facts feed MARKETPLACE_SANDBOX_SPEC §5.4. Needs
-  its own spec if it goes ahead.
 - **Barcode rules as configuration** (V2_ORDERS_SPEC §12; Delta 13). Step 18 went without them
   (P-281: the server tells a code's marketplace by its shape); revisit if a label needs a rule
   (MQ8).
