@@ -1329,7 +1329,9 @@ The Flutter admin was removed in 2.0.0 (T21.2). `frontend/admin` now holds only 
 serves the console at `/` (Dockerfile, `nginx.conf.template`): `/assets/*` immutable, every other
 path `no-cache` with `index.html` as fallback; `/auth /admin /outbound /items /shopee /meta /v2`
 and `/ws` proxied to `BACKEND_HOST:BACKEND_PORT` (same origin, no CORS; a page path must not
-start with one of them, `test_nginx_proxy.py`); `/console/...` → 301 to the root and a
+start with one of them, `test_nginx_proxy.py`), resolved at request time through the container's
+DNS (`resolver ${NGINX_LOCAL_RESOLVERS}`, a variable in `proxy_pass`), so a recreated `server`
+is found without restarting nginx; `/console/...` → 301 to the root and a
 self-removing `/flutter_service_worker.js`, for one release (P-300). OPERATIONS "Console Web
 Hosting & Deployment".
 

@@ -2,6 +2,15 @@ server {
     listen ${WEB_PORT};
     server_name localhost;
 
+    # Look the backend up again at request time, not once at start: a redeploy that recreates
+    # only `server` gives it a new address, and nginx kept sending the API to the old one (502
+    # until admin-web was recreated, v2.1.0 deploy 2026-12-22). A variable in proxy_pass makes
+    # nginx resolve through this resolver; NGINX_LOCAL_RESOLVERS is the container's own DNS
+    # (Docker's or Podman's), read from /etc/resolv.conf by the official image's entrypoint
+    # (NGINX_ENTRYPOINT_LOCAL_RESOLVERS in the Dockerfile).
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+    set $backend_upstream http://${BACKEND_HOST}:${BACKEND_PORT};
+
     root /usr/share/nginx/html;
     index index.html;
 
@@ -64,7 +73,7 @@ server {
     # calls (P-299); operators use /v2. A console page path must never start with one of these
     # (test_nginx_proxy.py checks it): nginx would send it to the backend.
     location ~ ^/(auth|admin|outbound|items|shopee|meta|v2)(/|$) {
-        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
+        proxy_pass $backend_upstream;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -73,7 +82,7 @@ server {
 
     # Reverse proxy backend WebSocket endpoint
     location = /ws {
-        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT}/ws;
+        proxy_pass $backend_upstream;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";

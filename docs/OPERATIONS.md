@@ -1056,7 +1056,8 @@ The image has no runtime configuration file. Its environment:
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `WEB_PORT` | `80` (container) / `3000` (host, compose) | nginx listening port. |
-| `BACKEND_HOST`, `BACKEND_PORT` | `server`, `8000` | Where nginx proxies the API and `/ws`. |
+| `BACKEND_HOST`, `BACKEND_PORT` | `server`, `8000` | Where nginx proxies the API and `/ws`. Looked up again at request time (10 s cache), so a recreated `server` is found without restarting the console's container (since the image after v2.1.0). |
+| `NGINX_ENTRYPOINT_LOCAL_RESOLVERS` | `1` | Set in the image: the official nginx entrypoint reads the container's DNS server from `/etc/resolv.conf` into `NGINX_LOCAL_RESOLVERS` for the template's `resolver`. Leave it set. |
 
 nginx proxies only the root paths the console calls (`/auth`, `/admin`, `/outbound`, `/items`,
 `/shopee`, `/meta`, `/v2`, `/ws`; IMPLEMENTATION_PLAN P-299). A console page path must never start

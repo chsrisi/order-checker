@@ -51,6 +51,12 @@ Two things about the quiet hours:
 
    If startup is refused, the log lists every configuration problem (OPERATIONS
    "Environment Profiles"). Fix them and run `up -d` again.
+
+   If the console answers **502** while `:8000` works, the console's nginx still has the old
+   address of a recreated `server`. Images up to v2.1.0 look `server` up only when nginx starts;
+   later images look it up again on every request. Recreate only the console's container:
+   `docker compose -f compose.yaml -f compose.prod.yaml [-f compose.tunnel.yaml] up -d
+   --force-recreate --no-deps admin-web`. The same holds after a rollback (§3) to v2.1.0 or older.
 4. **Smoke test:**
    - console (`/`; `/console/` before 2.0.0): log in; Workers, Orders, Devices and Stock &
      finder load; **Sync Shopee** finishes
@@ -151,6 +157,10 @@ for the console or the scanners until then. Order (OPERATIONS "Sister services (
    login; logging out in order-checker ends the routers session within about a minute; with
    `oc-internal` stopped, routers' own login still works; `https://api.<domain>/internal/auth/introspect`
    and `http://<LAN>:8000/internal/auth/introspect` answer 404.
+
+Deployed 2026-12-22: the console answered 502 after the deploy while the smoke tests on `:8000`
+passed. Its nginx still had the old address of the recreated `server`; `up -d --force-recreate
+--no-deps admin-web` fixed it (§2 step 3; the image after v2.1.0 resolves `server` per request).
 
 Rollback: §3 with `alembic downgrade c4a7e2f9d1b6`, then the v2.0.0 tag. Publish app 3.2.0
 only once 2.1.0 has settled, so a rollback never meets it.
