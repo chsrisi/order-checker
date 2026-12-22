@@ -34,6 +34,8 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | POST | `/auth/refresh` | Public | Rotate refresh token pair |
 | POST | `/auth/logout` | Public | End the refresh token's session (its tokens stop working at once, its sockets close) |
 | POST | `/auth/ws-token` | User | Create 30-second one-use WS ticket |
+| GET | `/auth/handoff` | User | `{available}`: the account has a routers permission (`routers.admin`/`routers.view`) and `ROUTERS_CONSOLE_URL` is set; the console shows "Open routers" only then (T24.2) |
+| POST | `/auth/handoff` | User | A one-time code for routers' console: `{code, expires_in: 60, url}`; open `url` + `#code=<code>`. Single use, bound to this session and to `ROUTERS_AUDIENCE`. 403 `routers_not_allowed`; 429 `handoff_rate_limited` (more than 5 a minute); 503 `handoff_unavailable` (routers not configured, or Redis down). Routers redeems it through the internal API (below) |
 | GET | `/meta` | Public | `{server_version, api_version, client_contract: {min, max}, app_env, stock_location_mode, features}`. `server_version` is the backend release (SemVer); the contract version is `client_contract`, not a SemVer. `api_version` is an alias of `server_version`, kept because the app 3.0.0 requires it; `client_contract` is `{min: 2, max: 2}` since 2.0.0 (`{1, 2}` from v0.6.0). `features.self_registration` is always `false` since 2.0.0. No secrets or hostnames. New clients read it to negotiate the contract and adapt the stock UX. `features.worker_language` (T10.7): the server has the `lang` claim and `PUT /v2/me/language` |
 | GET/DELETE | `/admin/users` | Admin | List (`{username, scope, language}`)/delete client users. Delete restores the stock of the user's pick entries, deletes its scans and tokens, releases its orders and closes its WebSocket sessions |
 | POST | `/admin/users` | Admin | Create a client-scope operator `{username, password}`; 409 if the username exists |
@@ -42,7 +44,7 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | POST | `/admin/devices/enrollment-code` | Admin | A one-time code to enroll a device (T8.3): `{code, qr_text, address, expires_at}`; `qr_text` = `oc-enroll:1:<DEVICE_ENROLL_ADDRESS>:<code>`, 8 characters of Crockford base32, valid 10 min, one live code per admin (a new one replaces it). 409 `enrollment_not_configured` without `DEVICE_ENROLL_ADDRESS`; 503 Redis down |
 | POST | `/admin/devices/{id}/commands` | Admin | `{kind: "update_now"\|"refresh_config"}` (T8.4b). Replaces a waiting command of that kind; sent to the device's open v2 sockets at once, else in its next state poll; waits up to `DEVICE_COMMAND_TTL_SECONDS` (24 h) for the device's ack. 409 `device_is_revoked`; 404; 503 Redis down. Returns the device |
 | DELETE | `/admin/devices/{id}/commands/{kind}` | Admin | Cancel a waiting command; idempotent. 503 Redis down. Returns the device |
-| PUT | `/admin/devices/{id}/config` | Admin | Replace the settings pushed to the device (T8.5): `{server_profile?: {primary, fallback?}, scan_input?: "wedge", scan_suffix?: "enter"\|"tab", warehouse_map?: bool}` (`warehouse_map`: T13.8). A key left out or null is not pushed; `{}` clears all. Addresses are `http(s)://host[:port]` without a path; `camera` and unknown keys are 422. 404 unknown. Returns the device |
+| PUT | `/admin/devices/{id}/config` | Admin | Replace the settings pushed to the device (T8.5): `{server_profile?: {primary, fallback?}, scan_input?: "wedge"\|"camera", scan_suffix?: "enter"\|"tab", warehouse_map?: bool}` (`warehouse_map`: T13.8). A key left out or null is not pushed; `{}` clears all. Addresses are `http(s)://host[:port]` without a path; `camera` and unknown keys are 422. 404 unknown. Returns the device |
 | POST | `/admin/devices/{id}/approve` | Admin | `pending` → `active` (T8.1). Idempotent on `active`; 409 `Device is revoked`; 404 unknown. Returns the device |
 | PATCH | `/admin/devices/{id}` | Admin | Rename `{label}` (at most 40, trimmed; empty or null clears it) (T8.6). 404 unknown. Returns the device |
 | POST | `/admin/devices/{id}/logout` | Admin | "Log out this device" (T8.4a): ends every session on it (sockets close), drops a waiting switch; the workers' other devices stay. 409 revoked, 404 unknown. `{message}` |
@@ -60,18 +62,28 @@ means `id`. A change shows up in the claim from the next token pair on (login or
 | DELETE | `/admin/dev/accounts/{username}` | Dev (`admins.manage`) | Remove an admin → 204; 409 `account_seeded` (`ADMIN_USERNAME`), `account_is_you`; 404 `account_not_found`. Audited |
 | POST | `/admin/imports` | Admin, dev (`warehouse.import`, DQ19) | Multipart `file` (`.xlsx`, ≤ 20 MB), `target` (`items`, `stocks`, `bom`, `bom_marketplace`, `all`), `mode` (`update` default, `seed`) → the dry-run `ImportReport` `{import_id, target, mode, applied: false, confirm_required, sheets, tables: {"warehouse.<table>": {read, skipped, inserted, updated, deleted}}, errors, warnings}` (issues: `{code, part, count, values}`; codes in the OpenAPI schema). `import_id` is null when there are errors; the file is kept an hour. 400 `import_bad_file`, 413 `import_too_large`, 409 `import_busy`. Audited (`warehouse.import.dry_run`) (T11.6, P-53) |
 | POST | `/admin/imports/{import_id}/apply` | Admin, dev (`warehouse.import`) | `{confirm?}` → applies that upload's file, target and mode in one transaction after the checks run again; returns the report (`applied: true`). 400 `import_confirm_required` (`target`) for a seed outside development without `confirm` = the target; 404 `import_not_found`; 409 `import_busy`. Audited (`warehouse.import`) |
+| GET | `/admin/items/{sku}` | Admin, dev (`warehouse.import`) | The item's label fields → `ItemDetail` `{sku, desc_label, item_name, uom, category, qty_per_pack, qty_per_box, whole_uom, whole_deno, location, console_fields}` (exact SKU, case ignored). 404 `item_not_found` (T22.4) |
+| PATCH | `/admin/items/{sku}` | Admin, dev (`warehouse.import`) | `ItemEdit` with any of the eight fields (null clears; text trimmed) → `ItemDetail`. The fields sent become owned by the console: the import keeps them (`console_owned_kept`). Audited `item.edit` (before, after). 404 `item_not_found`; 422 on another field or a bad number |
+| DELETE | `/admin/items/{sku}/console-fields/{field}` | Admin, dev (`warehouse.import`) | Hands `field` back to the import (the value stays until the next import) → `ItemDetail`. Idempotent; audited `item.console_field.release` when it was owned. 404 `item_not_found` |
+| GET | `/admin/labels/config` | Admin, dev (`labels.print`, LABEL_PRINTING_DELTA D12) | Label types (payload and presets), layouts, stocks, the fields per kind and `printing` (`off`, `dry_run`, `cups`) (T22.3) |
+| GET | `/admin/labels/locations` | Admin, dev (`labels.print`) | `[{location, cluster, skus}]`: every stored location, the cluster label when the warehouse layout maps it |
+| POST | `/admin/labels/preview` | Admin, dev (`labels.print`) | `LabelJob` `{kind, layout, payload?, items: [{sku, count, values}] or locations: [{location, count, values}], layout_override?, stock_override?}` → `{rows: [SVG], row_w, label_w, label_h, columns, column_gap, left_offset, labels, results: [{subject, warnings, errors}], payload, ok}`. `payload`: a preset name (`access`) or a format (`{sku}`). Overrides apply to this request only; an edited stock keeps its id. 400 `labels_bad_request` |
+| POST | `/admin/labels/render` | Admin, dev (`labels.print`) | `LabelJob` + `format` (`pdf`, `zpl`) → the file as an attachment. 400 `labels_bad_request`, 422 `labels_invalid` |
+| POST | `/admin/labels/print` | Admin, dev (`labels.print`) | `LabelJob` + `copies` (1–50) → `{mode, job_id, labels}`: ZPL to the layout stock's configured queue (an edited stock's queue is ignored), or a file in dry run. Logged `labels.print`. 400 `labels_bad_request`, 409 `printing_off`, 422 `labels_invalid`, 502 `print_failed` |
+| GET | `/admin/labels/queues` | Admin, dev (`labels.print`) | `[{stock, queue, state, detail}]`, `state` `idle`, `printing`, `disabled` or `unknown` (`lpstat`; unknown unless `LABEL_PRINT=cups`) |
 | GET | `/admin/dev/logs?level=&logger=&q=&request_id=&before=&limit=` | Dev (`logs.read`) | The backend log, newest first: `{entries, next}`; each entry is the line's JSON, masked (P-54), plus `cursor`; a non-JSON line comes as `{message, level, raw: true}`. `level` = minimum (`DEBUG`…`CRITICAL`), `logger` = name prefix, `q` = text, `before` = the previous `next` (`<inode>:<offset>`, survives a rotation), `limit` 1–500 (default 200). Read-only (T11.5) |
 | GET | `/admin/dev/audit?before=&limit=` | Dev (`audit.read`) | Audit log, newest first (`limit` 1–200, default 50; `before` = smallest `id` seen): `[{id, at, actor, action, target, inputs, ok, result}]` |
 | GET | `/admin/me` | Admin | Your own account: `{username, scope, language, permissions}`; `permissions` lists what the role may do (`console`, `shopee.ip`, `shopee.credentials`, sorted, T11.2). The console shows pages by these, never by role name |
 | PUT | `/admin/me/language` | Admin | Set your own language (the console account menu), same body and response |
 | POST | `/admin/users/{username}/logout` | Admin | "Log out everywhere": revoke every session of a client account, close its sockets; the password is unchanged; 404 for unknown or admin accounts |
 | GET | `/admin/history/outbound` | Admin | Closed scans, newest first, paged like order history (`limit`/`offset`, `X-Total-Count`). Optional filters (since 2026-11-24): `closed_from`/`closed_to` (close time, inclusive; ISO 8601, UTC without an offset), `day_from`/`day_to` (business days by scan time, `YYYY-MM-DD`), `q` (label, worker or tag, case-insensitive) |
-| GET | `/admin/history/orders` | Admin | Completed order history, most recently completed first. `?limit=` (1–2000, default 500) and `&offset=`; the `X-Total-Count` header gives the total. Same optional filters, `closed_from`/`closed_to` on `done_at`; `q` matches SN, worker, tracking number, pickup code, courier or buyer name (buyer names only within the retention window); `platform` (T18.9) keeps one marketplace's orders (`shopee`, `tokopedia`, `tiktok_shop`) |
+| GET | `/admin/history/orders` | Admin | History orders (since 2.1.0): every order a close completed and every order that left (`SHIPPED`, `TO_CONFIRM_RECEIVE`, `COMPLETED`, `TO_RETURN`), closed or not (`done`), newest first by close time, else ship-by time. `?limit=` (1–2000, default 500) and `&offset=`; the `X-Total-Count` header gives the total. Same optional filters, `closed_from`/`closed_to` on `done_at`; `q` matches SN, worker, tracking number, pickup code, courier or buyer name (buyer names only within the retention window); `platform` (T18.9) keeps one marketplace's orders (`shopee`, `tokopedia`, `tiktok_shop`) |
 | POST | `/admin/orders/sync` | Admin | The console's *Sync orders* (T19.1): TikTok Shop / Tokopedia sync (30 s guard), then Shopee with `refresh` → `{shopee: ok\|failed, shopee_error, tiktok: ok\|shadow\|recent\|running\|off\|failed, orders}`. A Shopee failure is `shopee: failed` with `shopee_fetch_failed` or `shopee_reauth_required`, not an error status. No old `/shopee/` name |
 | POST | `/admin/orders/{order_sn}/release` | Admin | Release a claimed order (T12.4) → `{order_sn, owner_user: null, previous_owner}`. 409 `order_has_picks` while it has picks (reassign instead), `order_completed`; 404 `order_not_found`. Audit `order.release` |
 | POST | `/admin/orders/{order_sn}/reassign` | Admin | `{username}`: give the order and every pick made for it to that worker (T12.4) → `{order_sn, owner_user, previous_owner}`. Stock unchanged. 404 `order_not_found`, `worker_not_found`; 409 `order_completed`. Audit `order.reassign` |
-| GET | `/admin/history/days` | Admin | One row per business day (`BUSINESS_UTC_OFFSET`), newest first: `{day, outbound, orders_done, tags}`. A closed scan counts on the day it was **made**. `limit` 1–500 (default 50), `offset`, `day_from`/`day_to`, `q` (only days holding a matching scan or order, with their full counts); `X-Total-Count`. Replaces `/admin/history/closes` (V2_ORDERS_DELTA C2) |
+| GET | `/admin/history/days` | Admin | One row per business day (`BUSINESS_UTC_OFFSET`), newest first: `{day, outbound, orders_done, orders_unscanned, tags}`. A closed scan counts on the day it was **made**; `orders_done` counts the day's History orders (an order with no scan on its close day, else its ship-by day), `orders_unscanned` (2.1.0) those with no scan. `limit` 1–500 (default 50), `offset`, `day_from`/`day_to`, `q` (only days holding a matching scan or order, with their full counts); `X-Total-Count`. Replaces `/admin/history/closes` (V2_ORDERS_DELTA C2) |
 | GET | `/admin/history/days/{day}` | Admin | `{day, orders, scans}`: all of one day, unpaged |
+| GET | `/admin/orders/{order_sn}/picks` | Admin | Every pick of one order, ongoing or done, by SKU, shaped like the `pick_item_entries_update` frame; 404 `order_not_found` (2.1.0) |
 | GET | `/admin/lookup?label=` | Admin | Where an exact label is (V2_ORDERS_DELTA Q49): `{label, orders, scans}`, the orders whose SN or a tracking number is the label (ongoing or done; `done_at` is its close), its scans, open or closed, newest first, and `day` (the History day it left on, or null). Exact after trimming |
 | GET | `/admin/tasks` | Admin | Tasks, oldest first. Filters `assigned_to`, `type` (`count`/`pick`), `status` (repeatable). Without `status`: open and blocked, plus those closed in the last 7 days (what `tasks_update` carries) |
 | POST | `/admin/tasks/count` | Admin | `{sku, assigned_to, location?, note?}`: a blind count of one item. `location` (the bin) required in `multi` mode, refused (400) in `single` mode. 404 unknown item or worker |
@@ -108,10 +120,32 @@ and answer 404.
 Request and response fields, examples, constraints, and error responses are kept
 in OpenAPI so generated clients do not need to duplicate this table.
 
-**Old names (T18.3).** Until T21.5 (once every scanner runs 3.0.0), every `/orders…` path under
-`/v2` and under `/admin` also answers with `shopee/` before `orders`; the command `get_shopee_orders` still
-works, and each `orders_update` frame is followed by the same one named `shopee_orders_update`.
-Use the new names.
+**Old names, removed in 2.1.0 (T21.5).** The `/v2/shopee/orders…`, `/admin/shopee/orders…` and
+`/admin/history/shopee/orders` paths (T18.3), the command `get_shopee_orders` and the duplicate
+`shopee_orders_update` frame are gone; the old paths answer 404. Every scanner runs 3.0.0 or
+later, which uses only the new names.
+
+## Internal API for sister services (`/internal`, step 24)
+
+Served **only** by the internal app (`src/internal_app.py`, container `oc-internal`, port 8001)
+on the `sister-internal` Docker network. The main app answers 404 for `/internal/*`, so the
+tunnel and the LAN port can't reach it (UNIFIED_LOGIN_SPEC F1). No docs or OpenAPI are served
+there. Callers authenticate with a service key (`scripts.create_service_key`, OPERATIONS
+"Sister services (routers)"):
+
+```http
+Authorization: Bearer ocs_<id>.<secret>
+```
+
+| Method | Path | Scope | Purpose |
+| --- | --- | --- | --- |
+| POST | `/internal/auth/handoff/redeem` | `auth.handoff.redeem` | `{code}` → `{sub, sid, lang, routers_role: "admin"\|"view"}`. Takes the code once. Re-checks at redeem time that the code was made for this key's audience, that the session is live and that the user still has a routers permission; any failure is 400 `invalid_code`. 30 failures a minute per key → 429 |
+| POST | `/internal/auth/introspect` | `auth.introspect` | `{sid, sub}` → `{active: true, routers_role}` while the session is live and unexpired and the user has a routers permission; `{active: false, routers_role: null}` for every other case (never 404 or 403). Read only: it doesn't update `last_seen_at`. Routers caches the answer for at most 60 s |
+| GET | `/healthz` | none | `{status: "ok"}` (the container's healthcheck) |
+
+Every service-key refusal is 401 `invalid_service_key`; ten in a minute from one address → 429
+for five minutes; Redis down → 503 `service_auth_unavailable`. Reserved, not built:
+`GET /internal/routes?date=` (scope `routes.read`, with the routes tab; UNIFIED_LOGIN_DELTA U7).
 
 ## Operator-client contract v2 (`/v2`)
 
@@ -147,7 +181,7 @@ Warehouse map (T13.6; workers and admins):
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /v2/layout` | The warehouse layout, schema v2 (`backend/src/layout_data.py`, `tools/warehouse-layout/README.md`): `{version: 2, locationRule, floors: [{index, name, grid: {colX, rowY}, outlines: {below, right}, regions: [{id, kind, name, labelAt, cells, locations?, label?}]}], connectors}`; `kind` is `cluster`, `stairs`, `lift`, `wc` or `floor`; clusters carry `locations` and `label` (empty and null for an unnamed one). **Not version-gated** (the console reads it). `ETag`; `If-None-Match` → 304. 404 `layout_missing`; 503 `layout_invalid` |
+| `GET /v2/layout` | The warehouse layout, schema v2 (`backend/src/domain/layout_data.py`, `tools/warehouse-layout/README.md`): `{version: 2, locationRule, floors: [{index, name, grid: {colX, rowY}, outlines: {below, right}, regions: [{id, kind, name, labelAt, cells, locations?, label?}]}], connectors}`; `kind` is `cluster`, `stairs`, `lift`, `wc` or `floor`; clusters carry `locations` and `label` (empty and null for an unnamed one). **Not version-gated** (the console reads it). `ETag`; `If-None-Match` → 304. 404 `layout_missing`; 503 `layout_invalid` |
 | `POST /v2/events` `{name, props?}` | One trial event of the map (S6), logged as a `client_event` line with the user and session; nothing stored → `{recorded: true}`. `name`: `finder_tray_opened`, `map_floor_switched`, `cluster_tapped`, `full_map_opened`, `record_location_tapped`, `bin_lookup`; `props`: at most 8, plain values, strings ≤ 100. 422 otherwise |
 
 Tasks (T9.2; only the assigned worker, admins get 403; 404 when the task is not the caller's):
@@ -241,7 +275,9 @@ scan_suffix, warehouse_map}`. A null key is not pushed: keep the app's own value
 `{primary, fallback, access_client_id, access_client_secret}`, the service token from the
 server's settings (null when it has none: keep the typed one). Apply a profile only after one of
 its addresses answers `GET /v2/meta`; never log out for it. `register` and `state` answers carry
-`config_version`: fetch when it differs from the applied `version`. A key added after T8.5
+`config_version`: fetch when it differs from the applied `version`. `scan_input` is `wedge` or
+`camera` (step 23, app 3.2.0+); an app that doesn't know a value treats the key as not pushed.
+A key added after T8.5
 (`warehouse_map`) joins the version's hash only once set, so adding it moved no device's version. **401**
 `device_token_required` (no valid token: ask for a new one with `needs_token`).
 
@@ -305,7 +341,8 @@ Domain errors have one stable envelope:
 
 ### Error codes
 
-On `/v2/…`, `/admin/…` and the console login `POST /auth/admin`, an error the operator or admin
+On `/v2/…`, `/admin/…`, the internal API `/internal/…` (step 24), the console login
+`POST /auth/admin` and `/auth/handoff`, an error the operator or admin
 can see also carries a stable `code`, and `params` for the values its message names
 (T10.3, V2_LOCALIZATION_DELTA LQ4, P-38). The apps show their own text for a code they know
 and fall back to `detail`, which stays English and unchanged. The console's other root routes
@@ -325,7 +362,13 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `client_version_required` | 400 | | `X-Client-Version` missing or malformed |
 | `client_update_required` | 426 | | App too old (body also has `min_supported_version_code`) |
 | `invalid_credentials` | 401 | | Wrong username or password |
-| `too_many_attempts` | 429 | | Too many failed logins (`Retry-After`) |
+| `too_many_attempts` | 429 | | Too many failed logins, or failed service-key attempts from one address (`Retry-After`) |
+| `invalid_service_key` | 401 | | Internal API: the service key is missing, malformed, unknown, revoked or lacks the scope (one answer for all, T24.1) |
+| `service_auth_unavailable` | 503 | | Internal API: Redis is down, so service keys are refused (fails closed, T24.1) |
+| `routers_not_allowed` | 403 | | `POST /auth/handoff`: the account has no routers permission (T24.2) |
+| `handoff_rate_limited` | 429 | | `POST /auth/handoff`: more than 5 codes a minute (`Retry-After`) |
+| `handoff_unavailable` | 503 | | `POST /auth/handoff`: routers isn't configured, or Redis is down |
+| `invalid_code` | 400 | | Internal API redeem: the code is unknown, used, expired, for another audience, or its session or permission has gone (one answer for all, T24.3) |
 | `account_not_allowed` | 403 | | The account may not use this operation |
 | `admin_cannot_work_orders` | 403 | | Admin accounts cannot claim, pick or ship orders |
 | `ws_ticket_unavailable` | 503 | | Live-update ticket service down |
@@ -393,6 +436,11 @@ new user-facing error gets a new code here. `422` validation errors keep FastAPI
 | `import_busy` | 409 | | Dev import: another import (console or CLI) is running |
 | `import_not_found` | 404 | | Dev import: no such upload: already applied, older than an hour, or changed on disk |
 | `import_confirm_required` | 400 | `target` | Dev import: a seed outside development needs the target's name typed |
+| `item_field_not_editable` | 400 | `fields` | Item editing: not one of the eight label fields (T22.4) |
+| `labels_bad_request` | 400 | `reason` | Labels: unknown layout, field or payload, a layout or stock edit that doesn't fit, nothing to draw, or more than 1000 labels |
+| `labels_invalid` | 422 | `reason` | Labels: an entry has an error (unknown SKU, a value a code can't carry, a code that doesn't fit); render and print refuse |
+| `printing_off` | 409 | | Labels: `LABEL_PRINT` is `off` |
+| `print_failed` | 502 | `reason` | Labels: CUPS refused the job or couldn't be reached (the message says which) |
 | `shopee_unreachable` | 502 | | Dev: Shopee could not be reached for the code exchange |
 | `shopee_not_configured` | 503 | | Dev: `SHOPEE_URL`, `PARTNER_ID`, `PARTNER_KEY` or `SHOP_ID` missing on the server |
 | `polling_too_fast` | 429 | | Device state polled too often |

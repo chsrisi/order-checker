@@ -144,3 +144,21 @@ The shell sandbox (`docs/mockups/console-shell.html`) and the maintainer's title
 | [CONSOLE_ONBOARDING_DELTA.md](CONSOLE_ONBOARDING_DELTA.md) | Decisions, rounds 1–2: *Overview* at `/overview/<app>`, CRM's overview alone, two numbers to the backlog, acceptance |
 | [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-13.md) | Steps 19 (T19.3, T19.5–T19.7) and 20 (T20.1–T20.4) with P-287–P-297 and their tracker rows |
 
+## Archived 2026-12-19: step 22 tasks (labels)
+
+Accepted tasks of step 22 on `feat/labels`; the step stays open in the plan until T22.7.
+
+| File | What it was |
+|---|---|
+| [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | T22.1 (label core), T22.5 (Labels page) and T22.6 (item editing) with their tracker rows |
+
+## Archived 2026-12-19: the v1 clean-up (step 21)
+
+Built on `chore/v1-cleanup` (T21.1–T21.4, in v2.0.0) and `chore/t21.5-old-names` (T21.5, the old
+v3 names, backend 2.1.0). What's built is in SYSTEM_REFERENCE §10 and §10A.
+
+| File | Holds |
+|---|---|
+| [V1_CLEANUP_SPEC.md](V1_CLEANUP_SPEC.md) | What v1 left (operator API, Flutter apps, the console's `/console/` path, the old v3 names, the picks table), who called it, five waves, Q1–Q10 |
+| [V1_CLEANUP_DELTA.md](V1_CLEANUP_DELTA.md) | Decisions, rounds 1–3: every question answered, the picks renames dropped, wave C run and the step closed |
+| [IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md](IMPLEMENTATION_PLAN_ARCHIVE_2026-12-19.md) | Also, after the step 22 tasks: step 21's intro, P-298–P-303 and T21.5 with its tracker row (T21.1–T21.4 are in the 2026-12-13 archive) |

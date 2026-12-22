@@ -125,8 +125,8 @@ This document tracks known architectural, library, and system limitations within
     `tests/contracts/client_v2.json`) and `tests/test_ws_contract_v2.py`.
   - **Breaking changes need a new contract** served side by side (as v1 and v2 were from v0.6.0
     to 2.0.0), or a forced update through `min_supported_version_code` once every device can take
-    it. One planned narrowing: the old "shopee" order names (T18.3), removed by T21.5 once every
-    scanner runs 3.0.0.
+    it. The one narrowing so far: the old "shopee" order names (T18.3), removed in 2.1.0 (T21.5)
+    once every scanner ran 3.0.0.
   - Supported targets: the operator app on **Android** only; the console in a browser (desktop
     and phone). The console ships with the backend, so the admin API and the root routes it uses
     (`/auth/admin`, `/auth/refresh`, `/auth/logout`, `/auth/ws-token`, `/meta`, `/items/find`,
@@ -138,14 +138,15 @@ This document tracks known architectural, library, and system limitations within
     (`docs/DEPLOY_RUNBOOK.md`).
 - **History**: contract v1 (the root operator routes, the Flutter client, frozen since
   `docs/archive/BRANCH_SPLIT_DELTA.md`) was served beside v2 from v0.6.0 and **removed in
-  2.0.0** (IMPLEMENTATION_PLAN step 21, `V1_CLEANUP_DELTA.md`), with registration and the public
+  2.0.0** (IMPLEMENTATION_PLAN step 21, `docs/archive/V1_CLEANUP_DELTA.md`), with registration and the public
   JWKS endpoint.
 - **Versioning**: the backend (server) version and the API contract version are separate. The
   server version is SemVer per release (`pyproject.toml`, `server_version` in `/meta`); the
   contract version is an integer (`client_contract` in `/meta`, now `{min: 2, max: 2}`) that
   changes only on a breaking operator-API change. The admin API is unversioned.
-- **Cleanup when v1 is sunset**: the `config.API_VERSION` alias and the `API_VERSION`
-  environment name (renamed `SERVER_VERSION`) go with T21.4. `api_version` stays in `/meta` and
+- **Cleanup when v1 is sunset**: done. The `config.API_VERSION` alias went with T21.4; the
+  `API_VERSION` environment name (renamed `SERVER_VERSION`) was read until 2.0.0 and is ignored
+  since 2.1.0 (T21.5). `api_version` stays in `/meta` and
   `/v2/meta` as a permanent alias of `server_version` (V1_CLEANUP_DELTA Q8): the app 3.0.0
   requires it.
 - **Code References**:
@@ -155,9 +156,9 @@ This document tracks known architectural, library, and system limitations within
 
 ### 9. Dormant Password Minimum Length (Admin-Created Accounts)
 - **Issue**: Passwords set through the admin app (`POST /admin/users`, `POST /admin/users/{username}/password`) accept any length from 1 character. A minimum length rule is written in the code but **commented out**.
-- **Countermeasure**: The rule is a dormant hardening switch tagged `HARDENING(password-min-length)` in `backend/src/models.py` (`AdminUserCreate`, `AdminPasswordReset`), with a matching commented-out test in `backend/tests/test_admin_users.py`. Enable it by following `docs/OPERATIONS.md` → "Dormant Hardening Switches". Enabling it is a normal backend release with no client impact.
+- **Countermeasure**: The rule is a dormant hardening switch tagged `HARDENING(password-min-length)` in `backend/src/models/api.py` (`AdminUserCreate`, `AdminPasswordReset`), with a matching commented-out test in `backend/tests/test_admin_users.py`. Enable it by following `docs/OPERATIONS.md` → "Dormant Hardening Switches". Enabling it is a normal backend release with no client impact.
 - **Scope**: It applies only to **new or reset** passwords. Existing passwords keep working at login, and the login requests (`UserAuth`) are unaffected.
-- **Code References**: `backend/src/models.py`, `backend/tests/test_admin_users.py`
+- **Code References**: `backend/src/models/api.py`, `backend/tests/test_admin_users.py`
 
 ### 10. (Removed) v1 Operator Client Ran as a Debug Build
 - Resolved by removal: the Flutter operator client left in 2.0.0 (IMPLEMENTATION_PLAN T21.1).
@@ -318,5 +319,5 @@ This document tracks known architectural, library, and system limitations within
 - **Countermeasure (not applied)**: (b) a one-off wider first read; (c) with the Shopee sync
   refactor (TODO.md); (d) claim by a stored tracking number (T18.11); (e) none possible, it is
   TikTok's rule; (f) a `source` + `listing_id` selector, added to the route when something needs it.
-- **Code References**: `backend/src/services/tiktok/sync.py`, `tiktok/mapping.py`,
+- **Code References**: `backend/src/services/tiktok/sync.py`, `domain/tiktok_mapping.py`,
   `tiktok/tokens.py`, `backend/src/routers/bom.py` (`get_bom_tree`)

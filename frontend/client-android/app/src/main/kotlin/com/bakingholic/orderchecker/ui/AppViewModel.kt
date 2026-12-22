@@ -17,6 +17,7 @@ import com.bakingholic.orderchecker.net.AppEvent
 import com.bakingholic.orderchecker.net.ServerProfile
 import com.bakingholic.orderchecker.net.ServerUnreachableException
 import com.bakingholic.orderchecker.net.UpgradeRequiredException
+import com.bakingholic.orderchecker.scan.ScanInputKind
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.ui.ops.OpsController
 import kotlinx.coroutines.CancellationException
@@ -113,6 +114,10 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
     val deviceStatus = graph.device.status
     val scanSuffix: StateFlow<ScanSuffix> =
         graph.scanPrefs.suffix.stateIn(viewModelScope, SharingStarted.Eagerly, ScanSuffix.ENTER)
+    val scanInput: StateFlow<ScanInputKind> =
+        graph.scanPrefs.input.stateIn(viewModelScope, SharingStarted.Eagerly, ScanInputKind.WEDGE)
+    val cameraBeep: StateFlow<Boolean> =
+        graph.scanPrefs.cameraBeep.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val knownWorkers: StateFlow<List<String>> =
         graph.knownWorkers.names.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val foreground = MutableStateFlow(false)
@@ -322,6 +327,16 @@ class AppViewModel(val graph: AppGraph) : ViewModel() {
 
     fun setScanSuffix(suffix: ScanSuffix) {
         viewModelScope.launch { graph.scanPrefs.setSuffix(suffix) }
+    }
+
+    /** Hidden settings → Scan input (step 23, P-324); a console push replaces it later. */
+    fun setScanInput(input: ScanInputKind) {
+        viewModelScope.launch { graph.scanPrefs.setInput(input) }
+    }
+
+    /** Hidden settings → Camera beep (P-322). */
+    fun setCameraBeep(on: Boolean) {
+        viewModelScope.launch { graph.scanPrefs.setCameraBeep(on) }
     }
 
     /** Hidden settings → Enroll by QR (T8.3). */

@@ -18,6 +18,11 @@ fun secret(key: String, env: String): String? = signing.getProperty(key) ?: Syst
 // Without the flag and without a key, a release build fails instead of producing junk.
 val unsignedRelease = providers.gradleProperty("oc.unsignedRelease").orNull == "true"
 
+// Production is on the LAN; only a release build may start there. Development builds start at a
+// local backend on the emulator's host unless -Poc.defaultServer=… says otherwise.
+val PRODUCTION_SERVER = "http://192.168.1.50:8000"
+val developmentServer = providers.gradleProperty("oc.defaultServer").orElse("http://10.0.2.2:8000").get()
+
 // API models generated from the committed contract-v2 export (P-14, build time only).
 val openApiSpec = rootProject.file("../../backend/openapi/v2.json")
 val generatedApi = layout.buildDirectory.dir("generated/openapi")
@@ -55,15 +60,19 @@ android {
         versionCode = providers.gradleProperty("oc.versionCode").get().toInt()
         versionName = providers.gradleProperty("oc.versionName").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Stage-1 server (V2_SERVER_ADDRESS §4.2); -Poc.defaultServer=http://10.0.2.2:8000 for
-        // an emulator rehearsal against a local backend.
-        val defaultServer = providers.gradleProperty("oc.defaultServer").orElse("http://192.168.1.50:8000").get()
+        // The production server (V2_SERVER_ADDRESS §4.2): release builds only. Debug and
+        // rehearsal builds default to a local backend on the emulator host (below), so a
+        // development build never talks to production; -Poc.defaultServer=… picks another one.
+        val defaultServer = providers.gradleProperty("oc.defaultServer").orElse(PRODUCTION_SERVER).get()
         buildConfigField("String", "DEFAULT_SERVER", "\"$defaultServer\"")
         // Hidden-settings PIN (P-13): from ~/.gradle/gradle.properties, -P or OC_SETTINGS_PIN;
         // never committed. Empty → the settings cannot be opened.
         val settingsPin = providers.gradleProperty("oc.settingsPin")
             .orElse(providers.environmentVariable("OC_SETTINGS_PIN")).orElse("").get()
         buildConfigField("String", "SETTINGS_PIN", "\"$settingsPin\"")
+        // The camera decoder is native (zxing-cpp): ship only ARM for devices (P-316); the
+        // debug and rehearsal builds add x86_64 for the emulators.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -84,7 +93,9 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug" // installs beside the release app
+            ndk { abiFilters += "x86_64" }
             versionNameSuffix = "-debug"
+            buildConfigField("String", "DEFAULT_SERVER", "\"$developmentServer\"")
         }
         // Emulator OTA rehearsal (T6.14): exactly the release build (R8, release signing,
         // production application id) plus plain HTTP to the emulator host 10.0.2.2
@@ -93,6 +104,8 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
             versionNameSuffix = "-rehearsal"
+            ndk { abiFilters += "x86_64" }
+            buildConfigField("String", "DEFAULT_SERVER", "\"$developmentServer\"")
         }
     }
 
@@ -110,6 +123,8 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Compose UI tests run on Robolectric with the unit tests and need the app's resources.
+        unitTests.isIncludeAndroidResources = true
     }
 
     // The language is chosen in the app (V2_LOCALIZATION_DELTA LQ2), so every language must be in
@@ -137,13 +152,27 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     debugImplementation(libs.compose.ui.tooling)
+    // The empty activity Compose UI tests host their content in.
+    debugImplementation(libs.compose.ui.test.manifest)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
+    // Camera scanning (step 23, CAMERA_SCAN_DELTA Q2).
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.compose)
+    implementation(libs.zxing.cpp)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    // The decoder is native, so its image test runs on an emulator (step 23, P-328).
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

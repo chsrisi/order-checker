@@ -26,29 +26,25 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ---
 
-> 📌 **Pinned: T21.5, the old v3 order names** (IMPLEMENTATION_PLAN step 21, P-302;
-> V1_CLEANUP_DELTA Q6). Once the console's Devices page shows **every active scanner on 3.0.0
-> (versionCode 11) or later**, say so and T21.5 starts: `routers/old_names.py` and its 10
-> `…/shopee/orders…` routes, `OLD_FRAME_NAMES` (the duplicate `shopee_orders_update` frame) and
-> the `/ws` command `get_shopee_orders` go, in the next backend release.
-
----
-
 ## 1. Release (next)
 
-**Next release: v2.0.0** = steps 19 and 20 (#83: compact console, order times, Dev →
-Marketplaces, the title bar, the overview pages) and step 21, the v1 clean-up (#84, accepted
-2026-12-13). Backend 2.0.0 (migrations `bf4a8c6d0e35`, `c4a7e2f9d1b6`), console 0.4.0, scanner app
-3.1.0 (build 12, published after the server). Window: DEPLOY_RUNBOOK §4 "v2.0.0" (TikTok's
-Redirect URL changes).
+**Next release: v2.1.0** (release branch `release/v2.1.0`, 2026-12-22; not scheduled). Carries
+everything on `dev` since 2.0.0: steps 22 (labels; `LABEL_PRINT` stays off), 23 (camera scanning
+setting; app 3.2.0 / build 15 published after the window) and 24 (unified login, off until
+set up), the History of orders that left and the code-rules refactor (#87), T21.5 (the old v3
+"shopee" routes removed: the one deliberate shrink of contract v2; every scanner ran 3.0.0 or
+later on 2026-12-19), T18.11 (#98), the stock search (#94), the 13.5 mm item QR (#101), the
+database bootstrap (#95), dependency updates, and the docs of the shipping-label spec with the
+LAN correction of the printer setup. Backend 2.1.0, console 0.5.0. Runbook: DEPLOY_RUNBOOK §4
+"v2.1.0". Migrations `d5e8a1c3f7b2`, `e7b3c9d1a5f8`; rollback `c4a7e2f9d1b6`.
 
-- [ ] Release branch `release/v2.0.0` → `dev` (its own PR).
-- [ ] Release PR `dev` → `master` (CI green, contract v2 only grew), tagged `v2.0.0` by the
-      maintainer.
-- [ ] Deploy; the runbook's smoke test; TikTok Redirect URL; publish app 3.1.0.
+**Waits for the release after it:** the shipping labels from the marketplace, order views by
+status and item images (SHIPPING_LABELS_SPEC and delta; §5), and with them `LABEL_PRINT=cups`
+(T22.7, LABEL_PRINTING_DELTA D34). Not in this release: the Android dependency PR #93 (the app
+releases on its own).
 
-**v1.0.0 = v3 is deployed** and its switch-on finished with stage 6 (scanner app 3.0.0 published;
-reported 2026-12-13, V1_CLEANUP_DELTA round 1). Not every scanner has installed 3.0.0 yet (Q6).
+**v2.0.0 is deployed** and scanner app 3.1.0 is published (reported 2026-12-19). Step 21 (the v1
+clean-up) is closed (archive/V1_CLEANUP_DELTA round 3).
 
 **v0.11.1 is deployed** (after v0.10.0 and v0.11.0 on 2026-12-07; Android 2.6.0 is published,
 the tunnel runs with cloudflared at `.6`). The console map defects that #74 fixes were found
@@ -92,8 +88,7 @@ A look in the console or on the emulator.
 
 | Task | Tracker status | What is left |
 |---|---|---|
-| T21.5 | waiting | The old v3 names: when every scanner runs 3.0.0 (Q6); pinned at the top. |
-| T18.11 | blocked | MQ8: a real Tokopedia label, on device day 3. |
+| T18.11 | built, acceptance open | A claim also takes a stored tracking number (backend 2.1.0, app 3.1.1). On a device: claim a TikTok Shop and a Tokopedia regular label; instant / same-day labels still unknown (MQ8). |
 
 ## 3. Acceptance waits
 
@@ -105,8 +100,15 @@ Device day 2 is done (2026-12-06; checklist archived, `docs/archive/V2_DEVICE_DA
 The next one is **device day 3**:
 
 - [ ] The map (T13.8): UX acceptance, then the floor trial (`WAREHOUSE_MAP` is on).
-- [ ] MQ8 / T18.11: a photo or scan of a real Tokopedia label (ideally one per courier, J&T Cargo
-      first).
+- [ ] T18.11: claim a TikTok Shop and a Tokopedia regular label (either code) on a scanner.
+- [ ] MQ8: what a TikTok Shop / Tokopedia **instant or same-day** label carries (regular ones are
+      known, MARKETPLACE_DELTA round 11).
+- [ ] Labels (T22.7): `~JC` on both Zebras, test prints of item (50 x 20 mm, 2 across), carton
+      and location labels, scans on the MT67.
+- [ ] **Before `LABEL_PRINT=cups`:** check shipping-label generation from the marketplace APIs
+      themselves, **sandbox accounts only, never production** (Shopee sandbox host, TikTok Shop
+      Development Shop): SHIPPING_LABELS_SPEC §4, LABEL_PRINTING_DELTA D34. Waits for the
+      endpoint list (S1).
 
 ### On the server (maintainer)
 
@@ -137,8 +139,9 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
 | Q22 | Newland broadcast scan API | Later, optional; wedge stays | V2_DELTA |
 | Q43 | "Disable worker" that keeps history | Kept as is; needs an additive column | V2_DELTA |
 | Q84 | Finder: who uses it and for what (F1) | The tray answered most of it; ask operators | V2_DELTA, V2_UX §3.1 |
-| MQ8 | What does a Tokopedia label carry: the order id as a barcode? | Until known, operators type the 18-digit order id; T18.11 waits | MARKETPLACE_DELTA |
+| MQ8 | What does a TikTok Shop / Tokopedia instant or same-day label carry? (Regular: QR + Code 128, both the courier's tracking number, round 11) | A claim takes the order id or a stored tracking number, so either kind of code works once the sync stored it | MARKETPLACE_DELTA |
 | MQ13 | Should the sync respect partly cancelled lines? | Cancelled lines are left out of the quantity; revisit with the Shopee sync refactor, once it is seen to happen | MARKETPLACE_DELTA |
+| S1, S13–S15 | Shopee endpoint details (S1, fill-in sheet); a printed package that goes dead (S13); what a claim marks printed in a split order (S14); tracking numbers at ready to ship (S15) | The delta's working defaults | SHIPPING_LABELS_DELTA round 3 |
 | UX-T6, T7 | Count screen: skip the location scan? Task screens iterated once used | No for now; revisit after use | V2_UX §2.9, V2_TASKS_DELTA |
 
 ## 5. Active work
@@ -149,7 +152,7 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   - SKUs: 6 Shopee listings without a SKU or BOM, up to 34 TikTok Shop / Tokopedia listings
     without a SKU;
   - the switch-on stages (DEPLOY_RUNBOOK "v3"), each on the maintainer's go-ahead;
-  - T18.11 and MQ8 (can a Tokopedia label be claimed), device day 3; MQ13 (§4);
+  - T18.11's device check and MQ8 (instant / same-day labels), device day 3; MQ13 (§4);
   - still unseen live (MARKETPLACE_SANDBOX_FINDINGS): dead refresh token behaviour,
     `PARTIALLY_SHIPPING`, rate limits, unpaid and bundle orders. Once these and MQ8 are
     settled, MARKETPLACE_DELTA and the findings move to `docs/archive/` too.
@@ -161,6 +164,24 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   not package `logistics_status`; `package_number` nullable in the column but required in the
   pydantic model. Orders frozen at `SHIPPED` stop refreshing: KNOWN_LIMITATIONS #19, countermeasure
   open (#18).
+- **Item, carton and location labels** (review `docs/LABEL_PRINTING_SPEC.md`, delta
+  `docs/LABEL_PRINTING_DELTA.md`, rounds 1–8; branch `feat/labels`, PR to `dev`). **Step 22**
+  (T22.1–T22.7, P-304–P-313): T22.1 (layouts), T22.5 (Labels page) and T22.6 (item editing)
+  accepted 2026-12-19 and archived. T22.2–T22.4 built, acceptance open: the printer setup notes,
+  the labels API and the console-owned item fields. T22.7 (real prints and scans) waits for device day 3. Ships in v2.1.0 with
+  printing off (decided 2026-12-22); backend 2.1.0, console 0.5.0.
+- **Camera scanning (step 23, PR #99):** T23.1–T23.5 built, acceptance open; T23.6 (device day
+  on the itel A6611L) todo. **Pinned for later: the camera scale.** The 2× zoom and the
+  1920×1080 analysis size (P-317 revised, 2026-12-20) are first guesses from synthetic labels
+  and the maintainer's photos (2026-12-21). Tune them on the itel with the scanner test's zoom
+  chips (1×, 1.5×, 2×, 3×) and frame report: the dense SPXID tracking Code 128 first, then the
+  13.5 mm item QR once printed (#101). Then settle `CAMERA_ZOOM` and the analysis size, and
+  decide whether the hidden zoom chooser stays.
+- **Shipping labels from the marketplace, order views by status, item images** (spec
+  `docs/SHIPPING_LABELS_SPEC.md`, delta `docs/SHIPPING_LABELS_DELTA.md` rounds 1–3, 2026-12-21:
+  images in the console only, on ready-to-ship cards; goal: a label-printed state in Order
+  Checker). TikTok harness ready (`ship`, `label`, Development Shop only); Shopee waits for the
+  fill-in sheet. First the sandbox label check (§3 above), then the plan. Revives the parked headless shipping-label printing.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).
@@ -187,9 +208,11 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 
 ### Devices and the Android app
 
-- **Operations phones as devices, camera scanning** (plan §5, now in the plan archive; DC12, DC14): own spec; CameraX +
-  `zxing-cpp` recommended (no Play Services), alternative ML Kit bundled; phone layouts; a phone
-  on mobile data uses the domain (live since 2026-12-06).
+- **Operations phones as devices, camera scanning:** planned as **step 23** (T23.1–T23.6,
+  `docs/IMPLEMENTATION_PLAN.md`, 2026-12-19) from `docs/CAMERA_SCAN_SPEC.md` and
+  `docs/CAMERA_SCAN_DELTA.md`; each task waits for the maintainer's go-ahead. The itel
+  A6611L's screen (720×1612 at 320 dpi) is known (delta round 4). Status and the camera
+  scale: §5.
 - **Stockkeeping "not on the map" warning** (V2_UX §2.10, ex T6.26): when a layout is loaded, a
   location that matches no cluster asks "203A isn't on the map: use it anyway?". Today only the
   Finder tray says *tidak ada di denah* (checked in the code 2026-12-05).
@@ -210,10 +233,6 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 - **Show automatic closes in History** (Q55: logged only; needs an additive column).
 - **Shopee order list step can miss orders** (KNOWN_LIMITATIONS #18, countermeasure not applied).
 - **Admin shortfall / reconciliation report** (plan §5, now in the plan archive, Q5).
-- **Headless shipping-label printing** (proof of concept done 2026-12-06, operational use
-  parked): can a label be printed without the seller dashboard? Findings:
-  `docs/LABEL_PRINTING_FINDINGS.md`; the barcode facts feed MARKETPLACE_SANDBOX_SPEC §5.4. Needs
-  its own spec if it goes ahead.
 - **Barcode rules as configuration** (V2_ORDERS_SPEC §12; Delta 13). Step 18 went without them
   (P-281: the server tells a code's marketplace by its shape); revisit if a label needs a rule
   (MQ8).
@@ -232,6 +251,8 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 - **Parts of an assembled item in the console Finder tray** (CONSOLE_FINDER_TRAY_DELTA Q6, pinned
   2026-12-06): needs an additive `/admin` route, because `/v2/items/{sku}/parts` is version-gated.
 - **Label renaming in the console** (MQ4, §4).
+- **Order Checker as the item master** (LABEL_PRINTING_DELTA D21): long term it supersedes the
+  ERP; until then it runs alongside, and the console owns only the item fields edited there.
 - **Listings sold without a marketplace BOM** (MQ18): worth a look when the to-record list shows
   many lines resolved by SKU alone.
 - **Unused items flag** (MQ16): an additive "inactive" flag if needed.
@@ -239,17 +260,41 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 
 ### Console and accounts
 
+- **The console's `/console/*` redirect** (P-300, archive/V1_CLEANUP_DELTA round 3): 301 to the
+  same path without the prefix, kept "for this release" in 2.0.0 (bookmarks, the TikTok Redirect
+  URL hint). Remove from `frontend/admin/nginx.conf.template` once no one lands there.
 - **Disable a worker** keeping their history (Q43).
 - **Translate CSV headers** (LQ7: English for now).
 - **Overview numbers without a source yet** (CONSOLE_ONBOARDING_DELTA Q8): *workers logged in*
   (Admin; the workers list has no session state) and *changes today* (WMS; the Changes tab loads
   its own list). Each needs a small endpoint.
 
+### Console search (low priority)
+
+The word search and the hidden-matches line in Stock & finder cover the everyday misses. Take one
+of these up only when real use shows the need. Case numbers: `docs/CONSOLE_SEARCH_EDGE_CASES.md`.
+
+- **Word search in the Android Finder and the console's item picker** (P1, P2): both use
+  `/items/find`, which still needs the words in order. Opt-in only (an additive parameter):
+  Stockkeeping scans use the same route and take a single result as the item whose stock changes,
+  so they must stay exact. Rank before the 50-row limit (P4).
+- **A hyphenated search read as a barcode** (T13, existing behaviour): `/items/find` looks up
+  `ABC-203` as barcode `203`; if that exists it is returned alone and hides every name match.
+- **Hidden matches in Orders → Ongoing** (§6.2): courier, category and *Hide done* can hide an
+  order the search finds; the same line as in Stock & finder.
+- **Sizes and joined words** (N7, N8, T6): `1kg` / `1 kg`, `1,5` / `1.5`, `chocochip` /
+  `choco chip`. Needs a look at the production item names first.
+- **Typos, spelling variants and units** (N10, N11, T12): `coklat` / `cokelat`, `gr` / `gram`. On
+  names only, never on SKUs, barcodes or codes; not if many names differ by one character.
+- **Word and location in one search** (T4): `tepung 203`. Today: the location filter.
+- **Field chips with counts** (§6.3 C): `Name 9 · SKU 3 · Location 2`, only if searches return too
+  many unrelated matches.
+
 ### Backend, operations and infrastructure
 
 - **Shopee sync off the request path** (plan §5, now in the plan archive): auto-sync runs in the background; a requested
   sync still runs on the request path. With the sync refactor (§6).
-- **Multi-worker readiness**: Redis pub/sub fan-out and a distributed sync lock for the Shopee fetch (ARCHITECTURE; the database upsert is already serialized by an advisory lock).
+- **Multi-worker readiness**: Redis pub/sub fan-out and a distributed sync lock for the Shopee fetch (ARCHITECTURE; the database upsert is already serialized by an advisory lock), and a single owner for JWT key rotation: every process starts `key_mgr.rotate_keys_task()` on the shared `data/keys` volume, so several workers would each rotate and prune (an advisory lock or a separate job; issue #100). Sessions and refresh tokens are already in PostgreSQL.
 - **Push server setting changes to the apps live** (KNOWN_LIMITATIONS #3; `/v2/meta` and the
   per-device config cover the rest).
 - **Console end-to-end tests** (CI hardening spec WS6 follow-up): Playwright against the
@@ -260,4 +305,10 @@ Not scheduled. Moved from the plan's old §5 (2026-12-12 archive) and the specs,
 - **Console image as non-root** (Semgrep, T14.2): `frontend/admin/Dockerfile` runs nginx's master
   as root (workers drop privileges). An unprivileged image needs a port above 1024 and a compose
   change. Suppressed with a `TODO(ci-hardening)`.
+- **Code-rules architecture changes R4–R9** (`docs/CODE_RULES.md` §3; review of 2026-12-19,
+  R1–R3 done in #87): R4 import query modules directly and retire `queries/__init__.py`'s
+  re-export list (gradual); R5 the five services that raise `HTTPException` use
+  `DomainException`; R6 split `routers/admin.py`; R7 split `import_service.py` into read, check
+  and apply; R8 the server serves the order status groups (console copy drifts); R9 one console
+  test hook (`data-test`). Not planned; a step of its own once the questions are settled.
 - **Dormant hardening switches** (OPERATIONS "Dormant Hardening Switches"; KNOWN_LIMITATIONS #9 password length).

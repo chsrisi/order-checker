@@ -33,6 +33,7 @@ import com.bakingholic.orderchecker.net.ServerProfile
 import com.bakingholic.orderchecker.scan.ScanSuffix
 import com.bakingholic.orderchecker.settings.PinGate
 import com.bakingholic.orderchecker.ui.scan.ScannerTest
+import com.bakingholic.orderchecker.scan.ScanInputKind
 
 /** Hidden settings: PIN first, then the server profile and device information. */
 @Composable
@@ -46,6 +47,10 @@ fun SettingsScreen(
     onClose: () -> Unit,
     scanSuffix: ScanSuffix = ScanSuffix.ENTER,
     onScanSuffixChange: (ScanSuffix) -> Unit = {},
+    scanInput: ScanInputKind = ScanInputKind.WEDGE,
+    onScanInputChange: (ScanInputKind) -> Unit = {},
+    cameraBeep: Boolean = true,
+    onCameraBeepChange: (Boolean) -> Unit = {},
     knownWorkers: List<String> = emptyList(),
     onForgetWorker: (String) -> Unit = {},
     onForgetAllWorkers: () -> Unit = {},
@@ -61,7 +66,7 @@ fun SettingsScreen(
         modifier = Modifier.fillMaxWidth().padding(24.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.settings_title), style = AppText.screenTitle)
         if (!unlocked) {
             var pin by remember { mutableStateOf("") }
             var wrong by remember { mutableStateOf(false) }
@@ -119,11 +124,11 @@ fun SettingsScreen(
             OutlinedButton(onClick = onCheckUpdate) { Text(stringResource(R.string.settings_check_update)) }
         }
         EnrollSection(onEnroll)
-        ScannerTest(scanSuffix, onScanSuffixChange)
+        ScannerTest(scanSuffix, onScanSuffixChange, scanInput, onScanInputChange, cameraBeep, onCameraBeepChange)
         // T13.8 (P-91): this device's side of the warehouse map; the server's flag decides too.
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.settings_map), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_map), style = AppText.sectionTitle)
                 Text(stringResource(R.string.settings_map_hint), style = MaterialTheme.typography.bodySmall)
             }
             Switch(checked = mapOnDevice, onCheckedChange = onMapOnDeviceChange, modifier = Modifier.testTag("settings_map"))

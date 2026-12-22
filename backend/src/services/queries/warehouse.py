@@ -2,7 +2,7 @@ import logging
 import re
 from typing import List, Optional
 from sqlalchemy import func, select
-from ...models import WarehouseItem
+from ...models import Stock, WarehouseItem
 from .engine import get_db
 
 logger = logging.getLogger("backend.services.queries.warehouse")
@@ -118,3 +118,52 @@ def find_warehouse_items(query_str: str) -> List[WarehouseItem]:
             .scalars()
             .all()
         )
+
+
+# Label fields of an item (IMPLEMENTATION_PLAN T22.3, LABEL_PRINTING_DELTA D20).
+LABEL_ITEM_COLUMNS = (
+    "sku",
+    "item_name",
+    "desc_label",
+    "uom",
+    "category",
+    "qty_per_box",
+    "qty_per_pack",
+    "whole_uom",
+    "whole_deno",
+)
+
+
+def label_items(skus) -> dict[str, dict]:
+    """The label fields of the items with these SKUs (exact, case ignored), keyed by the
+    requested spelling; ``location`` is the item's stored locations joined with ", "."""
+    wanted = {s for s in skus if s}
+    if not wanted:
+        return {}
+    by_key = {s.casefold(): s for s in wanted}
+    with get_db() as db:
+        items = (
+            db.execute(
+                select(WarehouseItem).filter(func.lower(WarehouseItem.sku).in_(list(by_key)))
+            )
+            .scalars()
+            .all()
+        )
+        out: dict[str, dict] = {}
+        for item in items:
+            row = {c: getattr(item, c) for c in LABEL_ITEM_COLUMNS}
+            row["location"] = item.location
+            out[by_key[item.sku.casefold()]] = row
+        return out
+
+
+def stock_locations() -> list[tuple[str, int]]:
+    """Every stored location with the number of SKUs there, in location order (D13)."""
+    with get_db() as db:
+        rows = db.execute(
+            select(Stock.location, func.count(func.distinct(Stock.sku)))
+            .filter(Stock.location.is_not(None), func.trim(Stock.location) != "")
+            .group_by(Stock.location)
+            .order_by(Stock.location)
+        ).all()
+    return [(loc, count) for loc, count in rows if loc is not None]

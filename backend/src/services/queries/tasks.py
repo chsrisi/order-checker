@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session, selectinload
 from ...config import stock_location_mode
 from ...permissions import Perm, has
 from ...models import PickItemEntry, StocksLog, Task, TaskLine, User, WarehouseItem
-from ..order_payload import expand_lines
+from .catalog import expand_lines
 from .engine import get_db
 from .pick_items import PickQuantityError
 from .stocks import (

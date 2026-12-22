@@ -79,6 +79,9 @@ class Config:
     refresh_token: str = ""
     shop_cipher: str = ""
     service_id: str = ""
+    # The Development Shop's cipher, set by hand: the only thing that tells it from a real shop
+    # (same API host, F16). Commands that write or fetch labels refuse any other shop.
+    dev_shop_cipher: str = ""
 
     @classmethod
     def from_env(cls, env_file: Path) -> Config:
@@ -100,6 +103,7 @@ class Config:
             refresh_token=values.get("TTS_REFRESH_TOKEN", ""),
             shop_cipher=values.get("TTS_SHOP_CIPHER", ""),
             service_id=values.get("TTS_SERVICE_ID", ""),
+            dev_shop_cipher=values.get("TTS_DEV_SHOP_CIPHER", ""),
         )
 
 

@@ -62,8 +62,13 @@ backend/
   src/exceptions.py           DomainException(status, detail, code) → {"detail", "code"?, "params"?};
                               with_code() tags a lower-layer error; code only on /v2, /admin (T10.3)
   src/dependencies.py         re-exports get_current_user / require_admin
-  src/models.py               SQLAlchemy entities, Pydantic request/response models, Shopee API models,
-                              UTCDateTime type, request size limits
+  src/models/                 one package, re-exported as `src.models` (CODE_RULES R3):
+    common.py                 enums, value sets, request size limits, UTCDateTime type
+    orm.py                    SQLAlchemy tables (a change comes with a migration)
+    api.py                    Pydantic request/response models (openapi/*.json)
+    shopee_wire.py            Shopee Open Platform response shapes
+  src/domain/                 pure rules, no I/O (CODE_RULES §1.1): order_times.py,
+                              tiktok_mapping.py, layout_data.py
   src/routers/                HTTP/WS transport only (no sessions, no Shopee calls)
     auth.py                   /auth/* (console); v2_source: the operator login, served under /v2
     admin.py                  /admin/users*, /admin/history/*, /admin/export/*, /admin/clear/*;
@@ -73,12 +78,13 @@ backend/
   src/services/               workflows: error translation + WS notifications after commit
     auth_service.py           tokens, login (+throttle), refresh rotation, user admin
     shopee_service.py         Shopee signing/transport/retry/circuit, sync orchestration, acquire
-    order_payload.py          batched order → response builder (BOM expansion)
+    order_payload.py          order and pick payloads (orders resolve through queries/catalog.py)
     outbound_service.py  pick_item_service.py  stock_service.py  bom_service.py
     retention_service.py      daily recipient-data purge
     redis_service.py          async Redis wrapper (lazy connect from REDIS_URL)
     queries/                  one short transaction per public function, returns detached rows
       engine.py               engine + get_db() (SQLite fallback only when DATABASE_URL is missing)
+      catalog.py              batched BOM/item loader and order-line resolution (orders, tasks)
       users.py orders.py outbound.py pick_items.py stocks.py warehouse.py bom.py csv_export.py
     managers/                 process-level singletons (see §3)
       key_manager.py ticket_manager.py connection_manager.py shopee_token_manager.py
@@ -107,6 +113,15 @@ and is lost on restart; running several workers would split it (see §14):
 | `key_mgr: KeyManager` | JWKS cache (refresh from disk every `KEY_CACHE_TTL_SECONDS`, 300), active signer, rotation context |
 | `ticket_mgr`, `token_mgr`, `login_throttle` | stateless wrappers over Redis |
 | `shopee_service.TOKEN_REFRESH_LOCK`, `SHOPEE_SEMAPHORE` (`SHOPEE_MAX_CONCURRENCY`, 5) | Shopee call coordination |
+
+**The internal app** (step 24, T24.3, P-335) is a second process with a different entry point,
+`uvicorn src.internal_app:app --port 8001`, in its own container `oc-internal`
+(`compose.sister.yaml`). It serves only `/internal/auth/handoff/redeem`,
+`/internal/auth/introspect` and `/healthz` (`src/routers/internal/`), with docs and OpenAPI off.
+Its lifespan runs `enforce_startup_rules()` and nothing else: no background task, and it never
+imports `services.managers`, so it builds no singleton and never touches `data/keys` (a test
+pins both). It agrees with the main app through the database (sessions, users, service keys)
+and Redis (handoff codes, rate counters) only. The main app has no `/internal/*` route.
 
 **Startup (`main.lifespan`), in order:**
 
@@ -138,7 +153,9 @@ returns. Functions in `queries/stocks.py` that take `db` never commit.
 
 ## 4. Data model
 
-PostgreSQL, five schemas. Timestamps are `timestamptz` and every connection runs in
+PostgreSQL, five schemas (`alembic`, `auth`, `marketplace`, `orders`, `warehouse`), all created
+by Alembic: `env.py` makes `alembic`, the migrations the rest. `init-scripts/init.sql` only
+creates the `bh_backend` role with `CONNECT` and `CREATE` on the database. Timestamps are `timestamptz` and every connection runs in
 UTC (`queries/engine.py`); the API serializes them as `...Z` (`models.UTCDateTime`). Exception:
 the imported dates on `warehouse.items`, the listing BOM tables are naive,
 zone unknown, and unused. `src/timezone.py` holds the business clock: one fixed
@@ -159,10 +176,24 @@ since T8.4b (`services/device_audit.py`, DC11), target = device id: `device.appr
 `device.revoke`, `device.rename`, `device.config`, `device.assign`, `device.assign_cancel`,
 `device.logout`, `device.command`, `device.command_cancel`, and `device.command_ack` with actor
 `device:<id>`, `ok` false for a failed command, `result` its detail; login requests stay
-log-only); `target`; `inputs`
+log-only; `service_key.create` and `service_key.revoke` with actor `cli`, target = key id,
+T24.1); `target`; `inputs`
 JSONB (never a password, token or code); `ok`; `result`. Written by the service functions
 (`services/account_service.py`), so the console and the scripts leave the same rows. Kept
 indefinitely.
+
+**`auth.service_keys`** (T24.1, P-332, UNIFIED_LOGIN_SPEC F3): the keys sister services
+(routers) present to the internal app as `Authorization: Bearer ocs_<id>.<secret>`. `id` PK (12
+lower-case base32 characters, public); `name` (indexed, not unique: two live keys may overlap
+during a rotation); `secret_hash` (SHA-256 hex of the 32-byte secret; the secret itself is
+printed once by `scripts.create_service_key` and never stored); `audience` (default
+`ROUTERS_AUDIENCE` = `routers.bakingholic:<APP_ENV>`); `scopes` text[] (`auth.handoff.redeem`,
+`auth.introspect`, `routes.read` reserved); `created_at`; `last_used_at` (written at most once
+per 60 s); `revoked_at`. Not users: no password, no role, in no account list.
+`services/service_key_service.py` checks a key: every refusal is the same 401
+`invalid_service_key`; failures count per source address (`SERVICE_AUTH_FAIL_LIMIT`, 10 a minute,
+then 429 for `SERVICE_AUTH_LOCK_SECONDS`, 300); Redis down → 503 `service_auth_unavailable`
+(fails closed, unlike the login throttle).
 
 **`auth.sessions`** (T6.2): one row per login. `id` PK (= the `sid` token claim);
 `username` FK → users (indexed); `created_at`; `expires_at` (indexed; extended to the newest
@@ -176,7 +207,7 @@ the refresh-cleanup task once `expires_at` passed, and with the user.
 `app_version_code`; `token_hash` (SHA-256 hex of the device's update token, T8.2: written when
 an `active` device asks with `needs_token`, replaced on each new issue, cleared on revoke);
 `config` JSONB nullable (T8.5: the settings pushed to the app, only the keys set:
-`server_profile` `{primary, fallback}`, `scan_input`, `scan_suffix`, `warehouse_map` (T13.8)); `current_username` FK → users
+`server_profile` `{primary, fallback}`, `scan_input` (`wedge` or `camera`, step 23), `scan_suffix`, `warehouse_map` (T13.8)); `current_username` FK → users
 `ON DELETE SET NULL` (the SQL word `current_user` is reserved); `enrolled_at`, `last_seen_at`.
 `auth.sessions.device_id` FK → devices `ON DELETE SET NULL` (indexed, NULL for v1 and admin).
 
@@ -193,7 +224,7 @@ equivalent); `delivery_option` nullable; `split_up` bool; `ship_by` (from Shopee
 column was `created_at` before migration `bcc1283662c5`); `owner_user` FK → users, nullable
 (claim); `status` (Shopee order status string); `shipping_carrier` nullable (carrier of the
 first package); `done` bool default false; `done_at` nullable; order times (T19.3, P-290,
-`services/order_times.py`, all nullable): `marketplace_created_at` and `paid_at` (the
+`domain/order_times.py`, all nullable): `marketplace_created_at` and `paid_at` (the
 marketplace's; COD has no payment), `first_seen_at` (our clock when a sync first stored the
 order; empty for orders from before `bf4a8c6d0e35`), `ready_at` (when it became processable,
 set once and never moved: Shopee `pay_time`, else `create_time`, once past `UNPAID`; TikTok the
@@ -210,7 +241,7 @@ shipment; CONSOLE_COMPACT_DELTA round 5). The payload adds the four and `after_c
 `tracking_number` (indexed); `pickup_code`; `note` (buyer note, copied to
 every package row; cleared by retention).
 `logistics_status` is stored as Shopee sent it (a plain string, never validated).
-`ShopeeLogisticsStatus` in `models.py` lists Shopee's 13 values (one-L `REQUEST_CANCELED`);
+`ShopeeLogisticsStatus` in `models/common.py` lists Shopee's 13 values (one-L `REQUEST_CANCELED`);
 `DEAD_LOGISTICS_STATUSES` (`INVALID`, `REQUEST_CANCELED`) marks a replaced or cancelled
 package, which is not a parcel to pack (step 16, P-259). `split_up` is not a split signal:
 Shopee also sets it on a re-arranged shipment.
@@ -253,7 +284,12 @@ per SKU after BOM expansion, stored at creation.
 
 **`warehouse.items`**: `sku` PK plus ~60 descriptive columns imported from the ERP (names,
 prices, dimensions, packing, flags). Columns the code reads: `sku`, `item_name`,
-`supplier_barcode` (barcode pipeline), `note` (BOM headers). `location` is **not** a column:
+`supplier_barcode` (barcode pipeline), `note` (BOM headers), the label fields (§7.12:
+`desc_label`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`) and
+`console_fields` (T22.4: which of those eight, with `item_name`, the console owns; the import's
+upsert keeps an owned column, `CASE WHEN '<col>' = ANY(console_fields)`, and reports
+`console_owned_kept`; `services/item_edit_service.py`, `PATCH /admin/items/{sku}`, audited
+`item.edit` and `item.console_field.release`). `location` is **not** a column:
 it is a Python property joining the item's distinct non-null bin names with `", "`.
 
 **`warehouse.stocks`**: `id` PK; `sku` FK → items; `stock` int; `location` nullable. Unique
@@ -318,6 +354,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `ae3f7b5c9d24` | `marketplace.order_issues` (T18.5) |
 | `bf4a8c6d0e35` | `marketplace.orders`: `marketplace_created_at`, `paid_at`, `first_seen_at`, `ready_at`, all nullable (T19.3); existing rows stay empty until the next sync fills what it can; downgrade drops them |
 | `c4a7e2f9d1b6` | `orders.pick_item_entries`: CHECK `ck_pick_item_entries_target` (an order or a task line, not both) and unique `(order_sn, sku)` where `order_sn` is set (T21.3). The upgrade stops, changing nothing, on a v1 pool pick, a pick with both, or an order line picked twice by different owners; same-owner duplicates merge into the oldest (quantities added, allocations moved). Downgrade drops both; merged rows stay merged |
+| `d5e8a1c3f7b2` | `warehouse.items.console_fields` `text[] NOT NULL DEFAULT '{}'`: the label fields edited in the console, kept by the import (T22.4, P-312). Downgrade drops it; the edited values stay |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
 down/up round trip and assert no autogenerate drift. CI's migration gate upgrades from the
@@ -344,6 +381,10 @@ previous release tag.
 | `device_cmd:<device>:<kind>` | a waiting command (JSON), one per kind, until acked | `DEVICE_COMMAND_TTL_SECONDS` (86400) | admin commands (T8.4b), acks |
 | `device_cmd_last:<device>` | how the last command ended (JSON) | 3600 s | acks, cancels |
 | `device_enroll:<code>`, `device_enroll_admin:<admin>`, `device_enroll_rate:<ip>` | an enrollment code (admin, time), the admin's live code, attempts | 600 s; 600 s; 60 s | `POST /admin/devices/enrollment-code`, `/v2/device/enroll` (T8.3) |
+| `svc_auth_fail:<address>`, `svc_auth_lock:<address>` | failed service-key attempts from one source address; the lock | 60 s; `SERVICE_AUTH_LOCK_SECONDS` (300) | the internal app's service-key check (T24.1) |
+| `sso_code:<sha256 of the code>` | JSON `{username, sid, aud, issued_at}` (the code itself is never stored) | `HANDOFF_CODE_TTL_SECONDS` (60) | `POST /auth/handoff` (T24.2); taken with `GETDEL` by the internal redeem |
+| `handoff_rate:<username>` | codes asked this minute (more than 5 → 429) | 60 s | `POST /auth/handoff` |
+| `svc_redeem_fail:<key id>` | failed redeems of one service key (30 → 429) | 60 s | the internal redeem (T24.3) |
 
 Redis needs ≥ 6.2 (`GETDEL`). Compose ships `redis:8.8-alpine`.
 
@@ -379,10 +420,13 @@ session applies to the very next HTTP request (401). Endpoints that need the ses
 **Roles and permissions** (T11.2, DEV_SCOPE_DELTA DQ1, P-47). `auth.users.scope` is the
 account's role; `src/permissions.py` maps each role to fixed permissions (`ROLE_PERMISSIONS`,
 code, not data): `client` → `orders.work`; `admin` → `console`, `shopee.ip`,
-`warehouse.import` (DQ19); `dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
+`warehouse.import` (DQ19), `labels.print` (T22.3, LABEL_PRINTING_DELTA D12); `dev` → the admin's plus `shopee.credentials` (T11.4: admins kept only `shopee.ip`),
 `admins.manage`, `audit.read` (T11.3), `logs.read` (T11.5: `services/log_service.py` reads
 `$LOG_DIR/backend.log*` backwards, masked), `marketplace.alerts` (T18.8: the marketplace
-connections' technical warnings). Imports (T11.6, `warehouse.import`, admins and devs):
+connections' technical warnings). `routers.admin` (step 24, UNIFIED_LOGIN_DELTA U1) is in the
+admin's set, so admins and devs open routers as its admin; `routers.view` (routers' read-only
+`viewer`) is defined but given to no role (Q-R1). `permissions.routers_role(who)` answers
+`admin`, `view` or `None`. Imports (T11.6, `warehouse.import`, admins and devs):
 `services/import_service.py`, Excel → warehouse tables, dry run = the apply rolled back;
 OPERATIONS "Importing warehouse data". Listing BOMs take their marketplace from the workbook's
 `MarketPlace` column (`to_source`, blank = Shopee) and are keyed `(source, listing_id)`; the
@@ -668,6 +712,16 @@ sync is not marked complete.
   holder's username, T12.3; v1's body is unchanged). Claiming ignores `status` and `ship_by`.
   On success the sync cache is invalidated and the caller plus admins get
   `orders_update`.
+- **Claim by tracking number** (T18.11, 2026-12-19; backend 2.1.0): when the scan is not an
+  order number on record, `queries.order_for_tracking` looks for a stored package whose
+  `tracking_number` is exactly the scan; an open order wins over a done one, the same number on
+  two open orders names none. That order is claimed by the same `UPDATE` (logged
+  `order.claimed_by_tracking`), before any marketplace lookup. TikTok Shop and Tokopedia regular
+  labels carry only the courier's tracking number (QR and Code 128, no order id), and a Shopee
+  regular label's second Code 128 is the courier's too. The answer's `order_sn` is the order
+  claimed, and a 409 `order_claimed_by_other` names it in `params.order_sn`; the app (3.1.1)
+  selects that order and takes it over by its number. A label scanned before the sync stored its
+  tracking number answers 404, and the app's sync-and-retry finds it.
 - **One-order lookup** (T12.1, P-57; T18.6, P-281): when the claim finds no row, the code's
   shape picks the marketplace to ask, and nobody else is asked: 14 characters starting with six
   digits (`\d{6}[0-9A-Z]{8}`) → Shopee; 18 digits → TikTok Shop; anything else (a 12-digit
@@ -863,7 +917,7 @@ with `ref_type = task`, `ref_id` = its id (`pick_ref` for task picks).
 | Operation | Rules | Effect |
 |---|---|---|
 | create count | the item by exact SKU; `multi`: the bin is required; `single`: no bin taken (P-29) | `open` task, one `count` line |
-| create pick | lines of internal SKUs, qty > 0; bundles expand through the standard BOM (`order_payload.expand_lines`, the same `_Catalog.expand_line` orders use); zero leaves dropped | `open` task; `entered` lines plus one `leaf` per SKU (snapshot, P-28) |
+| create pick | lines of internal SKUs, qty > 0; bundles expand through the standard BOM (`catalog.expand_lines`, the same `Catalog.expand_line` orders use); zero leaves dropped | `open` task; `entered` lines plus one `leaf` per SKU (snapshot, P-28) |
 | count (worker) | the assignee's open count; scanned item must be the task's SKU; `multi`: scanned bin must be the task's; `single`: a scanned location must match the item's current one (if any); locations match after trim and upper-case only (no format, `_same_location`); and `set` runs **without** a location, so stock is never merged into a scanned place | `apply_stock_update(set)`; `counted_qty`; `done` |
 | pick (worker) | the assignee's open pick task; SKU or barcode resolved (§7.4) and on the task; over-pick allowed | `deduct_for_pick` into the leaf's entry (`order_sn` NULL, `task_line_id` set); `done` when `is_picked` (every leaf exact, nothing else) |
 | unassign (worker) | as v2 order unassign (`restore_pick_quantity`); more than picked → nothing changes | stock back; `done` if now exact |
@@ -923,7 +977,7 @@ One TikTok Shop Partner API connection serves Tokopedia and TikTok Shop. Only th
   (`tiktok.sync.failed`) and moves nothing; it never fails the request. The first Tokopedia
   order ever is logged at WARNING (`tiktok.tokopedia.first`); `tiktok:sync:last_good` holds the
   last good run for T18.8's alarms.
-- **Mapping** (`mapping.py`, pure). `status` holds the Shopee twin (P-277:
+- **Mapping** (`domain/tiktok_mapping.py`, pure). `status` holds the Shopee twin (P-277:
   `AWAITING_SHIPMENT` → `READY_TO_SHIP`, `AWAITING_COLLECTION` → `PROCESSED`, `IN_TRANSIT` →
   `SHIPPED`, `DELIVERED` → `TO_CONFIRM_RECEIVE`, `COMPLETED`, `CANCELLED`), `marketplace_status`
   TikTok's own; `platform` is `tokopedia` or `tiktok_shop` from `commerce_platform`, anything
@@ -953,7 +1007,7 @@ One TikTok Shop Partner API connection serves Tokopedia and TikTok Shop. Only th
   accounts) answers `{issues, unmapped, warnings}`. `issues`: the open rows above, newest first,
   with the stored order's platform (`stored` false for an order not stored, such as one without
   a deadline); `unknown_platform` only with `marketplace.alerts`. `unmapped`
-  (`order_payload.unmapped_lines`): lines of orders not done and active or `NEEDS_ATTENTION`,
+  (`catalog.unmapped_lines`): lines of orders not done and active or `NEEDS_ATTENTION`,
   from every marketplace, that resolve to no item: no listing BOM with parts for their
   `(source, model_id or item_id)`, and their SKU is neither an item nor a standard BOM. Ids are
   text. `warnings` (`tiktok/alerts.py`), only with `marketplace.alerts` and never while
@@ -964,6 +1018,65 @@ One TikTok Shop Partner API connection serves Tokopedia and TikTok Shop. Only th
   (`tiktok:sync:last_tokopedia`) or, if none yet, the first good run (`tiktok:sync:since`).
   The console shows them above Orders (`OrderAttention.vue`, reloaded after `orders_update`
   frames at most every 10 s and on reconnect).
+
+### 7.12 Labels (`backend/src/domain/labels/`, step 22)
+
+*Added 2026-12-13 (T22.1).* Item, carton and location labels drawn from one layout in
+millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
+
+- **Configuration**, versioned beside the code and read-only on the server: `stocks.json` (per
+  roll: label size, labels across, gap, left offset, `thermal_transfer` / `direct_thermal`,
+  optional darkness and speed, the CUPS queue; `small` = 50 x 20 mm 2 across with a 3 mm gap
+  (measured, delta D26), `big` = 100 x 150 mm) and `templates.json` (per label type the code payload, its
+  presets and how a short last row is filled; layouts per type and stock: `text`, `qr`,
+  `code128` and `rule` elements). Shipped layouts (delta D24, one stock per type): `item_small`
+  and `item_small_sku` (small), `carton_big` (big), `location_small` (small: the cluster
+  name large on up to 2 lines, the code smaller right under it, or the code large when the map
+  has no name; QR on the right). The item name leads, bold; the SKU is smaller; the note is
+  bold (delta D28); on `item_small` the bare quantity (`25 Pcs`) follows the name, larger than the SKU (D30). Captions are Indonesian (D27). `labels/config.py` checks both together
+  (`model.py`): elements inside the label, only the type's fields (`model.FIELDS`), plain
+  `{field}` placeholders, `below` naming an earlier text element. An element is hidden when
+  disabled, when a field it names (or lists in `requires`) is empty, or when a field in
+  `unless` has a value. A text element with `below` moves up to `gap` mm under that element's
+  last line when it takes fewer lines or is hidden; its `y` is the lowest place, so the bounds
+  check uses it.
+- **Values** (`data.py`): every value is cleaned once (control characters, `^`, `~`, at most 120
+  characters). Item and carton labels: `desc` = `desc_label`, else `item_name`; `qty` =
+  `qty_per_pack` on an item label, `qty_per_box` (text as stored) on a carton label;
+  `packs_per_carton` only when `qty_per_box` is a plain number that `qty_per_pack` divides.
+  Values typed on the page override them. `location_label` = `name · code` for each of the item's
+  locations (or the one typed) that has a name on the warehouse map, else the code, several
+  joined with `, ` (the carton's line takes two lines and the note follows it, `below`); `date` = the
+  print date in business time, `19 Des 2026`. Location labels: `location` as stored, `cluster`
+  from the warehouse layout.
+- **Code payload**: default `{sku}` (locations `{location}`); preset `access` =
+  `{sku}*{qty}*{uom}***`, the old MS Access format. A value with anything but
+  `A-Z a-z 0-9 space _ - . / : # + , ( ) &`, or an empty one, is an error and the label isn't
+  drawn. §7.4's resolver reads both formats. QR at error level M, the largest module that fits
+  (2–10 dots); the item layouts' 13.5 mm box gives a SKU 5 dots (0.625 mm, a 13.1 mm QR) and a
+  25-module payload 4 dots, the least a phone camera reads reliably from clean print (step 23,
+  2026-12-21); Code 128 subset B, the widest module from the element's `max_module` down to 2
+  dots that fits, else an error.
+- **Text fitting** (`fit.py`, Helvetica widths from `metrics.py`): one line at the largest size
+  from `size` down to `min_size` (0.25 mm steps), else wrapped into `max_lines`, else cut at
+  `min_size` with "…" and a warning. Line pitch 1.15 x size.
+- **Renderers** draw what the layout step decided: `svg.py` (one SVG per row, true size, outline
+  rectangles with `stroke="none"` and classes `oc-label-outline` / `oc-element-outline`),
+  `pdf.py` (one page per row, Helvetica, vector shapes, standard library only), `zpl.py` (one
+  `^XA` block per row at 8 dots/mm: `^CI28`, `^MTT`/`^MTD`, `^MNY`, `^PW` = row width, `^LL` =
+  label height; each text line placed with `^A0`, `^FB` only to centre or right-align a single
+  line; consecutive identical rows folded with `^PQ`).
+- **Printing** (`services/label_print.py`, T22.2): `LABEL_PRINT` `off` (default) / `dry_run` /
+  `cups`; ZPL to the stock's raw queue on `LABEL_CUPS_SERVER` with `lp -o raw`, CUPS's job id
+  answered; one `labels.print` log line per job, no table. OPERATIONS "Label printers".
+- **API** (`routers/admin_labels.py`, `services/label_service.py`, T22.3; API.md): `/admin/labels`
+  config, locations, preview, render, print and queues, all behind `labels.print`. A job names a
+  layout, a payload (default, preset or format) and items (by SKU, exact, case ignored;
+  `queries.label_items`) or locations (`queries.stock_locations`, cluster labels from
+  `layout_service.label_lookup`), each with a count and typed values. An edited copy of the
+  layout or the stock (same id) applies to that request only, and printing always uses the
+  configured queue. At most 1000 labels per job. Render and print refuse a job with an entry
+  error (422 `labels_invalid`).
 
 ---
 
@@ -987,15 +1100,15 @@ so every event reaches v1 and v2 devices and both admins alike.
 | Command | Reply |
 |---|---|
 | `get_items` | `outbound_update` (open scans: own; admins all) |
-| `get_orders` (old name `get_shopee_orders`) | `orders_update` (active orders: claimed by caller; admins all), then `pick_item_entries_update` (own; admins all) |
+| `get_orders` | `orders_update` (active orders: claimed by caller; admins all), then `pick_item_entries_update` (own; admins all) |
 | `get_stocks` | `stocks_update` (all bins with item name; same for everyone) |
 | `get_users` | `users_update` (admins) or error `Forbidden` |
 
-**Old names (T18.3).** `/shopee/orders…`, `/v2/shopee/orders…`, `/admin/shopee/orders…` and
-`/admin/history/shopee/orders` answer exactly as the same path without `shopee`
-(`routers/old_names.py`; marked deprecated in OpenAPI). Every order frame is sent twice, as
-`orders_update` and as `shopee_orders_update`; an app ignores the name it doesn't know. The old
-names go with the v1 clean-up after v3.
+**Old names (T18.3), removed in 2.1.0 (T21.5).** `/v2/shopee/orders…`, `/admin/shopee/orders…`,
+`/admin/history/shopee/orders`, the command `get_shopee_orders` (now an unknown command: an
+`error` frame) and the second copy of every order frame as `shopee_orders_update` are gone
+(`tests/test_old_names_gone.py`). The one deliberate shrink of contract v2 (V1_CLEANUP_DELTA
+round 3).
 
 **Server pushes (after commit):**
 
@@ -1032,8 +1145,12 @@ user deletion/reset uses code 1008. A failed send drops that socket.
   `queries/csv_export.py`. The console saves them through a Blob URL and a hidden
   `<a download>`.
 - `GET /admin/history/outbound`, `/admin/history/orders`: `limit` 1–2000 (default
-  500), `offset`; total in `X-Total-Count`; the body stays a list. Order history is sorted
-  `done_at DESC NULLS LAST, ship_by DESC, order_sn`.
+  500), `offset`; total in `X-Total-Count`; the body stays a list. The console no longer
+  calls them (2.1.0: History shows days only). History orders (`history.in_history`) are every
+  order a close completed (`done`), whatever its status, and every order that left
+  (`LEFT_ORDER_STATUSES`: `SHIPPED`, `TO_CONFIRM_RECEIVE`, `COMPLETED`, `TO_RETURN`) even if no
+  close completed it (`done: false`). Sorted `COALESCE(done_at, ship_by) DESC, order_sn`. The
+  auto-close still uses `SHIPPED_ORDER_STATUSES` (no `TO_RETURN`).
   Optional server-side filters (`queries/history.py`, V2_DELTA D9): `closed_from`/`closed_to`
   on the close time (`closed_at` / `done_at`, inclusive), `day_from`/`day_to` on business days, and
   `q` (ILIKE with `%`/`_` escaped) over label, worker and tags, or SN, worker, tracking number,
@@ -1041,8 +1158,11 @@ user deletion/reset uses code 1008. A failed send drops that socket.
   `RECIPIENT_RETENTION_DAYS`). Orders only: `platform` keeps one marketplace's orders (T18.9;
   `HistoryFilter.platform`); scans and days have no marketplace.
 - `GET /admin/history/days` and `/days/{day}` (V2_ORDERS_DELTA C2, R4.2): one row per business
-  day, and all of one day unpaged. A closed scan belongs to the day it was **made**; a done order
-  is on every day one of its closed scans was made, or on the day it was done when it has none.
+  day, and all of one day unpaged. A closed scan belongs to the day it was **made**; a History
+  order is on every day one of its closed scans was made; with none, on the day it was done, else
+  on its ship-by day (`_order_days`). `orders_done` counts a day's History orders (the name is
+  older than the change), `orders_unscanned` those of them with no closed scan; the console flags
+  them, since operations scan every order. The lookup's `day` covers an order that left unclosed.
   A past day can grow when its scans close later. With `q`, only days holding a matching scan or
   order are listed, with their full counts.
 - `GET /admin/stock-changes` (`queries/stock_changes.py`, T7.13): `stocks_log` newest first,
@@ -1053,12 +1173,15 @@ user deletion/reset uses code 1008. A failed send drops that socket.
   through the pick entry's task line (a task pick, its return, `task_cancel_keep`). Legacy rows (before T4.3) have only `message`. The console's Stock & finder reads it.
 - `GET /admin/stock/unrecorded` (`queries/stock_coverage.py`, T13.2, P-80): one recursive SQL
   statement resolves the order lines with `ship_by` in the last `days` the way
-  `order_payload._components` does (the listing's marketplace BOM by `model_id or item_id`, else
+  `catalog.order_leaves` does (the listing's marketplace BOM by `model_id or item_id`, else
   the line's `model_sku or item_sku`, then standard BOMs with at least one detail down to parts)
   and reports which parts have stock > 0 at a location. This is the location coverage of
   V2_STOCK_DELTA MQ9; `test_stock_coverage_pg.py` checks it against the payload code on the dev
   seed. A BOM cycle ends the expansion (the payload code instead keeps the repeated item as a
   part).
+- `GET /admin/orders/{order_sn}/picks` (`queries.order_pick_entries`): every pick of one order,
+  ongoing or done, by SKU, shaped like the `pick_item_entries_update` frame (with item names);
+  404 `order_not_found`. The History order drawer sets them against `item_list`.
 - `GET /admin/lookup?label=` (`queries/history.lookup_label`): orders whose SN or a tracking
   number equals the label and the scans of it, open or closed; trimmed, then exact, at
   most 10 orders and 20 scans, and the History `day` it left on. The console's History answers "did it leave?" from it.
@@ -1068,14 +1191,16 @@ user deletion/reset uses code 1008. A failed send drops that socket.
 ## 10. Root routes (the console) and the removed contract v1
 
 Since 2.0.0 (T21.1, P-299) the root serves only what the console calls: `/auth/admin`,
-`/auth/refresh`, `/auth/logout`, `/auth/ws-token`, `/meta`, `/items/find`, `/outbound/close`,
+`/auth/refresh`, `/auth/logout`, `/auth/ws-token`, `/auth/handoff` (GET and POST, T24.2: the
+routers login handoff, `services/handoff_service.py`; the console's account menu uses it, T24.5,
+UX.md), `/meta`, `/items/find`, `/outbound/close`,
 `/shopee/reset-cache-state`, `/ws` and `/admin/*`. They change with the console (same image,
 same release). `tests/test_v2_routes.py` pins the list and checks that every removed root route
 answers 404; `tests/test_ws_console.py` guards `/ws` (frames carry `data` as a list of objects;
 a bad ticket, a revoked session or an operator's ticket → HTTP 403 before accept).
 
 **Contract v1** (the Flutter operator client, frozen from v0.4 to 1.x) was served at the root
-beside v2 from v0.6.0 and removed in 2.0.0 with the client (`V1_CLEANUP_DELTA.md`): `/auth/login`,
+beside v2 from v0.6.0 and removed in 2.0.0 with the client (`archive/V1_CLEANUP_DELTA.md`): `/auth/login`,
 `/auth/register`, `/.well-known/jwks.json`, `/orders` and `/shopee/orders` (+ `/acquire`),
 `/outbound` (list and create), `/stocks` (list, `/update`), `/pick-items` (pool, assign, unassign,
 delete), the WS command `get_shopee_orders` on `/ws` for operators. Its full inventory is in the
@@ -1108,7 +1233,7 @@ unless regenerated on purpose) and the committed export `backend/openapi/v2.json
   `/admin/order-tasks` for admins. Order-tasks are derived per request (`task_service.order_tasks`,
   the apps' R4.3 rule: every required SKU exact, none extra). `tasks_update` is sent with
   `send_to_user(..., min_contract=2)`, so v1 sockets never get it; admins get the default list.
-- Warehouse layout (T13.5, T13.6; `layout_data.py`, `services/layout_service.py`,
+- Warehouse layout (T13.5, T13.6; `domain/layout_data.py`, `services/layout_service.py`,
   `routers/v2/layout.py`): `GET /v2/layout` (any login, not version-gated, so the console can
   read it) serves `warehouse-layout.json` merged with `cluster-locations.json` from
   `WAREHOUSE_DATA_DIR`. Both are validated together on every change (by size and mtime); a
@@ -1244,13 +1369,14 @@ Hosting & Deployment".
   `MarketplaceMark.vue` names an order's `platform` (`lib/orders.marketplaceName`: Shopee,
   Tokopedia, TikTok Shop, else as it came) on cards, paired rows, History and day groups. The
   marketplace filter (`ordersBoard.platform`) shows once the ongoing orders span two
-  marketplaces; History → Orders done sends its own as `platform`. `isInstant` reads
+  marketplaces. History has no marketplace filter since 2.1.0 (days only). `isInstant` reads
   `delivery_option`, then `shipping_carrier`, for "instant", "same day" or "sameday", hyphens
   and underscores read as spaces; the card tags such orders *Instant / same day* and shows the
   delivery option after the courier. The Sync button says *Sync orders* and calls
   `POST /admin/orders/sync` (T19.1, §7.1). TikTok Shop's mark is black, white in the dark theme.
-- **Size** (T19.4, P-287, P-293): `lib/size.ts` holds the choice (Small 80 % (default), Medium
-  90 %, Large 100 %; `localStorage` `oc.console.size`, the default not stored), like `lib/theme.ts`.
+- **Size** (T19.4, P-287, P-293): `lib/size.ts` holds the choice (Small 80 %, Medium 90 %,
+  Large 100 %; `localStorage` `oc.console.size`, the default not stored). The default is Medium
+  on a phone (below 768 px when the console loads, `defaultSize()`) and Small otherwise, like `lib/theme.ts`.
   `lib/tokens.ts` builds Naive UI's `themeOverrides` from it (every component's `self()`
   variables that are pixel lengths, times the factor; colours and corner radii untouched, so one
   set serves both themes; text to 0.1 px, other lengths to whole pixels) and the console's CSS
@@ -1265,9 +1391,10 @@ Checked 2026-12-06. How the app finds the backend (decided in archive/V2_SERVER_
 server side is OPERATIONS "Domain access").
 
 - **Profile** (`ServerProfile`, kept by `settings/ProfileStore`): `primary`, optional
-  `fallback`, optional Access service token (`accessClientId`, `accessClientSecret`). The build
-  default is the LAN address only (`http://192.168.1.50:8000`, `-Poc.defaultServer` for other
-  builds). The `CF-Access-Client-Id` / `-Secret` headers are added only when both halves are
+  `fallback`, optional Access service token (`accessClientId`, `accessClientSecret`). A release
+  build's default is the production LAN address (`http://192.168.1.50:8000`); debug and
+  rehearsal builds default to `http://10.0.2.2:8000` (a local backend on the emulator's host),
+  so a development build never starts at production. `-Poc.defaultServer` overrides both. The `CF-Access-Client-Id` / `-Secret` headers are added only when both halves are
   set, to every API call, the WebSocket upgrade, the updater and the probes. Addresses must be
   `http://` or `https://`.
 - **Switch rule** (`AddressSelector`, used by `ApiClient`): the active address is the last one
@@ -1306,6 +1433,53 @@ the progress line so an 18-digit id keeps the title's width on the MT67. The gen
 defaults `platform` to `shopee`, so an older server's orders show *Shopee*. Scanning is
 unchanged: its six-digit rule lets TikTok ids through, and the server decides by shape (§7.2).
 
+### 12.6 Android operator app: camera scanning (step 23)
+
+- **Input:** `ScanPrefs.input` (`scan_input`: `WEDGE` by default, or `CAMERA`, pushed by
+  `DeviceConfigSync`) and `camera_beep` (on by default) reach every `ScanField` through
+  `LocalScanInput` / `LocalCameraBeep`, provided in `MainActivity`. On `CAMERA` a field takes a
+  `camera: CameraPresentation` (`STRIP` by default, or `SHEET`). On `WEDGE` it is unchanged.
+  `SHEET`: Picking (order scan, SKU, list search) and the Finder; the other scanning screens use
+  the strip (P-319). The Tasks pick screen calls `ScanField(stripHere = false)` and places
+  `ScanFieldStrip` above its SKU and quantity row; the strip submits through the field
+  (`ScanFieldState.cameraRead`). The hidden settings' scanner test sets the input and the beep
+  (`AppViewModel.setScanInput` / `setCameraBeep`); a console push replaces the input later.
+- **Keyboard:** `MainActivity` frames the app with `appFrame()` = `systemBarsPadding().imePadding()`.
+  On Android 15+ (targetSdk 35+, edge-to-edge) the window no longer shrinks for the soft
+  keyboard, so the IME padding keeps a screen's primary action above it. On API 30 (the MT67)
+  the window resizes and the IME inset stays zero.
+- **Enrollment by camera** (T23.5, `ui/EnrollSection.kt`): on a device with any camera
+  (`FEATURE_CAMERA_ANY`), whatever its scan input, the field has a camera button that opens
+  `CameraSheet` with `check = isEnrollQr` (only `oc-enroll:1:<address>:<code>`); anything else
+  keeps the sheet open with *Ini bukan kode pendaftaran*, the QR fills the field and enrolls.
+- **Decoding** (`scan/camera/`): CameraX `Preview` and `ImageAnalysis` (about 1920×1080,
+  `ANALYSIS_LONG`/`ANALYSIS_SHORT`, keep-only-latest, one background thread) in a
+  `UseCaseGroup` whose `ViewPort` has the view's shape, so the analysed crop is what the screen
+  shows. The camera zooms to `CAMERA_ZOOM` (2×, within what it can do) and focuses and meters on
+  the aiming line for 3 s when it starts and on a tap of the picture, then goes back to its own
+  continuous focus. **Quirk:** reading depends on the camera's focus, so a label held too close
+  doesn't read; and a Code 128 needs about 2 px per bar, which at the old 720 px across meant
+  holding it closer than the camera focuses (QR read, Code 128 didn't). The zoom and 1080 px let
+  the label be held about 3× farther. The hidden scanner test, on the camera, offers a zoom
+  (1×/1.5×/2×/3×, through `LocalCameraDebug`) and shows each frame's `frameReport`: upright
+  size, decode time, zoom, every code found and whether it crosses the aiming line. `ZxingDecoder` (zxing-cpp, QR and
+  Code 128) gives boxes as fractions of the upright crop. `chooseAimed` keeps the code crossing
+  the middle line nearest the centre. `CameraRepeatRule` drops a value seen within 2 s, so a
+  label held in view is read once.
+- **Views** (`ui/scan/camera/`): `CameraStrip` and `CameraSheet` over a `CameraHost` (the
+  CameraX surface in `CameraXSurface.kt`, and the permission). The Compose UI tests swap in a
+  fake through `LocalCameraHost`. The strip runs only while the permission is granted, it isn't
+  paused (20 s idle or the pause button), no `TrayPanel` is shown (`CoversCamera` /
+  `LocalCameraCovers`), the window has the focus (a dialog is its own window) and the screen is
+  resumed. It folds while the keyboard is open (`keyboardOpen()` reads the window's insets, since
+  the activity fits the system windows on API 30). On a camera device, closing the keyboard ends
+  typing. On stopping, the surface keeps the last analysed frame. A read is submitted as
+  `ScanEnding.CAMERA` through the field's own `ScanGate` (300 ms double-read rule, busy
+  refusal).
+- **Permission:** `CAMERA` with `uses-feature android.hardware.camera required=false`. It is asked
+  once per app start, when a view first opens. After a refusal the views show *Camera not
+  allowed* and open the app's Android settings. The permission is checked again on resume.
+
 ## 13. Tests and CI
 
 - `backend/tests/test_*.py`: unit, contract, OpenAPI, settings guard, event-loop guard,
@@ -1328,7 +1502,9 @@ unchanged: its six-digit rule lets TikTok ids through, and the server decides by
 Facts verified against the source on 2026-11-21. Fixing them is not scheduled unless the
 plan says so.
 
-1. Process-local state (sockets, sync cache/lock, Shopee circuit): one worker only.
+1. Process-local state (sockets, sync cache/lock, Shopee circuit, JWT key rotation): one worker
+   only. Every process starts `key_mgr.rotate_keys_task()` on the shared `data/keys` volume, so
+   several workers would each rotate and prune keys (verified 2026-12-20; TODO.md backlog).
 2. ~~Access tokens stay valid until expiry after logout~~: fixed by sessions (T6.2).
 3. `refresh_tokens.revoked_at/ip_address/agent` are
    never written (sessions hold IP and agent since T6.2).

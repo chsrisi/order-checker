@@ -738,9 +738,32 @@ async def _claim_after_tiktok_lookup(order_id: str, username: str) -> bool:
         )
 
 
-async def acquire_order(order_sn: str, username: str) -> None:
-    success = await _claim(order_sn, username) or await _claim_after_lookup(order_sn, username)
-    if not success:
+async def _claim_by_tracking(code: str, username: str) -> Optional[str]:
+    """A label's courier tracking number names a stored order: claim that one (TikTok Shop and
+    Tokopedia regular labels carry no order number). Returns the order claimed, or None."""
+    order_sn = await asyncio.to_thread(queries.order_for_tracking, code)
+    if order_sn is None or order_sn == code:
+        return None
+    if not await _claim(order_sn, username):
+        return None
+    logger.info(
+        "shopee_order_claimed_by_tracking",
+        extra={"event": "order.claimed_by_tracking", "order_sn": order_sn, "username": username},
+    )
+    return order_sn
+
+
+async def acquire_order(order_sn: str, username: str) -> str:
+    """Claims the order ``order_sn`` names: its order number, else a stored package's tracking
+    number, else (an order number the database lacks) the marketplace's answer. Returns the order
+    number claimed."""
+    if await _claim(order_sn, username):
+        claimed = order_sn
+    else:
+        claimed = await _claim_by_tracking(order_sn, username)
+        if claimed is None and await _claim_after_lookup(order_sn, username):
+            claimed = order_sn
+    if claimed is None:
         raise DomainException(
             status_code=404,
             detail="Order not found in database. Please fetch orders first.",
@@ -751,6 +774,7 @@ async def acquire_order(order_sn: str, username: str) -> None:
 
     await conn_mgr.send_to_user(WSMessageType.ORDERS, username=username)
     await conn_mgr.broadcast(WSMessageType.ORDERS, scope="admin")
+    return claimed
 
 
 # --------------------------------------------------------------------- takeover (T12.4)

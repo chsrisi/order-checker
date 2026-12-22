@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * The warehouse layout as `GET /v2/layout` serves it (schema v2, IMPLEMENTATION_PLAN T13.6;
- * backend `layout_data.py`): floors of clusters, landmarks and the walkable floor, with each
+ * backend `domain/layout_data.py`): floors of clusters, landmarks and the walkable floor, with each
  * cluster's location values and label merged in. Kept by hand here: the route answers raw JSON,
  * so it is not in the generated models.
  */

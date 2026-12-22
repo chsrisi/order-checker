@@ -125,3 +125,46 @@ def test_uvicorn_reads_the_trust_list_from_the_environment(monkeypatch):
 
     assert config.proxy_headers is True
     assert config.forwarded_allow_ips == "10.254.254.6"
+
+
+# ---- the sister services override (T24.4, UNIFIED_LOGIN_SPEC F1, P-335) ----
+
+
+def _networks(service: dict) -> set[str]:
+    nets = service.get("networks", [])
+    return set(nets) if isinstance(nets, (dict, list)) else set()
+
+
+def test_oc_internal_is_only_on_default_and_sister_internal():
+    compose = _load("compose.sister.yaml")
+    internal = compose["services"]["oc-internal"]
+    assert _networks(internal) == {"default", "sister-internal"}
+    assert "ports" not in internal and "expose" not in internal
+    assert compose["networks"]["sister-internal"] == {"external": True, "name": "sister-internal"}
+
+
+def test_oc_internal_runs_only_the_internal_app():
+    internal = _load("compose.sister.yaml")["services"]["oc-internal"]
+    assert internal["command"] == [
+        "uvicorn",
+        "src.internal_app:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8001",
+    ]
+    assert "alembic" not in str(internal["command"])  # the server owns migrations
+
+
+def test_oc_internal_gets_only_the_secrets_it_needs():
+    internal = _load("compose.sister.yaml")["services"]["oc-internal"]
+    sources = {e if isinstance(e, str) else e["source"] for e in internal["secrets"]}
+    assert sources == {"database_url", "redis_url"}
+    assert "volumes" not in internal  # no data/keys, no releases, no logs
+
+
+def test_the_server_never_joins_sister_internal():
+    # compose.prod.yaml uses !reset / !override, which plain YAML can't load: checked as text.
+    assert "server" not in _load("compose.sister.yaml")["services"]
+    for name in ("compose.yaml", "compose.prod.yaml", "compose.tunnel.yaml"):
+        assert "sister-internal" not in (BACKEND / name).read_text(encoding="utf-8"), name

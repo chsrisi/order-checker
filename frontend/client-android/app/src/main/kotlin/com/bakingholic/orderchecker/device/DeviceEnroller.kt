@@ -43,6 +43,12 @@ fun parseEnrollInput(raw: String): EnrollTarget? {
     return if (CODE.matches(text)) EnrollTarget(null, text) else null
 }
 
+/**
+ * What the enrollment camera accepts (T23.5, P-325): only the console's QR, `oc-enroll:1:…` with an
+ * address and a code. A bare code is typed, never read off a label by the camera.
+ */
+fun isEnrollQr(raw: String): Boolean = parseEnrollInput(raw)?.address != null
+
 private const val QR_PREFIX = "oc-enroll:1:"
 private val CODE = Regex("^[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$") // 8 characters, as the console shows them
 

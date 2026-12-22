@@ -74,6 +74,87 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
+### v2.1.0: labels (printing off), camera scanning setting, unified login for routers, History of orders that left, the old v3 names removed (two migrations, no relogin)
+
+Backend 2.1.0, console 0.5.0. Scanner app 3.2.0 (versionCode 15) is published **after** the
+server has settled (RELEASE.md §5); 3.0.0 and later keep working with 2.1.0. IMPLEMENTATION_PLAN
+steps 22 (labels), 23 (camera scanning) and 24 (unified login), and on `dev` since 2.0.0: the
+History of orders that left and the code-rules refactor (#87), T21.5 (#97), T18.11 (#98), the
+console stock search (#94), the 13.5 mm item QR (#101), the database bootstrap (#95) and
+dependency updates.
+
+What changes:
+
+- **The old v3 "shopee" operator routes are gone** (T21.5, the one deliberate shrink of contract
+  v2): `/v2/shopee/orders`, its acquire, picks, unassign and takeover, and the
+  `shopee_orders_update` frame. Every scanner ran 3.0.0 or later on 2026-12-19; **check the
+  console's Devices page before the window** (an app below 3.0.0 would lose its order list).
+- `API_VERSION` is no longer read (`SERVER_VERSION`, development only). Remove it from `.env` if
+  it is still there; harmless if left.
+- **Labels** (step 22): the console's Labels page previews and downloads item, carton and
+  location labels; item label fields can be edited in the console.
+  - **Printing starts off** (`LABEL_PRINT` unset = `off`) and **stays off in this release**: it
+    waits for T22.7 (the host's CUPS, OPERATIONS "Label printers"; the queues stay shared on the
+    LAN, LABEL_PRINTING_DELTA D33) and for the marketplace shipping-label check
+    (SHIPPING_LABELS_SPEC, the next release; D34).
+  - The image now installs `cups-client` (the build needs the Debian mirrors), and the server
+    service gains `extra_hosts: host.docker.internal:host-gateway`.
+  - Item editing (T22.4): label fields saved in the console are kept by the workbook import
+    (warning `console_owned_kept` in its report).
+- **Camera scanning** (step 23): a device's scan input can be set to *Camera* in the console
+  (Devices → settings); it takes effect on scanner app 3.2.0, published after the window.
+- **Claim by tracking number** (T18.11): scanning a TikTok Shop or Tokopedia regular label claims
+  its order once the sync stored the tracking number. App 3.2.0 selects the claimed order.
+- Console: History lists orders that left (shipped, completed, returned); Stock search (#94).
+- **Database bootstrap** (#95): `init.sql` now creates only the role, and Alembic creates the
+  schemas. The server's database already ran the initial migration, so **nothing changes on
+  it**; this only matters for a new database.
+- `.env.example` gains `LABEL_*`, `ROUTERS_*`, `HANDOFF_CODE_TTL_SECONDS` and
+  `SERVICE_AUTH_*`; all have defaults, nothing to set for this release.
+
+**Migrations:** `d5e8a1c3f7b2` (down `c4a7e2f9d1b6`) adds `warehouse.items.console_fields` (an
+empty array for every item; additive, quick). `e7b3c9d1a5f8` (down `d5e8a1c3f7b2`) adds
+`auth.service_keys` (a new table; additive, quick). Rollback revision: **`c4a7e2f9d1b6`**
+(v2.0.0's head); the downgrade drops the column (edited values stay in their columns) and the
+table (every service key ends; create routers' key again after a roll forward).
+
+Steps:
+
+1. Before the window: the console's Devices page shows no scanner below app 3.0.0.
+2. Window as in §2 (back up first). Leave `LABEL_PRINT` unset.
+3. Smoke test, in addition to §2:
+   - `curl -s http://192.168.1.50:8000/v2/meta` shows `"server_version":"2.1.0"`;
+   - `curl -s -o /dev/null -w '%{http_code}\n' http://192.168.1.50:8000/v2/shopee/orders` prints
+     `404`;
+   - console: Labels page previews an item label and downloads its PDF and shows printing as
+     off; History lists a shipped order; a device's settings offer *Camera*.
+4. After the server has settled: publish scanner app 3.2.0 (build 15) as usual (OPERATIONS
+   "Publishing a client release"), one device first.
+5. Step 24 is off until set up; when the maintainer sets up routers, follow the block below (it
+   can be a later window).
+
+**Unified login for routers (step 24, released with step 23).** Off until set up; nothing changes
+for the console or the scanners until then. Order (OPERATIONS "Sister services (routers)"):
+
+1. Once per server: `docker network create --internal sister-internal` (routers' runbook has the
+   same step: whoever runs first creates it, the second sees "already exists").
+2. Set `ROUTERS_CONSOLE_URL` (routers' console address) in `.env`; leave `ROUTERS_AUDIENCE` at
+   its default unless routers was told otherwise.
+3. Deploy with the fourth file: `docker compose -f compose.yaml -f compose.prod.yaml
+   -f compose.tunnel.yaml -f compose.sister.yaml up -d --build`. Check: `docker compose ps`
+   shows `oc-internal` healthy with **no** published port; `docker compose exec server python -c "import
+   urllib.request as u; u.urlopen('http://localhost:8000/internal/auth/introspect')"` fails with
+   `HTTP Error 404` (the main app has no internal routes; the image has no curl).
+4. Create routers' key (`scripts.create_service_key --name routers --scope auth.handoff.redeem
+   --scope auth.introspect`), put it in routers' secret file, then deploy routers.
+5. Acceptance (T24.6): an admin opens routers from the console's account menu without a second
+   login; logging out in order-checker ends the routers session within about a minute; with
+   `oc-internal` stopped, routers' own login still works; `https://api.<domain>/internal/auth/introspect`
+   and `http://<LAN>:8000/internal/auth/introspect` answer 404.
+
+Rollback: §3 with `alembic downgrade c4a7e2f9d1b6`, then the v2.0.0 tag. Publish app 3.2.0
+only once 2.1.0 has settled, so a rollback never meets it.
+
 ### v2.0.0: the console's new shell and overviews, order times, v1 removed (two migrations, no relogin)
 
 Backend 2.0.0, console 0.4.0 (shown at the foot of its menu), scanner app 3.1.0 (versionCode 12,

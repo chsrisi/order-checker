@@ -4,6 +4,10 @@ import com.bakingholic.orderchecker.R
 import com.bakingholic.orderchecker.core.UiText
 
 import com.bakingholic.orderchecker.api.model.ShopeeOrderResponse
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** What an order has of one SKU. The server's pick entry IDs stay inside [OpsRepository]. */
 data class OrderPick(val orderSn: String, val sku: String, val name: String?, val qty: Int)
@@ -38,8 +42,14 @@ const val UNKNOWN_SKU = "unknown"
 fun skuLabel(key: String): UiText =
     if (key == UNKNOWN_SKU || key.startsWith("$UNKNOWN_SKU:")) UiText.res(R.string.no_sku) else UiText.Raw(key)
 
-/** v1 rule: an order matches an order scan when the scan starts with YYMMDD. */
-val ORDER_SN_PATTERN = Regex("""^\d{6}.*""")
+/**
+ * The order number a claim answered (`order_sn` of `POST /v2/orders/acquire`): with a label that
+ * holds only the courier's tracking number (TikTok Shop and Tokopedia regular labels), the server
+ * claims the order that package belongs to and names it here. Null for an empty or unexpected body.
+ */
+fun claimedOrder(body: String): String? = runCatching {
+    Json.parseToJsonElement(body).jsonObject["order_sn"]?.jsonPrimitive?.contentOrNull
+}.getOrNull()?.takeIf { it.isNotBlank() }
 
 fun displayCode(order: ShopeeOrderResponse): String =
     order.info.orEmpty().firstOrNull { !it.pickupCode.isNullOrEmpty() }?.pickupCode ?: order.orderSn

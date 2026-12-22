@@ -153,7 +153,7 @@ export type DeviceConfigBody = Schemas['DeviceConfigSettings']
 export type ConfigForm = {
   primary: string
   fallback: string
-  scanInput: 'default' | 'wedge'
+  scanInput: 'default' | 'wedge' | 'camera'
   scanSuffix: 'default' | 'enter' | 'tab'
   /** The Finder map on this device (T13.8, P-91). */
   map: 'default' | 'on' | 'off'
@@ -184,6 +184,13 @@ export function configBody(f: ConfigForm): { body: DeviceConfigBody } | { error:
   if (f.scanSuffix !== 'default') body.scan_suffix = f.scanSuffix
   if (f.map !== 'default') body.warehouse_map = f.map === 'on'
   return { body }
+}
+
+/** The scan input pushed to the device, for the Devices list (step 23, delta Q4); null when the
+ * device decides (the console doesn't know the device's own choice). */
+export function scanInputLabel(d: Device): string | null {
+  const v = d.config?.scan_input
+  return v === 'camera' ? t('device.settings.camera') : v === 'wedge' ? t('device.settings.wedge') : null
 }
 
 export type CommandKind = 'update_now' | 'refresh_config'

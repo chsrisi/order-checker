@@ -45,6 +45,16 @@ target_metadata = Base.metadata
 # ... etc.
 
 
+def _create_version_schema() -> None:
+    """Alembic keeps its version table in ``alembic``; it must exist before the first migration.
+
+    The application schemas are created by the migrations themselves (e09271f5005e,
+    8c1f5d3e7a92), so an empty database needs only the role and its CREATE right on the
+    database (``init-scripts/init.sql``).
+    """
+    context.execute("CREATE SCHEMA IF NOT EXISTS alembic")
+
+
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
 
@@ -68,6 +78,7 @@ def run_migrations_offline() -> None:
     )
 
     with context.begin_transaction():
+        _create_version_schema()
         context.run_migrations()
 
 
@@ -99,6 +110,7 @@ def run_migrations_online() -> None:
         )
 
         with context.begin_transaction():
+            _create_version_schema()
             context.run_migrations()
 
 

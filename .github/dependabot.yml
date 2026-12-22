@@ -24,7 +24,7 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      # ty is pre-1.0: a new version can bring new diagnostics, so it gets its own PR.
+      # ty: a new release can bring new diagnostics (also after 1.0), so it gets its own PR.
       ty:
         patterns: ["ty"]
       minor-and-patch:

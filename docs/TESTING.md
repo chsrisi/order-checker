@@ -37,6 +37,42 @@ PYTHONPATH=. uv run python tests/test_client_contract_v2.py --write
 PYTHONPATH=. uv run python tests/test_openapi_exports.py --write
 ```
 
+### Labels
+
+`tests/test_labels.py` covers the label core (T22.1): configuration checks, values and code
+payloads, text fitting, rows, and the three renderers. Golden SVG and ZPL files per shipped
+layout are in `tests/labels_golden/`; after a deliberate layout or renderer change regenerate
+them and **look at the SVGs** before committing:
+
+```bash
+PYTHONPATH=. uv run python tests/test_labels.py --write
+```
+
+`tests/test_label_print.py` covers the print path with `lp` faked. To try printing without a
+printer, run the server with `LABEL_PRINT=dry_run`: each job lands in `LABEL_DRY_RUN_DIR`.
+
+### Sister services (unified login, step 24)
+
+- `tests/test_service_keys.py`: key format, hashing, the one-401 rule, the per-address lockout,
+  Redis down (fails closed), the CLI. `tests/integration/test_service_keys_pg.py`: the table,
+  `last_used_at` throttling, audit rows.
+- `tests/test_handoff.py`: `GET`/`POST /auth/handoff` (roles, URL check, 60 s codes stored by
+  hash, rate limit, Redis down).
+- `tests/test_internal_app.py`: redeem and introspect through the internal app, every
+  `invalid_code` and `active: false` case, the main app without `/internal/*`, and a subprocess
+  check that importing the internal app builds no singleton and its lifespan starts no task.
+  `tests/integration/test_handoff_pg.py`: the read-only session check (no `last_seen_at` write,
+  expired and revoked sessions, removed users).
+- `tests/test_compose_overrides.py`: `oc-internal` only on `default` and `sister-internal`, no
+  port, only the `database_url` and `redis_url` secrets; `server` never on `sister-internal`.
+
+To try the internal app by hand: run it beside a test database and a Redis with a password
+(`uvicorn src.internal_app:app --port 8001` with `APP_ENV=production`, `DATABASE_URL`,
+`REDIS_URL`), create a key with `scripts.create_service_key`, issue a code with
+`handoff_service.issue`, and call `/internal/auth/handoff/redeem` and `/internal/auth/introspect`.
+Inside a container, a `localhost` database or Redis address is rewritten to `DB_HOST` /
+`REDIS_HOST` (`config.get_config_value`); set both when the container uses the host network.
+
 ### PostgreSQL integration layer
 
 - Runs only when `TEST_DATABASE_URL` is set. Otherwise those tests are skipped, so the
@@ -94,7 +130,7 @@ uv run python -m pytest
 ```
 
 The smoke tests (`tests/smoke/`, marker `smoke`) are deselected by default. They need a running
-backend: create the five schemas (`init-scripts/init.sql`), `alembic upgrade head`, start
+backend: `alembic upgrade head` (it creates the schemas), start
 Uvicorn with `SHOPEE_AUTO_SYNC_SECONDS=0` and `ADMIN_USERNAME`/`ADMIN_PASSWORD`, then:
 
 ```bash
@@ -123,6 +159,24 @@ platform 37.2; Android Studio's bundled JBR works as `JAVA_HOME`):
 cd frontend/client-android
 ./gradlew lint testDebugUnitTest assembleDebug
 ./gradlew assembleRelease -Poc.unsignedRelease=true   # without a key; signed: see its README
+```
+
+**Compose UI tests** run with the unit tests (`testDebugUnitTest`) on Robolectric, so they need
+no emulator: `createAndroidComposeRule<ComponentActivity>()`, `@RunWith(RobolectricTestRunner)`
+and `@Config(sdk = [30], application = android.app.Application::class)` (API 30 like the MT67;
+a plain `Application`, because the app's own starts the updater through WorkManager). Example:
+`ui/ops/TrayPanelTest.kt`. A screen still gets its check on the MT67 AVD.
+
+The camera decoder (zxing-cpp) is native, so its image test is an **instrumented** test
+(step 23, T23.2): `DecoderImagesTest` reads every image in `app/src/androidTest/assets/labels`
+and expects exactly the codes listed in its `expected.tsv`. The set is synthetic for now
+(made-up values, `app/src/androidTest/make_labels.py`). It stays that way: photos of real labels
+are checked locally and never committed (CAMERA_SCAN_DELTA round 5).
+Run it on **your own** emulator only: `connectedDebugAndroidTest` installs on, and uninstalls
+from, every connected device, so name one:
+
+```bash
+ANDROID_SERIAL=emulator-5560 ./gradlew connectedDebugAndroidTest
 ```
 
 Vue admin console (`frontend/admin-web`, Node 24):
@@ -156,6 +210,26 @@ short AVD are both taller than the scanner, so a screen that fits there can stil
 MT67 (device day 1 finding 3, archive/V2_DEVICE_DAY_TODO). Record new device facts here when the
 fleet changes.
 
+**Operations phone: the itel A6611L** (Android 15; camera scanning, step 23). The
+**`oc_phone`** AVD has its screen (CAMERA_SCAN_DELTA round 4): 720×1612 at 320 dpi (360×806 dp), `hw.mainKeys=no`, no hardware
+keyboard, the back camera as the emulator's virtual scene (`hw.camera.back=virtualscene`), on
+the API 30 image (the phone runs Android 15: its device day covers what the API level changes).
+Start it with labels on the virtual scene's posters, for example
+`emulator -avd oc_phone -port 5560 -virtualscene-poster wall=<label.png> -virtualscene-poster table=<label.png>`
+(the synthetic labels are in `app/src/androidTest/assets/labels`). **The AVD shows the camera but
+can't test reading:** its virtual camera stamps every frame with the same timestamp, and CameraX's
+keep-only-latest analysis drops a frame that isn't newer, so the decoder gets only the first
+frame (`dumpsys media.camera` shows frames produced, all with one timestamp). The strip, the
+sheet, the permission flow, the idle pause and the keyboard fold can be checked there; reading
+codes is checked on the phone. Switch the debug app to the camera in its hidden settings,
+*Scanner* → *Input: Kamera*, or from the console's device settings. The API 30 image resizes
+the window for the keyboard; Android 15's edge-to-edge window doesn't, and
+`CameraScreensTest` covers that with an IME inset (the app frame keeps a bottom button above it).
+For the scanning screens, run a local backend on a throwaway seeded database (`seed_dev`, plus
+`--scenario picking`; tasks from `POST /admin/tasks/pick` and `/count`) and build the debug app
+with `-Poc.defaultServer=http://10.0.2.2:8000`. Check every camera screen on both AVDs, the MT67
+one on the scanner input.
+
 ## Test conventions
 
 - Name tests after observable behavior, not implementation methods.
@@ -164,6 +238,11 @@ fleet changes.
 - Add a regression test with every bug fix.
 - Assert status and stable response shape at router boundaries.
 - Never place real credentials, order numbers, labels, or customer data in fixtures.
+- Patch a name where the code under test looks it up (the module that calls it), not a
+  package re-export (`docs/CODE_RULES.md` §1).
+- `tests/test_layering.py` reads the source and fails on an import against the backend's
+  layers (`docs/CODE_RULES.md` §1); `tests/test_event_loop.py` fails on blocking work in
+  `async def`.
 
 Ruff currently enforces syntax/name correctness and deterministic formatting.
 Modern typing/import rules are intentionally not enabled until the inherited
@@ -173,8 +252,8 @@ cleanup can be reviewed as a separate mechanical change.
 finding where the fix is type-only or clearly behaviour-neutral. Where ty can't see an
 invariant (a CHECK constraint behind a `Literal`, a query that excludes NULLs, redis-py's
 stubs), suppress that one line with `# ty: ignore[<rule>]` followed by the reason. mypy-style
-`# type: ignore[...]` codes are not honoured by ty. `ty` is pre-1.0: a new version can bring new
-diagnostics, which is why Dependabot proposes it in a PR of its own.
+`# type: ignore[...]` codes are not honoured by ty. `ty` 1.x (from 1.2.0, 2026-12-19) still adds
+diagnostics in new releases, which is why Dependabot proposes it in a PR of its own.
 
 ## Release gate
 

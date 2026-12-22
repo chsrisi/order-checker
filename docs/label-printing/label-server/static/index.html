@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Label Print Test</title>
+<style>
+  :root { --ink:#1b1b1b; --muted:#666; --line:#ddd; --ok:#1a7f37; --bad:#c62828; --acc:#1f5fbf; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.4 system-ui, sans-serif; color:var(--ink); background:#f6f6f4; }
+  header { padding:14px 18px; background:#fff; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  .badge { font-size:12px; padding:2px 8px; border-radius:10px; background:#eee; }
+  .badge.dry { background:#fff3cd; }
+  main { display:grid; grid-template-columns: minmax(300px, 1fr) minmax(300px, 1fr); gap:16px; padding:16px; max-width:1200px; margin:auto; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  section { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  h2 { font-size:15px; margin:0 0 10px; }
+  label { display:block; font-size:12px; color:var(--muted); margin-top:8px; }
+  input, textarea, select { width:100%; padding:7px 8px; border:1px solid #ccc; border-radius:5px; font:inherit; }
+  textarea { min-height:90px; font-family: ui-monospace, monospace; font-size:13px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  button { padding:9px 12px; border:1px solid #bbb; border-radius:6px; background:#fafafa; font:inherit; cursor:pointer; }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .printer { display:flex; gap:8px; align-items:flex-start; padding:6px 0; border-bottom:1px solid #f0f0f0; font-size:13px; }
+  .dot { width:10px; height:10px; border-radius:50%; margin-top:4px; flex:none; background:var(--bad); }
+  .dot.ok { background:var(--ok); }
+  pre { background:#f3f3f3; padding:8px; border-radius:5px; font-size:12px; overflow:auto; max-height:220px; margin:6px 0 0; white-space:pre-wrap; }
+  #log div { font-size:13px; padding:3px 0; border-bottom:1px solid #f0f0f0; }
+  #log .err { color:var(--bad); }
+  #log .ok { color:var(--ok); }
+  iframe { width:100%; height:520px; border:1px solid var(--line); border-radius:5px; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Label Print Test</h1>
+  <span id="mode" class="badge">…</span>
+  <span style="flex:1"></span>
+  <select id="sample" style="width:auto"></select>
+</header>
+
+<main>
+  <section>
+    <h2>Mock label</h2>
+    <div class="row">
+      <div><label>Carrier</label><input id="carrier"></div>
+      <div><label>Tracking (barcode)</label><input id="tracking"></div>
+    </div>
+    <div class="row">
+      <div><label>Order SN</label><input id="order_sn"></div>
+      <div><label>Ship by (ISO, UTC)</label><input id="ship_by"></div>
+    </div>
+    <div class="row">
+      <div><label>Recipient</label><input id="recipient_name"></div>
+      <div><label>City</label><input id="recipient_city"></div>
+    </div>
+    <div class="row">
+      <div><label>Pickup code</label><input id="pickup_code"></div>
+      <div><label>Copies</label><input id="copies" type="number" min="1" max="10" value="1"></div>
+    </div>
+    <label>Note</label><input id="note">
+    <label>Items — one per line: qty | name | sku</label>
+    <textarea id="items"></textarea>
+
+    <div class="btns">
+      <button class="primary" data-print="zebra_zpl">Print Zebra (ZPL)</button>
+      <button class="primary" data-print="zebra_pdf">Print Zebra (PDF via driver)</button>
+      <button class="primary" data-print="epson">Print Epson (A4)</button>
+    </div>
+    <div class="btns">
+      <button data-preview="pdf">Preview label PDF</button>
+      <button data-preview="pdf-a4">Preview A4 PDF</button>
+      <button data-preview="zpl">Show ZPL</button>
+    </div>
+    <div id="preview"></div>
+  </section>
+
+  <section>
+    <h2>Printers</h2>
+    <div id="printers">Loading…</div>
+    <div class="btns">
+      <button data-cmd="config">Zebra: config label</button>
+      <button data-cmd="calibrate">Zebra: calibrate</button>
+      <button data-cmd="feed">Zebra: feed 1</button>
+    </div>
+    <h2 style="margin-top:16px">Queue</h2>
+    <pre id="jobs">…</pre>
+    <h2 style="margin-top:16px">Log</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const FIELDS = ["carrier","tracking","order_sn","ship_by","recipient_name","recipient_city","pickup_code","note"];
+let samples = [];
+
+function log(msg, cls = "") {
+  const d = document.createElement("div");
+  d.className = cls;
+  d.textContent = `${new Date().toLocaleTimeString()}  ${msg}`;
+  $("log").prepend(d);
+}
+
+function fill(s) {
+  FIELDS.forEach(f => $(f).value = s[f] || "");
+  $("items").value = (s.items || []).map(i => `${i.qty} | ${i.name} | ${i.sku}`).join("\n");
+}
+
+function readLabel() {
+  const label = {};
+  FIELDS.forEach(f => label[f] = $(f).value.trim());
+  label.items = $("items").value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+    const [qty, name = "", sku = ""] = l.split("|").map(x => x.trim());
+    return { qty: parseInt(qty) || 1, name, sku };
+  });
+  return label;
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  return res;
+}
+
+async function withBusy(btn, fn) {
+  btn.disabled = true;
+  try { await fn(); } catch (e) { log(String(e), "err"); } finally { btn.disabled = false; }
+}
+
+document.querySelectorAll("[data-print]").forEach(btn => btn.onclick = () => withBusy(btn, async () => {
+  const target = btn.dataset.print;
+  const t0 = performance.now();
+  const res = await api("/api/print", { target, copies: parseInt($("copies").value) || 1, label: readLabel() });
+  const j = await res.json();
+  const ms = Math.round(performance.now() - t0);
+  if (j.ok) log(`${target}: sent as ${j.job} (${j.bytes} bytes, ${ms} ms)`, "ok");
+  else log(`${target}: ${j.error}`, "err");
+  refresh();
+}));
+
+document.querySelectorAll("[data-cmd]").forEach(btn => btn.onclick = () => withBusy(btn, async () => {
+  const j = await (await api("/api/zebra-command", { command: btn.dataset.cmd })).json();
+  log(j.ok ? `zebra ${btn.dataset.cmd}: ${j.job}` : `zebra ${btn.dataset.cmd}: ${j.error}`, j.ok ? "ok" : "err");
+  refresh();
+}));
+
+let lastUrl = null;
+document.querySelectorAll("[data-preview]").forEach(btn => btn.onclick = () => withBusy(btn, async () => {
+  const format = btn.dataset.preview;
+  const res = await api("/api/preview", { format, label: readLabel() });
+  if (!res.ok) { log(`preview: ${(await res.json()).error}`, "err"); return; }
+  if (lastUrl) URL.revokeObjectURL(lastUrl);
+  if (format === "zpl") {
+    const pre = document.createElement("pre");
+    pre.textContent = await res.text();
+    $("preview").replaceChildren(pre);
+  } else {
+    lastUrl = URL.createObjectURL(await res.blob());
+    const frame = document.createElement("iframe");
+    frame.src = lastUrl;
+    const a = document.createElement("a");
+    a.href = lastUrl; a.target = "_blank"; a.textContent = "Open PDF in a new tab";
+    $("preview").replaceChildren(a, frame);
+  }
+}));
+
+async function refresh() {
+  try {
+    const s = await (await api("/api/status")).json();
+    $("mode").textContent = s.dry_run ? "DRY RUN — nothing is printed" : "live: printing via CUPS";
+    $("mode").className = "badge" + (s.dry_run ? " dry" : "");
+    $("printers").replaceChildren(...Object.entries(s.printers).map(([target, p]) => {
+      const row = document.createElement("div");
+      row.className = "printer";
+      row.innerHTML = `<span class="dot ${p.ok ? "ok" : ""}"></span><div><b></b><br><span></span></div>`;
+      row.querySelector("b").textContent = `${target} → ${p.queue}`;
+      row.querySelector("span:last-child").textContent = p.text;
+      return row;
+    }));
+    const active = s.jobs.active.length ? s.jobs.active.join("\n") : "(no pending jobs)";
+    $("jobs").textContent = `Pending:\n${active}\n\nRecently completed:\n${s.jobs.completed.join("\n") || "(none)"}`;
+  } catch (e) {
+    $("printers").textContent = "Server unreachable";
+  }
+}
+
+(async () => {
+  samples = await (await api("/api/samples")).json();
+  $("sample").replaceChildren(...samples.map((s, i) => new Option(`${s.order_sn} · ${s.carrier}`, i)));
+  $("sample").onchange = () => fill(samples[$("sample").value]);
+  fill(samples[0]);
+  refresh();
+  setInterval(refresh, 5000);
+})();
+</script>
+</body>
+</html>

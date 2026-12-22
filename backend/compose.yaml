@@ -13,6 +13,9 @@ services:
       context: .
     ports:
       - "${PORT:-8000}:8000"
+    # The host's CUPS for label printing (T22.2, P-309; OPERATIONS "Label printers").
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy

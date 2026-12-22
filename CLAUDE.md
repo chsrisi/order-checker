@@ -57,6 +57,8 @@ one-line pointer here.
    `*.env.example`) and #8 (operator client contract v2: additive changes only).
 2. `docs/SYSTEM_REFERENCE.md` for current behaviour, §15 for the change checklist.
 3. Task-specific guides via `docs/PROJECT.md`. `docs/archive/` is history, not current state.
+4. `docs/CODE_RULES.md` before writing code: backend routers → services → queries/managers
+   (`tests/test_layering.py`), one shared component per UI concept in each frontend.
 
 ### Current focus (temporary)
 
@@ -68,9 +70,10 @@ reconciliation (step 16) went out in v0.10.0 and the console Finder tray (step 1
 v0.11.1 (deployed) fixes its nginx `/v2` proxy and the tunnel address; the map defects found
 on it are fixed in #74. The tray's UX acceptance is open (TODO.md §5). **v3 = v1.0.0** (step 18,
 Tokopedia and TikTok Shop orders) is deployed and switched on (2026-12-13). Steps 19–20 and
-**step 21, the v1 clean-up** (accepted 2026-12-13, #84) go out together as **v2.0.0** (TODO.md §1):
-the root operator routes, the Flutter apps and contract v1 are gone, the console is at `/`. Only
-T21.5 (the old "shopee" order names) is left, pinned at the top of TODO.md. New features are normal features of the current version: no `V2_` prefix.
+**step 21, the v1 clean-up** (accepted 2026-12-13, #84) went out together as **v2.0.0** (deployed,
+app 3.1.0 published, 2026-12-19): the root operator routes, the Flutter apps and contract v1 are
+gone, the console is at `/`. T21.5 (the old "shopee" order names) closed step 21 for backend
+2.1.0. New features are normal features of the current version: no `V2_` prefix.
 
 ### Working agreement
 
@@ -89,8 +92,15 @@ T21.5 (the old "shopee" order names) is left, pinned at the top of TODO.md. New 
   needs both layouts (below 768 px: cards and stacked controls, not a squeezed table) and is
   checked at both widths before it is done (`docs/UX.md` §1.3). A page or tab with a list freezes
   its header, footer and table header row (`components/FrozenPage.vue`, `docs/UX.md` §1.3).
+- When a console change is ready, keep a mock running for the maintainer to check (a local
+  backend on a throwaway seeded database, `scripts.seed_dev`, with the console's Vite dev server
+  in front of it) and give its URL and login. Stop it only when they are done with it.
 - Every Android screen is checked at the MT67's size (480×800 at 240 dpi, an AVD with
-  `hw.mainKeys=no`; `docs/TESTING.md`) before it is done.
+  `hw.mainKeys=no`; `docs/TESTING.md`) before it is done; a camera screen also on the phone's
+  (`oc_phone`, 720×1612 at 320 dpi).
+- An AVD you start for testing stays running when you finish, with the mock it shows (the
+  backend or mock data behind it, the app on the screen you checked), so the maintainer can
+  check it. Say which AVD it is and what it shows; stop it only when the maintainer says so.
 - Every fix comes with a test that fails without it. Stock logic is tested in both
   `STOCK_LOCATION_MODE`s.
 - Definition of done: Ruff clean (lint and format), `ty check` clean, full pytest including PostgreSQL integration tests, the
@@ -117,7 +127,7 @@ T21.5 (the old "shopee" order names) is left, pinned at the top of TODO.md. New 
   `docs/archive/IMPLEMENTATION_PLAN_ARCHIVE_<YYYY-MM-DD>.md` (today's file: create it with a
   banner, a row in `docs/archive/README.md` and in the plan's §4, or append to it); when a
   step's last task leaves, its intro and P-* defaults go too (plan §1.4). Ids are never reused:
-  an old "T6.14" or "P-56" is found in the archives. Next step 22, next default P-304.
+  an old "T6.14" or "P-56" is found in the archives. Next step 25, next default P-340.
 
 ### Planning flow for a milestone
 
@@ -149,6 +159,9 @@ Follow it for any multi-step change.
 - This machine is for development only. Production and live data are on the server. To diagnose
   a live issue, ask the maintainer for samples or give them the commands to run there. Don't
   treat local logs or the local database as evidence of production behaviour.
+- **Production is on this LAN** (`192.168.1.50`, port 8000 and the console on 3000). Never point
+  a development build, script, test, mock or request at it: build the app with
+  `-Poc.defaultServer=http://10.0.2.2:<mock port>` (debug builds default to `10.0.2.2:8000`).
 - The Docker socket may be unavailable; rootless Podman works for the PostgreSQL test
   database (`postgres:18.4-alpine`, any `*_test` database via `TEST_DATABASE_URL`).
 - Backend tests that fail only in the main checkout (for example `test_stock_queries.py`'s

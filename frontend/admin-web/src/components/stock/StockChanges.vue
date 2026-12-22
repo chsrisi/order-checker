@@ -67,9 +67,9 @@ const summary = computed(() => t('changes.summary', { n: changes.total.value, co
   <FrozenPage nested class="changes" data-testid="changes-page">
     <template #header>
       <div class="filters">
-        <NDatePicker v-model:value="range" type="daterange" clearable size="small" :style="{ width: mobile ? '100%' : '260px' }" />
-        <NInput v-model:value="sku" size="small" clearable :placeholder="t('changes.item')" :style="{ width: mobile ? '100%' : '160px' }" />
-        <NInput v-model:value="worker" size="small" clearable :placeholder="t('changes.worker')" :style="{ width: mobile ? '100%' : '140px' }" />
+        <NDatePicker v-model:value="range" type="daterange" clearable size="small" :style="{ width: mobile ? '100%' : 'calc(260px * var(--oc-scale, 1))' }" />
+        <NInput v-model:value="sku" size="small" clearable :placeholder="t('changes.item')" :style="{ width: mobile ? '100%' : 'calc(160px * var(--oc-scale, 1))' }" />
+        <NInput v-model:value="worker" size="small" clearable :placeholder="t('changes.worker')" :style="{ width: mobile ? '100%' : 'calc(140px * var(--oc-scale, 1))' }" />
         <NSelect
           v-model:value="reasons"
           multiple
@@ -77,7 +77,7 @@ const summary = computed(() => t('changes.summary', { n: changes.total.value, co
           size="small"
           :options="reasonOptions()"
           :placeholder="t('changes.anyReason')"
-          :style="{ width: mobile ? '100%' : '260px' }"
+          :style="{ width: mobile ? '100%' : 'calc(260px * var(--oc-scale, 1))' }"
         />
       </div>
       <NText depth="3" tag="div" class="summary">{{ summary }}{{ range ? '' : t('changes.allTime') }}</NText>
@@ -132,24 +132,24 @@ const summary = computed(() => t('changes.summary', { n: changes.total.value, co
   grid-template-columns: calc(150px * var(--oc-scale, 1)) minmax(0, 1fr);
   gap: calc(12px * var(--oc-scale, 1));
   padding: calc(8px * var(--oc-scale, 1)) 0;
-  border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
+  border-bottom: 1px solid var(--oc-line);
 }
 .when {
   display: flex;
   flex-direction: column;
-  font-size: calc(13px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
 }
 .name {
   margin-left: calc(8px * var(--oc-scale, 1));
 }
 .link {
   margin-left: calc(8px * var(--oc-scale, 1));
-  font-size: calc(13px * var(--oc-scale, 1));
+  font-size: var(--oc-font-note);
 }
 @media (max-width: 767px) {
   .row {
     grid-template-columns: 1fr;
-    gap: 2px;
+    gap: calc(2px * var(--oc-scale, 1));
   }
   .when {
     flex-direction: row;

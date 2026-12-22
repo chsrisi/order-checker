@@ -108,7 +108,7 @@ def test_admin_history_and_exports(monkeypatch):
         lambda values: [f"built-{v}" for v in values],
     )
     monkeypatch.setattr(admin.queries, "get_export_scans_csv", lambda: "a,b\n1,2\n")
-    monkeypatch.setattr(admin.queries, "get_export_stocks_csv", lambda: "sku,qty\nA,1\n")
+    monkeypatch.setattr(admin.queries, "get_export_stocks_csv", lambda _labels: "sku,qty\nA,1\n")
     from fastapi import Response
 
     response = Response()
@@ -117,6 +117,18 @@ def test_admin_history_and_exports(monkeypatch):
     assert admin.get_orders_history(Response(), 500, 0, admin_user) == ["built-order"]
     assert admin.export_scanned_items(admin_user).media_type == "text/csv"
     assert admin.export_stocks(admin_user).media_type == "text/csv"
+
+
+def test_stock_export_gets_the_layout_labels(monkeypatch):
+    """The router hands the layout's labels to the CSV query (queries import no service)."""
+    seen = []
+    labels = lambda location: f"L-{location}"  # noqa: E731
+    monkeypatch.setattr(admin.layout_service, "label_lookup", lambda: labels)
+    monkeypatch.setattr(
+        admin.queries, "get_export_stocks_csv", lambda label_of: seen.append(label_of) or ""
+    )
+    admin.export_stocks(actor("admin", "admin"))
+    assert seen == [labels]
 
 
 def test_admin_history_filters_reach_the_queries(monkeypatch):
@@ -242,7 +254,7 @@ async def test_outbound_router_create_and_close(monkeypatch):
 @pytest.mark.asyncio
 async def test_shopee_router_operations(monkeypatch):
     monkeypatch.setattr(orders.shopee_service, "sync_shopee_orders", AsyncMock(return_value=[]))
-    monkeypatch.setattr(orders.shopee_service, "acquire_order", AsyncMock())
+    monkeypatch.setattr(orders.shopee_service, "acquire_order", AsyncMock(return_value="ORDER"))
     assert await orders.get_orders(False, actor()) == []
     assert (await orders.acquire_order("ORDER", actor()))["order_sn"] == "ORDER"
     shopee.cache_mgr.set_token_fatal(True)

@@ -2,7 +2,7 @@
 
 Maps one 202309 order (as saved by ``sandbox.py``) onto the columns of ``shopee.orders``,
 ``shopee.order_info``, ``shopee.order_recipient_address`` and ``shopee.order_item_list``
-(``backend/src/models.py``), and lists what doesn't fit. It is a probe for
+(``backend/src/models/``), and lists what doesn't fit. It is a probe for
 MARKETPLACE_REVIEW F1 (generalise the key or add parallel tables), not a converter the
 backend will use. Field names follow the 202309 Get Order List / Get Order Detail pages
 (docs/external/tiktok-shop/); the sandbox confirms them on real responses.

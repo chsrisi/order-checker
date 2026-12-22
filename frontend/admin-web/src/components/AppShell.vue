@@ -35,6 +35,7 @@ import { sizeMenuOptions, useSize, type SizeMode } from '../lib/size'
 import { tokenPx } from '../lib/tokens'
 import { languages, t, useLanguage, type Key, type Lang } from '../i18n'
 import { CONSOLE_VERSION } from '../lib/version'
+import { openRouters, routersAvailable } from '../lib/routersHandoff'
 
 const session = useSession()
 const live = useLive()
@@ -104,7 +105,11 @@ const liveTag = computed(() =>
 const size = useSize()
 const siderWidth = computed(() => tokenPx('sideWidth', size.factor.value))
 const language = useLanguage()
+// "Open routers" (T24.5): only when the server says this account may and routers is configured.
+const routers = ref(false)
+void routersAvailable().then((ok) => (routers.value = ok))
 const accountMenu = computed(() => [
+  ...(routers.value ? [{ key: 'routers', label: t('shell.openRouters') }] : []),
   { key: 'about', label: t('shell.serverInfo') },
   {
     key: 'theme',
@@ -130,6 +135,13 @@ async function onAccount(key: string) {
     // Saved to the account; on failure the language stays as it was (P-42).
     try {
       await saveMyLanguage(key.slice('lang:'.length) as Lang)
+    } catch (e) {
+      message.error(errorText(e))
+    }
+  }
+  else if (key === 'routers') {
+    try {
+      await openRouters()
     } catch (e) {
       message.error(errorText(e))
     }
@@ -240,7 +252,7 @@ async function onAccount(key: string) {
   display: flex;
   align-items: center;
   font-family: 'Lora', Georgia, serif;
-  font-size: calc(16px * var(--oc-scale, 1));
+  font-size: var(--oc-title);
   font-weight: 600;
   letter-spacing: 0.005em;
   color: var(--app-text-3);
@@ -308,14 +320,14 @@ a.app:hover .app-icon {
 .phone-title {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
   white-space: nowrap;
   min-width: 0;
 }
 .crumb {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: calc(5px * var(--oc-scale, 1));
   font-family: 'Lora', Georgia, serif;
   font-weight: 600;
   color: var(--app-text-3);
@@ -332,7 +344,7 @@ a.app:hover .app-icon {
 .header-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--oc-scale, 1));
 }
 .body {
   height: calc(100% - var(--oc-bar-h));

@@ -7,10 +7,10 @@ from fastapi import WebSocket
 from fastapi.encoders import jsonable_encoder
 
 from .. import queries
+from ..order_payload import pick_entry_responses
 from ...permissions import Perm, has
 from ...models import (
     OutboundResponse,
-    PickItemEntryResponse,
     StockResponse,
     UserResponse,
     WSMessageType,
@@ -124,10 +124,6 @@ class ConnectionManager:
         """Sessions with at least one open socket (admin device listing, V2_DELTA Q35)."""
         return set(list(self.socket_sessions.values()))
 
-    # Frames sent a second time under the name installed apps know (T18.3, P-283). An app ignores
-    # the name it doesn't know. Goes with the v1 clean-up after v3.
-    OLD_FRAME_NAMES = {WSMessageType.ORDERS: "shopee_orders_update"}
-
     # Payloads identical for every recipient: built once per broadcast (T4.5).
     SCOPE_INDEPENDENT = frozenset({WSMessageType.USERS, WSMessageType.STOCKS})
 
@@ -164,21 +160,7 @@ class ConnectionManager:
             data = build_shopee_order_responses(orders)
         elif message_type == WSMessageType.PICK_ITEM_ENTRIES:
             entries = queries.get_pie_data(username=None if is_admin else username)
-            names = queries.item_names_for(e.sku for e in entries)
-            data = []
-            for entry in entries:
-                item_name = names.get(entry.sku or "")
-                data.append(
-                    PickItemEntryResponse(
-                        id=entry.id,
-                        sku=entry.sku or "",
-                        qty=entry.qty or 0,
-                        order_sn=entry.order_sn,
-                        timestamp=entry.timestamp,
-                        owner_user=entry.owner_user,  # ty: ignore[invalid-argument-type]  # NOT_TASK: only task picks have no owner (ck_pick_item_entries_owner)
-                        item_name=item_name,
-                    )
-                )
+            data = pick_entry_responses(entries)
         elif message_type == WSMessageType.TASKS:
             from .. import task_service
 
@@ -202,8 +184,6 @@ class ConnectionManager:
         try:
             frame = self.frame(message_type, data, websocket)
             await websocket.send_json(frame)
-            if old_name := self.OLD_FRAME_NAMES.get(message_type):
-                await websocket.send_json({**frame, "type": old_name})
         except Exception as e:
             logger.error(f"Error sending message to {username}: {str(e)}")
             self.disconnect(websocket, username)

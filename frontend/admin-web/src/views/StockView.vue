@@ -4,8 +4,6 @@ import { computed, h, ref, watch } from 'vue'
 import {
   NButton,
   NDataTable,
-  NDrawer,
-  NDrawerContent,
   NEmpty,
   NInput,
   NSelect,
@@ -19,7 +17,9 @@ import {
   type DataTableColumns,
 } from 'naive-ui'
 import FinderMap from '../components/stock/FinderMap.vue'
+import TrayPanel from '../components/TrayPanel.vue'
 import ItemCard from '../components/stock/ItemCard.vue'
+import ItemTitle from '../components/stock/ItemTitle.vue'
 import LocationItems from '../components/stock/LocationItems.vue'
 import StockChanges from '../components/stock/StockChanges.vue'
 import UnrecordedParts from '../components/stock/UnrecordedParts.vue'
@@ -84,6 +84,17 @@ const shown = computed(() =>
   filterStock(stock.items, { q: query.value, zero: zero.value, noLocation: noLocation.value, locations: filterLocations.value }, (l) => labelOf(l, layout.index)),
 )
 
+// Matches of the search that the location filter or the chips hide: the count line says so, or a
+// hidden item would read as "not in stock".
+const unfiltered = computed(() => filterStock(stock.items, { q: query.value, zero: false, noLocation: false, locations: [] }, (l) => labelOf(l, layout.index)))
+const elsewhere = computed(() => (query.value.trim() ? unfiltered.value.length - shown.value.length : 0))
+/** Lifts the filters and keeps the search. */
+function showElsewhere() {
+  zero.value = false
+  noLocation.value = false
+  onFilterLocations([])
+}
+
 // A scanned or typed barcode finds its item through the server (supplier barcodes aren't in the
 // snapshot); only when the text matches nothing locally.
 const barcodeHit = ref<{ sku: string; name: string | null } | null>(null)
@@ -92,7 +103,7 @@ watch(query, (text) => {
   barcodeHit.value = null
   clearTimeout(lookupTimer)
   const q = text.trim()
-  if (q.length < 4 || shown.value.length) return
+  if (q.length < 4 || unfiltered.value.length) return
   lookupTimer = setTimeout(async () => {
     try {
       const found = await api().get<Schemas['WarehouseItemResponse'][]>(withQuery('/items/find', { query: q }))
@@ -200,12 +211,10 @@ const pageStyle = computed(() => ({
   ...(fill.value && fillHeight.value ? { height: `${fillHeight.value}px` } : {}),
 }))
 
-// The phone's tray is a bottom panel for the Stock tab; the other tabs keep the drawer.
-const panelMode = computed(() => mobile.value && tab.value === 'stock')
-const panelLarge = ref(false)
-watch(panelLarge, (large) => large && tray.collapseForPanel())
-watch(() => tray.selection, (s) => !s && (panelLarge.value = false))
-watch(() => tray.open, (o) => o && panelLarge.value && tray.collapseForPanel()) // a new pick under the large panel
+// Phone: a selection opens the tray (components/TrayPanel.vue; docs/UX.md §1.1) under the app bar,
+// on every tab: the item with the map right under its location lines, or a location's items
+// with the map under them. With no tray open the map is pinned under the toolbar.
+const trayOpen = computed(() => mobile.value && !!selection.value)
 
 async function exportCsv() {
   try {
@@ -233,7 +242,7 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
 <template>
   <div
     ref="pageEl"
-    :class="['page', { split: !mobile && selection, panel: panelMode && selection, fill }]"
+    :class="['page', { split: !mobile && selection, fill }]"
     :style="pageStyle"
     data-testid="stock-page"
   >
@@ -241,39 +250,52 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
     <div class="main">
       <NTabs v-model:value="tab" type="line" animated>
         <NTabPane name="stock" :tab="t('stock.tab.stock')">
-          <div class="toolbar" data-testid="stock-toolbar">
-            <NInput v-model:value="query" clearable :placeholder="t('stock.search')" :style="{ width: mobile ? '100%' : '300px' }" />
-            <NButton size="small" :type="zero ? 'primary' : 'default'" :secondary="zero" @click="zero = !zero">
-              {{ zero ? '✓ ' : '' }}{{ t('stock.zero') }}
-            </NButton>
-            <NButton size="small" :type="noLocation ? 'primary' : 'default'" :secondary="noLocation" @click="noLocation = !noLocation">
-              {{ noLocation ? '✓ ' : '' }}{{ t('stock.noLocationLabel') }}
-            </NButton>
-            <NSelect
-              :value="filterLocations"
-              :options="locations"
-              multiple
-              clearable
-              filterable
-              :max-tag-count="1"
-              size="small"
-              :placeholder="t('stock.col.location')"
-              style="width: calc(220px * var(--oc-scale, 1))"
-              data-testid="location-filter"
-              @update:value="onFilterLocations"
+          <div class="pin" data-testid="stock-pin">
+            <div class="toolbar" data-testid="stock-toolbar">
+              <NInput v-model:value="query" clearable :placeholder="t('stock.search')" :style="{ width: mobile ? '100%' : 'calc(300px * var(--oc-scale, 1))' }" />
+              <NButton size="small" :type="zero ? 'primary' : 'default'" :secondary="zero" @click="zero = !zero">
+                {{ zero ? '✓ ' : '' }}{{ t('stock.zero') }}
+              </NButton>
+              <NButton size="small" :type="noLocation ? 'primary' : 'default'" :secondary="noLocation" @click="noLocation = !noLocation">
+                {{ noLocation ? '✓ ' : '' }}{{ t('stock.noLocationLabel') }}
+              </NButton>
+              <NSelect
+                :value="filterLocations"
+                :options="locations"
+                multiple
+                clearable
+                filterable
+                :max-tag-count="1"
+                size="small"
+                :placeholder="t('stock.col.location')"
+                style="width: calc(220px * var(--oc-scale, 1))"
+                data-testid="location-filter"
+                @update:value="onFilterLocations"
+              />
+              <NButton size="small" @click="exportCsv">{{ t('outbound.export') }}</NButton>
+              <!-- On a phone in the sticky toolbar: the count line can be under the map and the panel. -->
+              <div v-if="mobile && elsewhere" class="elsewhere-row" data-testid="elsewhere">
+                {{ t('stock.elsewhere', { n: elsewhere }) }} ·
+                <NButton text type="primary" data-testid="show-elsewhere" @click="showElsewhere">{{ t('stock.showAll') }}</NButton>
+              </div>
+            </div>
+            <FinderMap
+              v-if="mobile && mapOn && layout.layout && !trayOpen"
+              :layout="layout.layout"
+              :open="tray.open"
+              :locations="planLocations"
+              :mobile="mobile"
+              @toggle="tray.toggle()"
+              @cluster="selectCluster"
             />
-            <NButton size="small" @click="exportCsv">{{ t('outbound.export') }}</NButton>
           </div>
-          <FinderMap
-            v-if="mobile && mapOn && layout.layout"
-            :layout="layout.layout"
-            :open="tray.open"
-            :locations="planLocations"
-            :mobile="mobile"
-            @toggle="tray.toggle()"
-            @cluster="selectCluster"
-          />
-          <NText depth="3">{{ t('stock.count', { shown: shown.length, total: stock.items.length }) }}</NText>
+          <div>
+            <NText depth="3">{{ t('stock.count', { shown: shown.length, total: stock.items.length }) }}</NText>
+            <span v-if="!mobile && elsewhere" data-testid="elsewhere">
+              · {{ t('stock.elsewhere', { n: elsewhere }) }} ·
+              <NButton text type="primary" data-testid="show-elsewhere" @click="showElsewhere">{{ t('stock.showAll') }}</NButton>
+            </span>
+          </div>
           <div v-if="barcodeHit" class="barcode">
             {{ t('stock.barcodeMatch') }}
             <NButton text type="primary" @click="open(barcodeHit.sku, query.trim())">{{ barcodeHit.sku }}</NButton>
@@ -332,18 +354,21 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
       <ItemCard v-if="selected" :item="selected" :barcode="barcode" @close="close" @all-changes="allChanges" />
       <LocationItems v-else-if="selection.kind === 'location'" :title="selection.title" :lines="locationLines" @close="close" @open="(s) => open(s)" />
     </aside>
-    <div v-if="panelMode && selection" :class="['tray-panel', { large: panelLarge }]" data-testid="tray-panel" role="region">
-      <div class="tray-panel-bar">
-        <NButton size="tiny" quaternary data-testid="panel-size" @click="panelLarge = !panelLarge">{{ panelLarge ? t('finder.panel.collapse') : t('finder.panel.expand') }}</NButton>
-      </div>
-      <ItemCard v-if="selected" :item="selected" :barcode="barcode" @close="close" @all-changes="(s) => { close(); allChanges(s) }" />
-      <LocationItems v-else-if="selection.kind === 'location'" :title="selection.title" :lines="locationLines" @close="close" @open="(s) => open(s)" />
-    </div>
-    <NDrawer v-if="mobile && !panelMode" :show="!!selected" width="100%" placement="right" @update:show="(v: boolean) => !v && close()">
-      <NDrawerContent v-if="selected" body-content-style="padding: 16px">
-        <ItemCard :item="selected" :barcode="barcode" @close="close" @all-changes="(s) => { close(); allChanges(s) }" />
-      </NDrawerContent>
-    </NDrawer>
+    <TrayPanel v-if="mobile" :show="trayOpen" @close="close">
+      <template #title>
+        <ItemTitle v-if="selected" :sku="selected.sku" :name="selected.name" :barcode="barcode" />
+        <div v-else-if="selection?.kind === 'location'">{{ t('finder.location.title', { title: selection.title }) }}</div>
+      </template>
+      <ItemCard v-if="selected" bare :item="selected" :barcode="barcode" @close="close" @all-changes="(s) => { close(); allChanges(s) }">
+        <template #after-locations>
+          <FinderMap v-if="mapOn && layout.layout" :layout="layout.layout" :open="tray.open" :locations="planLocations" :mobile="true" @toggle="tray.toggle()" @cluster="selectCluster" />
+        </template>
+      </ItemCard>
+      <template v-else-if="selection?.kind === 'location'">
+        <LocationItems bare :title="selection.title" :lines="locationLines" @close="close" @open="(s) => open(s)" />
+        <FinderMap v-if="mapOn && layout.layout" class="tray-map" :layout="layout.layout" :open="tray.open" :locations="planLocations" :mobile="true" @toggle="tray.toggle()" @cluster="selectCluster" />
+      </template>
+    </TrayPanel>
   </div>
 </template>
 
@@ -405,8 +430,8 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
 .page:not(.fill) .main :deep(.n-tabs-pane-wrapper) {
   overflow: clip;
 }
-/* Phone: the toolbar sticks under the app bar while the cards scroll. */
-.page:not(.fill) .toolbar {
+/* Phone: the toolbar and the map (open or not) stick under the app bar while the cards scroll. */
+.page:not(.fill) .pin {
   position: sticky;
   /* The shell pads the content by 12 px on a phone (AppShell), and sticky stops at the
      padding: reach over it so no card shows between the app bar and the toolbar. */
@@ -416,33 +441,15 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
   margin-top: calc(-1 * var(--oc-pad-phone, 12px));
   background: var(--oc-page-bg);
 }
-/* Room under the cards for the bottom panel. Not `.panel`: that is the panel's own class, and
-   the page would turn into a fixed box over the app bar (T17.5 defect, fixed 2026-12-07). */
-.page.panel {
-  padding-bottom: 52vh;
+/* Pinned, the open map keeps a third of the screen for itself so the cards still show. */
+.pin :deep(.finder-map.mobile .body svg) {
+  max-height: 32vh;
 }
-.tray-panel {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 50vh;
-  overflow: auto;
-  padding: calc(4px * var(--oc-scale, 1)) calc(16px * var(--oc-scale, 1)) calc(16px * var(--oc-scale, 1));
-  background: var(--n-color, var(--card-color, #fff));
-  border-top: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.4));
-  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.15);
-  z-index: 20;
-}
-.tray-panel.large {
-  height: 80vh;
-}
-.tray-panel-bar {
-  display: flex;
-  justify-content: flex-end;
+.tray-map {
+  margin-top: calc(12px * var(--oc-scale, 1));
 }
 :deep(.row-selected td) {
-  background: var(--n-merged-td-color-hover, rgba(128, 128, 128, 0.15)) !important;
+  background: var(--oc-line-soft) !important;
 }
 .page.split {
   display: grid;
@@ -456,6 +463,9 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
   align-items: center;
   margin-bottom: calc(8px * var(--oc-scale, 1));
 }
+.elsewhere-row {
+  flex-basis: 100%;
+}
 .barcode {
   margin: calc(6px * var(--oc-scale, 1)) 0;
 }
@@ -465,15 +475,15 @@ const rowClass = (row: ItemStock) => (row.sku === selectedSku.value ? 'row-selec
   align-self: start;
   max-height: 100vh;
   overflow: auto;
-  border-left: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.25));
+  border-left: 1px solid var(--oc-line);
   padding-left: calc(16px * var(--oc-scale, 1));
 }
 .mcard {
   padding: calc(10px * var(--oc-scale, 1)) 0;
-  border-bottom: 1px solid var(--n-border-color, rgba(128, 128, 128, 0.2));
+  border-bottom: 1px solid var(--oc-line);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(2px * var(--oc-scale, 1));
   cursor: pointer;
 }
 .mrow {

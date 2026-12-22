@@ -52,10 +52,10 @@ def alembic_config(url: str):
 
 
 def reset_schemas(engine) -> None:
+    """Back to an empty database: the migrations create every schema again (env.py, e09271f5005e)."""
     with engine.begin() as conn:
         for schema in ALL_SCHEMAS:
             conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
-            conn.execute(text(f'CREATE SCHEMA "{schema}"'))
 
 
 @pytest.fixture(scope="session")

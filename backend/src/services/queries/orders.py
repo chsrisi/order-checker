@@ -18,7 +18,7 @@ from ...models import (
 from ... import config
 from ...permissions import Perm, has
 from ...timezone import as_utc
-from .. import order_times
+from ...domain import order_times
 from .engine import get_db
 from .history import NO_FILTER, HistoryFilter, order_conditions
 from .bom import get_marketplace_bom_node, get_standard_bom_node_internal
@@ -88,7 +88,9 @@ def get_all_shopee_order_data() -> List[MarketplaceOrder]:
 def get_shopee_orders_history(
     limit: Optional[int] = None, offset: int = 0, f: HistoryFilter = NO_FILTER
 ) -> tuple[List[MarketplaceOrder], int]:
-    """Completed orders, most recently completed first, one page at a time (T5.2).
+    """History orders, one page at a time (T5.2): orders that left, and orders a close
+    completed (``history.in_history``). Newest first by close time, else
+    (shipped, never closed) by ship-by time.
 
     ``f`` narrows by completion (close) time and search on the server (Delta 9, Q40).
     """
@@ -101,8 +103,7 @@ def get_shopee_orders_history(
             select(MarketplaceOrder)
             .filter(*conditions)
             .order_by(
-                MarketplaceOrder.done_at.desc().nulls_last(),
-                MarketplaceOrder.ship_by.desc(),
+                func.coalesce(MarketplaceOrder.done_at, MarketplaceOrder.ship_by).desc(),
                 MarketplaceOrder.order_sn,
             )
             .offset(offset)
@@ -153,7 +154,26 @@ def acquire_order(order_sn: str, username: str) -> bool:
             ValueError("Order is already assigned to another operator"),
             "order_claimed_by_other",
             owner=current.owner_user,
+            order_sn=order_sn,  # a claim by tracking number names the order it found
         )
+
+
+def order_for_tracking(tracking_number: str) -> Optional[str]:
+    """The order whose package carries ``tracking_number``, for a claim scanned from a label that
+    holds only the courier's tracking number (TikTok Shop and Tokopedia regular labels, a Shopee
+    regular label's courier code). An open order wins over a done one; a number on two open orders
+    names none (the worker scans the order number instead)."""
+    with get_db() as db:
+        rows = db.execute(
+            select(MarketplaceOrder.order_sn, MarketplaceOrder.done)
+            .join(MarketplacePackage, MarketplacePackage.order_sn == MarketplaceOrder.order_sn)
+            .where(MarketplacePackage.tracking_number == tracking_number)
+            .distinct()
+        ).all()
+    open_ = sorted(r.order_sn for r in rows if not r.done)
+    if len(open_) > 1:
+        return None
+    return open_[0] if open_ else min((r.order_sn for r in rows), default=None)
 
 
 def transfer_order(order_sn: str, to: Optional[str]) -> Optional[str]:

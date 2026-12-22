@@ -47,8 +47,8 @@ async function decide(r: LoginRequest, what: 'approve' | 'deny') {
 
 <style scoped>
 .code {
-  font-size: calc(24px * var(--oc-scale, 1));
-  font-weight: 700;
+  font-size: var(--oc-display);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .actions {

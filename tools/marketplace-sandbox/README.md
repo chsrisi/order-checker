@@ -40,7 +40,8 @@ python sandbox.py orders-search --status AWAITING_SHIPMENT --days 7
 python sandbox.py orders-search --by update --days 1            # incremental: changed orders
 python sandbox.py order-detail --from-file out/<stamp>-orders-search-p0.json
 python sandbox.py compat out/<stamp>-order-detail-0.json
-python sandbox.py label PACKAGE_ID                         # the label PDF, for barcode rules
+python sandbox.py ship PACKAGE_ID --handover DROP_OFF     # ready to ship → processed (Development Shop only)
+python sandbox.py label PACKAGE_ID --size A6 --download    # the label PDF into out/ (Development Shop only)
 python sandbox.py token-refresh --write-env
 python sandbox.py raw GET /some/202309/path --query k=v    # anything else
 ```
@@ -73,6 +74,18 @@ writes nothing to disk, and prints only counts, field names, fixed-choice values
    land on. Keep that address to yourself; it works for 30 minutes.
 3. Read the result before sharing it.
 4. Cancel the app in Seller Center when done.
+
+## Shipping and labels: Development Shop only
+
+`ship` (Batch Ship Packages) **books the courier** on a real shop, and a label carries the buyer's
+name and address. TikTok has no sandbox host (findings F16), so the only guard is the shop:
+`ship`, `label` and every non-GET `raw` refuse to run unless `TTS_SHOP_CIPHER` equals
+`TTS_DEV_SHOP_CIPHER`. Set `TTS_DEV_SHOP_CIPHER` **by hand**, to the cipher `shops` prints while
+`.env` holds the Development Shop's token; no command writes it. `real_shop.py` never ships or
+fetches labels (`ALLOWED_CALLS`). Plan and checklist: `docs/SHIPPING_LABELS_SPEC.md` §4.
+
+Labels and the documents `--download` saves are buyer data: keep them in `out/`, delete `out/`
+after the session, and quote only masked shapes in the findings.
 
 ## Tests
 

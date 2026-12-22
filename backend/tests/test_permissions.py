@@ -17,7 +17,13 @@ def user(scope):
 
 
 def test_the_role_table():
-    admin = {Perm.CONSOLE, Perm.SHOPEE_IP, Perm.WAREHOUSE_IMPORT}
+    admin = {
+        Perm.CONSOLE,
+        Perm.SHOPEE_IP,
+        Perm.WAREHOUSE_IMPORT,
+        Perm.LABELS_PRINT,
+        Perm.ROUTERS_ADMIN,  # T24.1: admins edit routes in routers (UNIFIED_LOGIN_DELTA U1)
+    }
     assert ROLE_PERMISSIONS == {
         "client": {Perm.ORDERS_WORK},
         "admin": admin,
@@ -110,7 +116,13 @@ def test_admin_me_lists_the_permissions(as_role):
         "username": "u",
         "scope": "admin",
         "language": "en",
-        "permissions": ["console", "shopee.ip", "warehouse.import"],
+        "permissions": [
+            "console",
+            "labels.print",
+            "routers.admin",
+            "shopee.ip",
+            "warehouse.import",
+        ],
     }
 
 
@@ -123,9 +135,32 @@ def test_permissions_of_is_sorted_by_the_endpoint():
         "admins.manage",
         "audit.read",
         "console",
+        "labels.print",
         "logs.read",
         "marketplace.alerts",
+        "routers.admin",
         "shopee.credentials",
         "shopee.ip",
         "warehouse.import",
     ]
+
+
+def test_routers_permissions_and_role():
+    """T24.1, P-331: admin and dev get routers.admin; routers.view exists with no role (Q-R1)."""
+    from src.permissions import routers_role
+
+    assert roles_with(Perm.ROUTERS_ADMIN) == ["admin", "dev"]
+    assert roles_with(Perm.ROUTERS_VIEW) == []
+    assert routers_role("admin") == routers_role("dev") == "admin"
+    assert routers_role("client") is None and routers_role(None) is None
+
+
+def test_routers_role_view_and_admin_wins(monkeypatch):
+    from src import permissions
+
+    monkeypatch.setitem(permissions.ROLE_PERMISSIONS, "viewer", frozenset({Perm.ROUTERS_VIEW}))
+    monkeypatch.setitem(
+        permissions.ROLE_PERMISSIONS, "both", frozenset({Perm.ROUTERS_VIEW, Perm.ROUTERS_ADMIN})
+    )
+    assert permissions.routers_role("viewer") == "view"
+    assert permissions.routers_role("both") == "admin"

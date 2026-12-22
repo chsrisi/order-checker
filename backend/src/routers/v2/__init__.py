@@ -33,8 +33,6 @@ MIRRORED_OPERATIONS: list[tuple[str, str]] = [
     ("POST", "/outbound"),
     ("GET", "/orders"),
     ("POST", "/orders/acquire"),
-    ("GET", "/shopee/orders"),  # old names (T18.3)
-    ("POST", "/shopee/orders/acquire"),
     ("GET", "/items/find"),
     ("POST", "/stocks/update"),
 ]
@@ -44,7 +42,6 @@ MIRRORED_OPERATIONS: list[tuple[str, str]] = [
 OPERATOR_ONLY: set[tuple[str, str]] = {
     ("POST", "/outbound"),
     ("POST", "/orders/acquire"),
-    ("POST", "/shopee/orders/acquire"),
 }
 
 # Mirrored without the version gate.

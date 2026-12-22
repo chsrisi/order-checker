@@ -341,3 +341,101 @@ def test_orders_search_window_by_update_time(monkeypatch):
         "update_time_lt": 1_700_000_000,
     }
     assert _query(req)["sort_field"] == "update_time"
+
+
+# --- shipping and labels: Development Shop only (SHIPPING_LABELS_SPEC §4.1) -----------------
+
+
+def _dev_config(shop: str = "dev", dev: str = "dev") -> Config:
+    return Config(
+        app_key="k", app_secret="s", access_token="t", shop_cipher=shop, dev_shop_cipher=dev
+    )
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["ship", "1234567890"],
+        ["label", "1234567890"],
+        ["raw", "POST", "/fulfillment/202309/packages/ship"],
+        ["raw", "post", "/anything"],
+    ],
+)
+@pytest.mark.parametrize("shop, dev", [("real", "dev"), ("real", ""), ("", "")])
+def test_writes_and_labels_refuse_a_shop_that_is_not_the_dev_shop(monkeypatch, argv, shop, dev):
+    monkeypatch.setattr(Config, "from_env", classmethod(lambda cls, _: _dev_config(shop, dev)))
+    sent = _capture(monkeypatch, {"code": 0, "data": {}})
+    with pytest.raises(sandbox.NotDevShop):
+        sandbox.main(argv)
+    assert sent == []
+
+
+def test_raw_get_is_not_guarded(monkeypatch, tmp_path):
+    monkeypatch.setattr(sandbox, "OUT", tmp_path)
+    monkeypatch.setattr(sandbox, "HERE", tmp_path)
+    monkeypatch.setattr(Config, "from_env", classmethod(lambda cls, _: _dev_config("real", "")))
+    sent = _capture(monkeypatch, {"code": 0, "data": {}})
+    sandbox.main(["raw", "GET", "/fulfillment/202309/packages/1"])
+    assert len(sent) == 1
+
+
+def test_ship_sends_one_package_and_reports_package_errors(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(sandbox, "OUT", tmp_path)
+    monkeypatch.setattr(sandbox, "HERE", tmp_path)
+    monkeypatch.setattr(Config, "from_env", classmethod(lambda cls, _: _dev_config()))
+    body = {
+        "code": 0,
+        "data": {"errors": [{"code": 10007014, "message": "package in freeze status"}]},
+    }
+    sent = _capture(monkeypatch, body)
+    sandbox.main(["ship", "1234567890", "--handover", "DROP_OFF"])
+    (req,) = sent
+    assert req.get_method() == "POST"
+    assert urllib.parse.urlsplit(req.full_url).path == sandbox.PATH_SHIP
+    assert json.loads(req.data) == {
+        "packages": [{"id": "1234567890", "handover_method": "DROP_OFF"}]
+    }
+    assert "package error 10007014" in capsys.readouterr().out
+
+
+def test_label_asks_for_the_document_and_size(monkeypatch, tmp_path):
+    monkeypatch.setattr(sandbox, "OUT", tmp_path)
+    monkeypatch.setattr(sandbox, "HERE", tmp_path)
+    monkeypatch.setattr(Config, "from_env", classmethod(lambda cls, _: _dev_config()))
+    sent = _capture(
+        monkeypatch,
+        {"code": 0, "data": {"doc_url": "https://x.invalid/d", "tracking_number": "T1"}},
+    )
+    sandbox.main(["label", "1234567890", "--size", "A6"])
+    (req,) = sent
+    assert urllib.parse.urlsplit(req.full_url).path == sandbox.PATH_LABEL.format(
+        package_id="1234567890"
+    )
+    q = _query(req)
+    assert (q["document_type"], q["document_size"], q["shop_cipher"]) == (
+        "SHIPPING_LABEL",
+        "A6",
+        "dev",
+    )
+
+
+@pytest.mark.parametrize(
+    "url", ["file:///etc/passwd", "http://x.invalid/d", "ftp://x.invalid/d", "https:///nohost", ""]
+)
+def test_download_refuses_anything_but_https(monkeypatch, tmp_path, url):
+    monkeypatch.setattr(sandbox, "OUT", tmp_path)
+    sent = _capture(monkeypatch, {})
+    with pytest.raises(SystemExit):
+        sandbox.download(url, "label-0000")
+    assert sent == []
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_download_saves_an_https_document(monkeypatch, tmp_path):
+    monkeypatch.setattr(sandbox, "OUT", tmp_path)
+    monkeypatch.setattr(sandbox, "HERE", tmp_path)
+    sent = _capture(monkeypatch, {"pdf": True})
+    path = sandbox.download("https://x.invalid/doc", "label-0000")
+    (req,) = sent
+    assert req.full_url == "https://x.invalid/doc"
+    assert path.suffix == ".pdf" and path.read_bytes() == b'{"pdf": true}'

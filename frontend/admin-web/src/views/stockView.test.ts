@@ -271,12 +271,12 @@ describe('Stock & finder page layout', () => {
     expect(q('[data-testid="stock-page"]')!.className).not.toContain('fill')
     expect(q('[data-testid="stock-toolbar"]')).not.toBeNull()
     expect(q('[data-testid="finder-map"]')!.className).not.toContain('fill')
-    // the bottom panel's own class must not also land on the page (it made the page a fixed box)
+    // the tray's own class must not also land on the page (a panel class once made the page a fixed box)
     const { useFinderTray } = await import('../stores/finderTray')
     useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
     await settle()
     const page = q('[data-testid="stock-page"]')!.classList
-    for (const cls of q('[data-testid="tray-panel"]')!.classList) expect(page.contains(cls)).toBe(false)
+    for (const cls of q('[data-test="tray"]')!.classList) expect(page.contains(cls)).toBe(false)
   })
 })
 
@@ -358,6 +358,65 @@ describe('Stock & finder: a location selection is the location filter (delta rou
   })
 })
 
+describe('Stock & finder: matches hidden by the filters', () => {
+  beforeEach(() => width(false))
+  const search = async (text: string) => {
+    const input = host.querySelector<HTMLInputElement>('[data-testid="stock-toolbar"] input')!
+    input.value = text
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+  }
+  const shownSkus = () => [...host.querySelectorAll('[data-testid="stock-table"] tbody tr td:first-child')].map((td) => td.textContent)
+
+  it('counts them beside the result; Show all lifts the filters and keeps the search', async () => {
+    await mount()
+    const { useFinderTray } = await import('../stores/finderTray')
+    const tray = useFinderTray(pinia)
+    tray.toggle()
+    await settle()
+    q('[data-region="L1-a"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })) // 101: A1 only
+    await settle()
+    expect(q('[data-testid="elsewhere"]')).toBeNull() // no search: the filter is all there is
+    await search('beta')
+    expect(shownSkus()).not.toContain('B1')
+    expect(q('[data-testid="elsewhere"]')!.textContent).toContain('1')
+    q('[data-testid="show-elsewhere"]')!.click()
+    await settle()
+    expect(shownSkus()).toEqual(['B1'])
+    expect(tray.selection).toBeNull()
+    expect(q('[data-testid="elsewhere"]')).toBeNull()
+  })
+
+  it('also says so when some matches show, for the chips too', async () => {
+    await mount()
+    ;[...q('[data-testid="stock-toolbar"]')!.querySelectorAll('button')].find((b) => /Tanpa lokasi|No location/.test(b.textContent ?? ''))!.click()
+    await search('a') // Alpha and Beta have locations, Gamma has none
+    expect(shownSkus()).toEqual(['C1'])
+    expect(q('[data-testid="elsewhere"]')!.textContent).toContain('2')
+    q('[data-testid="show-elsewhere"]')!.click()
+    await settle()
+    expect(shownSkus()).toEqual(['A1', 'B1', 'C1'])
+  })
+
+  it('phone: in the sticky toolbar, since the map and the bottom panel can cover the count line', async () => {
+    width(true)
+    await mount()
+    ;[...q('[data-testid="stock-toolbar"]')!.querySelectorAll('button')].find((b) => /Tanpa lokasi|No location/.test(b.textContent ?? ''))!.click()
+    await search('beta')
+    expect(host.querySelectorAll('[data-testid="elsewhere"]')).toHaveLength(1)
+    q('[data-testid="stock-toolbar"] [data-testid="show-elsewhere"]')!.click()
+    await settle()
+    expect([...host.querySelectorAll('.mcard strong')].map((e) => e.textContent)).toEqual(['B1'])
+  })
+
+  it('no line when the filters hide nothing', async () => {
+    await mount()
+    await search('alpha')
+    expect(shownSkus()).toEqual(['A1'])
+    expect(q('[data-testid="elsewhere"]')).toBeNull()
+  })
+})
+
 describe('Stock & finder tray, fallbacks', () => {
   beforeEach(() => width(false))
 
@@ -388,31 +447,51 @@ describe('Stock & finder tray, fallbacks', () => {
 describe('Stock & finder tray, phone', () => {
   beforeEach(() => width(true))
 
-  it('the head sits above the cards; an item opens the bottom panel, not the sidebar or a drawer', async () => {
+  it('no tray: the map is pinned with the toolbar above the cards', async () => {
     await mount()
-    expect(q('[data-testid="map-head"]')).not.toBeNull()
+    const pin = q('[data-testid="stock-pin"]')!
+    expect(pin.querySelector('[data-testid="stock-toolbar"]')).not.toBeNull()
+    expect(pin.querySelector('[data-testid="map-head"]')).not.toBeNull()
     expect(q('[data-testid="tray-side"]')).toBeNull()
+  })
+
+  it('an item opens the tray under the app bar: its title and ✕, then the map under the locations', async () => {
+    await mount()
     const { useFinderTray } = await import('../stores/finderTray')
     useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
     await settle()
-    expect(q('[data-testid="tray-panel"]')).not.toBeNull()
+    const tray = q('[data-test="tray"]')!
     expect(q('[data-testid="tray-side"]')).toBeNull()
-    expect(q('[data-testid="floor-map"]')).not.toBeNull() // half-height panel: the map stays
+    // the tray draws the title; the card inside it has no head of its own (one ✕)
+    expect(tray.querySelector('.oc-tray-head')!.textContent).toContain('A1')
+    expect(tray.querySelectorAll('button[aria-label]').length).toBeGreaterThan(0)
+    expect([...tray.querySelectorAll('button')].filter((b) => b.textContent?.trim() === '✕')).toHaveLength(1)
+    // one map, inside the tray, right under the location lines (before *Needed by*)
+    expect(host.querySelectorAll('[data-testid="finder-map"]')).toHaveLength(1)
+    const card = tray.querySelector('.oc-tray-body')!.firstElementChild!
+    const map = tray.querySelector('[data-testid="finder-map"]')!
+    const sections = [...card.querySelectorAll(':scope > section:not([data-testid="finder-map"])')]
+    const after = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(after(sections[0]!, map)).toBe(true) // the locations
+    expect(after(map, sections[1]!)).toBe(true) // needed by
+    expect(tray.querySelector('[data-testid="floor-map"]')).not.toBeNull()
+    // no size switch
+    expect(tray.textContent).not.toMatch(/Larger|Perbesar/)
+    // its ✕ closes it and the pinned map comes back
+    ;(tray.querySelector('[data-test="tray-close"]') as HTMLElement).click()
+    await settle()
+    expect(q('[data-test="tray"]')).toBeNull()
+    expect(q('[data-testid="stock-pin"] [data-testid="map-head"]')).not.toBeNull()
   })
 
-  it('the larger panel collapses the map without making it a manual choice', async () => {
+  it('an item opened from another tab uses the same tray', async () => {
     await mount()
     const { useFinderTray } = await import('../stores/finderTray')
-    const tray = useFinderTray(pinia)
-    tray.select({ kind: 'item', sku: 'A1' })
+    ;[...host.querySelectorAll<HTMLElement>('.n-tabs-tab')].find((e) => /Changes|Perubahan/.test(e.textContent ?? ''))!.click()
     await settle()
-    q('[data-testid="panel-size"]')!.click()
+    useFinderTray(pinia).select({ kind: 'item', sku: 'A1' })
     await settle()
-    expect(q('[data-testid="tray-panel"]')!.className).toContain('large')
-    expect(q('[data-testid="floor-map"]')).toBeNull()
-    expect(tray.manuallyCollapsed).toBe(false)
-    tray.select({ kind: 'item', sku: 'B1' }) // a new pick under the large panel
-    await settle()
-    expect(q('[data-testid="floor-map"]')).toBeNull()
+    expect(q('[data-test="tray"]')).not.toBeNull()
+    expect(document.querySelector('.n-drawer')).toBeNull()
   })
 })

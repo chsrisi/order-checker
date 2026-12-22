@@ -61,7 +61,7 @@ Docker Compose supports supplying secrets either as **Environment-Backed Secrets
 | Secret / Config Key | Sensitivity | Recommended Source | `compose.yaml` (dev) | `compose.prod.yaml` | Rationale |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `postgres_password` | **Super Sensitive** | **File-backed** (`.secrets/postgres_password`) | `file: ./.secrets/postgres_password` | same | Master superuser password for the PostgreSQL container. |
-| `app_password` | **Super Sensitive** | **File-backed** (`.secrets/app_password`) | `file: ./.secrets/app_password` | same | Application role (`bh_backend`) database password used by `init.sql`. |
+| `app_password` | **Super Sensitive** | **File-backed** (`.secrets/app_password`) | `file: ./.secrets/app_password` | same | Application role (`bh_backend`) database password; `init.sql` creates the role with it on the database's first start and stops without it. |
 | `database_url` | **Super Sensitive** | **File-backed** (`.secrets/database_url`) | `environment: DATABASE_URL` | `file: ./.secrets/database_url` | Full connection URI containing credentials, database name, and port. |
 | `partner_key` | **Super Sensitive** | **File-backed** (`.secrets/partner_key`) | `environment: PARTNER_KEY` | `file: ./.secrets/partner_key` | Shopee OpenAPI HMAC cryptographic signing secret key. |
 | `tiktok_app_secret` | **Super Sensitive** | **File-backed** (`.secrets/tiktok_app_secret`) | `environment: TIKTOK_APP_SECRET` | `file: ./.secrets/tiktok_app_secret` | TikTok Shop app secret: signs every call and, with a refresh token, mints new tokens. The file must exist in production even before TikTok is connected (empty is fine). |
@@ -208,7 +208,7 @@ line. It reads the files only (no download, no stdout); with `LOG_TO_FILE=false`
 
 | Name | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `SERVER_VERSION` | string | `[project].version` in `backend/pyproject.toml` | No | The backend version (OpenAPI `info.version`, `server_version` in `GET /meta`) is read from `pyproject.toml`. This variable overrides it **in development only**; it is ignored with a warning elsewhere. Its old name `API_VERSION` is still read in 2.0.0, with a warning (T21.4). |
+| `SERVER_VERSION` | string | `[project].version` in `backend/pyproject.toml` | No | The backend version (OpenAPI `info.version`, `server_version` in `GET /meta`) is read from `pyproject.toml`. This variable overrides it **in development only**; it is ignored with a warning elsewhere. Its old name `API_VERSION` was read until 2.0.0 and is ignored since 2.1.0. |
 | `JWT_VERSION` | string | — | No | **Deprecated and ignored** (logs a warning). Token identity now derives from `APP_ENV`. |
 | `KEYS_DIR` | string | `data/keys` | No | Directory where RSA key pairs (`.key` and `.pub`) are stored and rotated. Mounted as a persistent host volume in Docker. |
 | `KEY_CACHE_TTL_SECONDS` | int | `300` | No | In-memory cache duration for public JWKS keys before re-scanning disk (default: 5 minutes). |
@@ -508,6 +508,12 @@ two doors, same checks, same report, both audited (`warehouse.import.dry_run`,
   that same upload (kept on the server for an hour under `IMPORTS_DIR`, default
   `data/imports`, deleted once applied). A seed outside `APP_ENV=development` asks you to type
   the target's name first.
+- **Fields edited in the console** (Labels or Stock → edit item, T22.4): the label fields an
+  admin saved there (`desc_label`, item name, UoM, category, qty per pack and per carton, whole
+  UoM and count) belong to the console for that item. The import keeps them and lists each value
+  it would have changed as the warning `console_owned_kept` (`A01_009 desc_label: kept 'CH41
+  tutup', workbook 'CH41+TUTUP'`). To let the workbook win again, hand the field back in the
+  edit dialog (or `DELETE /admin/items/{sku}/console-fields/{field}`), then import.
 - **Server script**, a dry run unless `--apply`:
 
   ```bash
@@ -621,7 +627,7 @@ grep -rn "HARDENING(" backend/
 
 | Tag | What it enforces | Where |
 |---|---|---|
-| `HARDENING(password-min-length)` | Minimum 8 characters for passwords set by an admin (create user, reset password). Login and the v1 client's register request are unaffected; existing passwords keep working. | `backend/src/models.py` (`AdminUserCreate`, `AdminPasswordReset`), test in `backend/tests/test_admin_users.py` |
+| `HARDENING(password-min-length)` | Minimum 8 characters for passwords set by an admin (create user, reset password). Login and the v1 client's register request are unaffected; existing passwords keep working. | `backend/src/models/api.py` (`AdminUserCreate`, `AdminPasswordReset`), test in `backend/tests/test_admin_users.py` |
 
 To enable a switch:
 
@@ -820,10 +826,16 @@ docker run -d \
   -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
   -e POSTGRES_DB=bakingholic \
   -v $(pwd)/.secrets/postgres_password:/run/secrets/postgres_password:ro \
+  -v $(pwd)/.secrets/app_password:/run/secrets/app_password:ro \
   -v $(pwd)/init-scripts:/docker-entrypoint-initdb.d:ro \
   -v my-pg-data:/var/lib/postgresql \
   postgres:18.4-alpine
 ```
+
+On its first start (empty volume) `init-scripts/init.sql` creates the `bh_backend` role with the
+`app_password` secret and grants it `CONNECT` and `CREATE` on the database; without the secret
+the container stops with an error. It creates no schemas: `alembic upgrade head` (the backend's
+start) does. The script never runs again on an existing volume.
 
 Put the container name in the URL host, for example
 `postgresql+psycopg://bh_backend:<app_password>@my-postgres:5432/bakingholic`, and attach the
@@ -857,6 +869,73 @@ If the URL uses one of the rewritten hosts instead (`localhost`, `127.0.0.1`, `d
 points at the container.
 
 ---
+
+## Sister services (routers)
+
+Step 24 (`UNIFIED_LOGIN_SPEC.md`, `UNIFIED_LOGIN_DELTA.md`): routers' console logs in through
+order-checker with a one-time code, and routers checks such sessions every minute. Routers'
+backend calls order-checker's **internal app** with a service key. No order-checker token ever
+reaches routers.
+
+### The internal container and the shared network
+
+`oc-internal` (`compose.sister.yaml`) runs the internal app (`src/internal_app.py`, port 8001)
+from the server's image: only the redeem and introspect endpoints and `/healthz`, no background
+task, no signing keys, no admin password. It is on two networks: this project's default (to
+reach PostgreSQL and Redis) and `sister-internal` (shared with routers' backend). It publishes
+no port and is not on the tunnel. The main `server` is **not** on `sister-internal`, so routers
+reaches nothing else of order-checker. Routers' base URL is `http://oc-internal:8001`.
+
+```bash
+# Once per server, before the first deploy with the override (both projects declare it
+# external: neither creates nor removes it)
+docker network create --internal sister-internal
+
+# Deploy (production, tunnel, sister services)
+docker compose -f compose.yaml -f compose.prod.yaml -f compose.tunnel.yaml \
+    -f compose.sister.yaml up -d --build
+```
+
+- `--internal`: the network has no route out; the containers keep their other networks.
+- `ROUTERS_CONSOLE_URL` in `.env` (`https://…` of routers' console) turns on "Open routers" in
+  the console; unset, the console doesn't offer it.
+- Health: `docker compose ps` shows `oc-internal` healthy (its healthcheck calls `/healthz`).
+  Its logs go to stdout only (`docker compose logs oc-internal`).
+- Without the override nothing changes: no `oc-internal`, routers' handoff answers 503 and
+  routers uses its own login.
+
+### Service keys
+
+A key is `ocs_<id>.<secret>`. Only its hash is stored (`auth.service_keys`), so a lost key can't
+be shown again: revoke it and create a new one.
+
+```bash
+# Create routers' key (printed once; copy it straight into routers' secret file)
+docker compose -f compose.yaml -f compose.prod.yaml exec server \
+    python -m scripts.create_service_key --name routers \
+    --scope auth.handoff.redeem --scope auth.introspect
+
+# List keys (no secrets): id, name, audience, scopes, created, last used, live/revoked
+docker compose -f compose.yaml -f compose.prod.yaml exec server \
+    python -m scripts.create_service_key --list
+
+# Revoke one at once
+docker compose -f compose.yaml -f compose.prod.yaml exec server \
+    python -m scripts.create_service_key --revoke <id>
+```
+
+- **Where it goes:** routers' `backend/.secrets/` (its runbook names the file), mode 600. Never in
+  an `.env`, a chat or a ticket. The terminal output is the only copy.
+- **Audience:** defaults to `ROUTERS_AUDIENCE` (`routers.bakingholic:<APP_ENV>`). A key only
+  redeems handoff codes made for its audience.
+- **Rotation (manual, UNIFIED_LOGIN_SPEC L5):** create a second key with the same `--name`, put it
+  in routers and restart routers, check `--list` shows the new key used, then revoke the old one.
+  Both work in between.
+- **Audit:** creating and revoking write `service_key.create` / `service_key.revoke` (actor
+  `cli`) to the audit log (Dev → Audit).
+- **Refusals:** a wrong, revoked or under-scoped key answers 401 `invalid_service_key`. Ten
+  failures within a minute from one address lock it out for five minutes (429). With Redis down,
+  every service-key request answers 503 and routers uses its own login.
 
 ## Domain access (Cloudflare Tunnel)
 
@@ -1064,6 +1143,115 @@ database. The console log level defaults to WARNING, so read them from the file 
 ```bash
 docker compose -f compose.yaml -f compose.prod.yaml exec server grep client_event logs/backend.log
 ```
+
+## Label printers
+
+Item, carton and location labels (IMPLEMENTATION_PLAN step 22, LABEL_PRINTING_DELTA) print as
+ZPL on two USB Zebra ZD230s through **CUPS on the server's host**; the backend container sends
+jobs with `lp` (Debian's `cups-client` in the image). No CUPS runs in the container.
+
+### `LABEL_PRINT` (documented mode switch)
+
+| Value | What happens |
+|---|---|
+| `off` (default) | Preview and PDF / ZPL download only; *Print* answers 409 `printing_off`. |
+| `dry_run` | Each job is written to `LABEL_DRY_RUN_DIR` (default `data/labels` inside the container) instead of a printer. For testing without paper. |
+| `cups` | ZPL goes to the stock's raw queue on `LABEL_CUPS_SERVER` (default `host.docker.internal:631`, the host as Compose's `extra_hosts` names it). CUPS answers the job id. |
+
+Code: `services/label_print.py` (its docstring is the in-code block). An unknown value counts as
+`off` and logs `labels.print.mode_invalid`. Restart the server to change it. To remove the
+feature's printing entirely, set `off`; nothing else depends on it.
+
+Every job logs one `labels.print` line (actor, label type, layout, stock, queue, SKUs or
+locations, label count, job id); a refused job logs `labels.print.failed`. Nothing is stored in
+the database.
+
+### Setting up the host (once)
+
+Fedora, as in LABEL_PRINTING_FINDINGS §3 (`cups cups-filters` installed, `cupsd` running). The
+queue names are fixed in `backend/src/domain/labels/stocks.json`: `labels_small` (item roll, ribbon:
+thermal transfer) and `labels_big` (100 x 150 mm, direct thermal).
+
+1. Plug in both printers and find their device URIs. The two are the same model, so the URI must
+   carry the **serial number**, or the queues can swap after a replug or reboot:
+   ```bash
+   sudo lpinfo -v | grep -i zebra
+   # usb://Zebra%20Technologies/ZTC%20ZD230-203dpi%20ZPL?serial=D4J2xxxxxxxx
+   ```
+   Tell them apart by unplugging one, or by the serial on the printer's back label.
+2. Create the two **raw** queues (raw is deprecated upstream but works on CUPS 2.x, LP10):
+   ```bash
+   sudo lpadmin -p labels_small -E -v 'usb://…?serial=<small printer>' -m raw -o printer-is-shared=true
+   sudo lpadmin -p labels_big   -E -v 'usb://…?serial=<big printer>'   -m raw -o printer-is-shared=true
+   ```
+   "Shared" is needed because the container counts as a remote client, and so the LAN's
+   computers can print to them too.
+3. **The printers stay shared on the LAN** (the maintainer, 2026-12-21: other devices print to
+   them, as in the proof of concept's shared `zebra` and `epson` queues). Let the host, its
+   containers and the LAN reach them; nothing from outside. In `/etc/cups/cupsd.conf`:
+   ```
+   Port 631
+   ServerAlias host.docker.internal
+   <Location /printers/labels_small>
+     Order deny,allow
+     Deny from all
+     Allow from 127.0.0.1
+     Allow from @LOCAL
+     Allow from 172.16.0.0/12
+   </Location>
+   <Location /printers/labels_big>
+     Order deny,allow
+     Deny from all
+     Allow from 127.0.0.1
+     Allow from @LOCAL
+     Allow from 172.16.0.0/12
+   </Location>
+   ```
+   `@LOCAL` is every subnet of the server's own network interfaces (the LAN).
+   `172.16.0.0/12` covers Docker's default networks; check the server's with
+   `docker network inspect backend_default --format '{{(index .IPAM.Config 0).Subnet}}'`.
+   `ServerAlias` lets CUPS accept the name the container uses. Then `sudo systemctl restart cups`.
+   Anyone on the LAN can send raw ZPL to the two queues; that is accepted.
+4. firewalld: containers reach the host through the `docker` zone; nothing to open for them.
+   For the LAN, open IPP (and mDNS, so the queues are found) in the LAN's zone, as the proof of
+   concept did (LABEL_PRINTING_FINDINGS §3):
+   ```bash
+   sudo firewall-cmd --permanent --add-service=ipp --add-service=mdns
+   sudo firewall-cmd --reload
+   ```
+5. Per printer, once per roll: load the ribbon on the small one, calibrate the gap sensor and
+   print a test line:
+   ```bash
+   printf '~JC' | lp -d labels_small -o raw
+   printf '^XA^FO40,40^A0N,40,40^FDlabels_small^FS^XZ' | lp -d labels_small -o raw
+   printf '~JC' | lp -d labels_big -o raw
+   printf '^XA^FO40,40^A0N,60,60^FDlabels_big^FS^XZ' | lp -d labels_big -o raw
+   ```
+   Each test line must come out of the printer the queue is named after. The jobs set the media
+   type themselves (`^MTT` small, `^MTD` big).
+6. From the container: `docker compose -f compose.yaml -f compose.prod.yaml exec server lpstat -h
+   host.docker.internal:631 -p` lists both queues as idle. Then set `LABEL_PRINT=cups` and
+   restart the server.
+
+If CUPS ever drops raw queues, ZPL can go to the printer device directly (LP10); that needs a
+code change.
+
+## Enrolling a device
+
+A new scanner or phone joins with a one-time code from the console (T8.3; needs
+`DEVICE_ENROLL_ADDRESS`, Configuration above):
+
+1. Console: *Devices* → *Enroll a device*. It shows a QR and the code in large type.
+2. On the device: install the app, open the hidden settings (hold the version label 5 s, PIN),
+   section *Daftar dengan QR*. A **scanner** reads the QR into the field (the wedge types it and
+   Enter). A **phone** taps the camera button in the field and points it at the QR: only the
+   console's QR is taken (`oc-enroll:1:…`), anything else keeps the camera open with *Ini bukan
+   kode pendaftaran* (T23.5). Typing the code works on both.
+3. The device is enrolled and approved; a worker logs in as usual.
+
+A phone scans with its camera once its scan input is *Camera*: set it in the console's device
+settings, or on the phone in the hidden settings, *Scanner* → *Input: Kamera* (step 23, P-324).
+The camera needs app 3.2.0 or later.
 
 ## Publishing a client release
 

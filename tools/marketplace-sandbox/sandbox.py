@@ -11,7 +11,9 @@ under ``out/`` (git-ignored: it holds buyer data) and appends one redacted line 
     python sandbox.py orders-search [--status AWAITING_SHIPMENT] [--days 2] [--page-size 50] [--by update]
     python sandbox.py order-detail (--ids A,B | --from-file out/....json)
     python sandbox.py package PACKAGE_ID
-    python sandbox.py label PACKAGE_ID [--type SHIPPING_LABEL]
+    python sandbox.py ship PACKAGE_ID [--handover PICKUP|DROP_OFF]      (Development Shop only)
+    python sandbox.py label PACKAGE_ID [--type SHIPPING_LABEL] [--size A6] [--download]
+                                                                        (Development Shop only)
     python sandbox.py raw METHOD PATH [--query k=v ...] [--body JSON] [--no-shop]
     python sandbox.py compat FILE [--json]
 
@@ -26,6 +28,8 @@ import json
 import secrets
 import sys
 import time
+import urllib.parse
+import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -43,8 +47,9 @@ PATH_SEARCH = "/order/202309/orders/search"  # POST; page_size 1-100
 PATH_DETAIL = "/order/202309/orders"  # GET; ids 1-50, one bad id fails the whole call
 PATH_PACKAGE = "/fulfillment/202309/packages/{package_id}"
 PATH_LABEL = (
-    "/fulfillment/202309/packages/{package_id}/shipping_documents"  # VERIFY: page not saved yet
+    "/fulfillment/202309/packages/{package_id}/shipping_documents"  # GET; doc_url lives 24 h
 )
+PATH_SHIP = "/fulfillment/202309/packages/ship"  # POST; Batch Ship Packages: books the courier
 DETAIL_CHUNK = 50
 
 
@@ -78,6 +83,66 @@ def save(name: str, result: Result) -> Path:
     print(
         f"{result.method} {result.path} → {result.status} in {result.elapsed_ms} ms, saved {path.relative_to(HERE)}"
     )
+    return path
+
+
+class NotDevShop(SystemExit):
+    """A command that writes (or fetches a label) was pointed at a shop that isn't the
+    Development Shop. There is no sandbox host for TikTok (F16): the cipher is the only guard."""
+
+
+def require_dev_shop(config: Config, what: str) -> None:
+    """Refuse unless TTS_DEV_SHOP_CIPHER is set and is the shop the call goes to."""
+    if not config.dev_shop_cipher:
+        raise NotDevShop(
+            f"{what} refused: TTS_DEV_SHOP_CIPHER is empty. Set it by hand to the Development "
+            "Shop's cipher (from `shops`, run with the Development Shop's token)."
+        )
+    if config.shop_cipher != config.dev_shop_cipher:
+        raise NotDevShop(
+            f"{what} refused: TTS_SHOP_CIPHER is not the Development Shop's. Never ship or fetch "
+            "labels on a real shop."
+        )
+
+
+def cmd_ship(client: Client, args: argparse.Namespace) -> None:
+    """Batch Ship Packages for one package: ready to ship → processed (books the courier)."""
+    package: dict[str, Any] = {"id": args.package_id}
+    if args.handover:
+        package["handover_method"] = args.handover
+    result = client.call("POST", PATH_SHIP, body={"packages": [package]})
+    save("ship", result)
+    errors = (result.data or {}).get("errors") or []
+    for err in errors:  # code 0 can still hold per-package failures
+        print(f"  package error {err.get('code')}: {err.get('message')}")
+    if not errors:
+        print(
+            "  shipped; read it again with `package` and `order-detail` (status, tracking number)"
+        )
+
+
+def document_request(url: str) -> urllib.request.Request:
+    """The request for a shipping document's ``doc_url``. It comes from an API answer, so only an
+    https URL with a host is fetched: urllib would also open ``file://`` and others."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname:
+        raise SystemExit(f"refused: doc_url is not an https URL ({parts.scheme or 'no'} scheme)")
+    return urllib.request.Request(url, method="GET")
+
+
+def download(url: str, name: str) -> Path:
+    """Save a shipping document. The URL is the marketplace's, valid 24 h; no auth needed."""
+    req = document_request(url)
+    OUT.mkdir(exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- document_request lets only https URLs with a host through (no file://), tested
+    with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310 (https only, checked above)
+        body = resp.read()
+        kind = resp.headers.get("Content-Type", "") if resp.headers else ""
+    ext = ".png" if "png" in kind else ".pdf"
+    path = OUT / f"{stamp}-{name}{ext}"
+    path.write_bytes(body)
+    print(f"  saved {path.relative_to(HERE)} ({len(body)} bytes, {kind or 'no content type'})")
     return path
 
 
@@ -227,9 +292,14 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--from-file")
     s = sub.add_parser("package")
     s.add_argument("package_id")
+    s = sub.add_parser("ship")
+    s.add_argument("package_id")
+    s.add_argument("--handover", choices=("PICKUP", "DROP_OFF"))
     s = sub.add_parser("label")
     s.add_argument("package_id")
     s.add_argument("--type", default="SHIPPING_LABEL")
+    s.add_argument("--size", choices=("A6", "A5"))
+    s.add_argument("--download", action="store_true", help="save the document to out/")
     s = sub.add_parser("raw")
     s.add_argument("method")
     s.add_argument("path")
@@ -249,6 +319,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "auth-link":
         cmd_auth_link(config)
         return 0
+
+    if args.cmd in ("ship", "label"):
+        require_dev_shop(config, args.cmd)
+    if args.cmd == "raw" and args.method.upper() != "GET":
+        require_dev_shop(config, f"raw {args.method.upper()}")
 
     client = Client(config, bad_sign=args.bad_sign, ts_offset=args.ts_offset)
     try:
@@ -273,16 +348,20 @@ def main(argv: list[str] | None = None) -> int:
             cmd_order_detail(client, args)
         elif args.cmd == "package":
             save("package", client.call("GET", PATH_PACKAGE.format(package_id=args.package_id)))
+        elif args.cmd == "ship":
+            cmd_ship(client, args)
         elif args.cmd == "label":
-            r = client.call(
-                "GET",
-                PATH_LABEL.format(package_id=args.package_id),
-                params={"document_type": args.type},
-            )
+            params = {"document_type": args.type}
+            if args.size:
+                params["document_size"] = args.size
+            r = client.call("GET", PATH_LABEL.format(package_id=args.package_id), params=params)
             save("label", r)
-            print(
-                "  doc_url (download it and record what the barcodes encode, spec §5.4): see the saved file"
-            )
+            data = r.data or {}
+            print(f"  tracking_number present: {bool(data.get('tracking_number'))}")
+            if args.download and data.get("doc_url"):
+                download(data["doc_url"], f"label-{args.package_id[-4:]}")
+            elif data.get("doc_url"):
+                print("  doc_url in the saved file (valid 24 h); --download saves the document")
         elif args.cmd == "raw":
             query = dict(kv.split("=", 1) for kv in args.query)
             body = json.loads(args.body) if args.body else None

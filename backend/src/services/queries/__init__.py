@@ -22,6 +22,13 @@ from .devices import (
     enroll_device,
 )
 from .accounts import list_console_accounts, record_audit, list_audit, audit_since
+from .service_keys import (
+    add_service_key,
+    get_service_key,
+    list_service_keys,
+    revoke_service_key,
+    touch_service_key,
+)
 from .users import (
     get_user_data,
     get_all_user_data,
@@ -36,6 +43,7 @@ from .users import (
     delete_outdated_refresh_tokens,
     create_session,
     get_user_for_session,
+    session_user,
     revoke_session,
     revoke_user_sessions,
 )
@@ -64,6 +72,7 @@ from .orders import (
     get_all_shopee_order_data,
     get_shopee_orders_history,
     acquire_order,
+    order_for_tracking,
     transfer_order,
     sync_shopee_orders_to_db,
     active_orders_query,
@@ -80,8 +89,10 @@ from .stocks import (
     merge_all_to_single,
     InsufficientStockError,
 )
+from .catalog import item_parts
 from .pick_items import (
     get_pie_data,
+    order_pick_entries,
     clear_open_pick_entries,
     pick_for_order,
     unassign_from_order,
@@ -92,6 +103,8 @@ from .warehouse import (
     resolve_barcode_to_item,
     item_names_for,
     find_warehouse_items,
+    label_items,
+    stock_locations,
 )
 from .bom import (
     get_standard_bom_node_internal,
@@ -106,10 +119,16 @@ from .csv_export import (
 )
 
 __all__ = [
+    "item_parts",
     "list_console_accounts",
     "record_audit",
     "list_audit",
     "audit_since",
+    "add_service_key",
+    "get_service_key",
+    "list_service_keys",
+    "revoke_service_key",
+    "touch_service_key",
     "StockChangeFilter",
     "get_stock_changes",
     "Coverage",
@@ -150,6 +169,7 @@ __all__ = [
     "set_user_language",
     "create_session",
     "get_user_for_session",
+    "session_user",
     "revoke_session",
     "revoke_user_sessions",
     "delete_outdated_refresh_tokens",
@@ -169,6 +189,7 @@ __all__ = [
     "get_all_shopee_order_data",
     "get_shopee_orders_history",
     "acquire_order",
+    "order_for_tracking",
     "sync_shopee_orders_to_db",
     "StoreResult",
     "store_tiktok_orders",
@@ -196,7 +217,10 @@ __all__ = [
     "OrderClosedError",
     "resolve_barcode_to_item",
     "item_names_for",
+    "order_pick_entries",
     "find_warehouse_items",
+    "label_items",
+    "stock_locations",
     "get_standard_bom_node_internal",
     "get_bom_headers",
     "get_marketplace_bom_headers",
