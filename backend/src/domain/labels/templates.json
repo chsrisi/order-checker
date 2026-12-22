@@ -444,7 +444,7 @@
           "id": "cluster",
           "x": 1.5,
           "y": 1.2,
-          "w": 33,
+          "w": 32.5,
           "size": 5.5,
           "format": "{cluster}",
           "min_size": 3.2,
@@ -456,7 +456,7 @@
           "id": "location",
           "x": 1.5,
           "y": 14.4,
-          "w": 33,
+          "w": 32.5,
           "size": 4,
           "format": "{location}",
           "min_size": 2.8,
@@ -472,7 +472,7 @@
           "id": "location_alone",
           "x": 1.5,
           "y": 1.2,
-          "w": 33,
+          "w": 32.5,
           "size": 7,
           "format": "{location}",
           "min_size": 3.5,
@@ -485,9 +485,9 @@
         {
           "kind": "qr",
           "id": "qr",
-          "x": 36.5,
+          "x": 35.5,
           "y": 1.2,
-          "size": 12
+          "size": 13.5
         },
         {
           "kind": "code128",
