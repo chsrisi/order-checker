@@ -5,7 +5,7 @@
 > per maintainer reply; earlier rounds are never rewritten, later rounds win.
 > Precedence: **delta > plan > review > starter spec**.
 >
-> Not in the next release. Step number and P-* defaults: the next free ones when the plan is
+> Ships in v2.1.0 with printing off (2026-12-22; printing waits for T22.7 and D34). Step number and P-* defaults: the next free ones when the plan is
 > written (step 22 / P-304 as of 2026-12-13, after the v1 clean-up's step 21).
 
 ## Round 1 (2026-12-13)
