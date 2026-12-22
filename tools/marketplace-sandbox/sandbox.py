@@ -28,6 +28,7 @@ import json
 import secrets
 import sys
 import time
+import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
@@ -120,11 +121,22 @@ def cmd_ship(client: Client, args: argparse.Namespace) -> None:
         )
 
 
+def document_request(url: str) -> urllib.request.Request:
+    """The request for a shipping document's ``doc_url``. It comes from an API answer, so only an
+    https URL with a host is fetched: urllib would also open ``file://`` and others."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname:
+        raise SystemExit(f"refused: doc_url is not an https URL ({parts.scheme or 'no'} scheme)")
+    return urllib.request.Request(url, method="GET")
+
+
 def download(url: str, name: str) -> Path:
     """Save a shipping document. The URL is the marketplace's, valid 24 h; no auth needed."""
+    req = document_request(url)
     OUT.mkdir(exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    with urllib.request.urlopen(url, timeout=60) as resp:  # noqa: S310 (the API's own URL)
+    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- document_request lets only https URLs with a host through (no file://), tested
+    with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310 (https only, checked above)
         body = resp.read()
         kind = resp.headers.get("Content-Type", "") if resp.headers else ""
     ext = ".png" if "png" in kind else ".pdf"

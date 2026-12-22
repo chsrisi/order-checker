@@ -417,3 +417,25 @@ def test_label_asks_for_the_document_and_size(monkeypatch, tmp_path):
         "A6",
         "dev",
     )
+
+
+@pytest.mark.parametrize(
+    "url", ["file:///etc/passwd", "http://x.invalid/d", "ftp://x.invalid/d", "https:///nohost", ""]
+)
+def test_download_refuses_anything_but_https(monkeypatch, tmp_path, url):
+    monkeypatch.setattr(sandbox, "OUT", tmp_path)
+    sent = _capture(monkeypatch, {})
+    with pytest.raises(SystemExit):
+        sandbox.download(url, "label-0000")
+    assert sent == []
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_download_saves_an_https_document(monkeypatch, tmp_path):
+    monkeypatch.setattr(sandbox, "OUT", tmp_path)
+    monkeypatch.setattr(sandbox, "HERE", tmp_path)
+    sent = _capture(monkeypatch, {"pdf": True})
+    path = sandbox.download("https://x.invalid/doc", "label-0000")
+    (req,) = sent
+    assert req.full_url == "https://x.invalid/doc"
+    assert path.suffix == ".pdf" and path.read_bytes() == b'{"pdf": true}'
