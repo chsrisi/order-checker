@@ -1053,7 +1053,7 @@ millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
   `{sku}*{qty}*{uom}***`, the old MS Access format. A value with anything but
   `A-Z a-z 0-9 space _ - . / : # + , ( ) &`, or an empty one, is an error and the label isn't
   drawn. §7.4's resolver reads both formats. QR at error level M, the largest module that fits
-  (2–10 dots); the item layouts' 13.5 mm box gives a SKU 5 dots (0.625 mm, a 13.1 mm QR) and a
+  (2–10 dots); the item and location layouts' 13.5 mm box (location since 2.1.1) gives a SKU 5 dots (0.625 mm, a 13.1 mm QR) and a
   25-module payload 4 dots, the least a phone camera reads reliably from clean print (step 23,
   2026-12-21); Code 128 subset B, the widest module from the element's `max_module` down to 2
   dots that fits, else an error.
@@ -1329,7 +1329,9 @@ The Flutter admin was removed in 2.0.0 (T21.2). `frontend/admin` now holds only 
 serves the console at `/` (Dockerfile, `nginx.conf.template`): `/assets/*` immutable, every other
 path `no-cache` with `index.html` as fallback; `/auth /admin /outbound /items /shopee /meta /v2`
 and `/ws` proxied to `BACKEND_HOST:BACKEND_PORT` (same origin, no CORS; a page path must not
-start with one of them, `test_nginx_proxy.py`); `/console/...` → 301 to the root and a
+start with one of them, `test_nginx_proxy.py`), resolved at request time through the container's
+DNS (`resolver ${NGINX_LOCAL_RESOLVERS}`, a variable in `proxy_pass`), so a recreated `server`
+is found without restarting nginx; `/console/...` → 301 to the root and a
 self-removing `/flutter_service_worker.js`, for one release (P-300). OPERATIONS "Console Web
 Hosting & Deployment".
 

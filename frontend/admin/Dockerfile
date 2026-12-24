@@ -22,10 +22,13 @@ COPY --from=console /console/dist /usr/share/nginx/html
 # Processed by the official image's envsubst step at start
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 
-# Default web hosting port and proxy destinations
+# Default web hosting port and proxy destinations. NGINX_ENTRYPOINT_LOCAL_RESOLVERS makes the
+# entrypoint set NGINX_LOCAL_RESOLVERS from /etc/resolv.conf for the template's resolver, so
+# nginx finds `server` again after it is recreated.
 ENV WEB_PORT=80 \
     BACKEND_HOST=server \
-    BACKEND_PORT=8000
+    BACKEND_PORT=8000 \
+    NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 
 EXPOSE 80
 

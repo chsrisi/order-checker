@@ -352,6 +352,21 @@ def test_item_qr_modules_stay_large_enough_for_a_phone_camera(layout_id, sku, mo
     assert text_right + quiet <= qr.x
 
 
+@pytest.mark.parametrize(("location", "modules"), [("203", 21), ("A-01-02", 21)])
+def test_location_qr_modules_match_the_item_labels(location, modules):
+    # The location label was left at a 12 mm box (4 dots a module) when the item layouts moved
+    # to 13.5 mm (2026-12-21); it gets the same box: 5 dots for a short code, the same quiet zone.
+    cfg = config.load()
+    lay = cfg.layout("location_small")
+    built = layout.build(lay, cfg.type("location"), {"location": location, "cluster": "L2"})
+    qr = next(op for op in built.ops if isinstance(op, layout.QrOp))
+    assert (len(qr.matrix), qr.module_dots) == (modules, 5)
+    quiet = 2 * qr.module_dots / layout.DOTS_PER_MM
+    assert qr.x + qr.size + quiet <= cfg.stock(lay.stock).label_w
+    text_right = max(el.x + el.w for el in lay.elements if el.kind == "text")
+    assert text_right + quiet <= qr.x
+
+
 def test_rows_two_across_blank_or_copy():
     cfg = config.load()
     labels = [layout.Label(key=str(i)) for i in range(3)]
