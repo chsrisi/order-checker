@@ -181,7 +181,8 @@ Still ❓ or 📌 in their delta or review. Working defaults apply until answere
   `docs/SHIPPING_LABELS_SPEC.md`, delta `docs/SHIPPING_LABELS_DELTA.md` rounds 1–3, 2026-12-21:
   images in the console only, on ready-to-ship cards; goal: a label-printed state in Order
   Checker). TikTok harness ready (`ship`, `label`, Development Shop only); Shopee waits for the
-  fill-in sheet. First the sandbox label check (§3 above), then the plan. Revives the parked headless shipping-label printing.
+  fill-in sheet. Draft plan: IMPLEMENTATION_PLAN step 25 (2026-12-24, draft PR), final once S13,
+  S14 are answered and T25.1's sandbox findings are in. Revives the parked headless shipping-label printing.
 - **CI follow-ups** (step 14 closed 2026-12-05): the label `run-integration` for the manual
   `integration` job from a PR (optional); the backlog items "Console end-to-end tests",
   "JWT signing keys 3072-bit" and "Console image as non-root" (§7).

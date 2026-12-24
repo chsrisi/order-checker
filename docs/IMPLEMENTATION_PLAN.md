@@ -114,10 +114,152 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T24.4 | built, acceptance open | `backend/compose.sister.yaml` (`oc-internal`: the server image running the internal app on 8001, only `database_url` and `redis_url`, logs to stdout, healthcheck on `/healthz`, networks `default` and external `sister-internal`); `settings_guard.enforce_internal_startup_rules` (no admin password needed); compose tests; merged `docker compose config` checked with dummy secrets; the image built and run under production rules for a redeem/introspect/logout pass (2026-12-21). OPERATIONS, DEPLOY_RUNBOOK draft, TESTING. | The runbook section read by the maintainer. CI has no compose-config job, so `docker compose config` with all four files stays a manual check. |
 | T24.5 | built, acceptance open | "Open routers" first in the account menu (`AppShell.vue`, `lib/routersHandoff.ts`): shown when `GET /auth/handoff` says `available`; opens a blank tab before the request, sets `opener = null`, sends it to `url#code=…`, closes it on an error; console words for the new codes (id, en); `/auth/handoff` in the console's OpenAPI export and `schema.d.ts`. Console stays 0.5.0 (unreleased, P-330). Unit tests at desktop and phone width. | The maintainer's look at both widths with routers configured (T24.6). |
 | T24.6 | todo | — | Acceptance with routers on the server after the combined release with step 23; close-out. |
+| T25.1 | todo (draft plan) | TikTok harness: `ship`, `label --size --download`, Development Shop only (2026-12-21). | The maintainer's TikTok sandbox run; the Shopee fill-in sheet, then its harness commands; the findings. |
+| T25.2 | todo (draft plan) | — | Waits for the plan to be final (S13, S14) and the go-ahead. |
+| T25.3 | todo (draft plan) | — | Waits for S13, S14 and the go-ahead. |
+| T25.4 | todo (draft plan) | — | After T25.2. |
+| T25.5 | todo (draft plan) | — | After T25.3. |
+| T25.6 | todo (draft plan) | — | Only if T25.1 shows the API gives the label (P-347). |
+| T25.7 | todo (draft plan) | — | Acceptance after the release with step 25; close-out. |
 
 ---
 
 ## 3. Open tasks
+
+### Step 25: Shipping labels from the marketplace, order views by status, item images
+
+> **Draft (2026-12-24), opened as a draft PR.** The plan is final once **S13 and S14** (before
+> planning) are answered and **T25.1's sandbox findings** are in; until then the P-* defaults
+> below carry the delta's working defaults, and T25.6 may be reshaped or dropped by the
+> findings. Nothing is implemented before the maintainer's go-ahead (planning flow step 5).
+
+[SHIPPING_LABELS_SPEC.md](SHIPPING_LABELS_SPEC.md) (spec, checked against `dev` at `afbe94b`)
+and [SHIPPING_LABELS_DELTA.md](SHIPPING_LABELS_DELTA.md) rounds 1–3 (D1–D15). The goal (D9): a
+**label-printed state** kept by Order Checker, per package (D15), shown on the console's cards
+like a claim. With it: ready-to-ship cards show the lines **as sold**, with the marketplace's
+images, so the operations admin can decide whether to arrange shipment without opening the
+seller console (D8); processed cards stay as today (D6); the two statuses are told apart by a
+band on the right edge and sticky group headers (D7, D13). Console only (D1): the Android app
+and its screens are unchanged. Arranging shipment from Order Checker is the next step (D11).
+Branch `feat/shipping-labels` off `dev`, one PR, each task on the maintainer's go-ahead.
+
+Planning defaults:
+
+- **P-340** Versions: the backend is bumped to **2.2.0** (a feature; `dev` holds the unreleased
+  2.1.1), the console to **0.6.0** (0.5.0 is released), Android unchanged. A migration (P-342).
+- **P-341** `sold_lines` (spec §3.2, §3.3): an additive field on `ShopeeOrderResponse`,
+  `[{name, variant, sku, qty, image_url}]`, one entry per stored order line (no BOM, no
+  summing across listings), sent for every status. The model is shared with the operator app:
+  the field is additive (`client_v2.json` grows, KNOWN_LIMITATIONS #8) and the app ignores it.
+  Images are never proxied or stored by us; `image_url` is the stored marketplace URL or null.
+- **P-342** Printed state (D12, D15): additive nullable columns on `marketplace.packages`:
+  `label_printed_at timestamptz`, `label_printed_by text` (username, `cli` or null),
+  `label_printed_via text` (`print`, `claim`, `manual`). Served per package on `info[]`
+  (`label_printed_at`, `label_printed_via`) and as an order summary `label_printed`
+  (`all` / `some` / `none` over **live** packages, `info[].live`). Unmarking clears the three.
+- **P-343** Claims mark printed (D9, S14's working default): a claim by **tracking number**
+  marks that package; a claim by **order number** marks every live package. An existing mark
+  is kept (`via` and time unchanged). Releasing a claim doesn't unmark.
+- **P-344** A printed package goes dead (S13's working default): the order shows **reprint**
+  (`label_reprint: true`) while a dead or superseded package has a mark and some live package
+  hasn't; it clears when every live package is printed or claimed.
+- **P-345** Admin marking (D12): `PUT` / `DELETE /admin/orders/{order_sn}/packages/{package}/label-printed`
+  (and an order-wide form for every live package), new `Perm.LABELS_MARK` for admin and dev,
+  audited `order.label_printed` / `order.label_unprinted`. A reprint by Order Checker keeps the
+  mark.
+- **P-346** Console cards (D5, D7, D9, D10, D13): the view rule: ready to ship **and** not
+  printed → sold lines with images, components one tap away (*Komponen*); printed, or
+  processed → components as today. Left edge: worker colour (claimed, today's 4 px), else a
+  grey 16 px strip with *printed; unclaimed* rotated 90° (printed, unclaimed), else nothing.
+  Right edge: a 6 px band, hatched (`repeating-linear-gradient`) for ready to ship, plain for
+  processed. Sticky group headers with counts in `FrozenPage`'s list. Thumbnail 48 px,
+  `loading="lazy"`, `referrerpolicy="no-referrer"`, a same-size placeholder on error; a click
+  opens it in a dialog.
+- **P-347** Marketplace label printing (spec §3.1, D14), **only if T25.1 shows it works**: a
+  processed package's label is fetched from the marketplace (TikTok
+  `shipping_documents`, Shopee create → result → download), sent as PDF to a new CUPS driver
+  queue `labels_ship` on the big Zebra (`LABEL_PRINT` gates it like step 22), and marks the
+  package `via=print`. No arranging shipment (D11).
+
+**T25.1 Sandbox findings (the maintainer runs them)**
+- Goal: know, per marketplace and delivery type, whether the API gives a label at ready to ship
+  or only after arranging, in what format and size, and how long it can be downloaded.
+- Refs: spec §3.1, §4; delta D3, D4, round 3 correction; S1, S15; MQ8.
+- Change: TikTok: the harness is ready (`ship`, `label --size --download`, Development Shop
+  only). Shopee: harness commands (sign, `get_shipping_parameter`, `ship_order`,
+  `get_tracking_number`, create / result / download document) once the fill-in sheet is filled,
+  sandbox host only, offline tests. Findings into LABEL_PRINTING_FINDINGS §1–§3 in our own words;
+  the sheet is deleted afterwards.
+- Tests: the harness's offline tests (refusals, request shapes, https-only downloads).
+- Docs: LABEL_PRINTING_FINDINGS; `tools/marketplace-sandbox/README.md`; a delta round with the
+  answers to S15 and whether P-347 stays.
+- Accept: the findings read by the maintainer; S1 and S15 decided.
+
+**T25.2 Sold lines on the order (backend)**
+- Goal: the console can show an order as sold, with images.
+- Refs: D1, D5, D8; spec §3.2, §3.3; P-340, P-341.
+- Change: `sold_lines` in `order_payload` from the stored `order_lines` (already loaded); the
+  response model; versions bumped.
+- Tests: Shopee and TikTok orders give their lines and image URLs; a bundle listing gives one
+  sold line while `item_list` keeps its components; null image; `client_v2.json` grows
+  additively only; OpenAPI regenerated.
+- Docs: SYSTEM_REFERENCE §7.3; API.md.
+- Accept: definition of done.
+
+**T25.3 The label-printed state (backend)**
+- Goal: Order Checker keeps, per package, whether its label is printed, and serves it.
+- Refs: D9, D12, D15; S13, S14; P-342–P-345.
+- Change: migration (three nullable columns, downgrade drops them); claims mark (P-343); the
+  admin endpoints and permission (P-345); `label_printed` and `label_reprint` on the order,
+  per package on `info[]`; the websocket update the console already listens to.
+- Tests: both claim kinds in a split order; a re-arranged shipment (dead printed package, new
+  unprinted one) gives `reprint`; marking and unmarking, permission, audit; superseded packages
+  ignored for `label_printed`; the migration gate; PostgreSQL integration tests.
+- Docs: SYSTEM_REFERENCE §2 (columns), §7 (claims), permissions; API.md; route roles.
+- Accept: definition of done.
+
+**T25.4 Ready-to-ship cards with sold lines and images (console)**
+- Goal: an unprinted ready-to-ship card shows the order as the seller console does.
+- Refs: D1, D5, D8, D10; P-346.
+- Change: the view rule; a sold-line row with thumbnail and the enlarge dialog (one shared
+  component, CODE_RULES); *Komponen* opens today's rows; words in id and en.
+- Tests: unit tests for the view rule (ready / printed / processed) and the image fallback, at
+  desktop and phone width.
+- Docs: UX.md (Orders); SYSTEM_REFERENCE §12.3.
+- Accept: the maintainer's look at both widths on a seeded mock (orders with images, a bundle,
+  a missing image).
+
+**T25.5 Printed and status strips, group headers, marking (console)**
+- Goal: who / printed on the left edge, the status on the right, counts in sticky headers;
+  the admin can mark or unmark a label.
+- Refs: D7, D9, D13; P-344, P-345, P-346.
+- Change: the strip styles beside `lib/workerColor.ts`; the hatched band; sticky headers with
+  counts; *reprint* warning; a mark / unmark action on the card (admin, dev).
+- Tests: unit tests for the strip states and the reprint warning; the action's permission.
+- Docs: UX.md; SYSTEM_REFERENCE §12.3.
+- Accept: D13: accepted once built, at both widths, in a long list.
+
+**T25.6 Print a marketplace label from the console (only if T25.1 allows)**
+- Goal: an admin prints a processed package's label on the big Zebra from its card.
+- Refs: spec §3.1; D11, D12, D14; P-347.
+- Change: the marketplace document calls in the backend (sandbox-tested first), the
+  `labels_ship` queue in `label_print.py`, the print action; marks `via=print`.
+- Tests: offline fakes of both marketplaces' document calls; the queue refused when
+  `LABEL_PRINT` is off; marking.
+- Docs: OPERATIONS "Label printers" (the driver queue, D14), SYSTEM_REFERENCE.
+- Accept: a real print with T22.7's host setup; the label scans with a claim (T18.11 path).
+
+**T25.7 Acceptance and close-out**
+- Goal: the step is accepted on the server and closed.
+- Refs: planning flow step 6.
+- Change: none beyond docs.
+- Tests: —
+- Docs: SYSTEM_REFERENCE and guides brought up to date; the spec and delta archived with a
+  dated banner; TODO.md items removed.
+- Accept: the maintainer's acceptance after the release that carries step 25.
+
+Dependencies: T25.1 → (S15, P-347) → T25.6. T25.2 → T25.4. T25.3 → T25.5. T25.2 and T25.3 can
+start before T25.1 ends; T25.6 can't.
 
 ### Step 24: Unified login for sister services (routers)
 
