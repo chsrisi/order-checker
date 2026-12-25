@@ -16,7 +16,7 @@ from pydantic import ValidationError
 from src.domain.labels import code128, config, data, layout, pdf, svg, zpl
 from src.domain.labels.fit import ELLIPSIS, fit, wrap
 from src.domain.labels.metrics import text_width
-from src.domain.labels.model import LabelStocks, LabelTemplates
+from src.domain.labels.model import LabelLayout, LabelStocks, LabelTemplates
 
 GOLDEN = Path(__file__).parent / "labels_golden"
 
@@ -230,11 +230,19 @@ def test_fit_keeps_short_text_at_full_size():
     assert f.lines == ("CH41",) and f.size == 5 and not f.cut
 
 
-def test_fit_shrinks_before_wrapping():
-    text = "Brown Kraft Paper Cup"
-    full = text_width(text, 5)
-    f = fit(text, full * 0.9, 5, 3, 2)
-    assert len(f.lines) == 1 and f.size < 5 and text_width(text, f.size) <= full * 0.9
+def test_fit_prefers_larger_even_lines_to_one_shrunk_line():
+    """D43: one handler for every label."""
+    f = fit("Brown Kraft Paper Cup", text_width("Brown Kraft Paper Cup", 5) * 0.9, 5, 3, 2)
+    assert f.lines == ("Brown Kraft", "Paper Cup") and f.size == 5
+    one = fit("Brown Kraft Paper Cup", 30, 5, 2, 1)
+    assert len(one.lines) == 1 and one.size < 5 and not one.cut
+
+
+def test_fit_keeps_a_location_name_and_its_code_together():
+    text = "Lokasi: Rak Cup Besar · 1A, Area Tengah · 3H"
+    for width in (25, 30, 40, 60, 90):
+        for line in wrap(text, width, 4.5):
+            assert not line.startswith("·") and not line.endswith("·")
 
 
 def test_fit_wraps_when_shrinking_is_not_enough():
@@ -468,14 +476,27 @@ def _loc(cluster: str):
     return {op.id: op for op in built.ops if isinstance(op, layout.TextOp)}
 
 
-def test_below_moves_the_code_up_under_a_one_line_name():
-    one = _loc("L2 Cluster 1")
-    two = _loc("Lantai 2 Rak Kardus Besar")
-    assert len(one["cluster"].lines) == 1 and len(two["cluster"].lines) == 2
-    assert one["location"].y < two["location"].y
-    # Right under the name's last line, never below the configured place.
-    assert one["location"].y == pytest.approx(one["cluster"].y + one["cluster"].h + 0.6)
-    assert two["location"].y <= config.load().layout("location_small").elements[1].y + 1e-9
+def test_the_code_leads_and_the_name_fills_the_rest():
+    """LABEL_PRINTING_DELTA D40: the code on top, one size on every label; the name below it as
+    large as the rest of the label allows."""
+    short, long = _loc("Teras"), _loc("Area Samping Tangga Lt. 4")
+    for ops in (short, long):
+        assert ops["location"].size == 6.5 and ops["location"].bold
+        assert ops["cluster"].y >= ops["location"].y + ops["location"].h
+        assert ops["cluster"].y + ops["cluster"].h <= 19
+    assert len(short["cluster"].lines) == 1 and short["cluster"].size == 6
+    # Two larger lines, not one line shrunk to fit.
+    assert len(long["cluster"].lines) == 2 and long["cluster"].size >= 4
+
+
+def test_every_name_on_the_map_fits_its_label():
+    clusters = json.loads(
+        (Path(__file__).parents[2] / "tools/warehouse-layout/cluster-locations.json").read_text()
+    )["clusters"]
+    for entry in clusters.values():
+        name = _loc(entry["label"])["cluster"]
+        assert all(len(x.text) > 1 for x in name.lines), "a lone floor number"
+        assert name.size >= 4 and " ".join(x.text for x in name.lines) == entry["label"]
 
 
 def test_a_location_without_a_name_shows_its_code_large():
@@ -489,21 +510,23 @@ def test_a_location_without_a_name_shows_its_code_large():
 def test_below_takes_a_hidden_elements_place():
     cfg = config.load()
     lay = cfg.layout("location_small")
+    code, name = lay.elements[:2]
     elements = [
-        e.model_copy(update={"requires": []}) for e in lay.elements if e.id != "location_alone"
+        code.model_copy(update={"enabled": False}),
+        name.model_copy(update={"below": code.id, "gap": 0.6}),
     ]
     lay = lay.model_copy(update={"elements": elements})
-    built = layout.build(lay, cfg.type("location"), {"location": "203", "cluster": ""})
+    built = layout.build(lay, cfg.type("location"), {"location": "203", "cluster": "L2"})
     ops = {op.id: op for op in built.ops if isinstance(op, layout.TextOp)}
-    assert "cluster" not in ops
-    assert ops["location"].y == pytest.approx(1.2 + 0.6)
+    assert "location" not in ops
+    assert ops["cluster"].y == pytest.approx(1.2 + 0.6)
 
 
 def test_below_must_name_an_earlier_text_element():
     templates, stocks = _raw()
     templates = copy.deepcopy(templates)
     lay = next(x for x in templates["layouts"] if x["id"] == "location_small")
-    lay["elements"][0]["below"] = "location"  # a later element
+    lay["elements"][0]["below"] = "cluster"  # a later element
     with pytest.raises(ValueError, match="below"):
         config.check(LabelTemplates.model_validate(templates), LabelStocks.model_validate(stocks))
 
@@ -535,7 +558,56 @@ def test_item_qty_follows_the_name():
     assert ops[0]["qty"].lines[0].text == "25 Pcs"
     assert len(ops[0]["desc"].lines) == 1 and len(ops[1]["desc"].lines) == 2
     assert ops[0]["qty"].y < ops[1]["qty"].y
-    assert ops[0]["qty"].size > ops[0]["sku"].size and not ops[0]["sku"].bold
+    gap = next(e.gap for e in lay.elements if e.id == "qty")
+    assert ops[0]["qty"].y == pytest.approx(ops[0]["desc"].y + ops[0]["desc"].h + gap)
+    # D42: the quantity is printed at the name's size, the SKU bold under the QR.
+    assert ops[0]["qty"].size == ops[0]["desc"].size == 4
+    assert ops[1]["qty"].size == ops[1]["desc"].size < 4
+    assert ops[0]["sku"].size == 3.3 and ops[0]["sku"].bold
+
+
+def _item_texts(**fields):
+    cfg = config.load()
+    values = {"sku": "A01_009", "qty": "50", "uom": "Pcs", **fields}
+    label = layout.build(cfg.layout("item_small"), cfg.type("item"), values)
+    return label, {op.id: op for op in label.ops if isinstance(op, layout.TextOp)}
+
+
+def test_item_name_wraps_like_the_location_name():
+    """D42: two larger, even lines rather than one line shrunk to fit; never a third."""
+    _, ops = _item_texts(desc="Paper cup 8 oz polos putih")
+    assert ops["desc"].size == 4 and len(ops["desc"].lines) == 2
+    label, ops = _item_texts(desc="Cetakan cupcake motif bunga warna-warni ukuran besar isi campur")
+    assert len(ops["desc"].lines) == 2 and label.warnings
+
+
+@pytest.mark.parametrize("sku", ["A01_009", "GUDANG_A01_009"])
+@pytest.mark.parametrize("desc", ["CH41", "Paper cup 8 oz polos putih"])
+@pytest.mark.parametrize("note", ["+tutup", "+tutup hitam", "+tutup hitam, sedotan, stiker, pita"])
+def test_item_note_takes_the_rest(sku, desc, note):
+    """D42: under the quantity, down to the label's edge, clear of the SKU however long."""
+    _, ops = _item_texts(sku=sku, desc=desc, note=note)
+    assert ops["note"].y >= ops["qty"].y + ops["qty"].h
+    assert ops["note"].y + ops["note"].h <= 19.4 + 1e-6
+    right = max(x.x + text_width(x.text, ops["note"].size, True) for x in ops["note"].lines)
+    assert right <= ops["sku"].lines[0].x - layout.BESIDE_GAP + 1e-6
+    if note == "+tutup":  # recognizable under a two-line name and the quantity
+        assert ops["note"].size >= 3
+
+
+def test_fit_never_wraps_past_the_box_height():
+    text = "+tutup hitam, sedotan terpisah, stiker dua lembar"
+    f = fit(text, 32, 4, 2.4, 2, True, 3.6)
+    assert len(f.lines) == 1 and f.cut
+
+
+@pytest.mark.parametrize("key", ["size_of", "left_of"])
+def test_references_must_name_an_earlier_text_element(key):
+    cfg = config.load()
+    lay = cfg.layout("item_small").model_dump()
+    lay["elements"][0][key] = "sku"  # a later element
+    with pytest.raises(ValueError, match=key):
+        LabelLayout.model_validate(lay).check(cfg.stock("small"))
 
 
 def test_a_long_unnamed_location_code_wraps_instead_of_being_cut():

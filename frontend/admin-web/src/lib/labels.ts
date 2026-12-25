@@ -22,6 +22,20 @@ export interface Entry {
   caption: string | null
   count: number
   values: Record<string, string>
+  /** The item's own note (D41), once the server has said; it starts as the typed value. */
+  savedNote?: string
+}
+
+/** Fills the Note box with the item's saved note, and follows a change of it unless another note was
+ *  typed. Cleared or changed there, it applies to this print only. */
+export function applySavedNotes(entries: Entry[], results: LabelPreview['results']) {
+  const saved = new Map(results.map((r) => [r.subject, r.saved_note ?? '']))
+  for (const e of entries) {
+    const note = saved.get(e.subject)
+    if (note === undefined || note === e.savedNote) continue
+    if ((e.values.note ?? '') === (e.savedNote ?? '')) e.values.note = note
+    e.savedNote = note
+  }
 }
 
 export interface JobState {
@@ -61,9 +75,15 @@ function cleanValues(values: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== ''))
 }
 
+/** An item's values; a saved note that was cleared is sent empty, or the server would print it. */
+function itemValues(e: Entry): Record<string, string> {
+  const values = cleanValues(e.values)
+  return e.savedNote && !values.note ? { ...values, note: '' } : values
+}
+
 /** Carton labels numbered "carton n of m": one label per carton, each with its number. */
 function cartonLines(e: Entry): Array<{ count: number; values: Record<string, string> }> {
-  const values = cleanValues(e.values)
+  const values = itemValues(e)
   return Array.from({ length: e.count }, (_, i) => ({
     count: 1,
     values: { ...values, carton_no: String(i + 1), carton_total: String(e.count) },
@@ -89,7 +109,7 @@ export function buildJob(state: JobState): LabelJob {
   const items = state.entries.flatMap((e) =>
     state.kind === 'carton' && state.numberCartons
       ? cartonLines(e).map((l) => ({ sku: e.subject, ...l }))
-      : [{ sku: e.subject, count: e.count, values: cleanValues(e.values) }],
+      : [{ sku: e.subject, count: e.count, values: itemValues(e) }],
   )
   return { ...base, items, locations: [] }
 }

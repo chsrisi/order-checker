@@ -8,7 +8,7 @@ import { t } from '../../i18n'
 
 /**
  * Edit an item's label fields (IMPLEMENTATION_PLAN T22.6; LABEL_PRINTING_DELTA D16, D20, D23):
- * only existing items, only the eight fields the labels print. A saved field belongs to the
+ * only existing items, only the eight fields the labels print and the default label note (D41). A saved field belongs to the
  * console: the workbook import keeps it until it is handed back here.
  */
 type Item = Schemas['ItemDetail']

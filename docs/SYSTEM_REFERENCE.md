@@ -284,7 +284,9 @@ per SKU after BOM expansion, stored at creation.
 
 **`warehouse.items`**: `sku` PK plus ~60 descriptive columns imported from the ERP (names,
 prices, dimensions, packing, flags). Columns the code reads: `sku`, `item_name`,
-`supplier_barcode` (barcode pipeline), `note` (BOM headers), the label fields (§7.12:
+`supplier_barcode` (barcode pipeline), `note` (the items sheet's `Note`, a general ERP field; read by the
+BOM headers endpoint, `get_bom_headers()`), `label_note` (the label's default note, console only,
+D41), the label fields (§7.12:
 `desc_label`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`) and
 `console_fields` (T22.4: which of those eight, with `item_name`, the console owns; the import's
 upsert keeps an owned column, `CASE WHEN '<col>' = ANY(console_fields)`, and reports
@@ -354,6 +356,7 @@ BOM, item and ERP tables are populated outside this application (no API writes t
 | `ae3f7b5c9d24` | `marketplace.order_issues` (T18.5) |
 | `bf4a8c6d0e35` | `marketplace.orders`: `marketplace_created_at`, `paid_at`, `first_seen_at`, `ready_at`, all nullable (T19.3); existing rows stay empty until the next sync fills what it can; downgrade drops them |
 | `c4a7e2f9d1b6` | `orders.pick_item_entries`: CHECK `ck_pick_item_entries_target` (an order or a task line, not both) and unique `(order_sn, sku)` where `order_sn` is set (T21.3). The upgrade stops, changing nothing, on a v1 pool pick, a pick with both, or an order line picked twice by different owners; same-owner duplicates merge into the oldest (quantities added, allocations moved). Downgrade drops both; merged rows stay merged |
+| `f1c6d8b2a4e7` | `warehouse.items.label_note` nullable text: the default note on an item's labels (LABEL_PRINTING_DELTA D41). Downgrade drops it with the saved notes |
 | `d5e8a1c3f7b2` | `warehouse.items.console_fields` `text[] NOT NULL DEFAULT '{}'`: the label fields edited in the console, kept by the import (T22.4, P-312). Downgrade drops it; the edited values stay |
 
 Integration tests build the schema from empty with `alembic upgrade head`, check the full
@@ -1030,9 +1033,9 @@ millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
   (measured, delta D26), `big` = 100 x 150 mm) and `templates.json` (per label type the code payload, its
   presets and how a short last row is filled; layouts per type and stock: `text`, `qr`,
   `code128` and `rule` elements). Shipped layouts (delta D24, one stock per type): `item_small`
-  and `item_small_sku` (small), `carton_big` (big), `location_small` (small: the cluster
-  name large on up to 2 lines, the code smaller right under it, or the code large when the map
-  has no name; QR on the right). The item name leads, bold; the SKU is smaller; the note is
+  and `item_small_sku` (small), `carton_big` (big), `location_small` (small: the code
+  on top, 6.5 mm, and the cluster name filling the rest on up to 2 lines (delta D40), or the code
+  alone, large, when the map has no name; QR on the right). The item name leads, bold; the SKU is smaller; the note is
   bold (delta D28); on `item_small` the bare quantity (`25 Pcs`) follows the name, larger than the SKU (D30). Captions are Indonesian (D27). `labels/config.py` checks both together
   (`model.py`): elements inside the label, only the type's fields (`model.FIELDS`), plain
   `{field}` placeholders, `below` naming an earlier text element. An element is hidden when
@@ -1044,7 +1047,7 @@ millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
   characters). Item and carton labels: `desc` = `desc_label`, else `item_name`; `qty` =
   `qty_per_pack` on an item label, `qty_per_box` (text as stored) on a carton label;
   `packs_per_carton` only when `qty_per_box` is a plain number that `qty_per_pack` divides.
-  Values typed on the page override them. `location_label` = `name · code` for each of the item's
+  `note` = `label_note` (D41). Values typed on the page override them, an empty one clears. `location_label` = `name · code` for each of the item's
   locations (or the one typed) that has a name on the warehouse map, else the code, several
   joined with `, ` (the carton's line takes two lines and the note follows it, `below`); `date` = the
   print date in business time, `19 Des 2026`. Location labels: `location` as stored, `cluster`
@@ -1059,7 +1062,8 @@ millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
   dots that fits, else an error.
 - **Text fitting** (`fit.py`, Helvetica widths from `metrics.py`): one line at the largest size
   from `size` down to `min_size` (0.25 mm steps), else wrapped into `max_lines`, else cut at
-  `min_size` with "…" and a warning. Line pitch 1.15 x size.
+  `min_size` with "…" and a warning. An element with `h` fills a box instead: the largest size
+  whose lines fit it, on one line or several. Line pitch 1.15 x size.
 - **Renderers** draw what the layout step decided: `svg.py` (one SVG per row, true size, outline
   rectangles with `stroke="none"` and classes `oc-label-outline` / `oc-element-outline`),
   `pdf.py` (one page per row, Helvetica, vector shapes, standard library only), `zpl.py` (one
@@ -1068,12 +1072,14 @@ millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
   line; consecutive identical rows folded with `^PQ`).
 - **Printing** (`services/label_print.py`, T22.2): `LABEL_PRINT` `off` (default) / `dry_run` /
   `cups`; ZPL to the stock's raw queue on `LABEL_CUPS_SERVER` with `lp -o raw`, CUPS's job id
-  answered; one `labels.print` log line per job, no table. OPERATIONS "Label printers".
+  answered; one `labels.print` log line per job, no table. The A4 warehouse map
+  (`denah-gudang-a4.pdf` in `WAREHOUSE_DATA_DIR`, delta D36) goes as a PDF to the Epson's driver
+  queue `epson` (`send_map`, logged `labels.map.print`). OPERATIONS "Label printers".
 - **API** (`routers/admin_labels.py`, `services/label_service.py`, T22.3; API.md): `/admin/labels`
   config, locations, preview, render, print and queues, all behind `labels.print`. A job names a
   layout, a payload (default, preset or format) and items (by SKU, exact, case ignored;
-  `queries.label_items`) or locations (`queries.stock_locations`, cluster labels from
-  `layout_service.label_lookup`), each with a count and typed values. An edited copy of the
+  `queries.label_items`) or locations (`queries.stock_locations` plus the map's locations without
+  stock, D38; cluster labels from `layout_service.label_lookup`), each with a count and typed values. An edited copy of the
   layout or the stock (same id) applies to that request only, and printing always uses the
   configured queue. At most 1000 labels per job. Render and print refuse a job with an entry
   error (422 `labels_invalid`).
@@ -1234,7 +1240,8 @@ unless regenerated on purpose) and the committed export `backend/openapi/v2.json
   the apps' R4.3 rule: every required SKU exact, none extra). `tasks_update` is sent with
   `send_to_user(..., min_contract=2)`, so v1 sockets never get it; admins get the default list.
 - Warehouse layout (T13.5, T13.6; `domain/layout_data.py`, `services/layout_service.py`,
-  `routers/v2/layout.py`): `GET /v2/layout` (any login, not version-gated, so the console can
+  `routers/v2/layout.py`; the files are made in `tools/warehouse-layout/`, codes like `2G` since
+  2.2.0): `GET /v2/layout` (any login, not version-gated, so the console can
   read it) serves `warehouse-layout.json` merged with `cluster-locations.json` from
   `WAREHOUSE_DATA_DIR`. Both are validated together on every change (by size and mtime); a
   pair that breaks a rule answers 503 `layout_invalid` and is never served in part. ETag = hash

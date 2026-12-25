@@ -80,6 +80,34 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
+### v2.2.0: the new warehouse layout and codes, printing on (one migration, no relogin) (draft)
+
+Backend 2.2.0, console 0.6.0; no app release (the scanners fetch the new map by themselves,
+within about 10 minutes). LABEL_PRINTING_DELTA rounds 10–14. Deploy it **with the warehouse clean-up**:
+stock still stored under an old code (`203`) keeps working, but shows without a name and as not on
+the map until it is moved to a new one.
+
+1. Keep the old map for a rollback: `cp -r data/warehouse data/warehouse-old`.
+2. §2 (the window). Then copy the three files (OPERATIONS "Warehouse layout"); from `backend/`:
+   `cp ../tools/warehouse-layout/{warehouse-layout.json,cluster-locations.json,denah-gudang-a4.pdf} data/warehouse/`.
+   No restart. Console → Stock & finder shows the new map.
+3. Set up the printers on the host (OPERATIONS "Label printers", once), with test prints, then
+   `LABEL_PRINT=cups` in `.env` and restart the server.
+4. Console → Labels → Location: print the map (both walls), then *All locations*: the new codes are
+   listed although nothing is stored there yet. The list also holds the old codes while they
+   have stock; remove those lines first.
+5. Which stock is still on old codes:
+   ```bash
+   docker compose -f compose.yaml -f compose.prod.yaml exec db psql -U postgres -d bakingholic \
+     -c "SELECT location, count(*), sum(stock) FROM warehouse.stocks WHERE location !~ '^[1-4][A-Z]$' GROUP BY 1 ORDER BY 1"
+   ```
+
+**Migration:** `f1c6d8b2a4e7` (down `e7b3c9d1a5f8`) adds `warehouse.items.label_note` (nullable text;
+additive, quick).
+
+**Rollback:** §3 to `e7b3c9d1a5f8` (the downgrade drops the saved label notes), and copy the two JSON files back from `data/warehouse-old`. Stock already moved to a new
+code keeps it.
+
 ### v2.1.0: labels (printing off), camera scanning setting, unified login for routers, History of orders that left, the old v3 names removed (two migrations, no relogin)
 
 Backend 2.1.0, console 0.5.0. Scanner app 3.2.0 (versionCode 15) is published **after** the

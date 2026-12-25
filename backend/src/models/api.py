@@ -1395,6 +1395,7 @@ class LabelResult(BaseModel):
     subject: str = Field(description="The entry's SKU or location.")
     warnings: List[str]
     errors: List[str]
+    saved_note: Optional[str] = Field(None, description="The item's own `label_note` (D41).")
 
 
 class LabelPreviewResponse(BaseModel):
@@ -1428,11 +1429,24 @@ class LabelConfigResponse(BaseModel):
 class LabelLocation(BaseModel):
     location: str
     cluster: Optional[str] = None
-    skus: int = Field(description="SKUs stored there.")
+    skus: int = Field(description="SKUs stored there; 0 for a map location without stock.")
+
+
+class MapPrintRequest(BaseModel):
+    wall: Literal["left", "right", "both"] = Field(
+        description="Page 1 is for the left wall, page 2 for the right."
+    )
+    copies: int = Field(1, ge=1, le=20)
+
+
+class MapPrintResponse(BaseModel):
+    mode: Literal["dry_run", "cups"]
+    job_id: str
+    pages: int = Field(description="A4 pages printed.")
 
 
 class LabelQueue(BaseModel):
-    stock: str
+    stock: str = Field(description="The label stock, or `map` for the A4 map's printer.")
     queue: str
     state: Literal["idle", "printing", "disabled", "unknown"]
     detail: str
@@ -1448,7 +1462,8 @@ _ItemText = Annotated[Optional[str], Field(None, max_length=200)]
 
 
 class ItemEdit(BaseModel):
-    """Only the fields sent are saved (and become owned by the console); null clears one."""
+    """Only the fields sent are saved (and, but for `label_note`, become owned by the console);
+    null clears one."""
 
     model_config = ConfigDict(extra="forbid")
     desc_label: _ItemText
@@ -1459,8 +1474,11 @@ class ItemEdit(BaseModel):
     qty_per_box: Annotated[Optional[str], Field(None, max_length=40)]
     whole_uom: Annotated[Optional[str], Field(None, max_length=40)]
     whole_deno: Optional[float] = Field(None, ge=0, le=1_000_000)
+    label_note: Annotated[Optional[str], Field(None, max_length=120)]
 
-    @field_validator("desc_label", "item_name", "uom", "category", "qty_per_box", "whole_uom")
+    @field_validator(
+        "desc_label", "item_name", "uom", "category", "qty_per_box", "whole_uom", "label_note"
+    )
     @classmethod
     def _trimmed(cls, v: Optional[str]) -> Optional[str]:
         if v is None:
@@ -1479,6 +1497,7 @@ class ItemDetail(BaseModel):
     qty_per_box: Optional[str] = None
     whole_uom: Optional[str] = None
     whole_deno: Optional[float] = None
+    label_note: Optional[str] = Field(None, description="Default note on the item's labels.")
     location: Optional[str] = None
     console_fields: List[str] = Field(
         description="Fields edited in the console; the workbook import keeps their values."

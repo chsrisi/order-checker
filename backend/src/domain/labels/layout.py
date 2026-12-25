@@ -32,6 +32,7 @@ from .data import payload as make_payload
 DOTS_PER_MM = 8  # 203 dpi, both ZD230s
 MIN_MODULE_DOTS = 2
 MAX_MODULE_DOTS = 10
+BESIDE_GAP = 1.0  # mm kept free before the text an element is `left_of`
 
 
 def dots(mm: float) -> int:
@@ -126,7 +127,15 @@ def _hidden(el, fields: Mapping[str, str]) -> bool:
 def _text(el: TextElement, fields: Mapping[str, str], label: Label, y: float) -> float:
     """Draw ``el`` from ``y``; returns the bottom of its last line (``y`` when nothing shows)."""
     text = el.format.format_map({n: fields.get(n, "") for n in format_fields(el.format)})
-    fitted = fit(text, el.w, el.size, el.smallest, el.max_lines, el.bold)
+    drawn = {op.id: op for op in label.ops if isinstance(op, TextOp)}
+    size, w = el.size, el.w
+    if el.size_of in drawn:
+        size = min(size, drawn[el.size_of].size)
+    if el.left_of in drawn:
+        left = min(line.x for line in drawn[el.left_of].lines)
+        w = max(1.0, min(w, left - BESIDE_GAP - el.x))
+    h = el.y + el.height() - y  # an element that moved up keeps its bottom edge
+    fitted = fit(text, w, size, min(el.smallest, size), el.max_lines, el.bold, h)
     if not fitted.lines:
         return y
     if fitted.cut:
@@ -136,11 +145,11 @@ def _text(el: TextElement, fields: Mapping[str, str], label: Label, y: float) ->
         width = text_width(line, fitted.size, el.bold)
         x = el.x
         if el.align == "center":
-            x = el.x + max(0.0, (el.w - width) / 2)
+            x = el.x + max(0.0, (w - width) / 2)
         elif el.align == "right":
-            x = el.x + max(0.0, el.w - width)
+            x = el.x + max(0.0, w - width)
         lines.append(TextLine(round(x, 3), round(y + i * fitted.size * LINE_HEIGHT, 3), line))
-    label.ops.append(TextOp(el.id, el.x, y, el.w, fitted.size, el.bold, el.align, tuple(lines)))
+    label.ops.append(TextOp(el.id, el.x, y, w, fitted.size, el.bold, el.align, tuple(lines)))
     return y + len(lines) * fitted.size * LINE_HEIGHT
 
 

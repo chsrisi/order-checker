@@ -8,9 +8,12 @@ Two files, both in the read-only ``data/warehouse/`` volume on the server and co
   outlines (cell edges drawn as lines; never walls) and regions of kind ``cluster`` (holds
   stock), ``stairs`` / ``lift`` / ``wc`` (landmarks) and ``floor`` (the walkable space, one per
   floor). An unnamed cluster has ``name: null`` and holds no stock.
-* ``cluster-locations.json``: edited by hand, kept by the converter. Per named cluster id, the
-  location values that map to it and the readable label: ``{"version": 1, "clusters":
-  {"L2-203": {"locations": ["203"], "label": "L2 Cluster 1"}}}``.
+* ``cluster-locations.json``: generated with it. Per named cluster id, the location values that
+  map to it and the readable label: ``{"version": 1, "clusters": {"L2-2g": {"locations":
+  ["2G"], "label": "Area Lift Lt. 2"}}}``.
+
+Labels are unique because a typed label stands for its location (V2_STOCK_DELTA round 9, MQ11c;
+kept in LABEL_PRINTING_DELTA D37).
 
 Dependency-free on purpose: the converter in ``tools/`` imports this file by path.
 """
@@ -155,6 +158,12 @@ class LabelIndex:
 
     def __init__(self, merged: dict[str, Any]):
         self.rule = merged.get("locationRule", "exact")
+        self.locations: list[str] = sorted(
+            loc
+            for _, region in regions(merged)
+            if region.get("kind") == "cluster"
+            for loc in region.get("locations", [])
+        )
         self._entries: list[tuple[str, str]] = sorted(
             (
                 (norm(loc), region["label"])

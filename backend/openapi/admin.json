@@ -1707,6 +1707,18 @@
             ],
             "title": "Item Name"
           },
+          "label_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default note on the item's labels.",
+            "title": "Label Note"
+          },
           "location": {
             "anyOf": [
               {
@@ -1787,7 +1799,7 @@
       },
       "ItemEdit": {
         "additionalProperties": false,
-        "description": "Only the fields sent are saved (and become owned by the console); null clears one.",
+        "description": "Only the fields sent are saved (and, but for `label_note`, become owned by the console);\nnull clears one.",
         "properties": {
           "category": {
             "anyOf": [
@@ -1824,6 +1836,18 @@
               }
             ],
             "title": "Item Name"
+          },
+          "label_note": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label Note"
           },
           "qty_per_box": {
             "anyOf": [
@@ -2151,7 +2175,7 @@
             "type": "string"
           },
           "skus": {
-            "description": "SKUs stored there.",
+            "description": "SKUs stored there; 0 for a map location without stock.",
             "title": "Skus",
             "type": "integer"
           }
@@ -2410,6 +2434,7 @@
             "type": "string"
           },
           "stock": {
+            "description": "The label stock, or `map` for the A4 map's printer.",
             "title": "Stock",
             "type": "string"
           }
@@ -2518,6 +2543,18 @@
             },
             "title": "Errors",
             "type": "array"
+          },
+          "saved_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item's own `label_note` (D41).",
+            "title": "Saved Note"
           },
           "subject": {
             "description": "The entry's SKU or location.",
@@ -2767,6 +2804,60 @@
           "entries"
         ],
         "title": "LogPage",
+        "type": "object"
+      },
+      "MapPrintRequest": {
+        "properties": {
+          "copies": {
+            "default": 1,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Copies",
+            "type": "integer"
+          },
+          "wall": {
+            "description": "Page 1 is for the left wall, page 2 for the right.",
+            "enum": [
+              "left",
+              "right",
+              "both"
+            ],
+            "title": "Wall",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall"
+        ],
+        "title": "MapPrintRequest",
+        "type": "object"
+      },
+      "MapPrintResponse": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "dry_run",
+              "cups"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "pages": {
+            "description": "A4 pages printed.",
+            "title": "Pages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "job_id",
+          "pages"
+        ],
+        "title": "MapPrintResponse",
         "type": "object"
       },
       "MarketplaceWarningResponse": {
@@ -4691,6 +4782,19 @@
             "title": "Gap",
             "type": "number"
           },
+          "h": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 150.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H"
+          },
           "id": {
             "pattern": "^[a-z][a-z0-9_]{0,39}$",
             "title": "Id",
@@ -4701,6 +4805,18 @@
             "default": "text",
             "title": "Kind",
             "type": "string"
+          },
+          "left_of": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Of"
           },
           "max_lines": {
             "default": 1,
@@ -4735,6 +4851,18 @@
             "maximum": 100.0,
             "title": "Size",
             "type": "number"
+          },
+          "size_of": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Of"
           },
           "unless": {
             "items": {
@@ -7700,7 +7828,7 @@
     },
     "/admin/labels/locations": {
       "get": {
-        "description": "Every distinct `warehouse.stocks.location`, with the cluster label from the warehouse layout when it maps one (LABEL_PRINTING_DELTA D13).",
+        "description": "Every distinct `warehouse.stocks.location`, with the cluster label from the warehouse layout when it maps one (LABEL_PRINTING_DELTA D13), and the map's locations that hold no stock yet (`skus` 0, D38).",
         "operationId": "label_locations_admin_labels_locations_get",
         "responses": {
           "200": {
@@ -7723,7 +7851,79 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Stored locations for location labels",
+        "summary": "Locations for location labels",
+        "tags": [
+          "admin",
+          "labels"
+        ]
+      }
+    },
+    "/admin/labels/map": {
+      "get": {
+        "description": "The A4 PDF: page 1 for the left wall, page 2 for the right wall (LABEL_PRINTING_DELTA D36). 404 `map_missing`.",
+        "operationId": "warehouse_map_admin_labels_map_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "The file, as an attachment."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The printable warehouse map",
+        "tags": [
+          "admin",
+          "labels"
+        ]
+      }
+    },
+    "/admin/labels/map/print": {
+      "post": {
+        "description": "The A4 map on the Epson's queue (`epson`) at true size, or a file in dry run (`LABEL_PRINT`). Logged as `labels.map.print`. 404 `map_missing`; 409 `printing_off`; 502 `print_failed`.",
+        "operationId": "print_warehouse_map_admin_labels_map_print_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapPrintRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapPrintResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Print the warehouse map",
         "tags": [
           "admin",
           "labels"
@@ -7828,7 +8028,7 @@
     },
     "/admin/labels/queues": {
       "get": {
-        "description": "What CUPS says about each stock's queue (`lpstat`); `unknown` while printing isn't `cups` or CUPS can't be reached.",
+        "description": "What CUPS says about each stock's queue and the A4 map's (`map`) (`lpstat`); `unknown` while printing isn't `cups` or CUPS can't be reached.",
         "operationId": "label_queues_admin_labels_queues_get",
         "responses": {
           "200": {
