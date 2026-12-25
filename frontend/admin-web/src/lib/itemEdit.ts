@@ -1,4 +1,5 @@
-/** Item editing (IMPLEMENTATION_PLAN T22.6; LABEL_PRINTING_DELTA D20): the eight label fields. */
+/** Item editing (IMPLEMENTATION_PLAN T22.6; LABEL_PRINTING_DELTA D20): the eight label fields, and
+ *  the default label note (D41), which the import never writes. */
 export const EDITABLE_FIELDS = [
   'desc_label',
   'item_name',
@@ -8,6 +9,7 @@ export const EDITABLE_FIELDS = [
   'qty_per_box',
   'whole_uom',
   'whole_deno',
+  'label_note',
 ] as const
 export type EditableField = (typeof EDITABLE_FIELDS)[number]
 

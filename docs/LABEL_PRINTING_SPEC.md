@@ -58,7 +58,7 @@ fields the labels need are all there:
 | Qty per carton | `qty_per_box` | `QtyPerDus` | **Text, not a number**: may hold values that aren't a plain count (to check on real data, §5 Q9). |
 | Qty per pack | `qty_per_pack` | `QtyPerPack` | Float: print `50`, not `50.0`. |
 | Whole unit, denominator | `whole_uom`, `whole_deno` | `WholeUoM`, `WholeDeno` | Possibly the "pack" unit; to check. |
-| Note | `note` | | Used today for BOM headers (SYSTEM_REFERENCE §2); **not** a free carton note. |
+| Note | `note` | `Note` | A general ERP field whose content hasn't been checked (the BOM headers endpoint reads it, SYSTEM_REFERENCE §2); **not** the label's note. |
 | Supplier barcode | `supplier_barcode` | `BarcodeSup` | Already scanned and resolved (§2.3). |
 
 So the starter spec's §9 question "is there an item master?" is answered: yes, read-only,
@@ -138,7 +138,7 @@ dry-run that writes files.
 | R4 | Not every label can rely on QR until the scanners are known to read it (§2.3). | Item label: QR as in the sample; carton label: QR **and** Code 128 (starter Q5 default). Confirm on the MT67 with one test print before the layouts are fixed. |
 | R5 | The preview page in the starter spec is a backend-served HTML page; the project's admin UI is the console, which needs both phone and desktop layouts. | A console page **Labels** (`/warehouse/labels`) in the Warehouse group, after Import, behind its own permission (Q12); it then shows on the WMS overview by itself. Its item and location lists use `FrozenPage`. Preview SVG comes from the **server's** renderer, so preview and print share one layout and one text-fitting step (starter §4 point 4). On a phone: the preview scales to the width, settings stack under it. |
 | R6 | Text fitting must be decided once (starter §4, D2). | First build: native ZPL fonts with the fit computed from fixed metrics for font 0 and Helvetica, documented as "close, not exact" (starter D2 default). Prototype the `^GFA` raster alternative on one item label only if the difference shows in tests on real names. |
-| R7 | `qty_per_box` is text and `note` already means something else (§2.1). | Carton fields: print `qty_per_box` as stored; compute packs per carton only when both values are plain numbers; the *catatan* is typed per job, not read from `note`. |
+| R7 | `qty_per_box` is text and a label's note belongs to one print, while the item's `note` is a general ERP field whose content hasn't been checked (§2.1). | Carton fields: print `qty_per_box` as stored; compute packs per carton only when both values are plain numbers; the *catatan* is typed per job, not read from `note`. |
 | R8 | Item names come from the ERP import and go into ZPL. | Sanitise every field in one place (strip `^` and `~`, control characters, length caps; LP6), as the PoC does. |
 | R9 | Layout and stock-profile files edited from the page would be a new kind of server-side config. | First build: templates and stock profiles are versioned files in the repo (`backend/src/labels/*.json`), read-only on the server; the page edits values for the **current preview only** and offers "download as JSON" to commit. No database table, no migration. |
 | R10 | Printing reaches CUPS over the network from a container; the raw queue must never be on the LAN (LP2). | See Q10. Working default: CUPS on the same host, reached on the container bridge only, `cups-client` added to the image (a system package, not a Python dependency). |

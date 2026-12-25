@@ -1707,6 +1707,18 @@
             ],
             "title": "Item Name"
           },
+          "label_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default note on the item's labels.",
+            "title": "Label Note"
+          },
           "location": {
             "anyOf": [
               {
@@ -1787,7 +1799,7 @@
       },
       "ItemEdit": {
         "additionalProperties": false,
-        "description": "Only the fields sent are saved (and become owned by the console); null clears one.",
+        "description": "Only the fields sent are saved (and, but for `label_note`, become owned by the console);\nnull clears one.",
         "properties": {
           "category": {
             "anyOf": [
@@ -1824,6 +1836,18 @@
               }
             ],
             "title": "Item Name"
+          },
+          "label_note": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label Note"
           },
           "qty_per_box": {
             "anyOf": [
@@ -2519,6 +2543,18 @@
             },
             "title": "Errors",
             "type": "array"
+          },
+          "saved_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item's own `label_note` (D41).",
+            "title": "Saved Note"
           },
           "subject": {
             "description": "The entry's SKU or location.",

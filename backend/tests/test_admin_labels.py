@@ -106,7 +106,9 @@ def test_preview_item_two_across(env):
     assert body["row_w"] == 103 and body["columns"] == 2
     assert body["payload"] == "{sku}"
     assert body["rows"][0].startswith("<svg") and "CH41+TUTUP" in body["rows"][0]
-    assert body["results"] == [{"subject": "A01_009", "warnings": [], "errors": []}]
+    assert body["results"] == [
+        {"subject": "A01_009", "warnings": [], "errors": [], "saved_note": None}
+    ]
 
 
 def test_preview_values_override_the_item(env):
@@ -119,7 +121,12 @@ def test_preview_unknown_sku_and_bad_code_are_entry_errors(env):
     job = _item_job(items=[{"sku": "NOPE"}, {"sku": "BAD*1"}, {"sku": "A01_009"}])
     body = env.login().post("/admin/labels/preview", json=job).json()
     assert not body["ok"]
-    assert body["results"][0] == {"subject": "NOPE", "warnings": [], "errors": ["unknown SKU"]}
+    assert body["results"][0] == {
+        "subject": "NOPE",
+        "warnings": [],
+        "errors": ["unknown SKU"],
+        "saved_note": None,
+    }
     assert "can't carry" in body["results"][1]["errors"][0]
     assert body["results"][2]["errors"] == []
 
@@ -325,3 +332,20 @@ def test_the_map_prints_on_the_epson_only(env, monkeypatch):
     r = client.post("/admin/labels/map/print", json={"wall": "left"})
     assert r.status_code == 502 and r.json()["code"] == "print_failed"
     assert client.post("/admin/labels/map/print", json={"wall": "top"}).status_code == 422
+
+
+def test_the_saved_note_is_a_default(env, monkeypatch):
+    """D41: the item's note prints unless the page types another one or clears it."""
+    saved = {**ITEMS["A01_009"], "label_note": "+tutup"}
+    monkeypatch.setattr(label_service.queries, "label_items", lambda skus: {"A01_009": saved})
+
+    def preview(**values):
+        job = _item_job(items=[{"sku": "A01_009", "values": values}])
+        return env.login().post("/admin/labels/preview", json=job).json()
+
+    body = preview()
+    assert "+tutup" in body["rows"][0] and body["results"][0]["saved_note"] == "+tutup"
+    typed = preview(note="promo")["rows"][0]
+    assert "promo" in typed and "+tutup" not in typed
+    cleared = preview(note="")
+    assert "+tutup" not in cleared["rows"][0] and cleared["results"][0]["saved_note"] == "+tutup"

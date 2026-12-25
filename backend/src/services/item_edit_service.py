@@ -22,7 +22,8 @@ from .queries.engine import get_db
 
 logger = logging.getLogger("backend.services.item_edit")
 
-# D20: the fields the labels print. Not `note` (BOM headers), prices or dimensions.
+# D20: the fields the labels print. Not `note` (a general ERP field, not the label's note),
+# prices or dimensions.
 EDITABLE_FIELDS = (
     "desc_label",
     "item_name",
@@ -33,7 +34,9 @@ EDITABLE_FIELDS = (
     "whole_uom",
     "whole_deno",
 )
-DETAIL_FIELDS = ("sku", *EDITABLE_FIELDS)
+# D41: exists only here, not in the workbook, so there is nothing to own or hand back.
+CONSOLE_ONLY_FIELDS = ("label_note",)
+DETAIL_FIELDS = ("sku", *EDITABLE_FIELDS, *CONSOLE_ONLY_FIELDS)
 
 
 def _not_found(sku: str) -> DomainException:
@@ -76,8 +79,8 @@ def get(sku: str) -> dict[str, Any]:
 
 
 def edit(sku: str, changes: dict[str, Any], actor: str) -> dict[str, Any]:
-    """Save ``changes`` (only fields of :data:`EDITABLE_FIELDS`) and own them."""
-    unknown = sorted(set(changes) - set(EDITABLE_FIELDS))
+    """Save ``changes`` and own those the import also writes (:data:`EDITABLE_FIELDS`)."""
+    unknown = sorted(set(changes) - set(EDITABLE_FIELDS) - set(CONSOLE_ONLY_FIELDS))
     if unknown:
         raise DomainException(
             status_code=400,
@@ -90,7 +93,8 @@ def edit(sku: str, changes: dict[str, Any], actor: str) -> dict[str, Any]:
         before = {f: getattr(item, f) for f in changes}
         for name, value in changes.items():
             setattr(item, name, value)
-        item.console_fields = sorted(set(item.console_fields or []) | set(changes))
+        owned = set(changes) - set(CONSOLE_ONLY_FIELDS)
+        item.console_fields = sorted(set(item.console_fields or []) | owned)
         db.commit()
         db.refresh(item)
         detail = _detail(item)

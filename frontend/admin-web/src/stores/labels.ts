@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { api, type Schemas } from '../api'
 import { errorText } from '../lib/errors'
 import {
+  applySavedNotes,
   buildJob,
   copy,
   defaultLayout,
@@ -147,6 +148,7 @@ export const useLabels = defineStore('labels', () => {
       const result = await api().post<LabelPreview>('/admin/labels/preview', job.value)
       if (mine !== sequence) return
       preview.value = result
+      if (kind.value !== 'location') applySavedNotes(entries.value, result.results)
       previewError.value = null
     } catch (e) {
       if (mine !== sequence) return

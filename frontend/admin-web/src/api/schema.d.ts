@@ -2413,6 +2413,11 @@ export interface components {
             desc_label?: string | null;
             /** Item Name */
             item_name?: string | null;
+            /**
+             * Label Note
+             * @description Default note on the item's labels.
+             */
+            label_note?: string | null;
             /** Location */
             location?: string | null;
             /** Qty Per Box */
@@ -2430,7 +2435,8 @@ export interface components {
         };
         /**
          * ItemEdit
-         * @description Only the fields sent are saved (and become owned by the console); null clears one.
+         * @description Only the fields sent are saved (and, but for `label_note`, become owned by the console);
+         *     null clears one.
          */
         ItemEdit: {
             /** Category */
@@ -2439,6 +2445,8 @@ export interface components {
             desc_label?: string | null;
             /** Item Name */
             item_name?: string | null;
+            /** Label Note */
+            label_note?: string | null;
             /** Qty Per Box */
             qty_per_box?: string | null;
             /** Qty Per Pack */
@@ -2702,6 +2710,11 @@ export interface components {
         LabelResult: {
             /** Errors */
             errors: string[];
+            /**
+             * Saved Note
+             * @description The item's own `label_note` (D41).
+             */
+            saved_note?: string | null;
             /**
              * Subject
              * @description The entry's SKU or location.

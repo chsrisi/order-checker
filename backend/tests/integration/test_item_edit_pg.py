@@ -177,3 +177,16 @@ def test_service_refuses_other_fields(db):
     with pytest.raises(Exception) as exc:
         item_edit_service.edit("A01_009", {"note": "x"}, "admin1")
     assert getattr(exc.value, "code", None) == "item_field_not_editable"
+
+
+def test_the_label_note_is_saved_and_survives_the_import(client, db):
+    """D41: a column of its own; the workbook can't touch it, so the console doesn't "own" it."""
+    c = client("admin")
+    r = c.patch("/admin/items/A01_009", json={"label_note": " +tutup  hitam "})
+    assert r.status_code == 200, r.text
+    assert r.json()["label_note"] == "+tutup hitam" and r.json()["console_fields"] == []
+    _import(apply=True)
+    got = item(db)
+    assert (got.label_note, got.note, got.item_name) == ("+tutup hitam", None, "CH41 new")
+    assert c.delete("/admin/items/A01_009/console-fields/label_note").status_code == 422
+    assert c.patch("/admin/items/A01_009", json={"label_note": None}).json()["label_note"] is None

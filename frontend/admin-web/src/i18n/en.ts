@@ -503,6 +503,7 @@ export const en: Dict = {
   'itemEdit.field.qty_per_box': "Qty per carton",
   'itemEdit.field.whole_uom': "Whole-pack UoM",
   'itemEdit.field.whole_deno': "Whole-pack count",
+  'itemEdit.field.label_note': "Label note (default)",
 
   // labels (T22.5)
   'labels.kind.item': "Item",

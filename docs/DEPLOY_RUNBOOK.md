@@ -80,7 +80,7 @@ Two things about the quiet hours:
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
 
-### v2.2.0: the new warehouse layout and codes, printing on (no migration, no relogin) (draft)
+### v2.2.0: the new warehouse layout and codes, printing on (one migration, no relogin) (draft)
 
 Backend 2.2.0, console 0.6.0; no app release (the scanners fetch the new map by themselves,
 within about 10 minutes). LABEL_PRINTING_DELTA round 10. Deploy it **with the warehouse clean-up**:
@@ -102,7 +102,10 @@ the map until it is moved to a new one.
      -c "SELECT location, count(*), sum(stock) FROM warehouse.stocks WHERE location !~ '^[1-4][A-Z]$' GROUP BY 1 ORDER BY 1"
    ```
 
-**Rollback:** §3, and copy the two JSON files back from `data/warehouse-old`. Stock already moved to a new
+**Migration:** `f1c6d8b2a4e7` (down `e7b3c9d1a5f8`) adds `warehouse.items.label_note` (nullable text;
+additive, quick).
+
+**Rollback:** §3 to `e7b3c9d1a5f8` (the downgrade drops the saved label notes), and copy the two JSON files back from `data/warehouse-old`. Stock already moved to a new
 code keeps it.
 
 ### v2.1.0: labels (printing off), camera scanning setting, unified login for routers, History of orders that left, the old v3 names removed (two migrations, no relogin)

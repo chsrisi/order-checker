@@ -138,7 +138,12 @@ def build(job: LabelJob) -> BuiltJob:
             labels += [label] * entry.count
             subjects.append(fields["sku"])
             results.append(
-                LabelResult(subject=fields["sku"], warnings=label.warnings, errors=label.errors)
+                LabelResult(
+                    subject=fields["sku"],
+                    warnings=label.warnings,
+                    errors=label.errors,
+                    saved_note=label_data.clean(item.get("label_note")) or None,
+                )
             )
 
     return BuiltJob(

@@ -61,6 +61,7 @@ def item_fields(item: Mapping[str, Any], kind: str, overrides: Mapping[str, Any]
         "qty": number(qty_per_pack) if kind == "item" else qty_per_box,
         "uom": clean(item.get("uom")),
         "category": clean(item.get("category")),
+        "note": clean(item.get("label_note")),
         "qty_per_box": qty_per_box,
         "qty_per_pack": number(qty_per_pack),
         "packs_per_carton": packs_per_carton(qty_per_box, qty_per_pack),

@@ -509,6 +509,7 @@ export const id = {
   'itemEdit.field.qty_per_box': "Qty per dus",
   'itemEdit.field.whole_uom': "UoM kemasan utuh",
   'itemEdit.field.whole_deno': "Isi kemasan utuh",
+  'itemEdit.field.label_note': "Catatan label (bawaan)",
 
   // labels (T22.5)
   'labels.kind.item': "Barang",

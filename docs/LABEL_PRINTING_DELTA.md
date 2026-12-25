@@ -127,7 +127,7 @@ Working design, to confirm with Q20–Q21:
 | # | Question | Status | Working default | Needed |
 |---|---|---|---|---|
 | Q1 | Item label size | ❓ | 48 x 25 mm, 2 across, 4 mm gap | Device day 3 |
-| Q20 | Which item fields are editable in this step? | ❓ | The ones the labels print: `desc_label`, `item_name`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`. Not `note` (BOM headers), prices or dimensions. | Before planning |
+| Q20 | Which item fields are editable in this step? | ❓ | The ones the labels print: `desc_label`, `item_name`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`. Not `note` (a general ERP field; its content hasn't been checked), prices or dimensions. | Before planning |
 | Q21 | Long term, is Order Checker becoming the item master (the import retired), or does the ERP workbook stay the source with console edits on top? | ❓ | Workbook stays the source; console-owned fields per item, handed back on request (above). Revisit with the rebuild. | Before planning |
 | Q22 | The code's payload (D17) | ❓ | SKU only by default; Access format as a preset; a label id later, with the receiving spec | Before the code template is fixed |
 | Q23 | Can new items be created in the console, or only existing ones edited? | ❓ | Edit only; new SKUs come through the import | Before planning |
@@ -141,7 +141,7 @@ The maintainer answered Q20–Q23. Checked against `dev` @ `c746bc2`.
 
 | # | Question | Decision | Consequence |
 |---|---|---|---|
-| D20 | Q20: editable fields | **Accepted**: `desc_label`, `item_name`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`. | Not `note` (BOM headers), prices or dimensions. |
+| D20 | Q20: editable fields | **Accepted**: `desc_label`, `item_name`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`. | Not `note` (a general ERP field; its content hasn't been checked), prices or dimensions. |
 | D21 | Q21: item master long term | Long term Order Checker **supersedes** the ERP, but that is **out of scope**. For now it runs **alongside** the ERP. | The round 2 design holds: the workbook import stays the source; fields edited in the console are owned by the console per item, skipped by the import and reported in its dry run, and can be handed back. Superseding the ERP goes to the TODO.md backlog. |
 | D22 | Q22: code payload | **Accepted**: the SKU only by default; the Access format (`{sku}*{qty}*{uom}***`) as a template preset; a label id pointing to a print record comes later, with a receiving spec. | Code 128 fits the small label at 2 dots per module. Old labels keep resolving. |
 | D23 | Q23: creating items | **Edit only.** New SKUs come through the import. | No create route; the edit page opens on an existing SKU. |
@@ -290,3 +290,26 @@ None.
 ### Open questions
 
 The maintainer's look at the new layout ("try").
+
+---
+
+## Round 12 (2026-12-25)
+
+### Correction
+
+The reason given for leaving `warehouse.items.note` alone (Q20, D20, spec §2.1 and R7) was wrong
+and is corrected in place at the maintainer's request; the decisions are unchanged. The column is
+filled from the items sheet's own `Note` (`ITEM_COLUMNS`); `get_bom_headers()` only reads it beside
+each BOM root. A label note is typed per print, as on the Access form.
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D41 | A saved label note (extends D7, D20) | **A new column for the label note: accepted.** | `warehouse.items.label_note` (nullable text, migration `f1c6d8b2a4e7`), edited in the item dialog, audited `item.edit`. It is a **default**: it fills the Note box on the Labels page, where it can be changed or cleared for that print without changing the item. The workbook has no such column, so the import never touches it and it has no console ownership or hand-back. `warehouse.items.note` stays unread and unwritten by labels. |
+
+### Open questions
+
+| # | Question | Status | Working default | Needed |
+|---|---|---|---|---|
+| Q25 | How large should the SKU text be on the item label, with the 13.5 mm QR kept? | ❓ | 3 mm, as accepted (D30) | Before T22.7 closes |
