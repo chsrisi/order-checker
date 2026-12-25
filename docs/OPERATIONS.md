@@ -1056,7 +1056,8 @@ The image has no runtime configuration file. Its environment:
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `WEB_PORT` | `80` (container) / `3000` (host, compose) | nginx listening port. |
-| `BACKEND_HOST`, `BACKEND_PORT` | `server`, `8000` | Where nginx proxies the API and `/ws`. |
+| `BACKEND_HOST`, `BACKEND_PORT` | `server`, `8000` | Where nginx proxies the API and `/ws`. Looked up again at request time (10 s cache), so a recreated `server` is found without restarting the console's container (since the image after v2.1.0). |
+| `NGINX_ENTRYPOINT_LOCAL_RESOLVERS` | `1` | Set in the image: the official nginx entrypoint reads the container's DNS server from `/etc/resolv.conf` into `NGINX_LOCAL_RESOLVERS` for the template's `resolver`. Leave it set. |
 
 nginx proxies only the root paths the console calls (`/auth`, `/admin`, `/outbound`, `/items`,
 `/shopee`, `/meta`, `/v2`, `/ws`; IMPLEMENTATION_PLAN P-299). A console page path must never start
@@ -1120,14 +1121,15 @@ For standalone Docker, `BACKEND_HOST` must resolve inside the web container. The
 
 ## Warehouse layout
 
-The Finder tray's map and the readable location labels (*L2 Cluster 3 · 203*) come from two
+The Finder tray's map and the readable location labels (*Area Lift Lt. 2 · 2G*) come from two
 files the server reads from `WAREHOUSE_VOLUME` (default `./data/warehouse`, mounted read-only at
 `/app/data/warehouse`; T13.6). Their source is `tools/warehouse-layout/` (its README says how
 to edit and regenerate them).
 
-1. Copy both files into the volume on the host:
+1. Copy both files, and the printable A4 map (`denah-gudang-a4.pdf`, for the Labels page), into
+   the volume on the host:
    ```bash
-   cp tools/warehouse-layout/warehouse-layout.json tools/warehouse-layout/cluster-locations.json <deploy>/data/warehouse/
+   cp tools/warehouse-layout/{warehouse-layout.json,cluster-locations.json,denah-gudang-a4.pdf} <deploy>/data/warehouse/
    ```
 2. Nothing to restart: the server notices changed files on the next request. Check with
    `GET /v2/layout` (any login): 200 with an `ETag`. A 503 `layout_invalid` means a rule is
@@ -1148,7 +1150,9 @@ docker compose -f compose.yaml -f compose.prod.yaml exec server grep client_even
 
 Item, carton and location labels (IMPLEMENTATION_PLAN step 22, LABEL_PRINTING_DELTA) print as
 ZPL on two USB Zebra ZD230s through **CUPS on the server's host**; the backend container sends
-jobs with `lp` (Debian's `cups-client` in the image). No CUPS runs in the container.
+jobs with `lp` (Debian's `cups-client` in the image). No CUPS runs in the container. The A4
+warehouse map prints as a PDF on the Epson L120 through the same CUPS (LABEL_PRINTING_DELTA D36);
+labels never go to it.
 
 ### `LABEL_PRINT` (documented mode switch)
 
@@ -1156,7 +1160,7 @@ jobs with `lp` (Debian's `cups-client` in the image). No CUPS runs in the contai
 |---|---|
 | `off` (default) | Preview and PDF / ZPL download only; *Print* answers 409 `printing_off`. |
 | `dry_run` | Each job is written to `LABEL_DRY_RUN_DIR` (default `data/labels` inside the container) instead of a printer. For testing without paper. |
-| `cups` | ZPL goes to the stock's raw queue on `LABEL_CUPS_SERVER` (default `host.docker.internal:631`, the host as Compose's `extra_hosts` names it). CUPS answers the job id. |
+| `cups` | ZPL goes to the stock's raw queue, the map to `epson`, on `LABEL_CUPS_SERVER` (default `host.docker.internal:631`, the host as Compose's `extra_hosts` names it). CUPS answers the job id. |
 
 Code: `services/label_print.py` (its docstring is the in-code block). An unknown value counts as
 `off` and logs `labels.print.mode_invalid`. Restart the server to change it. To remove the
@@ -1186,6 +1190,15 @@ thermal transfer) and `labels_big` (100 x 150 mm, direct thermal).
    ```
    "Shared" is needed because the container counts as a remote client, and so the LAN's
    computers can print to them too.
+   Then the Epson, a **driver** queue named `epson` (skip it if the proof of concept's queue is
+   still there: `lpstat -p epson`):
+   ```bash
+   sudo dnf install gutenprint-cups
+   sudo lpinfo -v | grep -i epson          # usb://EPSON/L120%20Series?serial=…
+   sudo lpinfo -m | grep -i 'l120'         # the driver: the line with escp2-l120
+   sudo lpadmin -p epson -E -v '<the usb:// URI>' -m '<the driver name>' \
+     -o PageSize=A4 -o printer-is-shared=true
+   ```
 3. **The printers stay shared on the LAN** (the maintainer, 2026-12-21: other devices print to
    them, as in the proof of concept's shared `zebra` and `epson` queues). Let the host, its
    containers and the LAN reach them; nothing from outside. In `/etc/cups/cupsd.conf`:
@@ -1200,6 +1213,13 @@ thermal transfer) and `labels_big` (100 x 150 mm, direct thermal).
      Allow from 172.16.0.0/12
    </Location>
    <Location /printers/labels_big>
+     Order deny,allow
+     Deny from all
+     Allow from 127.0.0.1
+     Allow from @LOCAL
+     Allow from 172.16.0.0/12
+   </Location>
+   <Location /printers/epson>
      Order deny,allow
      Deny from all
      Allow from 127.0.0.1
@@ -1229,8 +1249,10 @@ thermal transfer) and `labels_big` (100 x 150 mm, direct thermal).
    ```
    Each test line must come out of the printer the queue is named after. The jobs set the media
    type themselves (`^MTT` small, `^MTD` big).
+   The Epson: `lp -d epson -o media=A4 -o print-scaling=none data/warehouse/denah-gudang-a4.pdf`
+   prints both map pages, nothing cut off at the edges.
 6. From the container: `docker compose -f compose.yaml -f compose.prod.yaml exec server lpstat -h
-   host.docker.internal:631 -p` lists both queues as idle. Then set `LABEL_PRINT=cups` and
+   host.docker.internal:631 -p` lists the three queues as idle. Then set `LABEL_PRINT=cups` and
    restart the server.
 
 If CUPS ever drops raw queues, ZPL can go to the printer device directly (LP10); that needs a

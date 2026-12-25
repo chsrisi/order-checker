@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildJob, defaultLayout, layoutsFor, presetsFor, problemList, rowImage, settingsJson, totalLabels, typedFields, type Entry, type JobState, type LabelConfig } from './labels'
+import { applySavedNotes, buildJob, defaultLayout, layoutsFor, presetsFor, problemList, rowImage, settingsJson, totalLabels, typedFields, type Entry, type JobState, type LabelConfig } from './labels'
 import { EDITABLE_FIELDS, changedFields } from './itemEdit'
 
 const config = {
@@ -99,8 +99,8 @@ describe('labels (T22.5)', () => {
 describe('item editing (T22.6)', () => {
   const item = { desc_label: 'CH41+TUTUP', item_name: 'CH41', uom: 'Pcs', category: null, qty_per_pack: 25, qty_per_box: '1000', whole_uom: null, whole_deno: null }
 
-  it('edits the eight label fields only (D20)', () => {
-    expect([...EDITABLE_FIELDS]).toEqual(['desc_label', 'item_name', 'uom', 'category', 'qty_per_pack', 'qty_per_box', 'whole_uom', 'whole_deno'])
+  it('edits the eight label fields and the label note only (D20, D41)', () => {
+    expect([...EDITABLE_FIELDS]).toEqual(['desc_label', 'item_name', 'uom', 'category', 'qty_per_pack', 'qty_per_box', 'whole_uom', 'whole_deno', 'label_note'])
   })
 
   it('sends only what changed, trimmed; an emptied field clears', () => {
@@ -128,3 +128,28 @@ describe('rowImage', () => {
   })
 })
 
+
+describe('the saved label note (D41)', () => {
+  const line = (): Entry => ({ key: 'k', subject: 'A01_009', caption: null, count: 1, values: {} })
+  const says = (saved_note: string | null) => [{ subject: 'A01_009', warnings: [], errors: [], saved_note }]
+  const sent = (e: Entry) =>
+    buildJob({ kind: 'item', layout: 'item_small', payload: null, entries: [e], numberCartons: false, layoutOverride: null, stockOverride: null }).items![0]!.values
+
+  it('fills the box, follows an edit of the item, and can be cleared for one print', () => {
+    const e = line()
+    applySavedNotes([e], says('+tutup'))
+    expect(sent(e)).toEqual({ note: '+tutup' })
+    applySavedNotes([e], says('+tutup hitam'))
+    expect(e.values.note).toBe('+tutup hitam')
+    e.values.note = ''
+    applySavedNotes([e], says('+tutup hitam'))
+    expect(sent(e)).toEqual({ note: '' })
+  })
+
+  it('never replaces a note typed on the page', () => {
+    const e = { ...line(), values: { note: 'promo' } }
+    applySavedNotes([e], says('+tutup'))
+    expect(sent(e)).toEqual({ note: 'promo' })
+    expect(sent(line())).toEqual({})
+  })
+})

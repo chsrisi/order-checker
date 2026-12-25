@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { api, type Schemas } from '../api'
 import { errorText } from '../lib/errors'
 import {
+  applySavedNotes,
   buildJob,
   copy,
   defaultLayout,
@@ -19,6 +20,8 @@ import {
 export type LabelLocation = Schemas['LabelLocation']
 export type LabelQueue = Schemas['LabelQueue']
 export type PrintResult = Schemas['LabelPrintResponse']
+export type MapPrintResult = Schemas['MapPrintResponse']
+export type MapWall = Schemas['MapPrintRequest']['wall']
 
 /**
  * Warehouse → Labels (IMPLEMENTATION_PLAN T22.5): the job being built, its preview, and the
@@ -145,6 +148,7 @@ export const useLabels = defineStore('labels', () => {
       const result = await api().post<LabelPreview>('/admin/labels/preview', job.value)
       if (mine !== sequence) return
       preview.value = result
+      if (kind.value !== 'location') applySavedNotes(entries.value, result.results)
       previewError.value = null
     } catch (e) {
       if (mine !== sequence) return
@@ -170,6 +174,18 @@ export const useLabels = defineStore('labels', () => {
     } finally {
       busy.value = false
     }
+  }
+
+  /** The A4 warehouse map (D36): the Epson prints it, whatever the job on this page is. */
+  async function printMap(wall: MapWall, copies: number): Promise<MapPrintResult> {
+    const result = await api().post<MapPrintResult>('/admin/labels/map/print', { wall, copies })
+    if (config.value?.printing === 'cups') void loadQueues()
+    return result
+  }
+
+  async function downloadMap(): Promise<{ blob: Blob; name: string }> {
+    const response = await api().send('GET', '/admin/labels/map')
+    return { blob: await response.blob(), name: 'denah-gudang-a4.pdf' }
   }
 
   return {
@@ -204,5 +220,7 @@ export const useLabels = defineStore('labels', () => {
     refreshPreview,
     download,
     print,
+    printMap,
+    downloadMap,
   }
 })

@@ -51,6 +51,12 @@ Two things about the quiet hours:
 
    If startup is refused, the log lists every configuration problem (OPERATIONS
    "Environment Profiles"). Fix them and run `up -d` again.
+
+   If the console answers **502** while `:8000` works, the console's nginx still has the old
+   address of a recreated `server`. Images up to v2.1.0 look `server` up only when nginx starts;
+   later images look it up again on every request. Recreate only the console's container:
+   `docker compose -f compose.yaml -f compose.prod.yaml [-f compose.tunnel.yaml] up -d
+   --force-recreate --no-deps admin-web`. The same holds after a rollback (§3) to v2.1.0 or older.
 4. **Smoke test:**
    - console (`/`; `/console/` before 2.0.0): log in; Workers, Orders, Devices and Stock &
      finder load; **Sync Shopee** finishes
@@ -73,6 +79,57 @@ Two things about the quiet hours:
 
 Newest first. Each release adds its section here before its release PR (RELEASE.md §1). Past
 sections are the record of what was run.
+
+### v2.2.0: the new warehouse layout and codes, label printing on (one migration, no relogin)
+
+Backend 2.2.0, console 0.6.0; no app release (the scanners fetch the new map by themselves,
+within about 10 minutes). On `dev` since 2.1.0: #108 (backend 2.1.1) and #110
+(LABEL_PRINTING_DELTA rounds 10–14, T22.8). Deploy it **with the warehouse clean-up**: stock still
+stored under an old code (`203`) keeps working, but shows without a name and as not on the map
+until it is moved to a new one.
+
+What changes:
+
+- **New floor plan and codes:** 33 locations, floor digit + letter (`1A`, `3H`). They are data files,
+  copied by hand in step 3: until then the server keeps the old map.
+- **Labels:** the A4 map can be downloaded and printed on the Epson; the location list includes map
+  locations without stock; the item, carton and location labels are redrawn; an item can have a
+  saved default label note (`label_note`), which the workbook import never touches.
+- **Printing is switched on in this release** (step 5), after the host's printers are set up.
+- **The console's nginx looks the backend up per request** (#108), so the 502 after the v2.1.0
+  deploy doesn't come back.
+- Contract v2 is unchanged. `.env`: only `LABEL_PRINT=cups` (step 5).
+
+**Migration:** `f1c6d8b2a4e7` (down `e7b3c9d1a5f8`) adds `warehouse.items.label_note` (nullable
+text; additive, quick). Rollback revision: **`e7b3c9d1a5f8`** (v2.1.0's head).
+
+Steps (from `backend/`):
+
+1. Keep the old map for a rollback: `cp -r data/warehouse data/warehouse-old`.
+2. Window as in §2 (back up first), with `LABEL_PRINT` still unset.
+3. Copy the new map (OPERATIONS "Warehouse layout"); no restart:
+   `cp ../tools/warehouse-layout/{warehouse-layout.json,cluster-locations.json,denah-gudang-a4.pdf} data/warehouse/`
+4. Smoke test, in addition to §2:
+   - `curl -s http://192.168.1.50:8000/v2/meta` shows `"server_version":"2.2.0"`;
+   - console → Stock & finder shows the new map; Labels → Location downloads the A4 map and lists
+     the new codes; an item label preview shows the bold SKU under the QR;
+   - a scanner's Finder tray shows the new map after about 10 minutes.
+5. Printers (can be later the same day): set them up on the host with their test prints
+   (OPERATIONS "Label printers", once), then set `LABEL_PRINT=cups` in `.env` and restart the server.
+   Print one item, one carton and one location label and scan each on the MT67 and a phone **before**
+   printing in bulk (T22.7).
+6. Console → Labels → Location: print the map (both walls), then *All locations*. The list also holds
+   the old codes while they have stock; remove those lines first.
+7. Which stock is still on old codes:
+   ```bash
+   docker compose -f compose.yaml -f compose.prod.yaml exec db psql -U postgres -d bakingholic \
+     -c "SELECT location, count(*), sum(stock) FROM warehouse.stocks WHERE location !~ '^[1-4][A-Z]$' GROUP BY 1 ORDER BY 1"
+   ```
+
+**Rollback:** set `LABEL_PRINT` back to unset, then §3 with `alembic downgrade e7b3c9d1a5f8` (drops
+the saved label notes) and the v2.1.0 tag; recreate the console's container after it (§2 step 3: the
+v2.1.0 image keeps the old backend address). Copy the two JSON files back from `data/warehouse-old`.
+Stock already moved to a new code keeps it, and shows without a name on the old map.
 
 ### v2.1.0: labels (printing off), camera scanning setting, unified login for routers, History of orders that left, the old v3 names removed (two migrations, no relogin)
 
@@ -151,6 +208,10 @@ for the console or the scanners until then. Order (OPERATIONS "Sister services (
    login; logging out in order-checker ends the routers session within about a minute; with
    `oc-internal` stopped, routers' own login still works; `https://api.<domain>/internal/auth/introspect`
    and `http://<LAN>:8000/internal/auth/introspect` answer 404.
+
+Deployed 2026-12-22: the console answered 502 after the deploy while the smoke tests on `:8000`
+passed. Its nginx still had the old address of the recreated `server`; `up -d --force-recreate
+--no-deps admin-web` fixed it (§2 step 3; the image after v2.1.0 resolves `server` per request).
 
 Rollback: §3 with `alembic downgrade c4a7e2f9d1b6`, then the v2.0.0 tag. Publish app 3.2.0
 only once 2.1.0 has settled, so a rollback never meets it.

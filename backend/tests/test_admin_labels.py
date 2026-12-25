@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from src import config as config_module
 from src.domain.labels import config
 from src.models import User
 from src.services import auth_service, label_print, label_service
@@ -52,8 +53,10 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(
         label_service.layout_service,
         "label_lookup",
-        lambda: lambda loc: {"203": "L2 Cluster 1"}.get(loc),
+        lambda: lambda loc: {"203": "L2 Cluster 1", "2G": "Area Lift Lt. 2"}.get(loc),
     )
+    monkeypatch.setattr(label_service.layout_service, "map_locations", lambda: ["203", "2G"])
+    monkeypatch.setattr(config_module, "WAREHOUSE_DATA_DIR", str(tmp_path / "warehouse"))
 
     def login(scope="admin"):
         app.dependency_overrides[auth_service.get_current_user] = lambda: User(
@@ -92,6 +95,8 @@ def test_locations_with_cluster_labels(env):
     assert env.login().get("/admin/labels/locations").json() == [
         {"location": "101", "cluster": None, "skus": 1},
         {"location": "203", "cluster": "L2 Cluster 1", "skus": 4},
+        # On the map, no stock yet: its label can be printed before the stock moves in (D38).
+        {"location": "2G", "cluster": "Area Lift Lt. 2", "skus": 0},
     ]
 
 
@@ -101,7 +106,9 @@ def test_preview_item_two_across(env):
     assert body["row_w"] == 103 and body["columns"] == 2
     assert body["payload"] == "{sku}"
     assert body["rows"][0].startswith("<svg") and "CH41+TUTUP" in body["rows"][0]
-    assert body["results"] == [{"subject": "A01_009", "warnings": [], "errors": []}]
+    assert body["results"] == [
+        {"subject": "A01_009", "warnings": [], "errors": [], "saved_note": None}
+    ]
 
 
 def test_preview_values_override_the_item(env):
@@ -114,7 +121,12 @@ def test_preview_unknown_sku_and_bad_code_are_entry_errors(env):
     job = _item_job(items=[{"sku": "NOPE"}, {"sku": "BAD*1"}, {"sku": "A01_009"}])
     body = env.login().post("/admin/labels/preview", json=job).json()
     assert not body["ok"]
-    assert body["results"][0] == {"subject": "NOPE", "warnings": [], "errors": ["unknown SKU"]}
+    assert body["results"][0] == {
+        "subject": "NOPE",
+        "warnings": [],
+        "errors": ["unknown SKU"],
+        "saved_note": None,
+    }
     assert "can't carry" in body["results"][1]["errors"][0]
     assert body["results"][2]["errors"] == []
 
@@ -243,7 +255,7 @@ def test_print_refuses_a_job_with_errors(env):
 
 def test_queues(env):
     body = env.login().get("/admin/labels/queues").json()
-    assert {q["queue"] for q in body} >= {"labels_small", "labels_big"}
+    assert {q["queue"] for q in body} >= {"labels_small", "labels_big", "epson"}
     assert all(q["state"] == "unknown" for q in body)
 
 
@@ -270,3 +282,70 @@ def test_printed_date_months_are_indonesian():
 
     assert label_service.printed_date(dt.date(2026, 8, 3)) == "3 Agu 2026"
     assert label_service.printed_date(dt.date(2026, 5, 31)) == "31 Mei 2026"
+
+
+def _install_map(env):
+    (env.dir / "warehouse").mkdir()
+    (env.dir / "warehouse" / "denah-gudang-a4.pdf").write_bytes(b"%PDF-1.7 map")
+
+
+def test_the_map_downloads_when_installed(env):
+    r = env.login().get("/admin/labels/map")
+    assert r.status_code == 404 and r.json()["code"] == "map_missing"
+    _install_map(env)
+    r = env.login().get("/admin/labels/map")
+    assert r.status_code == 200 and r.content == b"%PDF-1.7 map"
+    assert r.headers["content-type"] == "application/pdf"
+    assert env.login("client").get("/admin/labels/map").status_code == 403
+
+
+def test_the_map_prints_on_the_epson_only(env, monkeypatch):
+    """D36: the A4 map goes to the Epson's driver queue as a PDF, never raw."""
+    _install_map(env)
+    client = env.login()
+    r = client.post("/admin/labels/map/print", json={"wall": "both"})
+    assert r.status_code == 409 and r.json()["code"] == "printing_off"
+
+    env.settings["LABEL_PRINT"] = "dry_run"
+    r = client.post("/admin/labels/map/print", json={"wall": "both", "copies": 2})
+    assert r.status_code == 200 and r.json()["pages"] == 4
+    assert [p.read_bytes() for p in env.dir.glob("*-epson.pdf")] == [b"%PDF-1.7 map"]
+
+    env.settings["LABEL_PRINT"] = "cups"
+    sent = []
+
+    async def fake_run(args, stdin=None):
+        sent.append((args, stdin))
+        return 0, "request id is epson-3 (1 file(s))", ""
+
+    monkeypatch.setattr(label_print, "_run", fake_run)
+    r = client.post("/admin/labels/map/print", json={"wall": "right"})
+    assert r.json() == {"mode": "cups", "job_id": "epson-3", "pages": 1}
+    args, body = sent[0]
+    assert args[args.index("-d") + 1] == "epson" and body == b"%PDF-1.7 map"
+    assert {"media=A4", "print-scaling=none", "page-ranges=2"} <= set(args) and "raw" not in args
+
+    async def refused(args, stdin=None):
+        return 1, "", "lp: The printer or class does not exist.\n"
+
+    monkeypatch.setattr(label_print, "_run", refused)
+    r = client.post("/admin/labels/map/print", json={"wall": "left"})
+    assert r.status_code == 502 and r.json()["code"] == "print_failed"
+    assert client.post("/admin/labels/map/print", json={"wall": "top"}).status_code == 422
+
+
+def test_the_saved_note_is_a_default(env, monkeypatch):
+    """D41: the item's note prints unless the page types another one or clears it."""
+    saved = {**ITEMS["A01_009"], "label_note": "+tutup"}
+    monkeypatch.setattr(label_service.queries, "label_items", lambda skus: {"A01_009": saved})
+
+    def preview(**values):
+        job = _item_job(items=[{"sku": "A01_009", "values": values}])
+        return env.login().post("/admin/labels/preview", json=job).json()
+
+    body = preview()
+    assert "+tutup" in body["rows"][0] and body["results"][0]["saved_note"] == "+tutup"
+    typed = preview(note="promo")["rows"][0]
+    assert "promo" in typed and "+tutup" not in typed
+    cleared = preview(note="")
+    assert "+tutup" not in cleared["rows"][0] and cleared["results"][0]["saved_note"] == "+tutup"

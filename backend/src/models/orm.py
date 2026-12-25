@@ -527,6 +527,8 @@ class WarehouseItem(Base):
     lid_type: Mapped[Optional[str]] = mapped_column(String)
     category: Mapped[Optional[str]] = mapped_column(String)
     desc_label: Mapped[Optional[str]] = mapped_column(String)
+    # The default note on the item's labels, console only (LABEL_PRINTING_DELTA D41).
+    label_note: Mapped[Optional[str]] = mapped_column(String)
     # The label fields edited in the console; the import keeps them (T22.4, P-312). An array on
     # PostgreSQL (the migration), JSON where unit tests build the schema on SQLite.
     console_fields: Mapped[list[str]] = mapped_column(

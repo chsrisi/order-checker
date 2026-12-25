@@ -91,6 +91,8 @@ numbers are defaults, not constants.
   *2026-12-21:* the item layouts use a 13.5 mm box at x 35.5 mm (the text column 32.5 mm wide),
   so a SKU prints at magnification 5 (13.1 mm) and never below 4 dots a module: the phone camera
   (step 23) needed 2–4x the pixels on the smeared 3-dot hand-made labels.
+  *2026-12-22:* `location_small` gets the same box (it had stayed at 12 mm, 4 dots a module):
+  a short location code prints at 5 dots, text column 32.5 mm.
 - **SKU text:** bottom-right, bold, large: it is what a picker reads. Consider making it the
   largest element (changes the sample's hierarchy; ask, §11 Q3).
 - **Qty + unit:** `QTY 25 Pcs` (pack quantity).

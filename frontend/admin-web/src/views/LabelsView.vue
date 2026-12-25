@@ -23,6 +23,7 @@ import {
 import FrozenPage from '../components/FrozenPage.vue'
 import LabelEntries from '../components/labels/LabelEntries.vue'
 import LabelSettings from '../components/labels/LabelSettings.vue'
+import WarehouseMapCard from '../components/labels/WarehouseMapCard.vue'
 import ItemEditDialog from '../components/labels/ItemEditDialog.vue'
 import { api, type Schemas } from '../api'
 import { useLabels } from '../stores/labels'
@@ -256,6 +257,8 @@ const kindLabel = (k: LabelKind) => t(`labels.kind.${k}` as never)
           </template>
         </div>
       </NCard>
+
+      <WarehouseMapCard v-if="store.kind === 'location'" />
 
       <NEmpty v-if="!store.entries.length" :description="t(store.kind === 'location' ? 'labels.emptyLocations' : 'labels.emptyItems')" class="empty" />
       <template v-else>

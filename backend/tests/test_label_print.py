@@ -150,16 +150,16 @@ async def test_queue_state(settings, small, monkeypatch, out, state):
         return 0, out, ""
 
     monkeypatch.setattr(lp, "_run", fake_run)
-    assert (await lp.queue_state(small)).state == state
+    assert (await lp.queue_state(small.queue)).state == state
 
 
 async def test_queue_state_unknown_when_not_printing_or_unreachable(settings, small, monkeypatch):
-    assert (await lp.queue_state(small)).state == "unknown"
+    assert (await lp.queue_state(small.queue)).state == "unknown"
     settings["LABEL_PRINT"] = "cups"
 
     async def fake_run(args, stdin=None):
         return 1, "", "lpstat: Unable to connect to server.\n"
 
     monkeypatch.setattr(lp, "_run", fake_run)
-    q = await lp.queue_state(small)
+    q = await lp.queue_state(small.queue)
     assert q.state == "unknown" and "Unable to connect" in q.detail

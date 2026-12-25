@@ -127,7 +127,7 @@ Working design, to confirm with Q20–Q21:
 | # | Question | Status | Working default | Needed |
 |---|---|---|---|---|
 | Q1 | Item label size | ❓ | 48 x 25 mm, 2 across, 4 mm gap | Device day 3 |
-| Q20 | Which item fields are editable in this step? | ❓ | The ones the labels print: `desc_label`, `item_name`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`. Not `note` (BOM headers), prices or dimensions. | Before planning |
+| Q20 | Which item fields are editable in this step? | ❓ | The ones the labels print: `desc_label`, `item_name`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`. Not `note` (a general ERP field; its content hasn't been checked), prices or dimensions. | Before planning |
 | Q21 | Long term, is Order Checker becoming the item master (the import retired), or does the ERP workbook stay the source with console edits on top? | ❓ | Workbook stays the source; console-owned fields per item, handed back on request (above). Revisit with the rebuild. | Before planning |
 | Q22 | The code's payload (D17) | ❓ | SKU only by default; Access format as a preset; a label id later, with the receiving spec | Before the code template is fixed |
 | Q23 | Can new items be created in the console, or only existing ones edited? | ❓ | Edit only; new SKUs come through the import | Before planning |
@@ -141,7 +141,7 @@ The maintainer answered Q20–Q23. Checked against `dev` @ `c746bc2`.
 
 | # | Question | Decision | Consequence |
 |---|---|---|---|
-| D20 | Q20: editable fields | **Accepted**: `desc_label`, `item_name`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`. | Not `note` (BOM headers), prices or dimensions. |
+| D20 | Q20: editable fields | **Accepted**: `desc_label`, `item_name`, `uom`, `category`, `qty_per_pack`, `qty_per_box`, `whole_uom`, `whole_deno`. | Not `note` (a general ERP field; its content hasn't been checked), prices or dimensions. |
 | D21 | Q21: item master long term | Long term Order Checker **supersedes** the ERP, but that is **out of scope**. For now it runs **alongside** the ERP. | The round 2 design holds: the workbook import stays the source; fields edited in the console are owned by the console per item, skipped by the import and reported in its dry run, and can be handed back. Superseding the ERP goes to the TODO.md backlog. |
 | D22 | Q22: code payload | **Accepted**: the SKU only by default; the Access format (`{sku}*{qty}*{uom}***`) as a template preset; a label id pointing to a print record comes later, with a receiving spec. | Code 128 fits the small label at 2 dots per module. Old labels keep resolving. |
 | D23 | Q23: creating items | **Edit only.** New SKUs come through the import. | No create route; the edit page opens on an existing SKU. |
@@ -256,3 +256,88 @@ None.
 ### Open questions
 
 None new here; the shipping-label questions are in SHIPPING_LABELS_SPEC §6.
+
+---
+
+## Round 10 (2026-12-25)
+
+The maintainer's new floor plan, and printing set up now.
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D35 | The new layout | The maintainer's new plan (one sheet, terrace and floors 1–4) replaces the old `Layout.xlsx`. **New location codes**, floor digit + letter (`2G`), accepted with their Indonesian names and the A4 page; the old codes (`101`, `203`…) end, the warehouse is cleaned up and starts new. | 33 clusters. E, I, L and O are never used (`3E01` becomes a number in Excel; I and O read as 1 and 0; `3L` as "L3"). Codes, names and the outline live in `tools/warehouse-layout/` (`Layout.xlsx`, `AREAS` in `layout_source.py`); the app's files and the printed map are made from them. The left side of the plan is the front of the building. |
+| D36 | The Epson (amends D8) | **The Epson L120 prints the A4 warehouse map**, from the Labels page. **Labels stay on the Zebras.** | Queue `epson` (driver queue, PDF, A4, true size), `GET /admin/labels/map`, `POST /admin/labels/map/print`; two pages: left wall as drawn, right wall with each floor turned 180° and the text upright. The file is `denah-gudang-a4.pdf` in the warehouse volume. |
+| D37 | Must names be unique? | Asked whether only the codes have to be. **It was decided: both** (V2_STOCK_DELTA round 9, MQ11c): a typed name stands for its code, in the app and the console. Kept. | A name used on several floors gets its floor in the app and on location labels (*Area Lift Lt. 2*); the printed map shows it without, since the floor is beside it. Relaxing it would need a new app version first: 3.2.0 and older send the first match. |
+| D38 | Location labels for empty places (extends D13) | The list also offers the map's locations that hold no stock. | Labels for the new layout can be printed and stuck on before the stock moves in. |
+| D39 | `LABEL_PRINT=cups` (supersedes D34) | **Printing is set up now**; the marketplace shipping labels are pushed back and no longer hold it up. | T22.7 is next, with the Epson. SHIPPING_LABELS_SPEC §4 (sandbox check) keeps its place for later. |
+
+### Open questions
+
+None.
+
+---
+
+## Round 11 (2026-12-25)
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D40 | Location label (supersedes the order and sizes of D25, D29) | With the new short codes: **the code on top, medium** (larger than before); **the name uses the rest**, its size adjusted. | `location_small`: code 6.5 mm bold (was 4 mm), name below it up to 6 mm (never larger than the code) on 1–2 lines of even length. A text element may have a box height `h`: the largest text that fills it, rather than one line shrunk to fit. QR unchanged. |
+
+### Open questions
+
+The maintainer's look at the new layout ("try").
+
+---
+
+## Round 12 (2026-12-25)
+
+### Correction
+
+The reason given for leaving `warehouse.items.note` alone (Q20, D20, spec §2.1 and R7) was wrong
+and is corrected in place at the maintainer's request; the decisions are unchanged. The column is
+filled from the items sheet's own `Note` (`ITEM_COLUMNS`); `get_bom_headers()` only reads it beside
+each BOM root. A label note is typed per print, as on the Access form.
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D41 | A saved label note (extends D7, D20) | **A new column for the label note: accepted.** | `warehouse.items.label_note` (nullable text, migration `f1c6d8b2a4e7`), edited in the item dialog, audited `item.edit`. It is a **default**: it fills the Note box on the Labels page, where it can be changed or cleared for that print without changing the item. The workbook has no such column, so the import never touches it and it has no console ownership or hand-back. `warehouse.items.note` stays unread and unwritten by labels. |
+
+### Open questions
+
+| # | Question | Status | Working default | Needed |
+|---|---|---|---|---|
+| Q25 | How large should the SKU text be on the item label, with the 13.5 mm QR kept? | ❓ | 3 mm, as accepted (D30) | Before T22.7 closes |
+
+---
+
+## Round 13 (2026-12-25)
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D42 | `item_small` texts (Q25; supersedes the SKU size of D30 and the quantity size of D30–D31) | **SKU in the same place, larger and bold. The name wraps as on the location label, at most 2 lines. The quantity is the same size as the name. The note takes the rest of the space** and stays recognizable under a two-line name and the quantity. | SKU 3.3 mm bold (the QR keeps its 13.5 mm). Name with a box height `h` (D40): two larger even lines rather than one shrunk line, up to 4 mm. New text settings: `size_of` (quantity: the size the name was printed at; still not bold) and `left_of` (the note ends 1 mm before the SKU, however long that is). The note follows the quantity down to the label's edge: up to 4 mm on 1–2 lines, 3 mm under three 4 mm lines, at least 2.4 mm, then cut with a warning. `item_small_sku` and the carton label are unchanged. |
+
+### Open questions
+
+None new. Q25 is ✅ decided (D42).
+
+---
+
+## Round 14 (2026-12-25)
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D43 | Text handling (supersedes the "shrink, then wrap" order of D18, P-308) | **One handler for every label**, per the code rules. | `fit()` has a single path: the largest size whose even lines fill the box; words are broken, then text is cut, only when nothing else fits. `h` is optional everywhere (default: `max_lines` lines at `size`). It now also serves the names of `item_small_sku` and `carton_big` and the carton's location and note; the carton's note, like the item label's, takes the rest of its space (up to 6 mm, was 4.5). A location's "name · code" never breaks at the dot. `item_small_sku` keeps its quantity and one-line note side by side: with the SKU on top there is no height for them below a two-line name. |
+
+### Open questions
+
+None.

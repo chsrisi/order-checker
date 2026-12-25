@@ -50,8 +50,8 @@ def test_the_layout_is_served_merged_with_an_etag(data_dir, client):
     body = r.json()
     assert body["version"] == 2
     regions = {g["id"]: g for f in body["floors"] for g in f["regions"]}
-    assert regions["L1-rak"]["locations"] == ["101"]
-    assert regions["L2-203"]["label"] == "L2 Cluster 1"
+    assert regions["L1-1a"]["locations"] == ["1A"]
+    assert regions["L2-2g"]["label"] == "Area Lift Lt. 2"
     etag = r.headers["ETag"]
     assert etag.startswith('"') and r.headers["Cache-Control"] == "no-cache"
 
@@ -64,24 +64,24 @@ def test_a_changed_file_gives_a_new_etag(data_dir, client):
     first = client().get("/v2/layout").headers["ETag"]
     path = data_dir / layout_service.CLUSTERS_FILE
     clusters = json.loads(path.read_text())
-    clusters["clusters"]["L2-203"]["label"] = "L2 Rak depan"
+    clusters["clusters"]["L2-2g"]["label"] = "Rak Lift"
     path.write_text(json.dumps(clusters))
     r = client().get("/v2/layout", headers={"If-None-Match": first})
     assert r.status_code == 200 and r.headers["ETag"] != first
     regions = {g["id"]: g for f in r.json()["floors"] for g in f["regions"]}
-    assert regions["L2-203"]["label"] == "L2 Rak depan"
+    assert regions["L2-2g"]["label"] == "Rak Lift"
 
 
 def test_an_invalid_pair_is_never_served(data_dir, client, caplog):
     assert client().get("/v2/layout").status_code == 200
     path = data_dir / layout_service.CLUSTERS_FILE
     clusters = json.loads(path.read_text())
-    clusters["clusters"]["L2-204"]["locations"] = ["203"]
+    clusters["clusters"]["L2-2f"]["locations"] = ["2G"]
     path.write_text(json.dumps(clusters, indent=1))
     with caplog.at_level(logging.ERROR):
         r = client().get("/v2/layout")
     assert r.status_code == 503 and r.json()["code"] == "layout_invalid"
-    assert "location '203' also in" in caplog.text
+    assert "location '2G' also in" in caplog.text
 
     path.write_text("{not json")
     assert client().get("/v2/layout").status_code == 503
@@ -159,7 +159,7 @@ def test_the_stock_csv_adds_the_label(data_dir, monkeypatch):
             class R:
                 def all(_self):
                     return [
-                        Row(1, "A", 3, "203", "Mug"),
+                        Row(1, "A", 3, "2G", "Mug"),
                         Row(2, "B", 1, "999", None),
                         Row(3, "C", 0, None, "X"),
                     ]
@@ -169,10 +169,10 @@ def test_the_stock_csv_adds_the_label(data_dir, monkeypatch):
     monkeypatch.setattr(csv_export, "get_db", lambda: Db())
     lines = csv_export.get_export_stocks_csv(layout_service.label_lookup()).splitlines()
     assert lines[0] == "ID,SKU,Item Name,Stock,Location,Location Label"
-    assert lines[1:] == ["1,A,Mug,3,203,L2 Cluster 1", "2,B,,1,999,", "3,C,X,0,,"]
+    assert lines[1:] == ["1,A,Mug,3,2G,Area Lift Lt. 2", "2,B,,1,999,", "3,C,X,0,,"]
 
     monkeypatch.setattr(config, "WAREHOUSE_DATA_DIR", str(data_dir / "nowhere"))
     layout_service.reset_cache()
     assert csv_export.get_export_stocks_csv(layout_service.label_lookup()).splitlines()[1] == (
-        "1,A,Mug,3,203,"
+        "1,A,Mug,3,2G,"
     )

@@ -23,6 +23,7 @@ logger = logging.getLogger("backend.services.layout_service")
 
 LAYOUT_FILE = "warehouse-layout.json"
 CLUSTERS_FILE = "cluster-locations.json"
+MAP_FILE = "denah-gudang-a4.pdf"  # the printed map: page 1 left wall, page 2 right wall
 
 
 class LayoutMissing(LookupError):
@@ -90,6 +91,22 @@ def label_lookup():
         return current().labels.label
     except LayoutMissing, LayoutInvalid:
         return lambda _location: None
+
+
+def map_locations() -> list[str]:
+    """Every location on the map, in code order; none without a (valid) layout."""
+    try:
+        return current().labels.locations
+    except LayoutMissing, LayoutInvalid:
+        return []
+
+
+def map_pdf() -> bytes:
+    """The A4 map to print (LABEL_PRINTING_DELTA D36); raises :class:`LayoutMissing`."""
+    try:
+        return (_directory() / MAP_FILE).read_bytes()
+    except FileNotFoundError as exc:
+        raise LayoutMissing(f"{MAP_FILE} not found") from exc
 
 
 def reset_cache() -> None:

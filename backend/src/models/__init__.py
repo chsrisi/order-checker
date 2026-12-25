@@ -131,6 +131,8 @@ from .api import (  # noqa: F401
     LabelQueue,
     LabelRenderRequest,
     LabelResult,
+    MapPrintRequest,
+    MapPrintResponse,
     LanguageUpdate,
     LocationCoverageResponse,
     LogPage,

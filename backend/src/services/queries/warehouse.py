@@ -131,6 +131,7 @@ LABEL_ITEM_COLUMNS = (
     "qty_per_pack",
     "whole_uom",
     "whole_deno",
+    "label_note",
 )
 
 

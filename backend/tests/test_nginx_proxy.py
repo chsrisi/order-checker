@@ -78,3 +78,16 @@ def test_the_old_console_address_redirects_to_the_root():
         r"location \^~ /console/ \{[^}]*rewrite \^/console\(/\.\*\)\$ \$1 permanent;", text
     )
     assert "absolute_redirect off;" in text
+
+
+def test_the_backend_is_resolved_at_request_time():
+    """A static ``proxy_pass http://server:8000`` is resolved once, when nginx starts: after a
+    redeploy recreated only ``server`` (new address), the console got 502 until admin-web was
+    recreated (v2.1.0, 2026-12-22). Every proxy_pass goes through a variable and a resolver."""
+    text = TEMPLATE.read_text(encoding="utf-8")
+    assert re.search(r"^\s*resolver \$\{NGINX_LOCAL_RESOLVERS\} valid=\d+s", text, re.M)
+    assert re.search(r"set \$backend_upstream http://\$\{BACKEND_HOST\}:\$\{BACKEND_PORT\};", text)
+    passes = re.findall(r"^\s*proxy_pass (\S+);", text, re.M)
+    assert passes and all(p == "$backend_upstream" for p in passes), passes
+    dockerfile = (TEMPLATE.parent / "Dockerfile").read_text(encoding="utf-8")
+    assert "NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1" in dockerfile
