@@ -134,7 +134,7 @@ def _text(el: TextElement, fields: Mapping[str, str], label: Label, y: float) ->
     if el.left_of in drawn:
         left = min(line.x for line in drawn[el.left_of].lines)
         w = max(1.0, min(w, left - BESIDE_GAP - el.x))
-    h = None if el.h is None else el.y + el.h - y
+    h = el.y + el.height() - y  # an element that moved up keeps its bottom edge
     fitted = fit(text, w, size, min(el.smallest, size), el.max_lines, el.bold, h)
     if not fitted.lines:
         return y

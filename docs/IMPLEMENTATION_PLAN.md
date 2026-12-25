@@ -455,7 +455,7 @@ Planning defaults:
   Values are checked before they reach a payload: a value holding `*` (or anything outside
   printable ASCII) refuses the label with a message, rather than changing what scans.
 - **P-308** Text fitting (D18, starter D2): one step, in the layout, with fixed Helvetica metrics:
-  shrink to the element's minimum size, then wrap to `max_lines`, then cut with "…" and a warning
+  (D43) the largest size whose lines, at most `max_lines`, fill the box, then cut with "…" and a warning
   in the preview. Every renderer draws the lines it is given; ZPL places each line with its own
   `^FO` / `^A0` (font 0 at the computed height) and uses `^FB` only to centre or right-align a
   single line, never to wrap, so preview and print break lines at the same places. Raster `^GFA` only if T22.7 shows the difference matters.

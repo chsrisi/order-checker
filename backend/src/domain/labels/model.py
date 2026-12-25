@@ -103,9 +103,8 @@ class TextElement(_Element):
     w: Annotated[float, Field(gt=0, le=120)]
     size: SIZE
     h: Annotated[float, Field(gt=0, le=150)] | None = None
-    """Fill a box of this height: the largest text from ``size`` down, on one line or several.
-    Without it the text stays on one line for as long as ``min_size`` allows. With ``below``,
-    an element that moves up keeps its bottom edge (``y + h``), so its box grows."""
+    """The box the text fills at the largest size it can; without it, ``max_lines`` lines at
+    ``size``. With ``below``, an element that moves up keeps its bottom edge, so its box grows."""
     min_size: SIZE | None = None
     max_lines: int = Field(1, ge=1, le=6)
     bold: bool = False

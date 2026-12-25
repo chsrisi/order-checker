@@ -327,3 +327,17 @@ each BOM root. A label note is typed per print, as on the Access form.
 ### Open questions
 
 None new. Q25 is ✅ decided (D42).
+
+---
+
+## Round 14 (2026-12-25)
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D43 | Text handling (supersedes the "shrink, then wrap" order of D18, P-308) | **One handler for every label**, per the code rules. | `fit()` has a single path: the largest size whose even lines fill the box; words are broken, then text is cut, only when nothing else fits. `h` is optional everywhere (default: `max_lines` lines at `size`). It now also serves the names of `item_small_sku` and `carton_big` and the carton's location and note; the carton's note, like the item label's, takes the rest of its space (up to 6 mm, was 4.5). A location's "name · code" never breaks at the dot. `item_small_sku` keeps its quantity and one-line note side by side: with the SKU on top there is no height for them below a two-line name. |
+
+### Open questions
+
+None.

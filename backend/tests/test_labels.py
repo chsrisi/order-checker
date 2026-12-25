@@ -230,11 +230,19 @@ def test_fit_keeps_short_text_at_full_size():
     assert f.lines == ("CH41",) and f.size == 5 and not f.cut
 
 
-def test_fit_shrinks_before_wrapping():
-    text = "Brown Kraft Paper Cup"
-    full = text_width(text, 5)
-    f = fit(text, full * 0.9, 5, 3, 2)
-    assert len(f.lines) == 1 and f.size < 5 and text_width(text, f.size) <= full * 0.9
+def test_fit_prefers_larger_even_lines_to_one_shrunk_line():
+    """D43: one handler for every label."""
+    f = fit("Brown Kraft Paper Cup", text_width("Brown Kraft Paper Cup", 5) * 0.9, 5, 3, 2)
+    assert f.lines == ("Brown Kraft", "Paper Cup") and f.size == 5
+    one = fit("Brown Kraft Paper Cup", 30, 5, 2, 1)
+    assert len(one.lines) == 1 and one.size < 5 and not one.cut
+
+
+def test_fit_keeps_a_location_name_and_its_code_together():
+    text = "Lokasi: Rak Cup Besar · 1A, Area Tengah · 3H"
+    for width in (25, 30, 40, 60, 90):
+        for line in wrap(text, width, 4.5):
+            assert not line.startswith("·") and not line.endswith("·")
 
 
 def test_fit_wraps_when_shrinking_is_not_enough():

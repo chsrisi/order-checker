@@ -48,8 +48,7 @@
           "format": "{desc}",
           "min_size": 2.6,
           "max_lines": 2,
-          "bold": true,
-          "h": 9.2
+          "bold": true
         },
         {
           "kind": "text",
@@ -408,13 +407,14 @@
           "x": 5,
           "y": 120,
           "w": 90,
-          "size": 4.5,
+          "size": 6,
           "format": "Catatan: {note}",
           "min_size": 3.5,
           "max_lines": 3,
           "bold": true,
           "below": "location",
-          "gap": 1.5
+          "gap": 1.5,
+          "h": 16.5
         },
         {
           "kind": "text",

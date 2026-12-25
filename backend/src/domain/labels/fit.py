@@ -1,7 +1,8 @@
-"""Text fitting (P-308): shrink, then wrap, then cut, decided once for every renderer."""
+"""Text fitting (P-308, D43): wrap and shrink into a box, then cut, decided once for every renderer."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from .metrics import text_width
@@ -28,6 +29,11 @@ def _sizes(size: float, min_size: float) -> list[float]:
     return out
 
 
+def _words(text: str) -> list[str]:
+    """Where a line may break: at spaces, but never beside the middle dot of "name · code"."""
+    return re.split(r"(?<!·) (?!·)", " ".join(text.split())) if text.strip() else []
+
+
 def _split_word(word: str, width: float, size: float, bold: bool) -> list[str]:
     """A word wider than the box, broken between characters."""
     parts: list[str] = []
@@ -47,7 +53,7 @@ def wrap(text: str, width: float, size: float, bold: bool = False) -> list[str]:
     """Greedy word wrap; words too wide for a line are broken."""
     lines: list[str] = []
     cur = ""
-    for word in text.split():
+    for word in _words(text):
         for piece in (
             _split_word(word, width, size, bold) if text_width(word, size, bold) > width else [word]
         ):
@@ -68,7 +74,7 @@ def balance(text: str, width: float, size: float, bold: bool = False) -> list[st
     while len(lines) == len(best) > 1:
         best = lines
         widest = max(text_width(line, size, bold) for line in lines)
-        if any(text_width(word, size, bold) >= widest for word in text.split()):
+        if any(text_width(word, size, bold) >= widest for word in _words(text)):
             break
         lines = wrap(text, widest - 1e-6, size, bold)
     return best
@@ -90,30 +96,23 @@ def fit(
     bold: bool = False,
     height: float | None = None,
 ) -> Fitted:
-    """Fit ``text`` into ``width``: one line at the largest size from ``size`` down to
-    ``min_size``; else wrapped into at most ``max_lines``; else cut at ``min_size``.
-    With ``height``: the largest size whose lines fill the box, never breaking a word for it,
-    and never more lines than the box holds."""
+    """Fit ``text`` into a box, the one way for every label: the largest size from ``size`` down
+    to ``min_size`` whose lines (at most ``max_lines``, evenly filled) fit it whole; else with
+    words broken; else cut at ``min_size``. ``height`` defaults to ``max_lines`` at ``size``."""
     text = " ".join(text.split())
     if not text:
         return Fitted((), size)
+    if height is None:
+        height = max_lines * size * LINE_HEIGHT
     sizes = _sizes(size, min_size)
-    if height is not None:
+    for break_words in (False, True):
         for s in sizes:
-            lines = wrap(text, width, s, bold)
-            whole = all(text_width(word, s, bold) <= width for word in text.split())
-            if whole and len(lines) <= max_lines and len(lines) * s * LINE_HEIGHT <= height + 1e-9:
-                return Fitted(tuple(balance(text, width, s, bold)), s)
-        max_lines = max(1, min(max_lines, int(height / (min_size * LINE_HEIGHT) + 1e-9)))
-    for s in sizes:
-        if text_width(text, s, bold) <= width:
-            return Fitted((text,), s)
-    if max_lines > 1:
-        for s in sizes:
-            lines = wrap(text, width, s, bold)
-            tall = height is not None and len(lines) * s * LINE_HEIGHT > height + 1e-9
-            if len(lines) <= max_lines and not tall:
+            if not break_words and any(text_width(w, s, bold) > width for w in _words(text)):
+                continue
+            lines = balance(text, width, s, bold)
+            if len(lines) <= max_lines and len(lines) * s * LINE_HEIGHT <= height + 1e-9:
                 return Fitted(tuple(lines), s)
+    max_lines = max(1, min(max_lines, int(height / (min_size * LINE_HEIGHT) + 1e-9)))
     lines = wrap(text, width, min_size, bold)
     kept = lines[:max_lines]
     rest = " ".join([kept[-1], *lines[max_lines:]])
