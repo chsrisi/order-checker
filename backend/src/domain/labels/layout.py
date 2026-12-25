@@ -126,7 +126,7 @@ def _hidden(el, fields: Mapping[str, str]) -> bool:
 def _text(el: TextElement, fields: Mapping[str, str], label: Label, y: float) -> float:
     """Draw ``el`` from ``y``; returns the bottom of its last line (``y`` when nothing shows)."""
     text = el.format.format_map({n: fields.get(n, "") for n in format_fields(el.format)})
-    fitted = fit(text, el.w, el.size, el.smallest, el.max_lines, el.bold)
+    fitted = fit(text, el.w, el.size, el.smallest, el.max_lines, el.bold, el.h)
     if not fitted.lines:
         return y
     if fitted.cut:

@@ -3635,6 +3635,8 @@ export interface components {
              * @default 0.5
              */
             gap: number;
+            /** H */
+            h?: number | null;
             /** Id */
             id: string;
             /**

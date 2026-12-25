@@ -102,6 +102,9 @@ class TextElement(_Element):
     kind: Literal["text"] = "text"
     w: Annotated[float, Field(gt=0, le=120)]
     size: SIZE
+    h: Annotated[float, Field(gt=0, le=150)] | None = None
+    """Fill a box of this height: the largest text from ``size`` down, on one line or several.
+    Without it the text stays on one line for as long as ``min_size`` allows."""
     min_size: SIZE | None = None
     max_lines: int = Field(1, ge=1, le=6)
     bold: bool = False
@@ -117,7 +120,7 @@ class TextElement(_Element):
         return min(self.min_size or self.size, self.size)
 
     def height(self) -> float:
-        return self.size * LINE_HEIGHT * self.max_lines
+        return self.h or self.size * LINE_HEIGHT * self.max_lines
 
 
 class QrElement(_Element):

@@ -468,14 +468,27 @@ def _loc(cluster: str):
     return {op.id: op for op in built.ops if isinstance(op, layout.TextOp)}
 
 
-def test_below_moves_the_code_up_under_a_one_line_name():
-    one = _loc("L2 Cluster 1")
-    two = _loc("Lantai 2 Rak Kardus Besar")
-    assert len(one["cluster"].lines) == 1 and len(two["cluster"].lines) == 2
-    assert one["location"].y < two["location"].y
-    # Right under the name's last line, never below the configured place.
-    assert one["location"].y == pytest.approx(one["cluster"].y + one["cluster"].h + 0.6)
-    assert two["location"].y <= config.load().layout("location_small").elements[1].y + 1e-9
+def test_the_code_leads_and_the_name_fills_the_rest():
+    """LABEL_PRINTING_DELTA D40: the code on top, one size on every label; the name below it as
+    large as the rest of the label allows."""
+    short, long = _loc("Teras"), _loc("Area Samping Tangga Lt. 4")
+    for ops in (short, long):
+        assert ops["location"].size == 6.5 and ops["location"].bold
+        assert ops["cluster"].y >= ops["location"].y + ops["location"].h
+        assert ops["cluster"].y + ops["cluster"].h <= 19
+    assert len(short["cluster"].lines) == 1 and short["cluster"].size == 6
+    # Two larger lines, not one line shrunk to fit.
+    assert len(long["cluster"].lines) == 2 and long["cluster"].size >= 4
+
+
+def test_every_name_on_the_map_fits_its_label():
+    clusters = json.loads(
+        (Path(__file__).parents[2] / "tools/warehouse-layout/cluster-locations.json").read_text()
+    )["clusters"]
+    for entry in clusters.values():
+        name = _loc(entry["label"])["cluster"]
+        assert all(len(x.text) > 1 for x in name.lines), "a lone floor number"
+        assert name.size >= 4 and " ".join(x.text for x in name.lines) == entry["label"]
 
 
 def test_a_location_without_a_name_shows_its_code_large():
@@ -489,21 +502,23 @@ def test_a_location_without_a_name_shows_its_code_large():
 def test_below_takes_a_hidden_elements_place():
     cfg = config.load()
     lay = cfg.layout("location_small")
+    code, name = lay.elements[:2]
     elements = [
-        e.model_copy(update={"requires": []}) for e in lay.elements if e.id != "location_alone"
+        code.model_copy(update={"enabled": False}),
+        name.model_copy(update={"below": code.id, "gap": 0.6}),
     ]
     lay = lay.model_copy(update={"elements": elements})
-    built = layout.build(lay, cfg.type("location"), {"location": "203", "cluster": ""})
+    built = layout.build(lay, cfg.type("location"), {"location": "203", "cluster": "L2"})
     ops = {op.id: op for op in built.ops if isinstance(op, layout.TextOp)}
-    assert "cluster" not in ops
-    assert ops["location"].y == pytest.approx(1.2 + 0.6)
+    assert "location" not in ops
+    assert ops["cluster"].y == pytest.approx(1.2 + 0.6)
 
 
 def test_below_must_name_an_earlier_text_element():
     templates, stocks = _raw()
     templates = copy.deepcopy(templates)
     lay = next(x for x in templates["layouts"] if x["id"] == "location_small")
-    lay["elements"][0]["below"] = "location"  # a later element
+    lay["elements"][0]["below"] = "cluster"  # a later element
     with pytest.raises(ValueError, match="below"):
         config.check(LabelTemplates.model_validate(templates), LabelStocks.model_validate(stocks))
 
@@ -535,6 +550,8 @@ def test_item_qty_follows_the_name():
     assert ops[0]["qty"].lines[0].text == "25 Pcs"
     assert len(ops[0]["desc"].lines) == 1 and len(ops[1]["desc"].lines) == 2
     assert ops[0]["qty"].y < ops[1]["qty"].y
+    gap = next(e.gap for e in lay.elements if e.id == "qty")
+    assert ops[0]["qty"].y == pytest.approx(ops[0]["desc"].y + ops[0]["desc"].h + gap)
     assert ops[0]["qty"].size > ops[0]["sku"].size and not ops[0]["sku"].bold
 
 

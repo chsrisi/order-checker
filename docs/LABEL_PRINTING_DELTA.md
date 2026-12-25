@@ -276,3 +276,17 @@ The maintainer's new floor plan, and printing set up now.
 ### Open questions
 
 None.
+
+---
+
+## Round 11 (2026-12-25)
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D40 | Location label (supersedes the order and sizes of D25, D29) | With the new short codes: **the code on top, medium** (larger than before); **the name uses the rest**, its size adjusted. | `location_small`: code 6.5 mm bold (was 4 mm), name below it up to 6 mm (never larger than the code) on 1–2 lines of even length. A text element may have a box height `h`: the largest text that fills it, rather than one line shrunk to fit. QR unchanged. |
+
+### Open questions
+
+The maintainer's look at the new layout ("try").

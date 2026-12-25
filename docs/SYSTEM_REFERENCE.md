@@ -1030,9 +1030,9 @@ millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
   (measured, delta D26), `big` = 100 x 150 mm) and `templates.json` (per label type the code payload, its
   presets and how a short last row is filled; layouts per type and stock: `text`, `qr`,
   `code128` and `rule` elements). Shipped layouts (delta D24, one stock per type): `item_small`
-  and `item_small_sku` (small), `carton_big` (big), `location_small` (small: the cluster
-  name large on up to 2 lines, the code smaller right under it, or the code large when the map
-  has no name; QR on the right). The item name leads, bold; the SKU is smaller; the note is
+  and `item_small_sku` (small), `carton_big` (big), `location_small` (small: the code
+  on top, 6.5 mm, and the cluster name filling the rest on up to 2 lines (delta D40), or the code
+  alone, large, when the map has no name; QR on the right). The item name leads, bold; the SKU is smaller; the note is
   bold (delta D28); on `item_small` the bare quantity (`25 Pcs`) follows the name, larger than the SKU (D30). Captions are Indonesian (D27). `labels/config.py` checks both together
   (`model.py`): elements inside the label, only the type's fields (`model.FIELDS`), plain
   `{field}` placeholders, `below` naming an earlier text element. An element is hidden when
@@ -1059,7 +1059,8 @@ millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
   dots that fits, else an error.
 - **Text fitting** (`fit.py`, Helvetica widths from `metrics.py`): one line at the largest size
   from `size` down to `min_size` (0.25 mm steps), else wrapped into `max_lines`, else cut at
-  `min_size` with "…" and a warning. Line pitch 1.15 x size.
+  `min_size` with "…" and a warning. An element with `h` fills a box instead: the largest size
+  whose lines fit it, on one line or several. Line pitch 1.15 x size.
 - **Renderers** draw what the layout step decided: `svg.py` (one SVG per row, true size, outline
   rectangles with `stroke="none"` and classes `oc-label-outline` / `oc-element-outline`),
   `pdf.py` (one page per row, Helvetica, vector shapes, standard library only), `zpl.py` (one

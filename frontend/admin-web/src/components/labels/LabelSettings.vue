@@ -22,7 +22,7 @@ const align = [
 
 type NumberKey = 'x' | 'y' | 'w' | 'h' | 'size' | 'min_size' | 'max_lines' | 'max_module' | 'gap'
 const numbers: Record<LabelElement['kind'], NumberKey[]> = {
-  text: ['x', 'y', 'w', 'size', 'min_size', 'max_lines'],
+  text: ['x', 'y', 'w', 'h', 'size', 'min_size', 'max_lines'],
   qr: ['x', 'y', 'size'],
   code128: ['x', 'y', 'w', 'h', 'max_module'],
   rule: ['x', 'y', 'w', 'h'],
