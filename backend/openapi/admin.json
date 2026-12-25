@@ -4806,6 +4806,18 @@
             "title": "Kind",
             "type": "string"
           },
+          "left_of": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Of"
+          },
           "max_lines": {
             "default": 1,
             "maximum": 6.0,
@@ -4839,6 +4851,18 @@
             "maximum": 100.0,
             "title": "Size",
             "type": "number"
+          },
+          "size_of": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Of"
           },
           "unless": {
             "items": {

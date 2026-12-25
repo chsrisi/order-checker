@@ -104,7 +104,8 @@ class TextElement(_Element):
     size: SIZE
     h: Annotated[float, Field(gt=0, le=150)] | None = None
     """Fill a box of this height: the largest text from ``size`` down, on one line or several.
-    Without it the text stays on one line for as long as ``min_size`` allows."""
+    Without it the text stays on one line for as long as ``min_size`` allows. With ``below``,
+    an element that moves up keeps its bottom edge (``y + h``), so its box grows."""
     min_size: SIZE | None = None
     max_lines: int = Field(1, ge=1, le=6)
     bold: bool = False
@@ -114,6 +115,10 @@ class TextElement(_Element):
     """Move up to ``gap`` mm under this earlier text element when it takes fewer lines (or is
     hidden); ``y`` is the lowest place, used when it takes all of its lines."""
     gap: Annotated[float, Field(ge=0, le=20)] = 0.5
+    size_of: str | None = Field(None, pattern=_ID)
+    """At most the size this earlier text element was printed at (``size`` when it is hidden)."""
+    left_of: str | None = Field(None, pattern=_ID)
+    """End 1 mm before the text of this earlier text element, however long that is."""
 
     @property
     def smallest(self) -> float:
@@ -166,12 +171,14 @@ class LabelLayout(_Strict):
         for el in self.elements:
             if el.id in ids:
                 raise ValueError(f"layout {self.id}: element id {el.id} twice")
-            if isinstance(el, TextElement) and el.below is not None:
-                ref = next((e for e in self.elements if e.id == el.below), None)
-                if not isinstance(ref, TextElement) or el.below not in ids:
-                    raise ValueError(
-                        f"layout {self.id}, {el.id}: below names no earlier text element"
-                    )
+            if isinstance(el, TextElement):
+                for key in ("below", "size_of", "left_of"):
+                    name = getattr(el, key)
+                    ref = next((e for e in self.elements if e.id == name), None)
+                    if name is not None and (not isinstance(ref, TextElement) or name not in ids):
+                        raise ValueError(
+                            f"layout {self.id}, {el.id}: {key} names no earlier text element"
+                        )
             ids.add(el.id)
             names = [*el.requires, *el.unless]
             if isinstance(el, TextElement):

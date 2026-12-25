@@ -3657,6 +3657,8 @@ export interface components {
              * @enum {string}
              */
             kind: "text";
+            /** Left Of */
+            left_of?: string | null;
             /**
              * Max Lines
              * @default 1
@@ -3668,6 +3670,8 @@ export interface components {
             requires?: string[];
             /** Size */
             size: number;
+            /** Size Of */
+            size_of?: string | null;
             /** Unless */
             unless?: string[];
             /** W */

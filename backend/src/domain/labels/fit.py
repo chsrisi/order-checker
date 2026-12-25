@@ -92,7 +92,8 @@ def fit(
 ) -> Fitted:
     """Fit ``text`` into ``width``: one line at the largest size from ``size`` down to
     ``min_size``; else wrapped into at most ``max_lines``; else cut at ``min_size``.
-    With ``height``: the largest size whose lines fill the box, never breaking a word for it."""
+    With ``height``: the largest size whose lines fill the box, never breaking a word for it,
+    and never more lines than the box holds."""
     text = " ".join(text.split())
     if not text:
         return Fitted((), size)
@@ -103,13 +104,15 @@ def fit(
             whole = all(text_width(word, s, bold) <= width for word in text.split())
             if whole and len(lines) <= max_lines and len(lines) * s * LINE_HEIGHT <= height + 1e-9:
                 return Fitted(tuple(balance(text, width, s, bold)), s)
+        max_lines = max(1, min(max_lines, int(height / (min_size * LINE_HEIGHT) + 1e-9)))
     for s in sizes:
         if text_width(text, s, bold) <= width:
             return Fitted((text,), s)
     if max_lines > 1:
         for s in sizes:
             lines = wrap(text, width, s, bold)
-            if len(lines) <= max_lines:
+            tall = height is not None and len(lines) * s * LINE_HEIGHT > height + 1e-9
+            if len(lines) <= max_lines and not tall:
                 return Fitted(tuple(lines), s)
     lines = wrap(text, width, min_size, bold)
     kept = lines[:max_lines]

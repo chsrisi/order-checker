@@ -313,3 +313,17 @@ each BOM root. A label note is typed per print, as on the Access form.
 | # | Question | Status | Working default | Needed |
 |---|---|---|---|---|
 | Q25 | How large should the SKU text be on the item label, with the 13.5 mm QR kept? | ❓ | 3 mm, as accepted (D30) | Before T22.7 closes |
+
+---
+
+## Round 13 (2026-12-25)
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D42 | `item_small` texts (Q25; supersedes the SKU size of D30 and the quantity size of D30–D31) | **SKU in the same place, larger and bold. The name wraps as on the location label, at most 2 lines. The quantity is the same size as the name. The note takes the rest of the space** and stays recognizable under a two-line name and the quantity. | SKU 3.3 mm bold (the QR keeps its 13.5 mm). Name with a box height `h` (D40): two larger even lines rather than one shrunk line, up to 4 mm. New text settings: `size_of` (quantity: the size the name was printed at; still not bold) and `left_of` (the note ends 1 mm before the SKU, however long that is). The note follows the quantity down to the label's edge: up to 4 mm on 1–2 lines, 3 mm under three 4 mm lines, at least 2.4 mm, then cut with a warning. `item_small_sku` and the carton label are unchanged. |
+
+### Open questions
+
+None new. Q25 is ✅ decided (D42).

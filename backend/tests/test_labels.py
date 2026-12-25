@@ -16,7 +16,7 @@ from pydantic import ValidationError
 from src.domain.labels import code128, config, data, layout, pdf, svg, zpl
 from src.domain.labels.fit import ELLIPSIS, fit, wrap
 from src.domain.labels.metrics import text_width
-from src.domain.labels.model import LabelStocks, LabelTemplates
+from src.domain.labels.model import LabelLayout, LabelStocks, LabelTemplates
 
 GOLDEN = Path(__file__).parent / "labels_golden"
 
@@ -552,7 +552,54 @@ def test_item_qty_follows_the_name():
     assert ops[0]["qty"].y < ops[1]["qty"].y
     gap = next(e.gap for e in lay.elements if e.id == "qty")
     assert ops[0]["qty"].y == pytest.approx(ops[0]["desc"].y + ops[0]["desc"].h + gap)
-    assert ops[0]["qty"].size > ops[0]["sku"].size and not ops[0]["sku"].bold
+    # D42: the quantity is printed at the name's size, the SKU bold under the QR.
+    assert ops[0]["qty"].size == ops[0]["desc"].size == 4
+    assert ops[1]["qty"].size == ops[1]["desc"].size < 4
+    assert ops[0]["sku"].size == 3.3 and ops[0]["sku"].bold
+
+
+def _item_texts(**fields):
+    cfg = config.load()
+    values = {"sku": "A01_009", "qty": "50", "uom": "Pcs", **fields}
+    label = layout.build(cfg.layout("item_small"), cfg.type("item"), values)
+    return label, {op.id: op for op in label.ops if isinstance(op, layout.TextOp)}
+
+
+def test_item_name_wraps_like_the_location_name():
+    """D42: two larger, even lines rather than one line shrunk to fit; never a third."""
+    _, ops = _item_texts(desc="Paper cup 8 oz polos putih")
+    assert ops["desc"].size == 4 and len(ops["desc"].lines) == 2
+    label, ops = _item_texts(desc="Cetakan cupcake motif bunga warna-warni ukuran besar isi campur")
+    assert len(ops["desc"].lines) == 2 and label.warnings
+
+
+@pytest.mark.parametrize("sku", ["A01_009", "GUDANG_A01_009"])
+@pytest.mark.parametrize("desc", ["CH41", "Paper cup 8 oz polos putih"])
+@pytest.mark.parametrize("note", ["+tutup", "+tutup hitam", "+tutup hitam, sedotan, stiker, pita"])
+def test_item_note_takes_the_rest(sku, desc, note):
+    """D42: under the quantity, down to the label's edge, clear of the SKU however long."""
+    _, ops = _item_texts(sku=sku, desc=desc, note=note)
+    assert ops["note"].y >= ops["qty"].y + ops["qty"].h
+    assert ops["note"].y + ops["note"].h <= 19.4 + 1e-6
+    right = max(x.x + text_width(x.text, ops["note"].size, True) for x in ops["note"].lines)
+    assert right <= ops["sku"].lines[0].x - layout.BESIDE_GAP + 1e-6
+    if note == "+tutup":  # recognizable under a two-line name and the quantity
+        assert ops["note"].size >= 3
+
+
+def test_fit_never_wraps_past_the_box_height():
+    text = "+tutup hitam, sedotan terpisah, stiker dua lembar"
+    f = fit(text, 32, 4, 2.4, 2, True, 3.6)
+    assert len(f.lines) == 1 and f.cut
+
+
+@pytest.mark.parametrize("key", ["size_of", "left_of"])
+def test_references_must_name_an_earlier_text_element(key):
+    cfg = config.load()
+    lay = cfg.layout("item_small").model_dump()
+    lay["elements"][0][key] = "sku"  # a later element
+    with pytest.raises(ValueError, match=key):
+        LabelLayout.model_validate(lay).check(cfg.stock("small"))
 
 
 def test_a_long_unnamed_location_code_wraps_instead_of_being_cut():
