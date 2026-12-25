@@ -83,7 +83,7 @@ sections are the record of what was run.
 ### v2.2.0: the new warehouse layout and codes, printing on (one migration, no relogin) (draft)
 
 Backend 2.2.0, console 0.6.0; no app release (the scanners fetch the new map by themselves,
-within about 10 minutes). LABEL_PRINTING_DELTA round 10. Deploy it **with the warehouse clean-up**:
+within about 10 minutes). LABEL_PRINTING_DELTA rounds 10–14. Deploy it **with the warehouse clean-up**:
 stock still stored under an old code (`203`) keeps working, but shows without a name and as not on
 the map until it is moved to a new one.
 
