@@ -28,20 +28,19 @@ Contents: [1. Release](#1-release-next) · [2. Open tracker rows](#2-open-tracke
 
 ## 1. Release (next)
 
-**Next release: v2.1.0** (release branch `release/v2.1.0`, 2026-12-22; not scheduled). Carries
-everything on `dev` since 2.0.0: steps 22 (labels; `LABEL_PRINT` stays off), 23 (camera scanning
-setting; app 3.2.0 / build 15 published after the window) and 24 (unified login, off until
-set up), the History of orders that left and the code-rules refactor (#87), T21.5 (the old v3
-"shopee" routes removed: the one deliberate shrink of contract v2; every scanner ran 3.0.0 or
-later on 2026-12-19), T18.11 (#98), the stock search (#94), the 13.5 mm item QR (#101), the
-database bootstrap (#95), dependency updates, and the docs of the shipping-label spec with the
-LAN correction of the printer setup. Backend 2.1.0, console 0.5.0. Runbook: DEPLOY_RUNBOOK §4
-"v2.1.0". Migrations `d5e8a1c3f7b2`, `e7b3c9d1a5f8`; rollback `c4a7e2f9d1b6`.
+**Next release: v2.2.0** (release branch `release/v2.2.0`, 2026-12-25; not scheduled, to deploy with
+the warehouse clean-up). Carries everything on `dev` since 2.1.0: the console's nginx looking the
+backend up per request and the location label's 13.5 mm QR (#108), and the new warehouse layout and
+codes, the A4 map on the Epson, the redrawn labels and the saved label note (#110, T22.8).
+`LABEL_PRINT=cups` is switched on with it once the printers are set up (T22.7, LABEL_PRINTING_DELTA
+D39). Backend 2.2.0, console 0.6.0, no app release. Runbook: DEPLOY_RUNBOOK §4 "v2.2.0". Migration
+`f1c6d8b2a4e7`; rollback `e7b3c9d1a5f8`.
 
 **Waits for the release after it:** the shipping labels from the marketplace, order views by
-status and item images (SHIPPING_LABELS_SPEC and delta; §5). `LABEL_PRINT=cups` no longer waits
-for them: it comes with v2.2.0 (T22.7, LABEL_PRINTING_DELTA D39). Not in this release: the Android dependency PR #93 (the app
-releases on its own).
+status and item images (SHIPPING_LABELS_SPEC and delta; §5; draft PR #109). Not in this release: the
+Android dependency PR #93 (the app releases on its own).
+
+**v2.1.0 is deployed** (2026-12-22).
 
 **v2.0.0 is deployed** and scanner app 3.1.0 is published (reported 2026-12-19). Step 21 (the v1
 clean-up) is closed (archive/V1_CLEANUP_DELTA round 3).
