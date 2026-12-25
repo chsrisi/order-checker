@@ -101,7 +101,8 @@ Open tasks only, oldest step first. Full notes of earlier work: the 2026-12-12 a
 | T22.2 | built, acceptance open | `services/label_print.py` (`LABEL_PRINT` off / dry_run / cups, `lp` and `lpstat` on the host's CUPS, job id, `labels.print` log line), `cups-client` in the image, compose `extra_hosts`, `.env.example`; OPERATIONS "Label printers", DEPLOY_RUNBOOK draft, TESTING. | The maintainer's read of the setup notes; the host setup itself with T22.7. Setup notes corrected 2026-12-21: the queues stay shared on the LAN (LABEL_PRINTING_DELTA D33). |
 | T22.3 | built, acceptance open | `routers/admin_labels.py` + `services/label_service.py` (config, locations, preview, render, print, queues), `Perm.LABELS_PRINT` for admin and dev, `queries.label_items` / `stock_locations`; route roles, OpenAPI, API.md, SYSTEM_REFERENCE §5 and §7.12. | Used by T22.5. |
 | T22.4 | built, acceptance open | Migration `d5e8a1c3f7b2` (`console_fields`), `services/item_edit_service.py`, `GET`/`PATCH /admin/items/{sku}`, `DELETE …/console-fields/{field}` (`warehouse.import`), the import keeps owned fields and reports `console_owned_kept`; audited; PostgreSQL tests, migration gate. | Used by T22.6. |
-| T22.7 | todo | — | Printer and floor acceptance on device day 3 (item stock measured, D26); close-out. `LABEL_PRINT=cups` waits for the marketplace label check (D34, SHIPPING_LABELS_SPEC §4). |
+| T22.7 | todo | — | Printer and floor acceptance on device day 3 (item stock measured, D26); close-out. **No longer waits** for the marketplace label check (D39, 2026-12-25): the host setup is next, the Epson included (D36). |
+| T22.8 | built, acceptance open | The new floor plan and codes (D35), the A4 map on the Epson (D36: `GET /admin/labels/map`, `POST /admin/labels/map/print`, the card on Labels → Location), map locations without stock in the location list (D38); backend 2.2.0, console 0.6.0 (2026-12-25). Plan, names and A4 page accepted. | The maintainer's look at the console; the deploy with the warehouse clean-up (DEPLOY_RUNBOOK v2.2.0); the map printed on the Epson (with T22.7). |
 | T23.1 | built, acceptance open | `scan_input` accepts `camera` (backend 2.1.0); console radio *Camera* with a 3.2.0 note, a scan-input tag on the Devices table and cards (console 0.5.0) (2026-12-19). Console checked at 1440 and 390 px on a local seeded backend (2026-12-20): the *Kamera* option and its 3.2.0 note in the device settings dialog, the scan-input tag on the table and the cards. | The maintainer's acceptance; ships with the next server release (P-329). |
 | T23.2 | built, acceptance open | CameraX 1.7.0 + zxing-cpp 3.2.2 (QR, Code 128), ARM ABIs (+x86_64 debug/rehearsal), `ScanInputKind.CAMERA`, `ScanEnding.CAMERA`, `chooseAimed`, `CameraRepeatRule`, `CAMERA` permission; app 3.2.0 / 15; instrumented `DecoderImagesTest` on synthetic labels; release APK 3.89 → 5.45 MB (2026-12-19). | The maintainer's look at the report. Real label photos: done (CAMERA_SCAN_DELTA round 5, 2026-12-21). They were checked locally and are not committed. |
 | T23.3 | built, acceptance open | `CameraStrip` / `CameraSheet` over a swappable `CameraHost` (CameraX surface, permission); `ScanField` takes `input` (`LocalScanInput`) and `camera: CameraPresentation`, camera reads go through its gate as `ScanEnding.CAMERA`; 20 s idle pause, keyboard fold, stops under a tray, a dialog or when not resumed; flash, haptic, beep (`camera_beep`); permission ask and denied state; 12 Robolectric tests (2026-12-19). Release APK 6.29 MB. On `oc_phone`: permission ask, live strip, 20 s pause, fold with the keyboard and back after Back checked (2026-12-19). | Reading codes on the phone: the AVD's virtual camera repeats one frame timestamp, so CameraX analyses only its first frame (TESTING.md). The sheet seen on `oc_phone` (Picking, Finder) with T23.4 (2026-12-20). The phone install for reading: 2026-12-20, on the maintainer's check. |
@@ -520,6 +521,18 @@ Planning defaults:
   (import report).
 - Accept: definition of done.
 
+**T22.8 The new layout and the printed map**
+- Goal: the app and the console use the new floor plan and codes; the A4 map prints from the
+  Labels page.
+- Refs: delta round 10 (D35–D39).
+- Change: `tools/warehouse-layout/` (one source, `layout_source.py`; `layout_to_json.py`,
+  `denah_cetak.py`), the map routes and `label_print.send_map`, the map's locations in
+  `/admin/labels/locations`, `WarehouseMapCard.vue`. No contract or app change.
+- Tests: the generated files match the plan, codes and unique names, the map routes in each
+  `LABEL_PRINT` mode, the card.
+- Docs: API, SYSTEM_REFERENCE §7.12, OPERATIONS, DEPLOY_RUNBOOK, the tools README.
+- Accept: the map on the scanners and the console after the deploy; both A4 pages from the Epson.
+
 **T22.7 Printer and floor acceptance; close-out**
 - Goal: real labels on both Zebras, scanned on the floor; the step closed.
 - Refs: delta Q1, D5, D15; starter spec §10.
@@ -531,8 +544,8 @@ Planning defaults:
   MT67, SKU readable at arm's length; carton QR and Code 128 scan from about 1 m; location labels
   for one location and for a list; long names fit the same in preview and print.
 
-Dependencies: T22.1 → T22.2, T22.1 → T22.3 → T22.5; T22.4 → T22.6 (after T22.5); T22.7 last
-(on device day 3).
+Dependencies: T22.1 → T22.2, T22.1 → T22.3 → T22.5; T22.4 → T22.6 (after T22.5); T22.8 before T22.7; T22.7
+last.
 
 ### Step 18: Tokopedia and TikTok Shop orders (open part)
 

@@ -131,6 +131,12 @@
     "admin": true,
     "dev": true
   },
+  "GET /admin/labels/map": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
   "GET /admin/labels/queues": {
     "login": true,
     "client": false,
@@ -366,6 +372,12 @@
     "dev": true
   },
   "POST /admin/imports/{import_id}/apply": {
+    "login": true,
+    "client": false,
+    "admin": true,
+    "dev": true
+  },
+  "POST /admin/labels/map/print": {
     "login": true,
     "client": false,
     "admin": true,

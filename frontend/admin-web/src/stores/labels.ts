@@ -19,6 +19,8 @@ import {
 export type LabelLocation = Schemas['LabelLocation']
 export type LabelQueue = Schemas['LabelQueue']
 export type PrintResult = Schemas['LabelPrintResponse']
+export type MapPrintResult = Schemas['MapPrintResponse']
+export type MapWall = Schemas['MapPrintRequest']['wall']
 
 /**
  * Warehouse → Labels (IMPLEMENTATION_PLAN T22.5): the job being built, its preview, and the
@@ -172,6 +174,18 @@ export const useLabels = defineStore('labels', () => {
     }
   }
 
+  /** The A4 warehouse map (D36): the Epson prints it, whatever the job on this page is. */
+  async function printMap(wall: MapWall, copies: number): Promise<MapPrintResult> {
+    const result = await api().post<MapPrintResult>('/admin/labels/map/print', { wall, copies })
+    if (config.value?.printing === 'cups') void loadQueues()
+    return result
+  }
+
+  async function downloadMap(): Promise<{ blob: Blob; name: string }> {
+    const response = await api().send('GET', '/admin/labels/map')
+    return { blob: await response.blob(), name: 'denah-gudang-a4.pdf' }
+  }
+
   return {
     config,
     locations,
@@ -204,5 +218,7 @@ export const useLabels = defineStore('labels', () => {
     refreshPreview,
     download,
     print,
+    printMap,
+    downloadMap,
   }
 })

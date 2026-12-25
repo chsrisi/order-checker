@@ -256,3 +256,23 @@ None.
 ### Open questions
 
 None new here; the shipping-label questions are in SHIPPING_LABELS_SPEC §6.
+
+---
+
+## Round 10 (2026-12-25)
+
+The maintainer's new floor plan, and printing set up now.
+
+### Decisions
+
+| # | About | Decision | Consequence |
+|---|---|---|---|
+| D35 | The new layout | The maintainer's new plan (one sheet, terrace and floors 1–4) replaces the old `Layout.xlsx`. **New location codes**, floor digit + letter (`2G`), accepted with their Indonesian names and the A4 page; the old codes (`101`, `203`…) end, the warehouse is cleaned up and starts new. | 33 clusters. E, I, L and O are never used (`3E01` becomes a number in Excel; I and O read as 1 and 0; `3L` as "L3"). Codes, names and the outline live in `tools/warehouse-layout/` (`Layout.xlsx`, `AREAS` in `layout_source.py`); the app's files and the printed map are made from them. The left side of the plan is the front of the building. |
+| D36 | The Epson (amends D8) | **The Epson L120 prints the A4 warehouse map**, from the Labels page. **Labels stay on the Zebras.** | Queue `epson` (driver queue, PDF, A4, true size), `GET /admin/labels/map`, `POST /admin/labels/map/print`; two pages: left wall as drawn, right wall with each floor turned 180° and the text upright. The file is `denah-gudang-a4.pdf` in the warehouse volume. |
+| D37 | Must names be unique? | Asked whether only the codes have to be. **It was decided: both** (V2_STOCK_DELTA round 9, MQ11c): a typed name stands for its code, in the app and the console. Kept. | A name used on several floors gets its floor in the app and on location labels (*Area Lift Lt. 2*); the printed map shows it without, since the floor is beside it. Relaxing it would need a new app version first: 3.2.0 and older send the first match. |
+| D38 | Location labels for empty places (extends D13) | The list also offers the map's locations that hold no stock. | Labels for the new layout can be printed and stuck on before the stock moves in. |
+| D39 | `LABEL_PRINT=cups` (supersedes D34) | **Printing is set up now**; the marketplace shipping labels are pushed back and no longer hold it up. | T22.7 is next, with the Epson. SHIPPING_LABELS_SPEC §4 (sandbox check) keeps its place for later. |
+
+### Open questions
+
+None.

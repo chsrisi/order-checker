@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from src import config as config_module
 from src.domain.labels import config
 from src.models import User
 from src.services import auth_service, label_print, label_service
@@ -52,8 +53,10 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(
         label_service.layout_service,
         "label_lookup",
-        lambda: lambda loc: {"203": "L2 Cluster 1"}.get(loc),
+        lambda: lambda loc: {"203": "L2 Cluster 1", "2G": "Area Lift Lt. 2"}.get(loc),
     )
+    monkeypatch.setattr(label_service.layout_service, "map_locations", lambda: ["203", "2G"])
+    monkeypatch.setattr(config_module, "WAREHOUSE_DATA_DIR", str(tmp_path / "warehouse"))
 
     def login(scope="admin"):
         app.dependency_overrides[auth_service.get_current_user] = lambda: User(
@@ -92,6 +95,8 @@ def test_locations_with_cluster_labels(env):
     assert env.login().get("/admin/labels/locations").json() == [
         {"location": "101", "cluster": None, "skus": 1},
         {"location": "203", "cluster": "L2 Cluster 1", "skus": 4},
+        # On the map, no stock yet: its label can be printed before the stock moves in (D38).
+        {"location": "2G", "cluster": "Area Lift Lt. 2", "skus": 0},
     ]
 
 
@@ -243,7 +248,7 @@ def test_print_refuses_a_job_with_errors(env):
 
 def test_queues(env):
     body = env.login().get("/admin/labels/queues").json()
-    assert {q["queue"] for q in body} >= {"labels_small", "labels_big"}
+    assert {q["queue"] for q in body} >= {"labels_small", "labels_big", "epson"}
     assert all(q["state"] == "unknown" for q in body)
 
 
@@ -270,3 +275,53 @@ def test_printed_date_months_are_indonesian():
 
     assert label_service.printed_date(dt.date(2026, 8, 3)) == "3 Agu 2026"
     assert label_service.printed_date(dt.date(2026, 5, 31)) == "31 Mei 2026"
+
+
+def _install_map(env):
+    (env.dir / "warehouse").mkdir()
+    (env.dir / "warehouse" / "denah-gudang-a4.pdf").write_bytes(b"%PDF-1.7 map")
+
+
+def test_the_map_downloads_when_installed(env):
+    r = env.login().get("/admin/labels/map")
+    assert r.status_code == 404 and r.json()["code"] == "map_missing"
+    _install_map(env)
+    r = env.login().get("/admin/labels/map")
+    assert r.status_code == 200 and r.content == b"%PDF-1.7 map"
+    assert r.headers["content-type"] == "application/pdf"
+    assert env.login("client").get("/admin/labels/map").status_code == 403
+
+
+def test_the_map_prints_on_the_epson_only(env, monkeypatch):
+    """D36: the A4 map goes to the Epson's driver queue as a PDF, never raw."""
+    _install_map(env)
+    client = env.login()
+    r = client.post("/admin/labels/map/print", json={"wall": "both"})
+    assert r.status_code == 409 and r.json()["code"] == "printing_off"
+
+    env.settings["LABEL_PRINT"] = "dry_run"
+    r = client.post("/admin/labels/map/print", json={"wall": "both", "copies": 2})
+    assert r.status_code == 200 and r.json()["pages"] == 4
+    assert [p.read_bytes() for p in env.dir.glob("*-epson.pdf")] == [b"%PDF-1.7 map"]
+
+    env.settings["LABEL_PRINT"] = "cups"
+    sent = []
+
+    async def fake_run(args, stdin=None):
+        sent.append((args, stdin))
+        return 0, "request id is epson-3 (1 file(s))", ""
+
+    monkeypatch.setattr(label_print, "_run", fake_run)
+    r = client.post("/admin/labels/map/print", json={"wall": "right"})
+    assert r.json() == {"mode": "cups", "job_id": "epson-3", "pages": 1}
+    args, body = sent[0]
+    assert args[args.index("-d") + 1] == "epson" and body == b"%PDF-1.7 map"
+    assert {"media=A4", "print-scaling=none", "page-ranges=2"} <= set(args) and "raw" not in args
+
+    async def refused(args, stdin=None):
+        return 1, "", "lp: The printer or class does not exist.\n"
+
+    monkeypatch.setattr(label_print, "_run", refused)
+    r = client.post("/admin/labels/map/print", json={"wall": "left"})
+    assert r.status_code == 502 and r.json()["code"] == "print_failed"
+    assert client.post("/admin/labels/map/print", json={"wall": "top"}).status_code == 422

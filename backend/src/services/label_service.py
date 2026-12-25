@@ -7,6 +7,7 @@ a renderer (:mod:`labels`) or the printer (:mod:`services.label_print`).
 
 from __future__ import annotations
 
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from datetime import date
 
@@ -16,6 +17,7 @@ from ..domain.labels import config as label_config
 from ..domain.labels import data as label_data
 from ..domain.labels import layout as label_layout
 from ..domain.labels import pdf, svg, zpl
+from ..domain.layout_data import norm
 from ..domain.labels.model import FIELDS, LabelType, LabelLayout, LabelStock
 from ..models import LabelJob, LabelResult
 from . import label_print, layout_service, queries
@@ -195,8 +197,8 @@ def render(job: LabelJob, fmt: str) -> tuple[bytes, str, str]:
 async def print_job(built: BuiltJob, copies: int, actor: str) -> label_print.PrintResult:
     _require_ok(built)
     body = zpl.render(built.rows, built.print_stock, copies)
-    try:
-        return await label_print.send(
+    return await _printed(
+        label_print.send(
             body,
             built.print_stock,
             actor=actor,
@@ -205,6 +207,13 @@ async def print_job(built: BuiltJob, copies: int, actor: str) -> label_print.Pri
             subjects=built.subjects,
             labels=len(built.labels) * copies,
         )
+    )
+
+
+async def _printed(job: Awaitable[label_print.PrintResult]) -> label_print.PrintResult:
+    """The job's result, with the print errors as coded answers."""
+    try:
+        return await job
     except label_print.PrintingOff as exc:
         raise DomainException(status_code=409, detail=str(exc), code="printing_off") from exc
     except label_print.PrintFailed as exc:
@@ -214,11 +223,37 @@ async def print_job(built: BuiltJob, copies: int, actor: str) -> label_print.Pri
 
 
 def locations() -> list[dict]:
+    """The stored locations (D13), and the map's that hold nothing yet, so a new layout's labels
+    can be printed before the stock moves in (LABEL_PRINTING_DELTA D38)."""
     label_of = layout_service.label_lookup()
+    found = dict(queries.stock_locations())
+    known = {norm(loc) for loc in found}
+    found |= {loc: 0 for loc in layout_service.map_locations() if norm(loc) not in known}
     return [
         {"location": loc, "cluster": label_of(loc), "skus": count}
-        for loc, count in queries.stock_locations()
+        for loc, count in sorted(found.items())
     ]
+
+
+# What each choice prints of the two-page map (page 1 left wall, page 2 right wall).
+MAP_PAGES = {"left": "1", "right": "2", "both": "1-2"}
+
+
+def map_pdf() -> bytes:
+    try:
+        return layout_service.map_pdf()
+    except layout_service.LayoutMissing as exc:
+        raise DomainException(404, "No printable warehouse map installed", "map_missing") from exc
+
+
+async def print_map(wall: str, copies: int, actor: str) -> dict:
+    pages = MAP_PAGES[wall]
+    result = await _printed(label_print.send_map(map_pdf(), pages, copies=copies, actor=actor))
+    return {
+        "mode": result.mode,
+        "job_id": result.job_id,
+        "pages": (2 if wall == "both" else 1) * copies,
+    }
 
 
 def config_view() -> dict:
@@ -234,9 +269,10 @@ def config_view() -> dict:
 
 async def queues() -> list[dict]:
     out = []
-    for stock in label_config.current().stocks.values():
-        state = await label_print.queue_state(stock)
+    printers = [(stock.id, stock.queue) for stock in label_config.current().stocks.values()]
+    for name, queue in [*printers, ("map", label_print.MAP_QUEUE)]:
+        state = await label_print.queue_state(queue)
         out.append(
-            {"stock": stock.id, "queue": state.queue, "state": state.state, "detail": state.detail}
+            {"stock": name, "queue": state.queue, "state": state.state, "detail": state.detail}
         )
     return out

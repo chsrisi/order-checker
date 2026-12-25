@@ -1,95 +1,203 @@
 {
   "version": 1,
   "clusters": {
-    "L1-rak": {
+    "L1-1a": {
       "locations": [
-        "101"
+        "1A"
       ],
-      "label": "L1 Cluster 1"
+      "label": "Teras"
     },
-    "L2-201": {
+    "L1-1b": {
       "locations": [
-        "201"
+        "1B"
       ],
-      "label": "L2 Cluster 8"
+      "label": "Area Kiri Depan Lt. 1"
     },
-    "L2-202": {
+    "L1-1c": {
       "locations": [
-        "202"
+        "1C"
       ],
-      "label": "L2 Cluster 6"
+      "label": "Area Kiri Tengah Lt. 1"
     },
-    "L2-203": {
+    "L1-1d": {
       "locations": [
-        "203"
+        "1D"
       ],
-      "label": "L2 Cluster 1"
+      "label": "Area Lift Lt. 1"
     },
-    "L2-204": {
+    "L1-1f": {
       "locations": [
-        "204"
+        "1F"
       ],
-      "label": "L2 Cluster 2"
+      "label": "Area Samping Admin"
     },
-    "L2-206": {
+    "L1-1g": {
       "locations": [
-        "206"
+        "1G"
       ],
-      "label": "L2 Cluster 7"
+      "label": "Area Tengah Lt. 1"
     },
-    "L2-208": {
+    "L1-1h": {
       "locations": [
-        "208"
+        "1H"
       ],
-      "label": "L2 Cluster 3"
+      "label": "Rak Bawah Tangga"
     },
-    "L2-209": {
+    "L2-2a": {
       "locations": [
-        "209"
+        "2A"
       ],
-      "label": "L2 Cluster 4"
+      "label": "Rak Kantor 1"
     },
-    "L2-210": {
+    "L2-2b": {
       "locations": [
-        "210"
+        "2B"
       ],
-      "label": "L2 Cluster 5"
+      "label": "Rak Kantor 2"
     },
-    "L3-301": {
+    "L2-2c": {
       "locations": [
-        "301"
+        "2C"
       ],
-      "label": "L3 Cluster 6"
+      "label": "Rak Tengah"
     },
-    "L3-303": {
+    "L2-2d": {
       "locations": [
-        "303"
+        "2D"
       ],
-      "label": "L3 Cluster 5"
+      "label": "Area Tengah Lt. 2"
     },
-    "L3-304": {
+    "L2-2f": {
       "locations": [
-        "304"
+        "2F"
       ],
-      "label": "L3 Cluster 4"
+      "label": "Area Kiri"
     },
-    "L3-305": {
+    "L2-2g": {
       "locations": [
-        "305"
+        "2G"
       ],
-      "label": "L3 Cluster 1"
+      "label": "Area Lift Lt. 2"
     },
-    "L3-306": {
+    "L2-2h": {
       "locations": [
-        "306"
+        "2H"
       ],
-      "label": "L3 Cluster 2"
+      "label": "Area Kanan Lt. 2"
     },
-    "L3-307": {
+    "L2-2j": {
       "locations": [
-        "307"
+        "2J"
       ],
-      "label": "L3 Cluster 3"
+      "label": "Rak Samping Tangga Lt. 2"
+    },
+    "L2-2k": {
+      "locations": [
+        "2K"
+      ],
+      "label": "Area Belakang Lt. 2"
+    },
+    "L3-3a": {
+      "locations": [
+        "3A"
+      ],
+      "label": "Rak Depan"
+    },
+    "L3-3b": {
+      "locations": [
+        "3B"
+      ],
+      "label": "Area Kiri Depan Lt. 3"
+    },
+    "L3-3c": {
+      "locations": [
+        "3C"
+      ],
+      "label": "Area Kiri Tengah Lt. 3"
+    },
+    "L3-3d": {
+      "locations": [
+        "3D"
+      ],
+      "label": "Area Lift Lt. 3"
+    },
+    "L3-3f": {
+      "locations": [
+        "3F"
+      ],
+      "label": "Rak Tengah 1"
+    },
+    "L3-3g": {
+      "locations": [
+        "3G"
+      ],
+      "label": "Rak Tengah 2"
+    },
+    "L3-3h": {
+      "locations": [
+        "3H"
+      ],
+      "label": "Area Tengah Lt. 3"
+    },
+    "L3-3j": {
+      "locations": [
+        "3J"
+      ],
+      "label": "Area Kanan Lt. 3"
+    },
+    "L3-3k": {
+      "locations": [
+        "3K"
+      ],
+      "label": "Rak Samping Tangga Lt. 3"
+    },
+    "L3-3m": {
+      "locations": [
+        "3M"
+      ],
+      "label": "Area Belakang Lt. 3"
+    },
+    "L4-4a": {
+      "locations": [
+        "4A"
+      ],
+      "label": "Area Kiri Depan Lt. 4"
+    },
+    "L4-4b": {
+      "locations": [
+        "4B"
+      ],
+      "label": "Area Kiri Tengah Lt. 4"
+    },
+    "L4-4c": {
+      "locations": [
+        "4C"
+      ],
+      "label": "Area Lift Lt. 4"
+    },
+    "L4-4d": {
+      "locations": [
+        "4D"
+      ],
+      "label": "Area Tengah Lt. 4"
+    },
+    "L4-4f": {
+      "locations": [
+        "4F"
+      ],
+      "label": "Area Kanan Lt. 4"
+    },
+    "L4-4g": {
+      "locations": [
+        "4G"
+      ],
+      "label": "Area Samping Tangga"
+    },
+    "L4-4h": {
+      "locations": [
+        "4H"
+      ],
+      "label": "Area Belakang Lt. 4"
     }
   }
 }

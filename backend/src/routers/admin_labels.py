@@ -15,6 +15,8 @@ from ..models import (
     LabelPrintResponse,
     LabelQueue,
     LabelRenderRequest,
+    MapPrintRequest,
+    MapPrintResponse,
     User,
 )
 from ..permissions import Perm
@@ -41,9 +43,10 @@ def label_config(current_user: User = Depends(_print)):
 @labels_router.get(
     "/locations",
     response_model=List[LabelLocation],
-    summary="Stored locations for location labels",
+    summary="Locations for location labels",
     description="Every distinct `warehouse.stocks.location`, with the cluster label from the "
-    "warehouse layout when it maps one (LABEL_PRINTING_DELTA D13).",
+    "warehouse layout when it maps one (LABEL_PRINTING_DELTA D13), and the map's locations that "
+    "hold no stock yet (`skus` 0, D38).",
 )
 def label_locations(current_user: User = Depends(_print)):
     return label_service.locations()
@@ -101,8 +104,38 @@ async def label_print(body: LabelPrintRequest, current_user: User = Depends(_pri
     "/queues",
     response_model=List[LabelQueue],
     summary="Label printer queues",
-    description="What CUPS says about each stock's queue (`lpstat`); `unknown` while printing "
+    description="What CUPS says about each stock's queue and the A4 map's (`map`) (`lpstat`); `unknown` while printing "
     "isn't `cups` or CUPS can't be reached.",
 )
 async def label_queues(current_user: User = Depends(_print)):
     return await label_service.queues()
+
+
+@labels_router.get(
+    "/map",
+    summary="The printable warehouse map",
+    description="The A4 PDF: page 1 for the left wall, page 2 for the right wall "
+    "(LABEL_PRINTING_DELTA D36). 404 `map_missing`.",
+    response_class=Response,
+    responses={
+        200: {"content": {"application/pdf": {}}, "description": "The file, as an attachment."}
+    },
+)
+def warehouse_map(current_user: User = Depends(_print)):
+    return Response(
+        content=label_service.map_pdf(),
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="denah-gudang-a4.pdf"'},
+    )
+
+
+@labels_router.post(
+    "/map/print",
+    response_model=MapPrintResponse,
+    summary="Print the warehouse map",
+    description="The A4 map on the Epson's queue (`epson`) at true size, or a file in dry run "
+    "(`LABEL_PRINT`). Logged as `labels.map.print`. 404 `map_missing`; 409 `printing_off`; 502 "
+    "`print_failed`.",
+)
+async def print_warehouse_map(body: MapPrintRequest, current_user: User = Depends(_print)):
+    return await label_service.print_map(body.wall, body.copies, current_user.username)

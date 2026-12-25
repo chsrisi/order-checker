@@ -624,12 +624,52 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Stored locations for location labels
-         * @description Every distinct `warehouse.stocks.location`, with the cluster label from the warehouse layout when it maps one (LABEL_PRINTING_DELTA D13).
+         * Locations for location labels
+         * @description Every distinct `warehouse.stocks.location`, with the cluster label from the warehouse layout when it maps one (LABEL_PRINTING_DELTA D13), and the map's locations that hold no stock yet (`skus` 0, D38).
          */
         get: operations["label_locations_admin_labels_locations_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The printable warehouse map
+         * @description The A4 PDF: page 1 for the left wall, page 2 for the right wall (LABEL_PRINTING_DELTA D36). 404 `map_missing`.
+         */
+        get: operations["warehouse_map_admin_labels_map_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/labels/map/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Print the warehouse map
+         * @description The A4 map on the Epson's queue (`epson`) at true size, or a file in dry run (`LABEL_PRINT`). Logged as `labels.map.print`. 404 `map_missing`; 409 `printing_off`; 502 `print_failed`.
+         */
+        post: operations["print_warehouse_map_admin_labels_map_print_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -685,7 +725,7 @@ export interface paths {
         };
         /**
          * Label printer queues
-         * @description What CUPS says about each stock's queue (`lpstat`); `unknown` while printing isn't `cups` or CUPS can't be reached.
+         * @description What CUPS says about each stock's queue and the A4 map's (`map`) (`lpstat`); `unknown` while printing isn't `cups` or CUPS can't be reached.
          */
         get: operations["label_queues_admin_labels_queues_get"];
         put?: never;
@@ -2505,7 +2545,7 @@ export interface components {
             location: string;
             /**
              * Skus
-             * @description SKUs stored there.
+             * @description SKUs stored there; 0 for a map location without stock.
              */
             skus: number;
         };
@@ -2621,7 +2661,10 @@ export interface components {
              * @enum {string}
              */
             state: "idle" | "printing" | "disabled" | "unknown";
-            /** Stock */
+            /**
+             * Stock
+             * @description The label stock, or `map` for the A4 map's printer.
+             */
             stock: string;
         };
         /** LabelRenderRequest */
@@ -2780,6 +2823,35 @@ export interface components {
              * @description Pass as `before` for older lines; null at the oldest.
              */
             next?: string | null;
+        };
+        /** MapPrintRequest */
+        MapPrintRequest: {
+            /**
+             * Copies
+             * @default 1
+             */
+            copies: number;
+            /**
+             * Wall
+             * @description Page 1 is for the left wall, page 2 for the right.
+             * @enum {string}
+             */
+            wall: "left" | "right" | "both";
+        };
+        /** MapPrintResponse */
+        MapPrintResponse: {
+            /** Job Id */
+            job_id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "dry_run" | "cups";
+            /**
+             * Pages
+             * @description A4 pages printed.
+             */
+            pages: number;
         };
         /**
          * MarketplaceWarningResponse
@@ -5207,6 +5279,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabelLocation"][];
+                };
+            };
+        };
+    };
+    warehouse_map_admin_labels_map_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+        };
+    };
+    print_warehouse_map_admin_labels_map_print_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapPrintRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapPrintResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

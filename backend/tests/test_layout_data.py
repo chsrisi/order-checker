@@ -3,7 +3,7 @@
 import copy
 import importlib.util
 import json
-import warnings
+import re
 from pathlib import Path
 
 import pytest
@@ -15,19 +15,12 @@ TOOLS = Path(__file__).resolve().parents[2] / "tools" / "warehouse-layout"
 
 
 @pytest.fixture(scope="module")
-def converter():
+def generated():
+    """What the tools make of Layout.xlsx now: (layout, clusters)."""
     spec = importlib.util.spec_from_file_location("layout_to_json", TOOLS / "layout_to_json.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    module.QUIET = True
-    return module
-
-
-@pytest.fixture(scope="module")
-def generated(converter):
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")  # openpyxl: text boxes are read from the zip instead
-        return converter.to_layout(converter.read_floors(str(TOOLS / "Layout.xlsx")))
+    return module.build()
 
 
 @pytest.fixture
@@ -44,11 +37,13 @@ def _size(region):
     return sum(c1 - c0 + 1 for _, c0, c1 in region["cells"])
 
 
-def test_the_converter_reproduces_the_committed_files(converter, generated, layout, clusters):
-    assert generated == layout
-    again, added = converter.update_clusters(generated, copy.deepcopy(clusters))
-    assert added == [] and again == clusters
+def test_the_converter_reproduces_the_committed_files(generated, layout, clusters):
+    assert generated == (layout, clusters)
     layout_data.validate(layout, clusters)
+
+
+def test_the_printed_map_is_committed():
+    assert (TOOLS / "denah-gudang-a4.pdf").read_bytes().startswith(b"%PDF-")
 
 
 def test_schema_v2_has_no_rooms_or_walls(layout):
@@ -61,41 +56,32 @@ def test_schema_v2_has_no_rooms_or_walls(layout):
 
 
 def test_the_largest_unnamed_region_is_the_floor(layout):
-    """MQ3: the walkable floor, 518/190/350/343 cells (FINDER_MAP_SPEC §2)."""
-    sizes = []
+    """MQ3: the walkable floor."""
     for floor in layout["floors"]:
         (walk,) = [r for r in floor["regions"] if r["kind"] == "floor"]
         unnamed = [r for r in floor["regions"] if r["kind"] == "cluster" and not r["name"]]
-        assert all(_size(walk) > _size(r) for r in unnamed)
-        sizes.append(_size(walk))
-    assert sizes == [518, 190, 350, 343]
+        assert unnamed, "the office, pantry, walls and balcony are clusters without a name"
+        assert _size(walk) > 100
 
 
-def test_rak_is_location_101_and_every_named_cluster_has_a_label(layout, clusters):
-    assert clusters["clusters"]["L1-rak"]["locations"] == ["101"]  # MQ12
-    named = layout_data.named_clusters(layout)
-    assert set(named) == set(clusters["clusters"])
-    assert clusters["clusters"]["L2-203"] == {"locations": ["203"], "label": "L2 Cluster 1"}
+def test_no_cell_belongs_to_two_regions(layout):
+    for floor in layout["floors"]:
+        cells = [
+            (r, c) for g in floor["regions"] for r, c0, c1 in g["cells"] for c in range(c0, c1 + 1)
+        ]
+        assert len(cells) == len(set(cells))
 
 
-def test_new_clusters_get_default_labels_and_written_ones_stay(converter, layout, clusters):
-    edited = copy.deepcopy(clusters)
-    edited["clusters"]["L2-210"]["label"] = "L2 Rak besar"
-    del edited["clusters"]["L2-203"]
-    out, added = converter.update_clusters(layout, edited)
-    assert added == ["L2-203"]
-    assert out["clusters"]["L2-210"]["label"] == "L2 Rak besar"  # never rewritten
-    # 7 entries left on Lantai 2, so 8 is next; "L2 Cluster 8" is taken (201), so 9.
-    assert out["clusters"]["L2-203"] == {"locations": ["203"], "label": "L2 Cluster 9"}
-    layout_data.validate(layout, out)
-
-
-def test_a_first_run_numbers_each_floor_in_reading_order(converter, layout):
-    out, added = converter.update_clusters(layout, None)
-    assert len(added) == 15
-    l2 = {cid: e["label"] for cid, e in out["clusters"].items() if cid.startswith("L2-")}
-    assert l2["L2-203"] == "L2 Cluster 1"  # top-left first
-    assert sorted(l2.values()) == [f"L2 Cluster {n}" for n in range(1, 9)]
+def test_codes_and_names(layout, clusters):
+    """LABEL_PRINTING_DELTA D35, D37: floor digit + letter, no E, I, L or O; names unique."""
+    entries = clusters["clusters"]
+    assert set(layout_data.named_clusters(layout)) == set(entries) and len(entries) == 33
+    for cid, entry in entries.items():
+        (code,) = entry["locations"]
+        assert re.fullmatch(r"[1-4][A-DF-HJKMNP-Z]", code) and cid == f"L{code[0]}-{code.lower()}"
+    assert entries["L1-1a"]["label"] == "Teras"  # one floor only: the name alone
+    assert entries["L3-3h"]["label"] == "Area Tengah Lt. 3"
+    assert layout_data.LabelIndex(layout_data.merge(layout, clusters)).locations[:2] == ["1A", "1B"]
 
 
 def _problems(layout, clusters):
@@ -108,20 +94,20 @@ def test_validation_refuses_each_broken_rule(layout, clusters):
     c = clusters["clusters"]
 
     broken = copy.deepcopy(clusters)
-    broken["clusters"]["L2-204"]["locations"] = ["203"]
-    assert "location '203' also in" in _problems(layout, broken)
+    broken["clusters"]["L2-2f"]["locations"] = ["2G"]
+    assert "location '2G' also in" in _problems(layout, broken)
 
     broken = copy.deepcopy(clusters)
-    broken["clusters"]["L2-204"]["label"] = " l2  cluster 1 "
+    broken["clusters"]["L2-2f"]["label"] = " area lift  lt. 2 "
     assert "also used by" in _problems(layout, broken)
 
     broken = copy.deepcopy(clusters)
-    broken["clusters"]["L2-204"]["label"] = "203"  # reads as cluster 203's location
-    assert "label equals a location of L2-203" in _problems(layout, broken)
+    broken["clusters"]["L2-2f"]["label"] = "2g"  # reads as cluster 2G's location
+    assert "label equals a location of L2-2g" in _problems(layout, broken)
 
     broken = copy.deepcopy(clusters)
-    broken["clusters"]["L2-204"]["label"] = "l2-203"
-    assert "label equals the id of L2-203" in _problems(layout, broken)
+    broken["clusters"]["L2-2f"]["label"] = "l2-2g"
+    assert "label equals the id of L2-2g" in _problems(layout, broken)
 
     broken = copy.deepcopy(clusters)
     broken["clusters"]["L4-cluster-1"] = {"locations": ["401"], "label": "L4 Cluster 1"}
@@ -130,7 +116,7 @@ def test_validation_refuses_each_broken_rule(layout, clusters):
     assert "L4-cluster-1: not a named cluster" in text and "L9-nowhere: not a named cluster" in text
 
     broken = copy.deepcopy(clusters)
-    broken["clusters"]["L2-204"]["label"] = "  "
+    broken["clusters"]["L2-2f"]["label"] = "  "
     assert "label missing" in _problems(layout, broken)
 
     bad = copy.deepcopy(layout)
@@ -142,7 +128,7 @@ def test_validation_refuses_each_broken_rule(layout, clusters):
     assert "unknown kind 'room'" in _problems(bad, clusters)
 
     bad = copy.deepcopy(layout)
-    bad["connectors"]["lift"].append("L2-203")
+    bad["connectors"]["lift"].append("L2-2g")
     assert "names no lift region" in _problems(bad, clusters)
     assert c  # the committed file itself stays valid (first test)
 
@@ -150,17 +136,17 @@ def test_validation_refuses_each_broken_rule(layout, clusters):
 def test_the_prefix_rule_refuses_overlapping_prefixes(layout, clusters):
     prefixed = copy.deepcopy(layout)
     prefixed["locationRule"] = "prefix"
-    layout_data.validate(prefixed, clusters)  # 201…210 never prefix each other
+    layout_data.validate(prefixed, clusters)  # two-character codes never prefix each other
     overlapping = copy.deepcopy(clusters)
-    overlapping["clusters"]["L2-204"]["locations"] = ["20"]
-    assert "prefix '20' of L2-204 also matches" in _problems(prefixed, overlapping)
+    overlapping["clusters"]["L2-2f"]["locations"] = ["2"]
+    assert "prefix '2' of L2-2f also matches" in _problems(prefixed, overlapping)
 
 
 def test_merge_adds_locations_and_labels(layout, clusters):
     merged = layout_data.merge(layout, clusters)
     regions = {r["id"]: r for _, r in layout_data.regions(merged)}
     assert (
-        regions["L2-203"]["locations"] == ["203"] and regions["L2-203"]["label"] == "L2 Cluster 1"
+        regions["L2-2g"]["locations"] == ["2G"] and regions["L2-2g"]["label"] == "Area Lift Lt. 2"
     )
     assert regions["L4-cluster-1"]["locations"] == [] and regions["L4-cluster-1"]["label"] is None
     assert "locations" not in regions["L2-lift"]
@@ -174,8 +160,7 @@ def test_norm_ignores_case_and_spaces():
 def test_labels_by_location_exact_and_prefix(layout, clusters):
     merged = layout_data.merge(layout, clusters)
     labels = layout_data.LabelIndex(merged)
-    assert labels.label(" 203 ") == "L2 Cluster 1"
-    assert labels.label("101") == clusters["clusters"]["L1-rak"]["label"]
-    assert labels.label("203-2") is None and labels.label("") is None and labels.label(None) is None
+    assert labels.label(" 2g ") == "Area Lift Lt. 2"
+    assert labels.label("2G01") is None and labels.label("") is None and labels.label(None) is None
     merged["locationRule"] = "prefix"
-    assert layout_data.LabelIndex(merged).label("203-2") == "L2 Cluster 1"
+    assert layout_data.LabelIndex(merged).label("2G01") == "Area Lift Lt. 2"

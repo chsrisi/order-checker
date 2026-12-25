@@ -1,4 +1,4 @@
-"""Sending label jobs to the Zebras (IMPLEMENTATION_PLAN T22.2; P-309, P-310, P-313;
+"""Sending label jobs to the Zebras, and the A4 warehouse map to the Epson (IMPLEMENTATION_PLAN T22.2; P-309, P-310, P-313;
 LABEL_PRINTING_FINDINGS LP1-LP10; LABEL_PRINTING_DELTA D8, D10, D14, D15).
 
 ``LABEL_PRINT`` (documented block, OPERATIONS "Label printers"):
@@ -7,9 +7,10 @@ LABEL_PRINTING_FINDINGS LP1-LP10; LABEL_PRINTING_DELTA D8, D10, D14, D15).
 * ``dry_run``: the job is written to ``LABEL_DRY_RUN_DIR`` instead of a printer.
 * ``cups``: ZPL goes to the stock's raw queue on the CUPS server ``LABEL_CUPS_SERVER`` (the
   host, ``host.docker.internal:631`` from the container) with ``lp -o raw``; CUPS queues the
-  job and answers its id (LP5). The queues are raw and never shared on the LAN (LP2).
+  job and answers its id (LP5). The map (a PDF) goes to the Epson's driver queue ``epson``
+  on the same server (LABEL_PRINTING_DELTA D36); labels never do (D8).
 
-Every job writes one ``labels.print`` log line; there is no table (D14).
+Every job writes one ``labels.print`` or ``labels.map.print`` log line; there is no table (D14).
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ OFF, DRY_RUN, CUPS = "off", "dry_run", "cups"
 MODES = (OFF, DRY_RUN, CUPS)
 DEFAULT_CUPS_SERVER = "host.docker.internal:631"
 TIMEOUT_SECONDS = 15
+MAP_QUEUE = "epson"  # the Epson L120's driver queue (LABEL_PRINTING_FINDINGS)
 _JOB_ID = re.compile(r"request id is (\S+)")
 
 Mode = Literal["off", "dry_run", "cups"]
@@ -89,6 +91,34 @@ async def _run(args: list[str], stdin: bytes | None = None) -> tuple[int, str, s
     return proc.returncode or 0, out.decode(errors="replace"), err.decode(errors="replace")
 
 
+async def _submit(
+    body: bytes, queue: str, suffix: str, title: str, options: list[str]
+) -> PrintResult:
+    """Queue ``body`` on CUPS, or write it in dry run."""
+    mode = print_mode()
+    if mode == OFF:
+        raise PrintingOff("printing is off (LABEL_PRINT)")
+    if mode == DRY_RUN:
+        directory = dry_run_dir()
+        directory.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        path = directory / f"{stamp}-{queue}.{suffix}"
+        path.write_bytes(body)
+        return PrintResult(mode, f"dry-run:{path.name}")
+    code, out, err = await _run(
+        ["lp", "-h", cups_server(), "-d", queue, *options, "-t", title], body
+    )
+    match = _JOB_ID.search(out)
+    if code != 0 or not match:
+        message = (err or out).strip().splitlines()[-1:] or ["no answer"]
+        logger.warning(
+            "label_print_failed",
+            extra={"event": "labels.print.failed", "queue": queue, "error": message[0][:200]},
+        )
+        raise PrintFailed(f"CUPS refused the job on {queue}: {message[0][:200]}")
+    return PrintResult(mode, match.group(1))
+
+
 async def send(
     zpl: bytes,
     stock: LabelStock,
@@ -100,49 +130,43 @@ async def send(
     labels: int,
 ) -> PrintResult:
     """Print ``zpl`` on ``stock``'s printer, or write it in dry run; logs the job."""
-    mode = print_mode()
-    if mode == OFF:
-        raise PrintingOff("printing is off (LABEL_PRINT)")
-    if mode == DRY_RUN:
-        directory = dry_run_dir()
-        directory.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        path = directory / f"{stamp}-{stock.queue}.zpl"
-        path.write_bytes(zpl)
-        job_id = f"dry-run:{path.name}"
-    else:
-        code, out, err = await _run(
-            ["lp", "-h", cups_server(), "-d", stock.queue, "-o", "raw", "-t", f"labels {kind}"], zpl
-        )
-        match = _JOB_ID.search(out)
-        if code != 0 or not match:
-            message = (err or out).strip().splitlines()[-1:] or ["no answer"]
-            logger.warning(
-                "label_print_failed",
-                extra={
-                    "event": "labels.print.failed",
-                    "queue": stock.queue,
-                    "error": message[0][:200],
-                },
-            )
-            raise PrintFailed(f"CUPS refused the job on {stock.queue}: {message[0][:200]}")
-        job_id = match.group(1)
+    result = await _submit(zpl, stock.queue, "zpl", f"labels {kind}", ["-o", "raw"])
     logger.info(
         "label_print",
         extra={
             "event": "labels.print",
             "actor": actor,
-            "mode": mode,
+            "mode": result.mode,
             "kind": kind,
             "layout": layout,
             "stock": stock.id,
             "queue": stock.queue,
             "subjects": subjects[:50],
             "labels": labels,
-            "job_id": job_id,
+            "job_id": result.job_id,
         },
     )
-    return PrintResult(mode, job_id)
+    return result
+
+
+async def send_map(pdf: bytes, pages: str, *, copies: int, actor: str) -> PrintResult:
+    """Print ``pages`` (a CUPS page range) of the A4 warehouse map on the Epson, at true size."""
+    options = ["-n", str(copies), "-o", "media=A4", "-o", "print-scaling=none"]
+    options += ["-o", f"page-ranges={pages}"]
+    result = await _submit(pdf, MAP_QUEUE, "pdf", "denah gudang", options)
+    logger.info(
+        "label_map_print",
+        extra={
+            "event": "labels.map.print",
+            "actor": actor,
+            "mode": result.mode,
+            "queue": MAP_QUEUE,
+            "pages": pages,
+            "copies": copies,
+            "job_id": result.job_id,
+        },
+    )
+    return result
 
 
 @dataclass(frozen=True)
@@ -152,19 +176,17 @@ class QueueState:
     detail: str
 
 
-async def queue_state(stock: LabelStock) -> QueueState:
-    """What ``lpstat`` says about the stock's queue; ``unknown`` when CUPS can't be asked."""
+async def queue_state(queue: str) -> QueueState:
+    """What ``lpstat`` says about a queue; ``unknown`` when CUPS can't be asked."""
     if print_mode() != CUPS:
-        return QueueState(stock.queue, "unknown", f"printing is {print_mode()}")
+        return QueueState(queue, "unknown", f"printing is {print_mode()}")
     try:
-        code, out, err = await _run(["lpstat", "-h", cups_server(), "-p", stock.queue])
+        code, out, err = await _run(["lpstat", "-h", cups_server(), "-p", queue])
     except PrintFailed as exc:
-        return QueueState(stock.queue, "unknown", str(exc))
+        return QueueState(queue, "unknown", str(exc))
     text = (out or err).strip()
     if code != 0:
-        return QueueState(
-            stock.queue, "unknown", text.splitlines()[-1][:200] if text else "no answer"
-        )
+        return QueueState(queue, "unknown", text.splitlines()[-1][:200] if text else "no answer")
     lowered = text.lower()
     state = (
         "disabled"
@@ -175,4 +197,4 @@ async def queue_state(stock: LabelStock) -> QueueState:
         if "idle" in lowered
         else "unknown"
     )
-    return QueueState(stock.queue, state, text.splitlines()[0][:200] if text else "")
+    return QueueState(queue, state, text.splitlines()[0][:200] if text else "")

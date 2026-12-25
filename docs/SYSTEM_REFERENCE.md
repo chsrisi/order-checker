@@ -1068,12 +1068,14 @@ millimetres (LABEL_PRINTING_DELTA; plan P-305–P-308, P-313).
   line; consecutive identical rows folded with `^PQ`).
 - **Printing** (`services/label_print.py`, T22.2): `LABEL_PRINT` `off` (default) / `dry_run` /
   `cups`; ZPL to the stock's raw queue on `LABEL_CUPS_SERVER` with `lp -o raw`, CUPS's job id
-  answered; one `labels.print` log line per job, no table. OPERATIONS "Label printers".
+  answered; one `labels.print` log line per job, no table. The A4 warehouse map
+  (`denah-gudang-a4.pdf` in `WAREHOUSE_DATA_DIR`, delta D36) goes as a PDF to the Epson's driver
+  queue `epson` (`send_map`, logged `labels.map.print`). OPERATIONS "Label printers".
 - **API** (`routers/admin_labels.py`, `services/label_service.py`, T22.3; API.md): `/admin/labels`
   config, locations, preview, render, print and queues, all behind `labels.print`. A job names a
   layout, a payload (default, preset or format) and items (by SKU, exact, case ignored;
-  `queries.label_items`) or locations (`queries.stock_locations`, cluster labels from
-  `layout_service.label_lookup`), each with a count and typed values. An edited copy of the
+  `queries.label_items`) or locations (`queries.stock_locations` plus the map's locations without
+  stock, D38; cluster labels from `layout_service.label_lookup`), each with a count and typed values. An edited copy of the
   layout or the stock (same id) applies to that request only, and printing always uses the
   configured queue. At most 1000 labels per job. Render and print refuse a job with an entry
   error (422 `labels_invalid`).
@@ -1234,7 +1236,8 @@ unless regenerated on purpose) and the committed export `backend/openapi/v2.json
   the apps' R4.3 rule: every required SKU exact, none extra). `tasks_update` is sent with
   `send_to_user(..., min_contract=2)`, so v1 sockets never get it; admins get the default list.
 - Warehouse layout (T13.5, T13.6; `domain/layout_data.py`, `services/layout_service.py`,
-  `routers/v2/layout.py`): `GET /v2/layout` (any login, not version-gated, so the console can
+  `routers/v2/layout.py`; the files are made in `tools/warehouse-layout/`, codes like `2G` since
+  2.2.0): `GET /v2/layout` (any login, not version-gated, so the console can
   read it) serves `warehouse-layout.json` merged with `cluster-locations.json` from
   `WAREHOUSE_DATA_DIR`. Both are validated together on every change (by size and mtime); a
   pair that breaks a rule answers 503 `layout_invalid` and is never served in part. ETag = hash

@@ -1428,11 +1428,24 @@ class LabelConfigResponse(BaseModel):
 class LabelLocation(BaseModel):
     location: str
     cluster: Optional[str] = None
-    skus: int = Field(description="SKUs stored there.")
+    skus: int = Field(description="SKUs stored there; 0 for a map location without stock.")
+
+
+class MapPrintRequest(BaseModel):
+    wall: Literal["left", "right", "both"] = Field(
+        description="Page 1 is for the left wall, page 2 for the right."
+    )
+    copies: int = Field(1, ge=1, le=20)
+
+
+class MapPrintResponse(BaseModel):
+    mode: Literal["dry_run", "cups"]
+    job_id: str
+    pages: int = Field(description="A4 pages printed.")
 
 
 class LabelQueue(BaseModel):
-    stock: str
+    stock: str = Field(description="The label stock, or `map` for the A4 map's printer.")
     queue: str
     state: Literal["idle", "printing", "disabled", "unknown"]
     detail: str
